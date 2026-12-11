@@ -1,0 +1,92 @@
+/*
+ * HOMEBASE Design-Tokens – Variante A „Salbei“ (siehe docs/DESIGN.md).
+ * Im Code nie feste Farbwerte verwenden, immer diese Variablen bzw. die Tailwind-Klassen dazu
+ * (bg-background, text-foreground, bg-primary, text-mod-shopping …).
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Grundfarben */
+  --background: #f3f4ef;
+  --foreground: #1f2620;
+  --card: #ffffff;
+  --card-foreground: #1f2620;
+  --popover: #ffffff;
+  --popover-foreground: #1f2620;
+  --primary: #4f6b55;
+  --primary-foreground: #ffffff;
+  --secondary: #e7eae2;
+  --secondary-foreground: #1f2620;
+  --muted: #eaece5;
+  --muted-foreground: #68716a;
+  --accent: #e7eae2; /* Hover-Hintergrund */
+  --accent-foreground: #1f2620;
+  --destructive: #a2423b;
+  --destructive-foreground: #ffffff;
+  --border: #dfe3da;
+  --input: #cfd5c9;
+  --ring: #4f6b55;
+
+  /* Akzentfarben je Modul (hell) */
+  --mod-shopping: #8a6324;
+  --mod-pantry: #5f6e2d;
+  --mod-tasks: #4a6a86;
+  --mod-calendar: #8a586c;
+  --mod-finance: #3b7570;
+  --mod-notes: #86704f;
+  --mod-recipes: #7a5a3a;
+  --mod-contracts: #5b5f7a;
+  --mod-documents: #6a6560;
+  --mod-default: var(--primary);
+  --on-accent: #ffffff;
+
+  /* Form */
+  --radius: 12px;
+  --shadow-float: 0 12px 32px -12px rgb(31 38 32 / 0.28), 0 2px 6px -2px rgb(31 38 32 / 0.12);
+  --overlay: rgb(31 38 32 / 0.32); /* Abdunklung hinter Dialogen und Blättern */
+
+  /* Bewegung */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #191c1a;
+  --foreground: #e6eae4;
+  --card: #232724;
+  --card-foreground: #e6eae4;
+  --popover: #232724;
+  --popover-foreground: #e6eae4;
+  --primary: #a3bfa6;
+  --primary-foreground: #161816;
+  --secondary: #2c312d;
+  --secondary-foreground: #e6eae4;
+  --muted: #2a2e2b;
+  --muted-foreground: #9aa49c;
+  --accent: #2c312d;
+  --accent-foreground: #e6eae4;
+  --destructive: #e39a92;
+  --destructive-foreground: #161816;
+  --border: #333a35;
+  --input: #414943;
+  --ring: #a3bfa6;
+
+  /* Akzente im Dunkelmodus: automatisch aufgehellt */
+  --mod-shopping: color-mix(in oklab, #8a6324 55%, white);
+  --mod-pantry: color-mix(in oklab, #5f6e2d 55%, white);
+  --mod-tasks: color-mix(in oklab, #4a6a86 55%, white);
+  --mod-calendar: color-mix(in oklab, #8a586c 55%, white);
+  --mod-finance: color-mix(in oklab, #3b7570 55%, white);
+  --mod-notes: color-mix(in oklab, #86704f 55%, white);
+  --mod-recipes: color-mix(in oklab, #7a5a3a 55%, white);
+  --mod-contracts: color-mix(in oklab, #5b5f7a 55%, white);
+  --mod-documents: color-mix(in oklab, #6a6560 55%, white);
+  --on-accent: #161816;
+
+  --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  --overlay: rgb(0 0 0 / 0.55);
+}

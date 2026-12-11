@@ -1,0 +1,42 @@
+import type { ComponentType, LazyExoticComponent } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import type { TextKey } from '@/shared/i18n';
+
+/** Name der Akzentfarbe aus dem Designsystem (siehe tokens.css, --mod-…) */
+export type ModuleAccent =
+  | 'default'
+  | 'shopping'
+  | 'pantry'
+  | 'tasks'
+  | 'calendar'
+  | 'finance'
+  | 'notes'
+  | 'recipes'
+  | 'contracts'
+  | 'documents';
+
+/**
+ * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
+ * Die App baut daraus Routen, Navigation und die „Mehr“-Übersicht.
+ * Weitere Felder (Sync-Tabellen, Suche, Dashboard-Kachel …) kommen dazu, sobald sie gebraucht werden.
+ */
+export type ModuleManifest = {
+  id: string;
+  title: TextKey;
+  description?: TextKey;
+  icon: LucideIcon;
+  accent: ModuleAccent;
+  /** Pfad hinter dem #, z. B. '/einkauf'. Das Dashboard hat '/'. */
+  path: string;
+  /**
+   * 'primary' = feste Plätze in der unteren Leiste auf dem Handy (Start, Einkauf, Aufgaben, Kalender),
+   * 'more' = erscheint unter „Mehr“.
+   */
+  nav: 'primary' | 'more';
+  /** Reihenfolge innerhalb von 'primary' bzw. 'more' (kleiner = weiter vorn) */
+  order: number;
+  /** Kann in den Einstellungen ausgeblendet werden? (Start und Einstellungen nicht) */
+  hideable: boolean;
+  /** Seite, wird erst beim Öffnen geladen (Lazy Loading) */
+  page: LazyExoticComponent<ComponentType>;
+};

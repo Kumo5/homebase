@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Phase 0 (Planung, noch kein Code). Jede Entscheidung hat eine kurze Begründung.
+Stand: Phase 1a (Gerüst umgesetzt; Daten und Sync folgen in 1b). Jede Entscheidung hat eine kurze Begründung.
 Wer etwas daran ändern will: erst hier begründen, dann umsetzen.
 
 ---
@@ -58,6 +58,9 @@ Bewusst **nicht** eingesetzt (einfach vor clever):
 - Keine i18n-Bibliothek: Alle Texte liegen in `src/shared/i18n/de.ts` und werden über eine kleine
   Funktion `t('einkauf.leer')` geholt. Eine zweite Sprache ist später eine zweite Datei.
 - Kein React Query: Der Server wird nie direkt von der Oberfläche abgefragt.
+- Kein ESLint (Phase 1a entschieden): Die strenge TypeScript-Prüfung (`npm run typecheck`, auch Teil von
+  `npm run build`) fängt die wichtigsten Fehler ab; ESLint wäre für diese Projektgröße Zusatzaufwand.
+- Keine Oberflächen-Tests mit jsdom/Testing Library: Getestet wird Logik (Sync, Rechte, Rechnen, Navigation).
 
 ---
 
@@ -70,16 +73,22 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
 ├─ .github/workflows/deploy.yml  (Phase 2)
 ├─ docs/                         VISION, ARCHITEKTUR, DATENBANK, SYNC, DESIGN, EINRICHTUNG
 ├─ supabase/migrations/          0001_….sql, 0002_….sql … (nummeriert, nie nachträglich ändern)
-├─ public/                       Icons, robots.txt
+├─ public/                       logo.svg (Quelle) + daraus erzeugte Icons (npm run icons)
+├─ index.html · vite.config.ts · pwa-assets.config.ts · components.json (shadcn) · tsconfig*.json
 └─ src/
-   ├─ main.tsx                   Start: Provider, Router, Service Worker
+   ├─ main.tsx                   Start: lädt Styles und rendert App
    ├─ app/
-   │  ├─ App.tsx                 Routen-Definition (aus der Modul-Registry erzeugt)
-   │  ├─ layout/                 AppShell, Seitenleiste (PC), untere Leiste (Handy), „Mehr“-Übersicht
+   │  ├─ App.tsx                 Provider, HashRouter, Routen (aus der Modul-Registry erzeugt)
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
-   │  └─ providers/              AuthProvider, ThemeProvider, SyncProvider
+   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), Logo
+   │  ├─ pages/                  „Mehr“-Übersicht, 404
+   │  ├─ auth/                   Anmelden/Registrieren (1a: nur Oberfläche)
+   │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
    ├─ shared/
-   │  ├─ ui/                     shadcn/ui-Komponenten + eigene Bausteine (EmptyState, ConfirmDialog …)
+   │  ├─ ui/                     shadcn/ui-Komponenten + eigene Bausteine (EmptyState, ConfirmDialog, FormField, ModuleIcon …)
+   │  ├─ modules/                Manifest-Typ, Navigation aus der Registry, ausgeblendete Bereiche, Akzent-Klassen
+   │  ├─ theme/                  Hell/Dunkel (System, manuell)
+   │  ├─ pwa/                    Update-Hinweis, iPhone-Installationshinweis
    │  ├─ db/                     Dexie-Datenbank, Tabellen-Definitionen, Basis-Repository
    │  ├─ sync/                   Sync-Engine, Outbox, Tabellen-Registrierung, Backoff
    │  ├─ supabase/               einziger Ort, an dem der Supabase-Client erzeugt wird
@@ -117,20 +126,29 @@ Tests liegen neben dem Code (`outbox.test.ts` neben `outbox.ts`), damit sie beim
 Jedes Modul beschreibt sich selbst in `src/modules/<modul>/index.ts`:
 
 ```ts
+// Typ: src/shared/modules/types.ts
 export const notesModule: ModuleManifest = {
   id: 'notes',
-  title: 'Notizen',              // aus i18n
-  icon: StickyNote,              // lucide-react
-  accent: 'note',                // Name der Akzentfarbe aus dem Designsystem
+  title: 'module.notes',         // Text-Schlüssel aus i18n/de.ts
+  description: 'module.notes.description', // optional, für die „Mehr“-Übersicht
+  icon: NotebookPen,             // lucide-react
+  accent: 'notes',               // Akzentfarbe aus dem Designsystem (--mod-notes)
   path: '/notizen',
-  nav: 'more',                   // 'bottom' (nur Start, Einkauf, Aufgaben, Kalender) oder 'more'
+  nav: 'more',                   // 'primary' (untere Leiste: Start, Einkauf, Aufgaben, Kalender) oder 'more'
+  order: 10,                     // Reihenfolge
+  hideable: true,                // in den Einstellungen ausblendbar?
   page: lazy(() => import('./pages/NotesPage')),
-  syncTables: [notesTable],      // meldet Tabellen bei der Sync-Engine an
-  search: searchNotes,           // optional: Anbieter für die globale Suche
-  dashboard: NotesWidget,        // optional: Kachel für das Dashboard
-  notifications: dueNotes,       // optional: Einträge für die Benachrichtigungsübersicht
+  // kommen dazu, sobald gebraucht:
+  // syncTables: [notesTable],   // meldet Tabellen bei der Sync-Engine an (ab 1b)
+  // search: searchNotes,        // Anbieter für die globale Suche
+  // dashboard: NotesWidget,     // Kachel für das Dashboard
+  // notifications: dueNotes,    // Einträge für die Benachrichtigungsübersicht
 };
 ```
+
+Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
+zeigt die `primary`-Module, die es schon gibt (höchstens 4), plus „Mehr“. Solange Einkauf, Aufgaben und
+Kalender noch nicht gebaut sind, besteht sie nur aus **Start** und **Mehr**. Leere Platzhalterseiten gibt es nicht.
 
 Schritte (Checkliste):
 1. Migration `supabase/migrations/00NN_<modul>.sql` mit Tabellen nach dem Standardmuster
@@ -178,7 +196,7 @@ Schritte (Checkliste):
 | Routing | HashRouter, damit Neuladen auf Unterseiten nie 404 ergibt |
 | Manifest | `name`/`short_name` „HOMEBASE“, `start_url: '/homebase/'`, `scope: '/homebase/'`, `display: 'standalone'`, `theme_color`/`background_color` aus dem Designsystem, `lang: 'de'` |
 | Icons | 192, 512, 512 „maskable“, Apple-Touch-Icon 180, Favicon. Pfade relativ zu `base`, damit sie unter `/homebase/` gefunden werden |
-| Service Worker | von vite-plugin-pwa erzeugt, Scope `/homebase/`. Precache aller App-Dateien (JS, CSS, Schrift, Icons, `index.html`) → **die App startet vollständig offline**. Supabase-Anfragen werden **nicht** vom Service Worker zwischengespeichert, das erledigt Dexie |
+| Service Worker | von vite-plugin-pwa erzeugt, Scope `/homebase/`. Precache aller App-Dateien (JS, CSS, Schrift, Icons, `index.html`) → **die App startet vollständig offline**. Supabase-Anfragen werden **nicht** vom Service Worker zwischengespeichert, das erledigt Dexie. `clientsClaim: true`: schon beim allerersten Besuch übernimmt der Service Worker sofort (sonst ginge offline erst nach einmal Neuladen alles – in Phase 1a beim Testen aufgefallen) |
 | Update | `registerType: 'prompt'` → Hinweis „Neue Version verfügbar – aktualisieren“ |
 | Persistenter Speicher | beim ersten Start nach dem Login `navigator.storage.persist()` anfragen (wo unterstützt), damit der Browser die lokalen Daten nicht bei Platzmangel löscht |
 | iPhone | Hinweis „Zum Home-Bildschirm hinzufügen“, wenn die Seite in Safari nicht installiert geöffnet wird |

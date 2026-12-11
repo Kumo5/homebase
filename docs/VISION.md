@@ -77,7 +77,9 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
 | **0** ✅ | Analyse und Gesamtplan | diese Dokumente |
-| **1** | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
+| **1a** ✅ | Gerüst: Projekt, Designsystem, Navigation, Einstellungen, Login-Oberfläche, PWA | lokal startbar, installierbar, offline |
+| **1b** | Daten: Migrationen, Haushalt, RLS, Login gegen Supabase, Dexie, Sync-Engine mit Tests | |
+| **1** (gesamt) | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
 | **2** | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://<github-name>.github.io/homebase/` |
 | **3** | Einkauf + Dashboard-Grundversion (+ JSON-Export) | erste nutzbare Version → **1–2 Wochen Praxistest** |
 | 4 | Vorrat | |

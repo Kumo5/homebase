@@ -6,8 +6,12 @@ Schrift noch von Google Fonts und zeigt bei Einkauf und Vorrat die alten, etwas 
 **Verbindlich sind die Werte in diesem Dokument.**
 Grundstimmung: warm und ruhig, wohnlich, unaufgeregt. Nichts blinkt, nichts drängt sich vor.
 
-Umsetzung in Phase 1: Die Werte unten werden zu CSS-Variablen (`src/styles/tokens.css`), Tailwind und
-shadcn/ui lesen sie aus. Im Code stehen nie feste Farbwerte, sondern immer die Namen der Variablen.
+**Umgesetzt (Phase 1a):** Die Werte unten stehen als CSS-Variablen in `src/styles/tokens.css`. Tailwind und
+shadcn/ui lesen sie über `src/styles/globals.css` aus (`bg-background`, `text-foreground`, `bg-primary`,
+Modulakzente als `text-mod-shopping`, `bg-mod-tasks/12` …, fertige Klassen in `src/shared/modules/accent.ts`).
+Im Code stehen nie feste Farbwerte. Die shadcn-Bausteine wurden auf 44 px Mindesthöhe angepasst
+(Knöpfe `h-11`, Eingabefelder `h-11`, 16 px Schrift). Alle Bausteine zeigt die **Designübersicht**
+(`npm run dev` → Mehr → Designübersicht).
 
 ---
 

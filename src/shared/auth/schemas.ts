@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { t } from '@/shared/i18n';
+
+/** Prüfregeln für Anmelden und Registrieren (gemeinsam für Formular und später den Supabase-Aufruf). */
+
+export const PASSWORD_MIN_LENGTH = 10;
+
+const email = z
+  .string()
+  .trim()
+  .min(1, t('validation.required'))
+  .pipe(z.email(t('validation.email')));
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, t('validation.required')),
+});
+
+export const registerSchema = z
+  .object({
+    email,
+    password: z.string().min(PASSWORD_MIN_LENGTH, t('validation.passwordMin', { min: PASSWORD_MIN_LENGTH })),
+    passwordRepeat: z.string().min(1, t('validation.required')),
+  })
+  .refine((v) => v.password === v.passwordRepeat, {
+    message: t('validation.passwordMismatch'),
+    path: ['passwordRepeat'],
+  });
+
+export type LoginInput = z.infer<typeof loginSchema>;
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+/** Wandelt zod-Fehler in { feldname: 'erste Meldung' } für die Anzeige unter den Feldern. */
+export function fieldErrors(error: z.ZodError): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? '');
+    if (key && !(key in result)) result[key] = issue.message;
+  }
+  return result;
+}

@@ -47,9 +47,9 @@ Das Schema `homebase_private` wird **nicht** freigegeben.
 Dashboard → **Authentication**:
 - **Sign In / Providers → Email**: aktiv lassen. Magic Link wird von der App nicht genutzt.
 - **URL Configuration**:
-  - **Site URL**: lokal zunächst `http://localhost:5173/homebase/`, ab Phase 2 `https://<github-name>.github.io/homebase/`
+  - **Site URL**: lokal zunächst `http://localhost:5173/homebase/`, ab Phase 2 `https://kumo5.github.io/homebase/`
   - **Redirect URLs**: beide Adressen eintragen.
-- E-Mail-Bestätigung: siehe offene Frage in `CLAUDE.md`. Der eingebaute E-Mail-Versand im Free Plan
+- E-Mail-Bestätigung: bleibt **eingeschaltet** (entschieden nach Phase 0). Der eingebaute E-Mail-Versand im Free Plan
   schafft nur wenige Mails pro Stunde.
 - Hinweis zu Links in E-Mails (Bestätigen, Passwort zurücksetzen): Sie funktionieren nur im **selben
   Browser**, in dem du sie angefordert hast. Auf dem iPhone hat die installierte App einen eigenen Speicher,
@@ -72,12 +72,65 @@ Spätere Mitglieder kommen nur per Einladung (Phase 7).
 
 ---
 
-## 3. Lokal starten (ab Phase 1)
+## 3. Lokal starten
+Alle Befehle im Projektordner `C:\PROJEKTE\einkaufsapp` in PowerShell ausführen
+(z. B. im Explorer in den Ordner gehen, in die Adresszeile `powershell` tippen, Enter).
+Einmalig nach dem Herunterladen bzw. wenn sich Pakete geändert haben: `npm install`.
+
+Es gibt **zwei Arten**, die App lokal zu starten:
+
+### 3a. Zum Anschauen und Entwickeln: `npm run dev`
 ```powershell
-npm install
 npm run dev
 ```
-Dann im Browser `http://localhost:5173/homebase/` öffnen. Weitere Befehle stehen in `CLAUDE.md`.
+- Browser öffnen: **http://localhost:5173/homebase/**
+- Änderungen am Code erscheinen sofort.
+- **Ohne Service Worker:** Installieren und Offline funktionieren hier absichtlich nicht.
+- Nur hier gibt es unter **Mehr → Designübersicht** alle Bausteine auf einen Blick.
+- Beenden: im PowerShell-Fenster **Strg + C**.
+
+### 3b. Wie die echte App (installieren, offline): `npm run build` + `npm run preview`
+```powershell
+npm run build
+```
+```powershell
+npm run preview
+```
+- `build` prüft den Code und baut die fertige App in den Ordner `dist/`. Am Ende muss
+  „✓ built“ stehen und keine Fehlermeldung.
+- `preview` startet die gebaute Version: **http://localhost:4173/homebase/**
+- Hier läuft der **Service Worker**. Die App ist installierbar und startet offline.
+- Nach jeder Code-Änderung erneut `npm run build` ausführen, sonst zeigt `preview` den alten Stand.
+
+**Installieren unter Windows (Chrome oder Edge):**
+1. `npm run preview` läuft, **http://localhost:4173/homebase/** in Chrome oder Edge öffnen.
+2. Kurz warten, bis unten die Meldung „HOMEBASE funktioniert jetzt auch ohne Internet.“ erscheint
+   (nur beim allerersten Öffnen. Wer schon einmal getestet hat, sieht sie nicht mehr, das ist in Ordnung).
+3. Rechts in der Adressleiste auf das Symbol **„App installieren“** klicken (Bildschirm mit Pfeil),
+   dann **Installieren**. HOMEBASE öffnet sich in einem eigenen Fenster und steht im Startmenü.
+
+**Offline testen:**
+1. Im PowerShell-Fenster mit `npm run preview` **Strg + C** drücken. Damit ist der Server weg, und es ist
+   so, als gäbe es kein Internet.
+2. Die installierte HOMEBASE-App schließen und neu öffnen (oder im Browser-Tab **F5** drücken).
+3. Erwartung: Die App startet trotzdem vollständig. Start, Mehr, Einstellungen und Anmelden lassen sich öffnen.
+   Alternativ in Chrome: **F12 → Reiter „Network“ / „Netzwerk“ → „Offline“** auswählen und neu laden.
+
+**„Neue Version“-Hinweis testen (optional):**
+1. Installierte App einmal öffnen, dann wieder schließen.
+2. In `src/shared/i18n/de.ts` einen sichtbaren Text ändern, z. B. bei `'dashboard.empty.title'` hinten ` (Test)` anhängen und speichern.
+3. Im PowerShell-Fenster **Strg + C**, dann `npm run build` und `npm run preview` erneut ausführen.
+4. App öffnen. Nach wenigen Sekunden erscheint unten „Neue Version verfügbar“. Auf **Aktualisieren** klicken, dann steht „(Test)“ in der Überschrift.
+5. Die Änderung in `de.ts` wieder rückgängig machen.
+
+**Aufräumen nach dem Test:** Die lokal installierte App gilt nur für `localhost:4173`. Nach Phase 2 installierst
+du die echte Version von `https://kumo5.github.io/homebase/`. Die Test-App kannst du dann im Fenster über
+⋮ → **Deinstallieren** entfernen.
+
+**Handy:** Auf dem Handy lässt sich die lokale Version nicht sinnvoll installieren. Service Worker
+brauchen eine sichere Verbindung (https), und die gibt es erst mit GitHub Pages in Phase 2. Die Handy-Ansicht
+kannst du vorher in Chrome am PC prüfen: **F12 → Symbol „Geräte-Symbolleiste“ (Strg + Umschalt + M)**
+→ oben ein Handy wie „Galaxy S20“ wählen.
 
 ## 4. Veröffentlichen (ab Phase 2)
 Kommt in Phase 2: GitHub-Repository `homebase`, automatisches Veröffentlichen bei jedem Push auf `main`.

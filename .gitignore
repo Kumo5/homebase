@@ -20,3 +20,7 @@ supabase/.branches/
 *.log
 Thumbs.db
 .DS_Store
+
+# Claude-Code-Einstellungen: nur die Startkonfiguration teilen
+.claude/*
+!.claude/launch.json
