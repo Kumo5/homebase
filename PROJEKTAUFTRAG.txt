@@ -1,0 +1,237 @@
+# Projektauftrag: HOMEBASE – Haushaltsmanagement-Plattform (PWA)
+
+> Lies dieses Dokument vollständig, bevor du etwas tust.
+> Es beschreibt die **langfristige Vision**. Gebaut wird immer nur die Phase, die ich dir ausdrücklich nenne.
+> Die Vision dient dazu, dass du Architektur und Datenmodell von Anfang an richtig planst.
+
+---
+
+## 0. Kontext und Arbeitsweise (bitte immer beachten)
+
+### Über mich und das Projekt
+- Ich bin Programmier-Anfänger. Erkläre Entscheidungen kurz und verständlich auf Deutsch.
+- Das Projekt ist **neu**. Der Ordner enthält außer diesem Dokument noch keinen Code.
+- Zuerst nutze ich die App allein, später sollen weitere Haushaltsmitglieder dazukommen. **Haushalte und Berechtigungen werden deshalb von Anfang an im Datenmodell berücksichtigt**, auch wenn die Einladungsfunktion erst später gebaut wird.
+- Meine Geräte: **Windows-11-PC** und **Samsung-Android-Handy mit Chrome**. iPhone, Tablet und andere Browser sollen ebenfalls funktionieren.
+- Veröffentlichung: **GitHub Pages**. Backend: **Supabase Free Plan** (Projekt ist angelegt, Data API und automatisches RLS sind aktiviert).
+- Sprache: Deutsch. Währung: Euro. Formate: de-DE. Die Struktur soll später weitere Sprachen erlauben, ohne dass ich das jetzt brauche.
+
+### Arbeitsregeln
+1. **Arbeite phasenweise** (siehe Abschnitt 9). Nach jeder Phase: anhalten, zusammenfassen, Testanleitung für mich geben, auf mein OK warten.
+2. **Vor jeder Phase** einen kurzen Plan zeigen: Dateien, Pakete, Datenbankänderungen, Auswirkungen auf bestehende Module.
+3. **Frag vorher**, bevor du Pakete installierst, Datenbanktabellen anlegst oder änderst, Code zu GitHub hochlädst oder Dateien löschst.
+4. **Einfach vor clever.** Keine Technologie ohne konkreten Nutzen. Lieber ein Modul weniger, das dafür zuverlässig funktioniert.
+5. **Bestehende, funktionierende Module nicht ohne Grund umbauen.** Wenn ein Umbau nötig ist, erst erklären und fragen.
+6. **Nach jeder Phase**: selbst testen (Build fehlerfrei, Tests grün, App startet), Doku aktualisieren, Git-Commit mit verständlicher Nachricht.
+7. Wenn eine Anforderung unklar, widersprüchlich oder unverhältnismäßig aufwendig ist: **nachfragen statt raten**, und gern eine einfachere Alternative vorschlagen.
+
+### Dokumentation (anlegen und aktuell halten)
+- `CLAUDE.md`: Kurzüberblick (Stack, Befehle, Ordnerstruktur, Regeln, aktueller Stand, nächste Phase). Ist der Einstiegspunkt für jede neue Sitzung.
+- `docs/VISION.md`: Modulübersicht und Roadmap.
+- `docs/ARCHITEKTUR.md`: Architekturentscheidungen und Begründungen.
+- `docs/DATENBANK.md`: Tabellen, Beziehungen, RLS-Regeln, Storage-Buckets.
+- `docs/SYNC.md`: wie Offline-Speicherung und Synchronisation funktionieren.
+- `docs/DESIGN.md`: Designsystem (Farben, Typografie, Abstände, Komponenten).
+- `docs/EINRICHTUNG.md`: Anleitung für mich (lokal starten, Supabase-Daten eintragen, veröffentlichen, Registrierung sperren).
+- `supabase/migrations/`: alle Datenbankänderungen als nummerierte SQL-Dateien.
+
+---
+
+## 1. Vision
+
+HOMEBASE ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben, Termine, Finanzen, Verträge, Dokumente und Notizen an einem Ort, offline nutzbar, auf allen Geräten synchron und später gemeinsam mit anderen Haushaltsmitgliedern.
+
+**Vorrang haben:** Zuverlässigkeit, keine Datenverluste, Datenschutz, Offline-Fähigkeit und einfache Bedienung. Zusatzfunktionen kommen erst danach.
+
+---
+
+## 2. Technik-Stack
+
+- **React + TypeScript** (strikter Modus), **Vite**
+- **Tailwind CSS**, **shadcn/ui**, Icons: **lucide-react**
+- Routing: **React Router**
+- Lokale Datenbank: **IndexedDB mit Dexie.js**
+- PWA: **vite-plugin-pwa**
+- Backend: **Supabase** (PostgreSQL, Auth, RLS, Storage; später Edge Functions für Push und Integrationen)
+- Validierung: **zod** (gemeinsame Schemas für Formulare und Datenzugriff)
+- Datumslogik: **date-fns**
+- Diagramme (ab Finanzmodul): **Recharts**
+- Tests: **Vitest** (Logik und Sync), später optional Playwright für Kernabläufe
+- Hosting: **GitHub Pages** mit **GitHub Actions**
+
+Abweichungen nur nach Rückfrage.
+
+---
+
+## 3. Module (Vision) und Priorität
+
+Jedes Modul bekommt eine eigene Oberfläche, nutzt aber gemeinsame Daten (z. B. bekannte Artikel, Kalender, Dokumente).
+
+| Nr. | Modul | Priorität | Kurzbeschreibung |
+|---|---|---|---|
+| 1 | Dashboard | A | Überblick: heutige Aufgaben und Termine, offene Einkäufe, ablaufende Vorräte, fällige Rechnungen, Sync-Status |
+| 2 | Einkauf | A | Mehrere Listen, Artikel mit Menge und Einheit, Kategorien, Geschäfte, Abhaken, Einkaufsmodus, Vorschläge aus bereits verwendeten Artikeln |
+| 3 | Vorrat | B | Bestände mit Lagerort und Ablaufdatum, Mindestbestand → automatisch auf die Einkaufsliste |
+| 4 | Aufgaben und Putzplan | B | Einmalige und wiederkehrende Aufgaben, Zuständigkeit, Erledigt-Historie |
+| 5 | Kalender | B | Termine, Wiederholungen, Ansicht von Fälligkeiten aus anderen Modulen |
+| 6 | Rezepte und Essensplan | C | Rezepte mit Zutaten, Wochenplan, Zutaten auf die Einkaufsliste (abzüglich Vorrat) |
+| 7 | Finanzen und Budget | C | Einnahmen, Ausgaben, Kategorien, Monatsbudget, Auswertungen; Einkäufe fließen automatisch ein |
+| 8 | Verträge und Rechnungen | C | Laufzeiten, Kündigungsfristen, wiederkehrende Kosten, Erinnerungen |
+| 9 | Dokumente | C | Dateien hochladen (Supabase Storage), Kategorien, Verknüpfung mit Verträgen und Rechnungen |
+| 10 | Haushalt und Mitglieder | B (Datenmodell A) | Haushalt anlegen, Mitglieder einladen, Rollen |
+| 11 | Notizen und Wissen | B | Einfache Notizen mit Markdown, Tags, Suche |
+| 12 | Einstellungen und Integrationen | A (Grundlagen), E (Integrationen) | Konto, Design, Export/Backup, später Push, Kalender-Sync, Barcode-Datenbank, Wetter |
+
+**Prioritäten:** A = Fundament und erste nutzbare Version · B = als Nächstes · C = danach · E = optionale Integrationen.
+
+**Hinweis zu Artikeln:** Es gibt keinen eigenen Produktkatalog als Modul. Das Einkaufsmodul merkt sich aber automatisch bereits verwendete Artikel (Name, Kategorie, übliche Menge und Einheit, Favorit) in einer einfachen gemeinsamen Tabelle. Vorrat und Rezepte nutzen dieselbe Tabelle, damit Zutaten, Vorräte und Einkaufsartikel zuverlässig zusammenpassen und keine Doppeleinträge entstehen.
+
+Externe Integrationen dürfen nie Voraussetzung für Grundfunktionen sein.
+
+---
+
+## 4. Fundament (gilt für alle Module)
+
+### 4.1 Modulare Struktur
+- Jedes Modul in einem eigenen Ordner (z. B. `src/modules/shopping/`) mit eigenen Komponenten, Hooks, Typen und Datenzugriff.
+- Gemeinsames in `src/shared/` (UI-Komponenten, Datenzugriffsschicht, Sync, Validierung, Fehlerbehandlung, Berechtigungen).
+- Module greifen nicht direkt auf die Interna anderer Module zu, sondern über klar definierte Funktionen.
+- Neue Module sollen sich nach einem festen Muster hinzufügen lassen (in `docs/ARCHITEKTUR.md` beschreiben).
+
+### 4.2 Haushalte und Berechtigungen (von Anfang an im Datenmodell)
+- Beim ersten Login wird automatisch ein persönlicher Haushalt angelegt.
+- Tabellen: `households`, `household_members` (mit Rolle).
+- Rollen: **Eigentümer**, **Mitglied**, **Gast/Nur lesen**. Bitte nicht feiner, solange es nicht nötig ist.
+- Fast jede Datentabelle hat `household_id`. Daten können zusätzlich **privat** sein (`visibility = 'private' | 'household'` plus `created_by`), damit Persönliches und Gemeinsames getrennt bleiben.
+- **RLS-Regeln** prüfen Mitgliedschaft und Rolle über eine zentrale, wiederverwendbare SQL-Funktion (z. B. `is_household_member(household_id)`), damit nicht jede Tabelle eigene, fehleranfällige Logik bekommt.
+- Einladungen und Mitgliederverwaltung werden erst in einer späteren Phase gebaut.
+
+### 4.3 Offline und Synchronisation („Local first“)
+- Die Oberfläche liest und schreibt **immer zuerst lokal in Dexie**. Sie wartet nie auf das Internet.
+- **Eine gemeinsame Sync-Engine** für alle Module (kein eigener Sync pro Modul). Neue Tabellen werden per Konfiguration angemeldet.
+- **IDs**: UUIDs aus dem Browser (`crypto.randomUUID()`).
+- **Pflichtspalten** in synchronisierten Tabellen: `id`, `household_id`, `created_by`, `created_at`, `updated_at`, `deleted_at`.
+- **Soft Delete** über `deleted_at`.
+- **Outbox-Warteschlange** für lokale Änderungen; Upload per idempotentem Upsert.
+- **Download** nur der Änderungen seit dem letzten erfolgreichen Sync.
+- **Konfliktregel**: last write wins pro Datensatz anhand `updated_at`. Bitte keine komplexere Konfliktlösung, solange sie nicht nötig ist. Konflikte, bei denen eine Änderung überschrieben wurde, werden protokolliert.
+- **Sync-Zeitpunkte**: beim Öffnen, bei wiederhergestellter Verbindung, wenn die App in den Vordergrund kommt, manuell und in Abständen, solange die App offen ist. Nicht auf Hintergrund-Sync verlassen.
+- Fehler: in der Warteschlange behalten, mit wachsender Wartezeit erneut versuchen, sichtbar anzeigen.
+- Später für gemeinsame Haushalte: Supabase Realtime, damit Änderungen anderer sofort erscheinen (optional).
+- **Offline-Umfang**:
+  - Voll offline (lesen und schreiben): Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Rezepte.
+  - Offline lesbar, Änderungen in der Warteschlange: Finanzen, Verträge und Rechnungen.
+  - Dateien (Dokumente, Bilder): Metadaten offline, die Dateien selbst werden bei Bedarf geladen; einzelne Dateien können „offline verfügbar“ markiert werden.
+- **Automatische Tests** für die Sync-Engine: offline anlegen und hochladen, Konflikt zwischen zwei Geräten, offline löschen, doppeltes Senden, Abbruch mitten im Sync.
+
+### 4.4 Dateien (Supabase Storage)
+- **Private Buckets**, Zugriff nur über RLS-Regeln anhand des Haushalts; Pfade nach dem Muster `household_id/modul/datei`.
+- Bilder vor dem Hochladen im Browser verkleinern (der Free Plan hat begrenzten Speicher).
+- Dateigröße begrenzen und Dateitypen prüfen.
+
+### 4.5 Gemeinsame Funktionen
+- **Globale Suche** über alle Module (zuerst lokal in Dexie, einfache Textsuche).
+- **Benachrichtigungen**: zuerst als Übersicht in der App (fällige Aufgaben, Fristen, ablaufende Vorräte). Echte Push-Nachrichten erst als Integration später.
+- **Zentrale Fehlerbehandlung** mit verständlichen deutschen Meldungen.
+- **Export und Backup**: kompletter JSON-Export und -Import, CSV pro Modul, wo sinnvoll.
+- **Konto löschen**: inklusive aller eigenen Daten und Dateien (mit doppelter Bestätigung).
+
+---
+
+## 5. Design
+
+- Modern, ruhig, hochwertig, minimalistisch. Nutze das Frontend-Design-Plugin für eine eigenständige Gestaltung.
+- Ein **einheitliches Designsystem** (in `docs/DESIGN.md`): Farben, Typografie, Abstände, Radien, Schatten, Komponenten. Jedes Modul darf eine eigene Akzentfarbe haben, nutzt aber dieselben Komponenten.
+- **Mobile first**; auf dem PC sinnvoll erweitert (mehrspaltig, Seitenleiste).
+- Hell- und Dunkelmodus (Systemeinstellung, manuell umschaltbar).
+- Touch-Flächen mind. 44 px, gut lesbare Schrift, dezente Animationen.
+- **Navigation**: Bei so vielen Modulen nicht alles in die untere Leiste. Auf dem Handy: untere Leiste mit **Start, Einkauf, Aufgaben, Kalender, Mehr**; unter „Mehr“ eine übersichtliche Modulübersicht. Auf dem PC: Seitenleiste mit allen aktiven Modulen. Nicht genutzte Module lassen sich in den Einstellungen **ausblenden**.
+- Leere Zustände mit hilfreichen Hinweisen, Bestätigung vor dem Löschen, wo möglich „Rückgängig“.
+- Barrierearm: ausreichende Kontraste, Tastaturbedienung auf dem PC, sinnvolle Beschriftungen.
+
+---
+
+## 6. PWA, Plattformen und Veröffentlichung
+
+- Manifest mit Name „HOMEBASE“, Farben und App-Icon (alle Größen, inkl. „maskable“).
+- Service Worker: App startet vollständig offline; Hinweis „Neue Version verfügbar – aktualisieren“.
+- Installierbar auf Android, Windows 11, iPhone/iPad (Safari, „Zum Home-Bildschirm“) und Tablets.
+- **iPhone-Hinweis**: Safari kann lokale Daten nicht installierter Web-Apps nach längerer Nichtnutzung löschen. In der App und in `docs/EINRICHTUNG.md` empfehlen, HOMEBASE auf dem iPhone zum Home-Bildschirm hinzuzufügen. Supabase bleibt ohnehin die Sicherung.
+- Persistenten Speicher anfragen (`navigator.storage.persist()`), wo unterstützt.
+
+### GitHub Pages (typische Stolperfallen beachten)
+- Vite `base` auf den Repository-Namen setzen.
+- Routing so wählen, dass Neuladen auf Unterseiten keinen 404-Fehler gibt.
+- Manifest-Pfade, Icons und Service-Worker-Scope passend zum Unterpfad.
+- Automatisches Deployment per GitHub Actions bei Push auf `main`.
+
+---
+
+## 7. Sicherheit und Datenschutz
+
+- **RLS auf jeder Tabelle und jedem Storage-Bucket.** Nach jeder Datenbankphase die Supabase-Sicherheitshinweise (Advisors) prüfen und Warnungen beheben.
+- Im Frontend nur die Projekt-URL und den publishable/anon key. **Der Service-Role-Key kommt niemals ins Projekt.**
+- `.env` in `.gitignore`, `.env.example` ohne echte Werte.
+- Login per **E-Mail und Passwort** (kein Magic Link, weil der auf Android oft im Browser statt in der installierten App landet).
+- In `docs/EINRICHTUNG.md` erklären, wie ich nach dem Anlegen meines Kontos **offene Registrierungen deaktiviere**. Spätere Mitglieder kommen nur per Einladung.
+- Eingaben überall mit zod prüfen.
+- Sensible Bereiche (Finanzen, Verträge, Dokumente) standardmäßig **privat**, bis ich sie für den Haushalt freigebe.
+
+---
+
+## 8. Qualität
+
+- Schnelle Ladezeiten: Module per Lazy Loading laden, damit die App auf dem Handy schnell startet.
+- Klare Trennung: Oberfläche, Logik (Hooks/Services), Datenzugriff (Dexie und Sync).
+- Keine doppelten Funktionen, kein toter Code, keine Build-Fehler, keine Konsolenwarnungen.
+- Tests für Sync, Berechtigungen und wichtige Rechenlogik (z. B. Budget, Wiederholungen).
+
+---
+
+## 9. Phasen
+
+Nach jeder Phase: anhalten, zusammenfassen, Testanleitung, Commit, auf mein OK warten.
+
+**Phase 0 – Analyse und Gesamtplan (noch nichts bauen)**
+Ordner und Supabase-Projekt prüfen. Dann erstellen: Projekt- und Ordnerstruktur, Modulübersicht mit Abhängigkeiten, Datenbankkonzept für das Fundament plus grobe Skizze für alle Module, Berechtigungsmodell, Sync-Konzept, Designkonzept, Roadmap. Alles in `docs/` und `CLAUDE.md` festhalten. Offene Fragen an mich sammeln.
+
+**Phase 1 – Fundament**
+Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatisch angelegter Haushalt, Haushalts-RLS, gemeinsame Sync-Engine mit Tests, PWA-Grundlage.
+
+**Phase 2 – Veröffentlichung früh testen**
+GitHub-Repository, GitHub Actions, GitHub Pages. Installation auf Handy und PC prüfen. (Früh veröffentlichen, damit Probleme mit Pfaden, PWA und Login nicht erst am Ende auffallen.)
+
+**Phase 3 – Einkauf** (Modul 2)
+Listen, Artikel, Mengen, Einheiten, Kategorien, Geschäfte, Vorschläge aus bekannten Artikeln, Favoriten, Einkaufsmodus, Dashboard-Grundversion.
+→ **Danach Pause**: Ich nutze die App ein bis zwei Wochen und gebe Feedback.
+
+**Phase 4 – Vorrat** (Modul 3) mit Verknüpfung zu Einkauf.
+
+**Phase 5 – Aufgaben, Putzplan und Notizen** (Module 4 und 11).
+
+**Phase 6 – Kalender** (Modul 5), Fälligkeiten anderer Module anzeigen, Benachrichtigungsübersicht.
+
+**Phase 7 – Haushaltsmitglieder** (Modul 10): Einladungen, Rollen, gemeinsame Daten, optional Realtime.
+
+**Phase 8 – Rezepte und Essensplan** (Modul 6).
+
+**Phase 9 – Finanzen, Verträge und Rechnungen** (Module 7 und 8).
+
+**Phase 10 – Dokumente** (Modul 9) mit Supabase Storage.
+
+**Phase 11 – Integrationen** (Push, Kalender-Sync, Barcode-Datenbank, Wetter), jeweils einzeln nach Absprache.
+
+Die Reihenfolge ab Phase 4 darf ich jederzeit ändern. Schlag mir nach jeder Phase vor, was als Nächstes am sinnvollsten ist.
+
+---
+
+## 10. Abnahme der ersten Version (nach Phase 3)
+
+- Läuft und ist installierbar auf dem Samsung-Handy und unter Windows 11.
+- Login funktioniert, ein Haushalt wird automatisch angelegt, Fremde haben keinen Zugriff (RLS aktiv, Registrierung deaktiviert).
+- Einkaufslisten inklusive Artikelvorschlägen und Favoriten sind voll nutzbar.
+- Im Flugmodus: App startet, Einkaufsfunktionen funktionieren vollständig.
+- Nach dem Wiederverbinden erscheinen Änderungen auf dem anderen Gerät, ohne Duplikate und ohne Datenverlust.
+- Design funktioniert auf Handy und großem Monitor.
+- Die Struktur ist so vorbereitet, dass weitere Module nach dem dokumentierten Muster ergänzt werden können.
+- Dokumentation ist vorhanden und verständlich.

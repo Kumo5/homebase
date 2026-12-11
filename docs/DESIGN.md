@@ -1,0 +1,134 @@
+# Designsystem
+
+Gewählt (Phase 0): **Variante A „Salbei“ mit den Akzentfarben aus A**.
+`docs/design-vorschau.html` ist die **Auswahlvorschau aus Phase 0** mit allen drei Varianten. Sie lädt die
+Schrift noch von Google Fonts und zeigt bei Einkauf und Vorrat die alten, etwas helleren Werte.
+**Verbindlich sind die Werte in diesem Dokument.**
+Grundstimmung: warm und ruhig, wohnlich, unaufgeregt. Nichts blinkt, nichts drängt sich vor.
+
+Umsetzung in Phase 1: Die Werte unten werden zu CSS-Variablen (`src/styles/tokens.css`), Tailwind und
+shadcn/ui lesen sie aus. Im Code stehen nie feste Farbwerte, sondern immer die Namen der Variablen.
+
+---
+
+## 1. Farben
+
+### Grundfarben
+| Name | Hell | Dunkel | Verwendung |
+|---|---|---|---|
+| `background` | `#F3F4EF` | `#191C1A` | Seitenhintergrund (Papierweiß mit Grünstich / tiefes Grünschwarz) |
+| `surface` | `#FFFFFF` | `#232724` | Karten, Listen, Eingabefelder |
+| `text` | `#1F2620` | `#E6EAE4` | Fließtext, Überschriften |
+| `text-muted` | `#68716A` | `#9AA49C` | Nebeninfos, Mengen, Platzhalter |
+| `border` | `#DFE3DA` | `#333A35` | Trennlinien, Rahmen |
+| `primary` | `#4F6B55` | `#A3BFA6` | Hauptaktionen (Knöpfe), Fokus |
+| `on-primary` | `#FFFFFF` | `#161816` | Text auf `primary` |
+| `danger` | `#A2423B` | `#E39A92` | Löschen, Fehler (weiß darauf 6,2 : 1, als Text 5,6 : 1) |
+
+### Akzentfarben je Modul
+Hell = Wert unten. Dunkel = automatisch aufgehellt (`color-mix(in oklab, <farbe> 55%, white)`).
+
+| Modul | Hell | Bemerkung |
+|---|---|---|
+| Einkauf | `#8A6324` Ocker | gegenüber der Vorschau (`#A0742B`) leicht abgedunkelt, damit weiße Schrift darauf gut lesbar ist (5,4 : 1) |
+| Vorrat | `#5F6E2D` Oliv | gegenüber der Vorschau (`#6F7F35`) leicht abgedunkelt (5,6 : 1) |
+| Aufgaben | `#4A6A86` Schieferblau | |
+| Kalender | `#8A586C` Malve | |
+| Finanzen | `#3B7570` Petrol | |
+| Notizen | `#86704F` Walnuss | |
+| Rezepte | `#7A5A3A` Zimt | neu, Kontrast 6,3 : 1 |
+| Verträge | `#5B5F7A` Graublau | neu, Kontrast 6,2 : 1 |
+| Dokumente | `#6A6560` Stein | neu, Kontrast 5,8 : 1 |
+| Dashboard, Haushalt, Einstellungen | `primary` | |
+
+Akzentfarben markieren nur, **wo man ist**: aktiver Navigationspunkt, Abhak-Kästchen, aktive Liste,
+Modulsymbol. Knöpfe für Hauptaktionen bleiben überall `primary`, damit sich die Bedienung überall gleich anfühlt.
+
+### Kontrast (WCAG AA geprüft, Phase 0)
+Text auf Hintergrund 14 : 1 · Nebentext 4,6 : 1 · weiß auf `primary` 5,9 : 1 · Akzente mit weißer Schrift
+≥ 4,7 : 1 · Dunkelmodus Text 14 : 1, Nebentext 6,7 : 1. Neue Farben werden vor der Verwendung genauso geprüft.
+
+### Hell / Dunkel
+Standard: folgt der Systemeinstellung. Manuell umschaltbar (System / Hell / Dunkel) in den Einstellungen;
+die Wahl wird je Gerät gespeichert. `theme-color` im Manifest bzw. Meta-Tag passt sich an.
+
+---
+
+## 2. Typografie
+
+- Schrift: **Figtree** (frei, gut lesbar, freundlich-rund). Sie wird **mit der App ausgeliefert**
+  (selbst gehostet), damit sie offline funktioniert und keine Daten an Google gehen.
+  Rückfallebene: `system-ui, sans-serif`.
+- Zahlen in Listen und Beträgen: `font-variant-numeric: tabular-nums` (Ziffern gleich breit).
+
+| Rolle | Größe / Zeilenhöhe | Gewicht |
+|---|---|---|
+| Seitentitel | 26 px / 1.2, Laufweite −0,015 em | 700 |
+| Abschnittstitel | 19 px / 1.3 | 650 |
+| Fließtext, Listeneinträge | 16 px / 1.5 (auf dem Handy nie kleiner, sonst zoomt iOS beim Tippen) | 400 |
+| Nebentext | 14 px / 1.45 | 500 |
+| Kleinst (Navigation unten) | 12 px | 500 / 700 aktiv |
+
+Keine Großbuchstaben-Überschriften, keine Texte in Versalien. Gruppentitel („Obst & Gemüse“) in normaler
+Schreibweise, gedämpfte Farbe.
+
+---
+
+## 3. Abstände, Radien, Schatten, Bewegung
+
+- **Abstandsraster 4 px**: 4, 8, 12, 16, 20, 24, 32, 48. Seitenrand Handy 16 px, PC 32 px.
+- **Radien** nach Hierarchie: Kästchen 7 px · Knöpfe und Eingabefelder 12 px · Listen und Karten 16 px ·
+  Dialoge und untere Blätter 24 px · Chips voll rund.
+- **Schatten**: fast keine. Flächen trennen sich über Farbe und feine Rahmen. Nur schwebende Elemente
+  (Dialog, Menü, Toast) bekommen einen weichen Schatten.
+- **Bewegung**: 150–200 ms, `ease-out`. Nur als Antwort auf Handlungen: Abhaken (Haken zeichnet sich,
+  Eintrag rutscht nach unten), Blatt öffnet sich, Toast erscheint. Keine Einblend-Animationen beim Scrollen.
+  `prefers-reduced-motion` wird respektiert (dann keine Bewegung).
+
+---
+
+## 4. Bedienung und Layout
+
+- **Touch-Flächen mindestens 44 × 44 px**, Listenzeilen 48 px hoch.
+- **Mobile first.**
+  - Handy (< 768 px): untere Leiste mit **Start, Einkauf, Aufgaben, Kalender, Mehr**. „Mehr“ öffnet eine
+    Übersicht aller weiteren Module als Raster mit Symbol, Name und Akzentfarbe.
+  - Tablet/PC (≥ 1024 px): **Seitenleiste** links mit allen aktiven Modulen, Inhalt mehrspaltig, wo es
+    nützt (z. B. Einkauf: Listen links, Einträge rechts; Dashboard: Kacheln im Raster).
+  - Dazwischen (768–1023 px): schmale Seitenleiste nur mit Symbolen.
+- Ausgeblendete Module (Einstellungen) verschwinden aus Seitenleiste und „Mehr“.
+- Hauptaktion je Seite gut erreichbar: auf dem Handy unten (Eingabezeile „Artikel eingeben“ bzw. runder
+  Knopf), auf dem PC oben.
+- **Sync-Status** immer sichtbar, aber dezent: kleiner Punkt + Text unter dem Seitentitel
+  („Synchronisiert vor 1 Min.“, „3 Änderungen warten“, „Offline – alles wird lokal gespeichert“).
+- **Tastatur** (PC): sichtbarer Fokusrahmen (2 px `primary`, 2 px Abstand), sinnvolle Tab-Reihenfolge,
+  Enter = hinzufügen, Esc = schließen, `/` = Suche.
+- **iPhone**: `env(safe-area-inset-*)` für Notch und Home-Leiste.
+
+---
+
+## 5. Komponenten (shadcn/ui als Basis, in `src/shared/ui/`)
+
+| Komponente | Zweck / Regeln |
+|---|---|
+| Button | Varianten: `primary`, `secondary` (Rahmen), `ghost`, `danger`. Text sagt genau, was passiert („Liste löschen“, nicht „OK“) |
+| Input, Textarea, Select, Checkbox, Switch | mit Beschriftung (`label`), Fehlermeldung unter dem Feld aus zod |
+| Sheet (Blatt von unten) | auf dem Handy für Formulare; auf dem PC als Dialog |
+| Dialog / ConfirmDialog | Bestätigung vor dem Löschen, wenn kein Rückgängig möglich ist |
+| Toast (sonner) | kurze Rückmeldung, bei Löschen mit „Rückgängig“ (6 s) |
+| Tabs / Chips | Listen wechseln, Filter |
+| ListRow | Standard-Zeile mit Kästchen/Symbol, Titel, Nebentext rechts, 48 px |
+| EmptyState | Symbol + ein Satz, was hier hinkommt + Knopf für die erste Aktion („Lege deine erste Einkaufsliste an“) |
+| SyncIndicator | Punkt + Text (siehe oben) |
+| ModuleIcon | Symbol in Akzentfarbe auf leicht getöntem Grund |
+
+## 6. Sprache in der Oberfläche
+
+- Duzen, kurz, aktiv: „Artikel hinzufügen“, Rückmeldung „Hinzugefügt“. Dieselbe Aktion heißt überall gleich.
+- Fehler sagen, was passiert ist und was man tun kann. Sie entschuldigen sich nicht und sind nie vage.
+- Zahlen, Datum und Euro immer im Format de-DE: `1,5 kg`, `12,90 €`, `Mo., 14. Dez.`.
+
+## 7. App-Icon (Phase 1)
+
+Einfaches Zeichen auf `primary`-Grund: stilisiertes Haus aus einer Linie. Größen 192, 512, „maskable“
+512 mit Schutzrand, Apple-Touch-Icon 180, Favicon (SVG + 32 px). Entwurf wird in Phase 1 gezeigt.

@@ -1,0 +1,204 @@
+# Architektur
+
+Stand: Phase 0 (Planung, noch kein Code). Jede Entscheidung hat eine kurze Begründung.
+Wer etwas daran ändern will: erst hier begründen, dann umsetzen.
+
+---
+
+## 1. Überblick
+
+```
+┌───────────────────────── Browser / installierte PWA ─────────────────────────┐
+│                                                                              │
+│  Oberfläche (React-Seiten & Komponenten je Modul)                            │
+│        │  liest/schreibt nur über                                            │
+│        ▼                                                                     │
+│  Modul-Datenzugriff (Repository je Modul, z. B. shoppingRepo)                │
+│        │  nutzt                                                              │
+│        ▼                                                                     │
+│  shared/db  ── Dexie (IndexedDB): Tabellen + Outbox + Sync-Status            │
+│        ▲                                                                     │
+│        │  gleicht ab                                                         │
+│  shared/sync ── EINE Sync-Engine für alle Tabellen                           │
+│        │                                                                     │
+└────────┼─────────────────────────────────────────────────────────────────────┘
+         │ HTTPS (supabase-js, nur Projekt-URL + publishable key)
+         ▼
+   Supabase: Auth (E-Mail/Passwort) · Postgres-Schema „homebase“ mit RLS · Storage (private Buckets)
+```
+
+**Kernidee „local first“:** Die Oberfläche spricht nie direkt mit Supabase, sondern immer mit der
+lokalen Datenbank (Dexie). Die Sync-Engine gleicht im Hintergrund ab. Ergebnis: Die App ist sofort
+bedienbar, auch im Flugmodus. Supabase ist die Sicherung und die Verbindung zu den anderen Geräten.
+
+Einzige Ausnahmen, die direkt mit Supabase sprechen: Login/Logout (`shared/auth`) und
+Datei-Up-/Download (`shared/files`, ab Phase 10).
+
+---
+
+## 2. Technik-Stack (laut Auftrag) und wofür
+
+| Baustein | Wofür | Bemerkung |
+|---|---|---|
+| React + TypeScript (strict) + Vite | Oberfläche, schneller Build | `base: '/homebase/'` für GitHub Pages |
+| Tailwind CSS + shadcn/ui + lucide-react | Gestaltung, fertige barrierearme Bausteine, Icons | shadcn-Komponenten liegen als Quellcode in `src/shared/ui/` |
+| React Router (**HashRouter**) | Seiten-Navigation | Adressen wie `…/homebase/#/einkauf` (Entscheidung des Nutzers) |
+| Dexie.js | lokale Datenbank (IndexedDB) | `useLiveQuery` aktualisiert die Oberfläche automatisch |
+| vite-plugin-pwa | Manifest, Service Worker, „Neue Version“-Hinweis | Modus `prompt` (nicht still aktualisieren) |
+| Supabase (supabase-js) | Auth, Postgres, RLS, Storage | Schema `homebase` |
+| zod | Prüfung aller Eingaben und aller Daten, die aus Supabase kommen | Ein Schema je Tabelle, gemeinsam für Formular und Datenzugriff |
+| date-fns (+ Locale de) | Datum, Wiederholungen | |
+| Recharts | Diagramme | erst ab Finanzmodul |
+| Vitest | Tests für Sync, Rechte, Rechenlogik | dazu `fake-indexeddb` für Dexie-Tests (Rückfrage vor Installation) |
+| GitHub Actions + Pages | Veröffentlichung | Phase 2 |
+
+Bewusst **nicht** eingesetzt (einfach vor clever):
+- Keine globale State-Bibliothek (Redux, Zustand): Die Daten liegen in Dexie, `useLiveQuery` reicht. Für
+  kleine UI-Zustände genügt React-State bzw. ein Context.
+- Keine i18n-Bibliothek: Alle Texte liegen in `src/shared/i18n/de.ts` und werden über eine kleine
+  Funktion `t('einkauf.leer')` geholt. Eine zweite Sprache ist später eine zweite Datei.
+- Kein React Query: Der Server wird nie direkt von der Oberfläche abgefragt.
+
+---
+
+## 3. Ordnerstruktur
+
+```
+einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase“
+├─ CLAUDE.md                     Einstieg für jede neue Sitzung
+├─ .env.example                  VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY (ohne echte Werte)
+├─ .github/workflows/deploy.yml  (Phase 2)
+├─ docs/                         VISION, ARCHITEKTUR, DATENBANK, SYNC, DESIGN, EINRICHTUNG
+├─ supabase/migrations/          0001_….sql, 0002_….sql … (nummeriert, nie nachträglich ändern)
+├─ public/                       Icons, robots.txt
+└─ src/
+   ├─ main.tsx                   Start: Provider, Router, Service Worker
+   ├─ app/
+   │  ├─ App.tsx                 Routen-Definition (aus der Modul-Registry erzeugt)
+   │  ├─ layout/                 AppShell, Seitenleiste (PC), untere Leiste (Handy), „Mehr“-Übersicht
+   │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
+   │  └─ providers/              AuthProvider, ThemeProvider, SyncProvider
+   ├─ shared/
+   │  ├─ ui/                     shadcn/ui-Komponenten + eigene Bausteine (EmptyState, ConfirmDialog …)
+   │  ├─ db/                     Dexie-Datenbank, Tabellen-Definitionen, Basis-Repository
+   │  ├─ sync/                   Sync-Engine, Outbox, Tabellen-Registrierung, Backoff
+   │  ├─ supabase/               einziger Ort, an dem der Supabase-Client erzeugt wird
+   │  ├─ auth/                   Login, Logout, Sitzung
+   │  ├─ household/              aktueller Haushalt, Rolle, Rechte-Prüfung im Frontend
+   │  ├─ validation/             gemeinsame zod-Bausteine (Pflichtspalten, Geld, Datum)
+   │  ├─ errors/                 zentrale Fehlerbehandlung, deutsche Meldungen
+   │  ├─ i18n/                   de.ts + t()-Funktion, Zahl/Datum/Euro-Formatierung (de-DE)
+   │  ├─ search/                 globale Suche (sammelt Suchanbieter der Module)
+   │  ├─ catalog/                gemeinsame Daten: bekannte Artikel, Kategorien, Geschäfte (ab Phase 3)
+   │  ├─ files/                  Upload, Bildverkleinerung (ab Phase 10)
+   │  └─ lib/                    kleine Hilfsfunktionen (uuid, Zeit, Wiederholungen)
+   ├─ styles/                    tokens.css (Design-Tokens als CSS-Variablen), globals.css
+   └─ modules/
+      ├─ dashboard/  shopping/  pantry/  tasks/  calendar/  recipes/
+      ├─ finance/  contracts/  documents/  household/  notes/  settings/
+      └─ <modul>/
+         ├─ index.ts             Modul-Beschreibung (Manifest) – die einzige öffentliche Tür
+         ├─ api.ts               Funktionen, die andere Module benutzen dürfen
+         ├─ pages/               Seiten (werden per Lazy Loading geladen)
+         ├─ components/          nur in diesem Modul benutzte Komponenten
+         ├─ hooks/               z. B. useShoppingList(id)
+         ├─ data/                Repository (Dexie-Zugriff) + Sync-Registrierung der Tabellen
+         ├─ schemas.ts           zod-Schemas
+         ├─ types.ts             Typen (aus den zod-Schemas abgeleitet)
+         └─ *.test.ts            Tests direkt neben dem Code
+```
+
+Tests liegen neben dem Code (`outbox.test.ts` neben `outbox.ts`), damit sie beim Ändern nicht vergessen werden.
+
+---
+
+## 4. Muster: ein neues Modul hinzufügen
+
+Jedes Modul beschreibt sich selbst in `src/modules/<modul>/index.ts`:
+
+```ts
+export const notesModule: ModuleManifest = {
+  id: 'notes',
+  title: 'Notizen',              // aus i18n
+  icon: StickyNote,              // lucide-react
+  accent: 'note',                // Name der Akzentfarbe aus dem Designsystem
+  path: '/notizen',
+  nav: 'more',                   // 'bottom' (nur Start, Einkauf, Aufgaben, Kalender) oder 'more'
+  page: lazy(() => import('./pages/NotesPage')),
+  syncTables: [notesTable],      // meldet Tabellen bei der Sync-Engine an
+  search: searchNotes,           // optional: Anbieter für die globale Suche
+  dashboard: NotesWidget,        // optional: Kachel für das Dashboard
+  notifications: dueNotes,       // optional: Einträge für die Benachrichtigungsübersicht
+};
+```
+
+Schritte (Checkliste):
+1. Migration `supabase/migrations/00NN_<modul>.sql` mit Tabellen nach dem Standardmuster
+   (Pflichtspalten, Trigger, RLS-Vorlage aus `docs/DATENBANK.md`). Vorher fragen!
+2. zod-Schemas in `schemas.ts`, Dexie-Tabelle in `data/`, Sync-Registrierung (eine Zeile Konfiguration).
+3. Seiten, Komponenten, Hooks.
+4. Manifest in `index.ts` und Eintrag in `src/app/modules.ts`.
+5. Texte in `src/shared/i18n/de.ts`.
+6. Tests, Doku (`DATENBANK.md`, `VISION.md`, `CLAUDE.md`).
+
+**Regeln zwischen Modulen**
+- Ein Modul importiert aus einem anderen Modul **nur** dessen `api.ts`
+  (z. B. Vorrat ruft `shoppingApi.addToList(itemId, menge)` auf). Nie dessen `data/` oder `components/`.
+- Gemeinsame Daten, die mehrere Module brauchen (bekannte Artikel, Kategorien), liegen in einem
+  eigenen kleinen Bereich `src/shared/catalog/` statt in einem Modul. So hängt Vorrat nicht vom Einkauf ab.
+- `shared/` importiert niemals aus `modules/`.
+
+---
+
+## 5. Wichtige Entscheidungen
+
+| # | Entscheidung | Begründung |
+|---|---|---|
+| E1 | Eigenes Postgres-Schema `homebase` statt `public` | Supabase-Projekt „meine-apps“ soll später weitere Apps aufnehmen; saubere Trennung. **Muss in Supabase unter API-Einstellungen → „Exposed schemas“ freigegeben werden.** Der Supabase-Client in `shared/supabase` wird mit `db: { schema: 'homebase' }` erzeugt, sonst sucht er die Tabellen in `public`. |
+| E2 | Hilfsfunktionen für Rechte im nicht freigegebenen Schema `homebase_private` | Sie laufen mit erhöhten Rechten (SECURITY DEFINER) und dürfen deshalb nicht über die API aufrufbar sein. |
+| E3 | HashRouter | GitHub Pages kennt keine Unterseiten; Hash-Adressen funktionieren beim Neuladen, offline und ohne 404-Trick. |
+| E4 | Supabase-Auth mit **PKCE-Flow** | Der ältere „implicit“-Flow schreibt Tokens in den `#`-Teil der Adresse und würde mit dem HashRouter kollidieren (z. B. beim Passwort-Zurücksetzen). PKCE nutzt `?code=…`. |
+| E5 | Local first mit Dexie + eine generische Sync-Engine | Vorgabe; siehe `docs/SYNC.md`. |
+| E6 | Server stempelt jede Änderung mit eigener Uhrzeit (`server_updated_at`) | Das Herunterladen „seit dem letzten Sync“ darf nicht von falsch gehenden Geräte-Uhren abhängen. |
+| E7 | Bekannte Artikel bekommen eine **feste ID aus Haushalt + Name** (UUID v5) | Legen zwei Geräte offline „Milch“ an, entsteht dieselbe ID – beim Sync wird zusammengeführt statt verdoppelt. Einzige Ausnahme von `crypto.randomUUID()`. |
+| E8 | Geldbeträge als ganze Cent (`integer`) | Keine Rundungsfehler. |
+| E9 | Kein Hard Delete durch die App, nur `deleted_at` | Andere Geräte müssen vom Löschen erfahren; Rückgängig ist leicht. Echtes Löschen nur bei „Konto löschen“. |
+| E10 | Texte zentral in `i18n/de.ts`, Formatierung über `Intl` mit `de-DE` | Weitere Sprachen später ohne Umbau. |
+| E11 | Module per Lazy Loading | Schneller Start auf dem Handy. |
+| E12 | Service-Worker-Update mit Nachfrage („Neue Version verfügbar – aktualisieren“) | Kein unbemerkter Wechsel mitten in einer Eingabe. |
+| E13 | Persönlicher Haushalt wird von der App beim ersten Login angelegt (feste ID), nicht per Trigger auf `auth.users` | `auth.users` teilen sich alle Apps im Supabase-Projekt; siehe `DATENBANK.md` Abschnitt 3. |
+
+---
+
+## 5a. PWA und GitHub Pages (Unterpfad `/homebase/`)
+
+| Punkt | Umsetzung |
+|---|---|
+| Vite | `base: '/homebase/'` |
+| Routing | HashRouter, damit Neuladen auf Unterseiten nie 404 ergibt |
+| Manifest | `name`/`short_name` „HOMEBASE“, `start_url: '/homebase/'`, `scope: '/homebase/'`, `display: 'standalone'`, `theme_color`/`background_color` aus dem Designsystem, `lang: 'de'` |
+| Icons | 192, 512, 512 „maskable“, Apple-Touch-Icon 180, Favicon. Pfade relativ zu `base`, damit sie unter `/homebase/` gefunden werden |
+| Service Worker | von vite-plugin-pwa erzeugt, Scope `/homebase/`. Precache aller App-Dateien (JS, CSS, Schrift, Icons, `index.html`) → **die App startet vollständig offline**. Supabase-Anfragen werden **nicht** vom Service Worker zwischengespeichert, das erledigt Dexie |
+| Update | `registerType: 'prompt'` → Hinweis „Neue Version verfügbar – aktualisieren“ |
+| Persistenter Speicher | beim ersten Start nach dem Login `navigator.storage.persist()` anfragen (wo unterstützt), damit der Browser die lokalen Daten nicht bei Platzmangel löscht |
+| iPhone | Hinweis „Zum Home-Bildschirm hinzufügen“, wenn die Seite in Safari nicht installiert geöffnet wird |
+
+---
+
+## 6. Fehlerbehandlung
+
+- Alle Fehler laufen durch `shared/errors/` und werden in **verständliche deutsche Meldungen** übersetzt
+  (z. B. „Keine Verbindung – deine Änderung ist gespeichert und wird später übertragen.“).
+- Netzwerkfehler beim Sync sind **kein** Fehler für den Nutzer, solange die Daten lokal sicher sind;
+  sie erscheinen nur als Sync-Status (Symbol + Text). Erst wiederholte, echte Fehler (z. B. abgelehnt
+  durch RLS) werden deutlich angezeigt.
+- Eine React-Fehlergrenze je Modul verhindert, dass ein fehlerhaftes Modul die ganze App lahmlegt.
+
+---
+
+## 7. Sicherheit (Kurzfassung, Details in DATENBANK.md)
+
+- Im Frontend nur Projekt-URL und publishable key (`.env`, nicht im Git). Der Service-Role-Key kommt nie ins Projekt.
+- RLS auf jeder Tabelle; zentrale Rechte-Funktionen; Advisors nach jeder Datenbankphase prüfen.
+- Login per E-Mail + Passwort; nach Anlegen des eigenen Kontos Registrierung abschalten.
+- Sensible Module (Finanzen, Verträge, Dokumente) standardmäßig `visibility = 'private'`.

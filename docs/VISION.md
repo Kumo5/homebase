@@ -1,0 +1,110 @@
+# Vision, Module und Roadmap
+
+**HOMEBASE** ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben,
+Termine, Finanzen, Verträge, Dokumente und Notizen an einem Ort. Die App ist offline nutzbar, auf allen
+Geräten synchron und später gemeinsam mit anderen Haushaltsmitgliedern nutzbar.
+
+**Vorrang:** Zuverlässigkeit · keine Datenverluste · Datenschutz · Offline-Fähigkeit · einfache Bedienung.
+Zusatzfunktionen kommen erst danach. Externe Integrationen sind nie Voraussetzung für Grundfunktionen.
+
+---
+
+## 1. Module
+
+| Nr. | Modul | Ordner | Prio | Phase | Navigation (Handy) | Offline |
+|---|---|---|---|---|---|---|
+| 1 | Dashboard | `dashboard` | A | 3 (Grundversion), wächst mit | unten: Start | voll |
+| 2 | Einkauf | `shopping` | A | 3 | unten | voll |
+| 3 | Vorrat | `pantry` | B | 4 | Mehr | voll |
+| 4 | Aufgaben und Putzplan | `tasks` | B | 5 | unten | voll |
+| 5 | Kalender | `calendar` | B | 6 | unten | voll |
+| 6 | Rezepte und Essensplan | `recipes` | C | 8 | Mehr | voll |
+| 7 | Finanzen und Budget | `finance` | C | 9 | Mehr | lesen, Warteschlange |
+| 8 | Verträge und Rechnungen | `contracts` | C | 9 | Mehr | lesen, Warteschlange |
+| 9 | Dokumente | `documents` | C | 10 | Mehr | Metadaten, Dateien bei Bedarf |
+| 10 | Haushalt und Mitglieder | `household` | B (Datenmodell A) | 1 (Datenmodell), 7 (Einladungen) | Mehr | lesen |
+| 11 | Notizen und Wissen | `notes` | B | 5 | Mehr | voll |
+| 12 | Einstellungen und Integrationen | `settings` | A / E | 1 (Grundlagen), 11 (Integrationen) | Mehr | voll |
+
+Bis ein Modul gebaut ist, erscheint es nicht in der Navigation. Es gibt keine leeren „Bald verfügbar“-Seiten.
+
+## 2. Abhängigkeiten
+
+```
+                  Fundament (Auth, Haushalt, Rechte, Dexie, Sync, Design, PWA)
+                                         │
+              ┌──────────────────────────┼───────────────────────────┐
+              ▼                          ▼                           ▼
+   shared/catalog (bekannte Artikel,   Wiederholungs-Logik        Dateien (Storage)
+   Kategorien, Geschäfte)              (shared/lib/recurrence)     (shared/files)
+     │        │         │                │         │                 │
+     ▼        ▼         ▼                ▼         ▼                 ▼
+  Einkauf ◄─ Vorrat   Rezepte ──►    Aufgaben   Kalender ◄──── Dokumente
+     ▲         ▲         │  (Zutaten → Einkauf,      ▲   ▲           │
+     │         └─────────┘   abzüglich Vorrat)       │   │           │
+     │                                               │   └── Verträge/Rechnungen (Fristen)
+     └─────────────── Finanzen (Einkäufe fließen ein) ◄──── Verträge/Rechnungen (Kosten)
+
+  Dashboard, globale Suche, Benachrichtigungsübersicht: lesen bei allen Modulen über deren api.ts mit
+  (Manifest-Felder `dashboard`, `search`, `notifications`), ohne feste Abhängigkeit.
+```
+
+Pfeil „A ◄─ B“ heißt: B benutzt A (über `api.ts`).
+- **Vorrat** → Einkauf: Mindestbestand unterschritten → Eintrag auf die Einkaufsliste.
+- **Rezepte** → Vorrat + Einkauf: Zutaten abzüglich Vorrat auf die Einkaufsliste.
+- **Finanzen** ← Einkauf: Laut Auftrag fließen Einkäufe automatisch ein. Offene Frage für Phase 9: Die
+  Einkaufsliste kennt keine Preise. Vorschlag: Beim Abschließen eines Einkaufs fragt die App kurz nach dem
+  Gesamtbetrag und legt daraus automatisch eine Ausgabe an.
+- **Kalender** ← Aufgaben, Verträge/Rechnungen, Vorrat: zeigt deren Fälligkeiten an (keine Kopien).
+- **Dokumente** ↔ Verträge/Rechnungen: Verknüpfung über `linked_table`/`linked_id`.
+
+## 3. Gemeinsame Funktionen
+
+| Funktion | Ab Phase | Umsetzung |
+|---|---|---|
+| Globale Suche | 3 (Einkauf), wächst | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter |
+| Benachrichtigungsübersicht | 6 | Liste in der App (fällige Aufgaben, Fristen, ablaufende Vorräte) |
+| Export / Backup | 3 (JSON), CSV je Modul später | JSON-Export und -Import aller Daten des Haushalts |
+| Konto löschen | 7 (bevor weitere Mitglieder dazukommen) | doppelte Bestätigung, Edge Function |
+| Push-Nachrichten | 11 | Integration, optional |
+
+---
+
+## 4. Roadmap
+
+Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warten.
+
+| Phase | Inhalt | Ergebnis |
+|---|---|---|
+| **0** ✅ | Analyse und Gesamtplan | diese Dokumente |
+| **1** | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
+| **2** | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://<github-name>.github.io/homebase/` |
+| **3** | Einkauf + Dashboard-Grundversion (+ JSON-Export) | erste nutzbare Version → **1–2 Wochen Praxistest** |
+| 4 | Vorrat | |
+| 5 | Aufgaben, Putzplan, Notizen | |
+| 6 | Kalender, Benachrichtigungsübersicht | |
+| 7 | Haushaltsmitglieder, Einladungen, Konto löschen, optional Realtime | |
+| 8 | Rezepte und Essensplan | |
+| 9 | Finanzen, Verträge und Rechnungen | |
+| 10 | Dokumente (Storage) | |
+| 11 | Integrationen (einzeln nach Absprache) | |
+
+Die Reihenfolge ab Phase 4 kann sich ändern.
+
+### Vorschlag zur Aufteilung von Phase 1
+Phase 1 ist groß. Vorschlag: zwei Teilschritte mit je eigenem Halt.
+- **1a – Gerüst:** Vite-Projekt, Designsystem, App-Rahmen mit Navigation (Handy + PC), Hell/Dunkel,
+  PWA-Grundlage, Login-Seite. Ergebnis: Die App ist zu sehen und bedienbar.
+- **1b – Daten:** Datenbank-Migrationen (Schema, Haushalt, RLS, Advisor-Fix), Login gegen Supabase,
+  Dexie, Sync-Engine mit Tests. Ergebnis: Anmelden, Haushalt da, Sync getestet.
+
+## 5. Abnahme der ersten Version (nach Phase 3)
+
+- Läuft und ist installierbar auf dem Samsung-Handy und unter Windows 11.
+- Login funktioniert, ein Haushalt wird automatisch angelegt, Fremde haben keinen Zugriff (RLS aktiv, Registrierung deaktiviert).
+- Einkaufslisten inklusive Artikelvorschlägen und Favoriten sind voll nutzbar.
+- Im Flugmodus: App startet, Einkaufsfunktionen funktionieren vollständig.
+- Nach dem Wiederverbinden erscheinen Änderungen auf dem anderen Gerät, ohne Duplikate und ohne Datenverlust.
+- Design funktioniert auf Handy und großem Monitor.
+- Weitere Module lassen sich nach dem Muster in `ARCHITEKTUR.md` ergänzen.
+- Dokumentation ist vorhanden und verständlich.

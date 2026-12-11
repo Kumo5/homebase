@@ -1,0 +1,288 @@
+# Datenbank
+
+Stand: Phase 0, also nur das **Konzept**. Es gibt noch keine Tabellen.
+Jede Änderung kommt als nummerierte Datei nach `supabase/migrations/` und wird **erst nach Rückfrage** angewendet.
+
+Supabase-Projekt: `meine-apps` (Ref `wjaefsxhantlwhcxauwh`, Region eu-west-1, Postgres 17, Free Plan).
+
+---
+
+## 1. Schemas
+
+| Schema | Inhalt | Über API erreichbar? |
+|---|---|---|
+| `homebase` | alle Tabellen der App | **ja**: muss in Supabase unter *Project Settings → Data API → Exposed schemas* eingetragen werden |
+| `homebase_private` | Hilfsfunktionen für Rechte und Trigger | **nein**, absichtlich nicht freigegeben |
+| `public` | bleibt für HOMEBASE leer (gehört später ggf. anderen Apps) | ja (Standard) |
+
+Rechte: `usage` auf Schema `homebase` für `authenticated` (nicht für `anon`), Tabellenrechte nur
+`select, insert, update` für `authenticated`. Kein `delete` (Löschen = `deleted_at` setzen).
+
+### Befund aus Phase 0: automatische RLS
+Das Projekt hat einen Event-Trigger `ensure_rls`, der mit der Funktion `public.rls_auto_enable()`
+RLS bei neuen Tabellen einschaltet. **Er wirkt nur auf das Schema `public`**, nicht auf `homebase`.
+Deshalb schaltet jede HOMEBASE-Migration RLS **ausdrücklich** ein (`alter table … enable row level security`).
+
+Advisor-Warnung (Phase 0): `public.rls_auto_enable()` ist als SECURITY-DEFINER-Funktion für `anon`
+und `authenticated` ausführbar. **Behebung in der ersten Migration (Phase 1)**, vom Nutzer freigegeben:
+```sql
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+```
+Der Event-Trigger läuft danach weiter (er wird vom System ausgelöst, nicht über die API).
+
+---
+
+## 2. Standardmuster für synchronisierte Tabellen
+
+Jede Datentabelle hat diese Spalten:
+
+| Spalte | Typ | Bedeutung |
+|---|---|---|
+| `id` | `uuid` PK | wird im Browser erzeugt (`crypto.randomUUID()`) |
+| `household_id` | `uuid` not null → `households.id` | zu welchem Haushalt der Datensatz gehört |
+| `created_by` | `uuid` not null → `auth.users.id`, Default `auth.uid()` | wer ihn angelegt hat |
+| `created_at` | `timestamptz` not null | Zeitpunkt der Anlage (Geräteuhr) |
+| `updated_at` | `timestamptz` not null | letzte Änderung (Geräteuhr). Grundlage für „last write wins“ |
+| `deleted_at` | `timestamptz` null | Soft Delete: gesetzt = gelöscht |
+| `server_updated_at` | `timestamptz` not null | **vom Server** gesetzt. Grundlage für „Änderungen seit dem letzten Sync“ |
+| `visibility` | `text` `'private' \| 'household'` | nur bei Tabellen mit persönlichem Inhalt |
+
+`server_updated_at` ist die einzige Ergänzung zu den Pflichtspalten aus dem Auftrag. Sie ist nötig, damit
+Geräte mit falsch gehender Uhr keine Änderungen verpassen (siehe `SYNC.md`).
+
+**Ein gemeinsamer Trigger** `homebase_private.sync_before_write()` für alle Tabellen:
+1. setzt `server_updated_at = clock_timestamp()`,
+2. behält bei Änderungen immer die alten Werte von `household_id`, `created_by` und `created_at`
+   (sie lassen sich nachträglich nicht verändern),
+3. **last write wins**: Ist das eingehende `updated_at` älter als das gespeicherte, wird die Änderung
+   verworfen (Trigger gibt `NULL` zurück, der Datensatz bleibt, wie er ist). Es gibt keine Fehlermeldung.
+   Die Zeile fehlt aber in der Rückgabe des Upserts. Daran erkennt das Gerät, dass seine Fassung verloren
+   hat, und protokolliert den Konflikt (siehe `SYNC.md`).
+
+`created_by` hat den Default `auth.uid()` und wird vom Gerät nie hochgeladen (Begründung in `SYNC.md` 4a).
+
+**Ausnahmen vom Standardmuster:**
+- `households` hat keine Spalte `household_id`, `profiles` hat weder `household_id`/`created_by` noch
+  `deleted_at`. Beide bekommen eine angepasste Variante des Triggers (nur `server_updated_at` + LWW und
+  Schutz der vorhandenen unveränderlichen Spalten) und werden in der Sync-Registrierung entsprechend markiert.
+- Punkt 2 (unveränderliche Spalten) gilt nicht für Aufrufe mit Server-Rechten (`auth.role() = 'service_role'`).
+  Das braucht nur die Edge Function „Konto löschen“, um `created_by` umzuschreiben (Abschnitt 7).
+
+Indizes je Tabelle: `(household_id, server_updated_at)` für den Sync-Download.
+
+---
+
+## 3. Fundament-Tabellen (Phase 1)
+
+### `homebase.profiles`
+Ein Eintrag je Nutzer.
+| Spalte | Typ | Bemerkung |
+|---|---|---|
+| `id` | uuid PK → `auth.users.id` (on delete cascade) | |
+| `display_name` | text | |
+| `default_household_id` | uuid → households | Haushalt, der nach dem Login geöffnet wird |
+| `settings` | jsonb | z. B. ausgeblendete Module, Design hell/dunkel/System |
+| `created_at`, `updated_at`, `server_updated_at` | timestamptz | |
+
+### `homebase.households`
+| Spalte | Typ |
+|---|---|
+| `id` | uuid PK |
+| `name` | text (z. B. „Mein Haushalt“) |
+| `created_by`, `created_at`, `updated_at`, `deleted_at`, `server_updated_at` | wie Standard |
+
+### `homebase.household_members`
+| Spalte | Typ | Bemerkung |
+|---|---|---|
+| `id` | uuid PK | |
+| `household_id` | uuid → households (cascade) | |
+| `user_id` | uuid → auth.users (cascade) | |
+| `role` | `homebase.household_role` = `'owner' \| 'member' \| 'guest'` | Eigentümer, Mitglied, Gast/Nur lesen |
+| Standardspalten | | eindeutig: `(household_id, user_id)` |
+
+### Automatischer Haushalt beim ersten Login
+**Kein** Trigger auf `auth.users`: Diese Nutzertabelle teilen sich alle Apps im Projekt „meine-apps“.
+Ein Trigger würde auch für Nutzer künftiger anderer Apps HOMEBASE-Haushalte anlegen.
+
+Stattdessen legt **die App** beim ersten HOMEBASE-Login an, falls noch nichts da ist:
+1. Profil mit `id = eigene Nutzer-ID`,
+2. Haushalt „Mein Haushalt“ mit **fester ID** = UUID v5 aus der Nutzer-ID (+ „personal“),
+3. Mitgliedschaft mit Rolle `owner`, ebenfalls mit fester ID.
+
+Das läuft über den normalen Sync-Weg (Upsert). Wegen der festen IDs ist es harmlos, wenn zwei Geräte
+das gleichzeitig tun: Es entsteht trotzdem nur ein Haushalt. Die App merkt sich den Haushalt lokal,
+danach geht alles auch offline.
+
+Dafür nötige Policies (zusätzlich zur Vorlage):
+- `households` anlegen: `created_by = auth.uid()` **und** `id = uuid_generate_v5(<fester Namensraum>, auth.uid()::text || ':personal')`
+  (Erweiterung `uuid-ossp` ist im Projekt vorhanden). So kann niemand die Haushalts-ID eines anderen
+  Nutzers vorab belegen. Weitere Haushalte anlegen ist vorerst nicht vorgesehen.
+- `household_members` anlegen: nur für sich selbst (`user_id = auth.uid()`), nur Rolle `owner`, und nur
+  in einem Haushalt, den man selbst angelegt hat (`homebase_private.is_household_creator(household_id)`).
+  So kann sich niemand selbst in fremde Haushalte eintragen. Andere Mitglieder kommen erst in Phase 7
+  über Einladungen dazu.
+- `profiles` anlegen/ändern: nur `id = auth.uid()`.
+
+### Später (Phase 7): `homebase.household_invitations`
+`household_id`, `email`, `role`, `token_hash`, `expires_at`, `accepted_at`, `invited_by`. Nur Eigentümer
+dürfen einladen. Annahme über eine Funktion, die den Nutzer als Mitglied einträgt.
+
+---
+
+## 4. Berechtigungsmodell
+
+### Rollen
+| Rolle | Lesen | Anlegen/Ändern/Löschen (soft) | Haushalt verwalten, einladen |
+|---|---|---|---|
+| Eigentümer (`owner`) | ✔ | ✔ | ✔ |
+| Mitglied (`member`) | ✔ | ✔ | ✘ |
+| Gast/Nur lesen (`guest`) | ✔ (nur `household`-Daten) | ✘ | ✘ |
+
+### Sichtbarkeit
+- `visibility = 'household'`: alle Mitglieder des Haushalts sehen es (je nach Rolle bearbeiten).
+- `visibility = 'private'`: **nur** `created_by` sieht und bearbeitet es, egal welche Rolle andere haben.
+- Standard: `household` für Einkauf, Vorrat, Aufgaben, Kalender, Rezepte, Notizen.
+  `private` für Finanzen, Verträge/Rechnungen, Dokumente (Vorgabe Sicherheit).
+
+### Zentrale Funktionen (Schema `homebase_private`, `security definer`, `set search_path = ''`, stabil)
+```sql
+homebase_private.is_household_member(hid uuid) returns boolean  -- irgendeine Rolle
+homebase_private.can_write(hid uuid)            returns boolean  -- owner oder member
+homebase_private.is_household_owner(hid uuid)   returns boolean  -- owner
+homebase_private.is_household_creator(hid uuid) returns boolean  -- households.created_by = auth.uid()
+```
+Die ersten drei lesen `household_members` für `auth.uid()` und ignorieren Mitgliedschaften mit `deleted_at`.
+`is_household_creator` liest `households`.
+Sie werden in Policies als `(select homebase_private.can_write(household_id))` aufgerufen.
+Der Zusatz `select` lässt Postgres das Ergebnis zwischenspeichern, das ist schneller.
+
+### RLS-Vorlage für jede Datentabelle
+```sql
+alter table homebase.<t> enable row level security;
+
+create policy "<t>: lesen" on homebase.<t> for select to authenticated
+  using ( (select homebase_private.is_household_member(household_id))
+          and (visibility = 'household' or created_by = (select auth.uid())) );
+
+create policy "<t>: anlegen" on homebase.<t> for insert to authenticated
+  with check ( (select homebase_private.can_write(household_id))
+               and created_by = (select auth.uid()) );
+
+create policy "<t>: ändern" on homebase.<t> for update to authenticated
+  using      ( (select homebase_private.can_write(household_id))
+               and (visibility = 'household' or created_by = (select auth.uid())) )
+  with check ( (select homebase_private.can_write(household_id))
+               and (visibility = 'household' or created_by = (select auth.uid())) );
+-- keine delete-Policy: Löschen = deleted_at setzen
+```
+Tabellen ohne `visibility` lassen den Teil `visibility = … or …` weg.
+Ausnahmen werden in diesem Dokument je Tabelle begründet.
+
+Fundament-Policies:
+- `households`: lesen = Mitglied (oder selbst angelegt, damit das erste Anlegen funktioniert); ändern = Eigentümer; anlegen siehe Abschnitt 3.
+- `household_members`: lesen = Mitglied desselben Haushalts; anlegen siehe Abschnitt 3; weitere Mitglieder/Rollen ändern = Eigentümer (ab Phase 7).
+- `profiles`: lesen/ändern nur der eigene Eintrag (später zusätzlich: Anzeigename von Mitgliedern lesen).
+
+**Tests für Rechte** (Phase 1): SQL-Prüfungen mit zwei Testnutzern (fremder Nutzer sieht nichts, Gast
+kann nicht schreiben, privat bleibt privat). Ob mit pgTAP oder einfachen SQL-Skripten, entscheide ich in Phase 1.
+
+---
+
+## 5. Grobe Skizze aller Module
+
+Alle Tabellen folgen dem Standardmuster (Abschnitt 2). Gezeigt sind nur die **zusätzlichen** Spalten.
+Die Skizze ist ein Entwurf: Details werden in der jeweiligen Phase festgelegt und erst dann angelegt.
+
+### Gemeinsam: bekannte Artikel und Kategorien (Phase 3)
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `items` (bekannte Artikel, gemeinsam für Einkauf, Vorrat, Rezepte) | `name`, `name_key` (klein geschrieben, ohne doppelte Leerzeichen), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `name_key`** → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Umbenennen: Vorschlag (in Phase 3 festlegen): Nur kleine Korrekturen am Anzeigenamen (`name`), `name_key` bleibt fest. Für einen ganz anderen Namen legt man einen neuen Artikel an. |
+| `categories` | `kind` (`'item' \| 'finance' \| 'document'`), `name`, `sort_order`, `icon`. Für `item` vorbelegt nach Supermarkt-Reihenfolge |
+| `stores` (Geschäfte) | `name`, `sort_order`, `color` |
+
+### Einkauf (Phase 3)
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `shopping_lists` | `name`, `store_id` (optional), `sort_order`, `archived_at`, `visibility` |
+| `shopping_list_entries` | `list_id`, `item_id`, `quantity numeric`, `unit`, `note`, `category_id` (Kopie, änderbar), `store_id`, `checked_at`, `checked_by`, `sort_order` |
+
+Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bund …), keine Tabelle.
+
+### Vorrat (Phase 4)
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `storage_locations` | `name`, `sort_order` (Kühlschrank, Vorratsschrank …) |
+| `pantry_stock` | `item_id`, `location_id`, `quantity`, `unit`, `expires_on date`, `min_quantity` → Unterschreitung legt Eintrag auf Einkaufsliste an |
+
+### Aufgaben und Putzplan (Phase 5)
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to`, `room`, `visibility`, `archived_at` |
+| `task_completions` | `task_id`, `completed_at`, `completed_by` (Erledigt-Historie) |
+
+### Notizen (Phase 5)
+| `notes` | `title`, `body_md`, `tags text[]`, `pinned bool`, `visibility` |
+
+### Kalender (Phase 6)
+| `calendar_events` | `title`, `starts_at`, `ends_at`, `all_day`, `location`, `notes`, `recurrence`, `visibility` |
+
+Fälligkeiten anderer Module (Aufgaben, Rechnungen, Ablaufdaten) werden **nicht kopiert**, sondern über
+deren `api.ts` gelesen und im Kalender eingeblendet.
+
+**Wiederholungen** (Aufgaben, Kalender, Verträge) als einfache Regel im Text, angelehnt an iCal-RRULE,
+nur eine Teilmenge: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, `INTERVAL`, `BYDAY` (bei WEEKLY), `UNTIL`.
+Berechnung mit date-fns, mit Tests.
+
+### Rezepte und Essensplan (Phase 8)
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `recipes` | `title`, `servings`, `instructions_md`, `prep_minutes`, `image_path`, `tags text[]` |
+| `recipe_ingredients` | `recipe_id`, `item_id`, `quantity`, `unit`, `note`, `sort_order` |
+| `meal_plan_entries` | `date`, `slot` (`'breakfast' \| 'lunch' \| 'dinner' \| 'snack'`), `recipe_id` oder `title`, `servings` |
+
+### Finanzen (Phase 9), Standard `visibility = 'private'`
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `transactions` | `kind` (`'income' \| 'expense'`), `amount_cents int`, `booked_on date`, `category_id`, `note`, `source` (`'manual' \| 'shopping' \| 'contract'`), `source_id`, `visibility` |
+| `budgets` | `month date` (1. des Monats), `category_id` (null = gesamt), `amount_cents`, `visibility` |
+
+### Verträge und Rechnungen (Phase 9), Standard `private`
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `contracts` | `name`, `provider`, `starts_on`, `ends_on`, `min_term_months`, `notice_period` (z. B. `'P3M'`), `cost_cents`, `cost_interval`, `auto_renew_months`, `notes`, `visibility` |
+| `bills` | `title`, `contract_id`, `amount_cents`, `due_on`, `paid_on`, `visibility` |
+
+### Dokumente (Phase 10), Standard `private`
+| `documents` | `title`, `category_id`, `storage_path`, `mime_type`, `size_bytes`, `linked_table`, `linked_id`, `visibility` |
+
+Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Gerät (nur in Dexie, nicht synchronisiert).
+
+---
+
+## 6. Storage (ab Phase 10, Rezeptbilder ggf. Phase 8)
+
+- Ein privater Bucket `homebase-files`, Pfad: `<household_id>/<modul>/<datei-id>.<endung>`.
+- Policies auf `storage.objects`: erster Pfadteil muss ein Haushalt sein, in dem der Nutzer Mitglied ist
+  (`(storage.foldername(name))[1]::uuid`). Schreiben nur mit Rolle owner/member.
+  Private Dokumente: Zugriff zusätzlich über die `documents`-Zeile (`created_by`) geprüft.
+- Bucket-Limits: max. 10 MB je Datei, erlaubte Typen: PDF, JPEG, PNG, WebP, HEIC.
+  Bilder werden vorher im Browser auf max. 2000 px und WebP/JPEG verkleinert.
+- Free Plan: insgesamt 1 GB Speicher, deshalb sparsam.
+
+---
+
+## 7. Konto löschen (Phase 7, vor dem Einladen weiterer Mitglieder)
+
+Doppelte Bestätigung in der App. Danach ruft die App eine Edge Function auf, die mit Server-Rechten
+1. alle Dateien des Nutzers aus Storage löscht,
+2. Haushalte löscht, deren einziger Eigentümer er ist (cascade löscht alle Daten darin),
+3. in **fremden** Haushalten: eigene private Zeilen löscht und eigene gemeinsame Zeilen dem
+   Haushalts-Eigentümer übergibt (`created_by` umschreiben; erlaubt dank der Server-Rechte-Ausnahme im
+   Trigger, Abschnitt 2), damit gemeinsame Einkaufslisten o. Ä.
+   für die anderen nicht verschwinden (genaues Verhalten in Phase 7 mit dir abstimmen),
+4. den Nutzer aus `auth.users` löscht (cascade: Profil, Mitgliedschaften).
+
+Der Fremdschlüssel `created_by → auth.users` bekommt deshalb **kein** `cascade`, sondern das Standardverhalten
+`no action`. Das wird erst am Ende des Löschbefehls geprüft, also nach den cascade-Löschungen. Wird ein
+Schritt vergessen, schlägt das Löschen sichtbar fehl, statt still fremde Daten mitzulöschen.
+Der Service-Role-Key bleibt dabei ausschließlich in Supabase (Edge-Function-Secret), nie im Frontend.

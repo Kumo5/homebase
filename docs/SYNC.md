@@ -1,0 +1,190 @@
+# Offline-Speicherung und Synchronisation
+
+Stand: Phase 0 (Konzept). Umsetzung in Phase 1 unter `src/shared/sync/`, mit Tests.
+
+---
+
+## 1. Grundprinzip
+
+1. Die Oberfläche **liest und schreibt nur lokal** (Dexie/IndexedDB). Sie wartet nie auf das Internet.
+2. Jede lokale Änderung landet zusätzlich in der **Outbox** (Warteschlange).
+3. Die **Sync-Engine** schickt die Outbox an Supabase (Upload) und holt danach neue Änderungen
+   der anderen Geräte (Download).
+4. Es gibt **eine** Sync-Engine für alle Module. Ein Modul meldet seine Tabellen nur per Konfiguration an:
+
+```ts
+registerSyncTable({
+  name: 'shopping_list_entries',   // gleicher Name lokal und in Supabase (Schema homebase)
+  schema: shoppingEntrySchema,     // zod: prüft Daten aus Supabase, bevor sie lokal gespeichert werden
+  offline: 'full',                 // 'full' | 'queued' (siehe Abschnitt 7)
+});
+```
+
+---
+
+## 2. Lokale Datenbank (Dexie)
+
+Je Benutzer **eine eigene** Datenbank `homebase-<user_id>`, damit sich auf einem gemeinsam genutzten
+Gerät nie Daten zweier Konten mischen.
+
+| Lokale Tabelle | Inhalt |
+|---|---|
+| eine je Datentabelle (z. B. `shopping_lists`) | dieselben Spalten wie in Supabase |
+| `_outbox` | wartende Änderungen: `table`, `row_id`, `payload` (ganze Zeile), `attempts`, `next_attempt_at`, `last_error` |
+| `_sync_state` | je Tabelle: `cursor` (letztes gesehenes `server_updated_at`), `last_success_at` |
+| `_conflicts` | Protokoll überschriebener Änderungen (Tabelle, ID, verlorene und gewinnende Fassung, Zeitpunkt) |
+| `_meta` | Haushalt, Rolle, Einstellungen dieses Geräts, „offline verfügbar“-Markierungen |
+
+### Schreiben (alle Module über das Basis-Repository)
+Ein Schreibvorgang ist **eine Dexie-Transaktion** über Datentabelle + Outbox:
+- Zeile speichern (`updated_at = jetzt`, beim Anlegen `id = crypto.randomUUID()`, `created_*`),
+- Outbox-Eintrag für diese Zeile anlegen **oder ersetzen** (pro Zeile höchstens ein Eintrag mit der
+  neuesten Fassung; zehnmal Abhaken erzeugt nur einen Upload).
+Löschen = `deleted_at = jetzt` setzen (Soft Delete) und wie eine Änderung behandeln.
+Die Oberfläche blendet Zeilen mit `deleted_at` aus. „Rückgängig“ setzt `deleted_at` wieder auf `null`.
+
+---
+
+## 3. Ablauf eines Sync-Laufs
+
+```
+sync():
+  nur ein Lauf gleichzeitig (Sperre per Web Locks API, gilt auch über mehrere Tabs)
+  wenn offline oder nicht angemeldet → abbrechen, Status anzeigen
+  1. UPLOAD   für jede Tabelle: fällige Outbox-Einträge in Paketen (max. 200) per
+              upsert(onConflict: id) mit Rückgabe: .select('id, updated_at')
+              (created_by wird NICHT mitgeschickt, siehe Abschnitt 4a)
+              Tabellen in der Reihenfolge ihrer Abhängigkeiten: households → household_members →
+              profiles → Daten (Eltern vor Kindern, z. B. Listen vor Einträgen). Die Reihenfolge
+              steht in der Sync-Registrierung. Ein Fremdschlüssel- oder Rechtefehler, dessen
+              Elternzeile selbst noch in der Outbox wartet, zählt nicht als dauerhafter Fehler.
+              Antwort auswerten, je Zeile:
+                - zurückgegeben mit gleichem updated_at → angekommen
+                - fehlt in der Antwort (der Server hat sie als älter verworfen) → verloren:
+                  verlorene Fassung in _conflicts protokollieren; der Download holt gleich die gewinnende
+              Danach Outbox-Eintrag entfernen, ABER nur wenn er inzwischen nicht neuer geworden ist
+                       (Vergleich updated_at; sonst bleibt er für den nächsten Lauf)
+              Fehler → attempts+1, next_attempt_at = jetzt + Wartezeit, last_error merken
+  2. DOWNLOAD für jede Tabelle: select * where server_updated_at > (cursor − 2 Min.)
+              order by server_updated_at, id   (zweites Sortierfeld, damit an Seitengrenzen
+              keine Zeile mit gleicher Uhrzeit verloren geht), in Seiten zu 500
+              jede Zeile mit zod prüfen, dann einspielen (Regeln Abschnitt 4)
+              cursor = größtes gesehenes server_updated_at (erst nach erfolgreichem Speichern)
+  3. Status aktualisieren (zuletzt synchronisiert, wartende Änderungen, Fehler)
+```
+
+**Warum „cursor − 2 Minuten“?** Zwei fast gleichzeitige Speichervorgänge auf dem Server können in
+anderer Reihenfolge sichtbar werden, als ihre Uhrzeit vermuten lässt. Die kleine Überlappung holt solche
+Zeilen sicher ab. Doppelt geladene Zeilen schaden nicht, weil das Einspielen idempotent ist.
+
+**Warum ist doppeltes Senden harmlos?** Upsert mit derselben `id` und demselben `updated_at` führt zum
+gleichen Ergebnis, egal wie oft er ankommt. Neue Zeilen werden nie doppelt angelegt, weil die ID schon
+im Browser feststeht.
+
+**Abbruch mitten im Sync** (Tab zu, Verbindung weg): Outbox-Einträge werden erst nach bestätigtem Upload
+entfernt, der Cursor erst nach erfolgreichem Einspielen weitergesetzt. Im schlimmsten Fall wird etwas
+noch einmal gesendet bzw. geladen, und das ist harmlos (s. o.).
+
+---
+
+## 4. Konfliktregel: last write wins pro Datensatz
+
+Verglichen wird `updated_at` (der Zeitpunkt der Änderung auf dem Gerät).
+
+**Auf dem Server** (Trigger, siehe `DATENBANK.md`): Ein Upload mit älterem `updated_at` als dem
+gespeicherten wird verworfen. So kann ein Gerät, das lange offline war, keine neueren Änderungen eines
+anderen Geräts mit alten Daten überschreiben.
+
+**Beim Download auf dem Gerät** für jede eingehende Zeile:
+| Lokaler Zustand | Aktion |
+|---|---|
+| Zeile lokal unbekannt | übernehmen |
+| keine wartende lokale Änderung | übernehmen, wenn `updated_at` neuer oder gleich |
+| wartende lokale Änderung, lokal **neuer** | lokal behalten (wird beim nächsten Upload gewinnen) |
+| wartende lokale Änderung, Server **neuer** | Server-Fassung übernehmen, Outbox-Eintrag verwerfen, **Konflikt protokollieren** |
+
+Konflikte fallen also an **zwei** Stellen auf, und beide werden protokolliert: beim Upload (der Server
+hat die eigene, ältere Fassung verworfen) und beim Download (eine noch wartende eigene Änderung wird von
+einer neueren Server-Fassung überholt).
+
+Protokollierte Konflikte sind in den Einstellungen unter „Sync-Details“ einsehbar. Eine aufwendigere
+Konfliktlösung (z. B. pro Feld zusammenführen) ist bewusst nicht geplant.
+
+**Bekannte Grenze:** Geht die Uhr eines Geräts stark falsch, gewinnen dessen Änderungen zu oft bzw. zu
+selten. Moderne Handys und PCs stellen die Uhr automatisch, deshalb nehmen wir das in Kauf. Den
+*Download* betrifft das nicht, weil er sich nach der Server-Uhr richtet.
+
+---
+
+### 4a. Wer hat den Datensatz angelegt? (`created_by`)
+`created_by` wird beim Upload **nie mitgeschickt**. Bei einer neuen Zeile füllt der Server es selbst
+(`auth.uid()`), bei einer Änderung bleibt der alte Wert. Grund: Würde Mitglied B eine Zeile von A ändern
+und dabei `created_by = A` mitsenden, lehnt die RLS-Regel „anlegen“ (`created_by = auth.uid()`) den
+Upsert ab, denn Postgres prüft diese Regel bei einem Upsert immer. Lokal setzt das Gerät
+`created_by` beim Anlegen trotzdem sofort auf die eigene Nutzer-ID, damit die Oberfläche es kennt.
+
+### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
+Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
+(ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde
+stehen bleiben. Lösung in Phase 7: gelegentlicher Abgleich der IDs (lokale IDs, die der Server nicht mehr
+liefert, werden lokal entfernt) bzw. lokale Daten eines verlassenen Haushalts löschen.
+
+## 5. Wann synchronisiert wird
+
+- beim Öffnen der App und nach dem Login,
+- wenn die Verbindung zurückkommt (`online`-Ereignis),
+- wenn die App in den Vordergrund kommt (`visibilitychange`),
+- kurz nach einer lokalen Änderung (gebündelt, ca. 2 Sekunden Verzögerung),
+- alle 60 Sekunden, solange die App offen und sichtbar ist,
+- manuell über den Sync-Knopf.
+
+Auf Hintergrund-Sync des Browsers verlassen wir uns nicht.
+
+## 6. Fehler und Wiederholung
+
+- Wartezeit nach Fehlern wächst: 5 s, 10 s, 20 s … bis max. 5 Minuten. Ein manueller Sync ignoriert die Wartezeit.
+- **Vorübergehende Fehler** (kein Netz, Zeitüberschreitung, Server 5xx, Projekt pausiert): still wiederholen,
+  Sync-Symbol zeigt „wartet“.
+- **Dauerhafte Fehler** (RLS verweigert, Daten ungültig): nach 5 Versuchen als Fehler sichtbar anzeigen,
+  mit deutscher Meldung. Die Daten bleiben lokal erhalten und gehen nicht verloren.
+- **Sitzung abgelaufen**: Sync pausiert, die App bittet um erneute Anmeldung. Lokal geht nichts verloren.
+
+## 7. Offline-Umfang je Modul
+
+| Stufe | Module | Verhalten |
+|---|---|---|
+| `full` | Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Rezepte | lesen + schreiben offline |
+| `queued` | Finanzen, Verträge und Rechnungen | offline lesbar; Änderungen gehen in die Warteschlange und sind mit „wird übertragen“ markiert |
+| Dateien | Dokumente, Bilder | Metadaten wie oben; Dateien bei Bedarf laden; „offline verfügbar“ legt eine Kopie im Cache des Geräts ab |
+
+Technisch nutzen beide Stufen dieselbe Engine. `queued` zeigt nur deutlicher an, was noch nicht übertragen ist.
+
+## 8. Abmelden
+
+Vor dem Abmelden prüft die App die Outbox. Ist sie leer, wird die lokale Datenbank dieses Kontos gelöscht.
+Ist sie nicht leer, warnt die App: „Es gibt X nicht übertragene Änderungen.“ Dann kann man zuerst
+synchronisieren oder trotzdem abmelden.
+
+## 9. Später: Realtime (Phase 7, optional)
+
+Supabase Realtime meldet nur „in Tabelle X hat sich etwas geändert“. Die App startet dann einen normalen
+Sync-Lauf. Es gibt also keinen zweiten Datenweg, nur einen zusätzlichen Auslöser.
+
+## 10. Automatische Tests (Phase 1)
+
+Getestet wird gegen eine **nachgebaute Server-Seite im Speicher**, die dieselben Regeln wie der Trigger
+anwendet (LWW, `server_updated_at`), plus `fake-indexeddb` für Dexie.
+
+| Test | Erwartung |
+|---|---|
+| offline anlegen, dann online | Zeile ist auf dem Server, Outbox leer |
+| Konflikt zwischen zwei Geräten (ältere Änderung wird zuletzt hochgeladen) | neuere Änderung gewinnt auf beiden Geräten, Konflikt ist protokolliert |
+| Konflikt beim Download (eigene wartende Änderung ist älter) | Server-Fassung übernommen, Konflikt protokolliert |
+| viele Zeilen mit gleichem `server_updated_at` über eine Seitengrenze | keine Zeile fehlt |
+| offline löschen | `deleted_at` kommt auf dem Server und beim zweiten Gerät an |
+| doppeltes Senden | keine Duplikate, gleiches Ergebnis |
+| Abbruch mitten im Sync (Upload und Download) | nichts geht verloren, nächster Lauf macht es fertig |
+| Änderung während eines laufenden Uploads | neuere Fassung bleibt in der Outbox und wird nachgeschickt |
+| bekannte Artikel offline auf zwei Geräten | gleiche ID, kein Doppeleintrag |
+| alter Upload nach neuerem | Server behält die neuere Fassung |
+| Erststart: Haushalt, Mitgliedschaft, Profil und erste Daten in einem Lauf | richtige Reihenfolge, keine Fehler |

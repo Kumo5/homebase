@@ -1,0 +1,22 @@
+# Abhängigkeiten und Build
+node_modules/
+dist/
+dev-dist/
+coverage/
+
+# Geheimnisse – niemals hochladen
+.env
+.env.*
+!.env.example
+
+# Supabase CLI (lokal)
+supabase/.temp/
+supabase/.branches/
+
+# Editor / System
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+Thumbs.db
+.DS_Store
