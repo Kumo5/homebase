@@ -4,6 +4,7 @@ import { t } from '@/shared/i18n';
 import { buildNavigation } from '@/shared/modules/navigation';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
+import { SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
 import { BottomNavItem, SideNavItem, moreItem, toItem } from './NavItem';
 import { Logo } from './Logo';
 
@@ -40,7 +41,7 @@ export function AppShell() {
           <Logo className="size-9 shrink-0" />
           <span className="hidden text-[17px] font-bold tracking-[0.02em] lg:inline">{t('app.name')}</span>
         </div>
-        <nav aria-label={t('nav.main')} className="flex flex-col gap-1">
+        <nav aria-label={t('nav.main')} className="flex flex-1 flex-col gap-1">
           {sidebarItems.map((item) => (
             <div key={item.path}>
               <div className="lg:hidden">
@@ -52,19 +53,26 @@ export function AppShell() {
             </div>
           ))}
         </nav>
+        {/* Sync-Zustand unten in der Seitenleiste */}
+        <SyncIndicator className="lg:hidden" />
+        <SyncIndicator withLabel className="hidden lg:flex" />
       </aside>
 
       <main
         id="main"
         tabIndex={-1}
-        className="min-w-0 flex-1 px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-[calc(env(safe-area-inset-bottom)+104px)] outline-none sm:px-6 md:px-8 md:pt-10 md:pb-12 lg:px-12"
+        className="relative min-w-0 flex-1 px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-[calc(env(safe-area-inset-bottom)+104px)] outline-none sm:px-6 md:px-8 md:pt-10 md:pb-12 lg:px-12"
       >
+        {/* Handy: Sync-Symbol oben rechts */}
+        <SyncIndicator className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-2 md:hidden" />
         <div className="mx-auto w-full max-w-5xl">
           <Suspense fallback={<div className="h-40" aria-busy="true" />}>
             <Outlet />
           </Suspense>
         </div>
       </main>
+
+      <SyncAnnouncer />
 
       {/* Untere Leiste auf dem Handy */}
       <nav

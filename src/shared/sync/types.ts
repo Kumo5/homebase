@@ -1,0 +1,114 @@
+import type { z } from 'zod';
+
+/** Jede synchronisierte Zeile hat mindestens diese Felder (Standardmuster: docs/DATENBANK.md, Abschnitt 2). */
+export type SyncRow = {
+  id: string;
+  /** Zeitpunkt der letzten Änderung (Geräteuhr) – Grundlage für „last write wins“ */
+  updated_at: string;
+  /** vom Server gesetzt; lokal neu angelegte Zeilen haben ihn noch nicht */
+  server_updated_at?: string | null;
+  [column: string]: unknown;
+};
+
+/** Anmeldung einer Tabelle bei der Sync-Engine (docs/SYNC.md, Abschnitt 1). */
+export type SyncTableConfig = {
+  /** gleicher Name lokal (Dexie) und in Supabase (Schema homebase) */
+  name: string;
+  /** prüft Zeilen vom Server, bevor sie lokal gespeichert werden */
+  schema: z.ZodType<SyncRow>;
+  /**
+   * 'household' = Download nur für den aktuellen Haushalt (Filter household_id),
+   * 'user' = der Server filtert selbst über RLS (Fundament-Tabellen)
+   */
+  scope: 'household' | 'user';
+  /** zusätzliche lokale Indizes, z. B. ['household_id'] */
+  indexes?: string[];
+  /** Offline-Stufe (docs/SYNC.md, Abschnitt 7). Technisch gleich, nur die Anzeige unterscheidet sich. */
+  offline?: 'full' | 'queued';
+};
+
+/** Spalten, die das Gerät nie hochlädt (created_by: docs/SYNC.md 4a; server_updated_at setzt der Server). */
+export const SERVER_ONLY_COLUMNS = ['created_by', 'server_updated_at'] as const;
+
+export type ErrorKind = 'offline' | 'auth' | 'transient' | 'permanent';
+
+/** Fehler beim Datenaustausch, schon eingeordnet: Wie soll die Engine reagieren? */
+export class TransportError extends Error {
+  readonly kind: ErrorKind;
+  readonly code?: string;
+  readonly status?: number;
+
+  constructor(kind: ErrorKind, message: string, options?: { code?: string; status?: number; cause?: unknown }) {
+    super(message, { cause: options?.cause });
+    this.name = 'TransportError';
+    this.kind = kind;
+    this.code = options?.code;
+    this.status = options?.status;
+  }
+}
+
+/** Der Weg zum Server. In der App: Supabase. In Tests: ein nachgebauter Server im Speicher. */
+export type SyncTransport = {
+  /** Upsert (onConflict: id). Rückgabe: die Zeilen, die der Server angenommen hat. */
+  upsert(table: string, rows: Record<string, unknown>[]): Promise<{ id: string; updated_at: string }[]>;
+  /**
+   * Änderungen seit `since`, sortiert nach (server_updated_at, id).
+   * `after` = letzte Zeile der vorigen Seite (Blättern ohne Lücken bei gleicher Uhrzeit).
+   */
+  fetchChanges(
+    table: string,
+    options: {
+      since: string | null;
+      after: { ts: string; id: string } | null;
+      limit: number;
+      householdId?: string;
+    },
+  ): Promise<SyncRow[]>;
+  /** bestimmte Zeilen holen (nach einem verlorenen Konflikt die gewinnende Fassung) */
+  fetchRows(table: string, ids: string[]): Promise<SyncRow[]>;
+};
+
+export type OutboxEntry = {
+  table: string;
+  row_id: string;
+  /** updated_at der Fassung, die hochgeladen werden soll */
+  updated_at: string;
+  attempts: number;
+  /** Zeitpunkt (ms), ab dem der nächste Versuch erlaubt ist */
+  next_attempt_at: number;
+  last_error?: string;
+  error_kind?: ErrorKind;
+};
+
+export type ConflictEntry = {
+  id?: number;
+  table: string;
+  row_id: string;
+  /** wo der Konflikt bemerkt wurde */
+  detected: 'upload' | 'download';
+  /** die verlorene (lokale) Fassung */
+  lost: SyncRow;
+  /** updated_at der gewinnenden Fassung, sofern bekannt */
+  winner_updated_at: string | null;
+  at: string;
+};
+
+export type SyncStateEntry = {
+  table: string;
+  /** größtes gesehenes server_updated_at */
+  cursor: string | null;
+  last_success_at: string | null;
+};
+
+export type MetaEntry = { key: string; value: unknown };
+
+export type SyncRunResult = {
+  /** true = alles erledigt, was gerade möglich war */
+  ok: boolean;
+  uploaded: number;
+  downloaded: number;
+  conflicts: number;
+  /** schwerwiegendster Fehler dieses Laufs */
+  errorKind?: ErrorKind;
+  error?: unknown;
+};

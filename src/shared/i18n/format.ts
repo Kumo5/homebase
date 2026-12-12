@@ -32,3 +32,14 @@ export function partOfDay(date: Date): 'morning' | 'day' | 'evening' {
   if (hour >= 18 || hour < 4) return 'evening';
   return 'day';
 }
+
+/** „11.12.2026, 14:05“ */
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}

@@ -1,6 +1,8 @@
 # Datenbank
 
-Stand: Phase 0, also nur das **Konzept**. Es gibt noch keine Tabellen.
+Stand: Phase 1b. **Angewendet:** `0001_grundlagen`, `0002_fundament` (Schemas, Rollen-Typ, Sync-Trigger,
+Tabellen `households`, `household_members`, `profiles` mit RLS), `0003_ids_schuetzen` (`id` unveränderlich,
+feste ID auch für die eigene Mitgliedschaft). Die Modul-Tabellen (Abschnitt 5) sind noch Konzept.
 Jede Änderung kommt als nummerierte Datei nach `supabase/migrations/` und wird **erst nach Rückfrage** angewendet.
 
 Supabase-Projekt: `meine-apps` (Ref `wjaefsxhantlwhcxauwh`, Region eu-west-1, Postgres 17, Free Plan).
@@ -62,13 +64,34 @@ Geräte mit falsch gehender Uhr keine Änderungen verpassen (siehe `SYNC.md`).
 `created_by` hat den Default `auth.uid()` und wird vom Gerät nie hochgeladen (Begründung in `SYNC.md` 4a).
 
 **Ausnahmen vom Standardmuster:**
-- `households` hat keine Spalte `household_id`, `profiles` hat weder `household_id`/`created_by` noch
-  `deleted_at`. Beide bekommen eine angepasste Variante des Triggers (nur `server_updated_at` + LWW und
-  Schutz der vorhandenen unveränderlichen Spalten) und werden in der Sync-Registrierung entsprechend markiert.
+- `households` hat keine Spalte `household_id` (der Haushalt *ist* der Haushalt).
+- `profiles` hat weder `household_id` noch `created_by` noch `deleted_at`, **mit Absicht**:
+  - Ein Profil gehört genau einem Nutzer, seine `id` *ist* die Nutzer-ID. Ein `created_by` wäre doppelt.
+  - Es gehört zu keinem Haushalt (ein Nutzer kann ab Phase 7 in mehreren Haushalten sein).
+  - Es wird nie per Soft Delete gelöscht, sondern verschwindet nur mit dem Konto (`on delete cascade`).
+    Die App ruft für `profiles` deshalb nie `softDeleteRow` auf.
+- Beide Tabellen **werden über die Sync-Engine abgeglichen**. Die Engine verlangt nur `id`, `updated_at` und
+  `server_updated_at`; alles andere ist je Tabelle eingestellt (`src/shared/household/tables.ts`):
+  - `scope: 'user'`: Beim Download filtert nicht die App nach `household_id`, sondern der Server über RLS
+    (man bekommt nur das eigene Profil bzw. die eigenen Haushalte).
+  - `created_by` wird ohnehin nie hochgeladen; fehlt die Spalte, ändert das nichts.
+  - Der gemeinsame Trigger bekommt je Tabelle die Liste ihrer unveränderlichen Spalten als Argument
+    (`profiles`: nur `created_at`). Es gibt also keine eigene Trigger-Variante, nur andere Argumente.
+  - Getestet in `src/shared/sync/engine.test.ts` („Erststart …“, „zweites Gerät …“).
 - Punkt 2 (unveränderliche Spalten) gilt nicht für Aufrufe mit Server-Rechten (`auth.role() = 'service_role'`).
   Das braucht nur die Edge Function „Konto löschen“, um `created_by` umzuschreiben (Abschnitt 7).
 
-Indizes je Tabelle: `(household_id, server_updated_at)` für den Sync-Download.
+Indizes je Tabelle: `(household_id, server_updated_at)` für den Sync-Download, dazu je Fremdschlüssel einer.
+
+**Abweichungen bei der Umsetzung (Phase 1b):**
+- Der Trigger ist **eine** Funktion; die unveränderlichen Spalten bekommt er je Tabelle als Argumente.
+- Auch die eigene Eigentümer-Mitgliedschaft hat eine feste ID (UUID v5), damit zwei gleichzeitig startende
+  Geräte keine doppelten Mitgliedschaften erzeugen. Seit `0003` prüft die Anlege-Regel diese ID
+  (`homebase_private.personal_membership_id()`), und der Trigger hält `id` bei jeder Änderung fest.
+- Die automatisch angelegten Startdaten (Haushalt, Mitgliedschaft, Profil) haben `updated_at = 2000-01-01`.
+  So überschreibt ein neues Gerät nie eine echte, spätere Änderung (z. B. einen umbenannten Haushalt).
+- Die feste Haushalts-ID berechnet `homebase_private.personal_household_id()`; derselbe Namensraum steht in
+  `src/shared/household/ids.ts` (getestet gegen den Wert aus der Datenbank).
 
 ---
 
@@ -116,7 +139,8 @@ danach geht alles auch offline.
 Dafür nötige Policies (zusätzlich zur Vorlage):
 - `households` anlegen: `created_by = auth.uid()` **und** `id = uuid_generate_v5(<fester Namensraum>, auth.uid()::text || ':personal')`
   (Erweiterung `uuid-ossp` ist im Projekt vorhanden). So kann niemand die Haushalts-ID eines anderen
-  Nutzers vorab belegen. Weitere Haushalte anlegen ist vorerst nicht vorgesehen.
+  Nutzers vorab belegen (beim Ändern schützt das ab Migration `0003`: `id` ist unveränderlich).
+  Weitere Haushalte anlegen ist vorerst nicht vorgesehen.
 - `household_members` anlegen: nur für sich selbst (`user_id = auth.uid()`), nur Rolle `owner`, und nur
   in einem Haushalt, den man selbst angelegt hat (`homebase_private.is_household_creator(household_id)`).
   So kann sich niemand selbst in fremde Haushalte eintragen. Andere Mitglieder kommen erst in Phase 7
@@ -179,12 +203,39 @@ Tabellen ohne `visibility` lassen den Teil `visibility = … or …` weg.
 Ausnahmen werden in diesem Dokument je Tabelle begründet.
 
 Fundament-Policies:
-- `households`: lesen = Mitglied (oder selbst angelegt, damit das erste Anlegen funktioniert); ändern = Eigentümer; anlegen siehe Abschnitt 3.
+- `households`: lesen = Mitglied (oder selbst angelegt, damit das erste Anlegen funktioniert); ändern = Eigentümer
+  **oder Ersteller** (das erste Anlegen per Upsert braucht das, bevor die Mitgliedschaft existiert); anlegen siehe Abschnitt 3.
 - `household_members`: lesen = Mitglied desselben Haushalts; anlegen siehe Abschnitt 3; weitere Mitglieder/Rollen ändern = Eigentümer (ab Phase 7).
 - `profiles`: lesen/ändern nur der eigene Eintrag (später zusätzlich: Anzeigename von Mitgliedern lesen).
 
-**Tests für Rechte** (Phase 1): SQL-Prüfungen mit zwei Testnutzern (fremder Nutzer sieht nichts, Gast
-kann nicht schreiben, privat bleibt privat). Ob mit pgTAP oder einfachen SQL-Skripten, entscheide ich in Phase 1.
+**Vormerkung für Phase 7 (gemeinsame Haushalte):**
+- Die App lädt per **Upsert** hoch (`insert … on conflict do update`). Postgres prüft dabei auch die
+  **Anlege-Regel**, selbst wenn am Ende nur geändert wird. Die heutigen Anlege-Regeln passen nur zum eigenen
+  Haushalt. Zwei Fälle scheitern deshalb später: ein Eigentümer, der den Haushalt nicht selbst angelegt hat,
+  benennt ihn um; ein Eigentümer ändert die Rolle eines anderen Mitglieds. Lösung in Phase 7: Anlege-Regeln
+  erweitern oder solche Änderungen über eine eigene Datenbank-Funktion statt über den Sync.
+- Wird der Ersteller aus einem gemeinsamen Haushalt entfernt, darf er ihn über „oder Ersteller“ weiter lesen
+  und ändern. Die Regeln für `households` müssen dann auf „Mitglied/Eigentümer“ allein umgestellt werden.
+
+**Tests für Rechte** (umgesetzt in Phase 1b): `supabase/tests/rechte.sql`, ein einfaches SQL-Skript statt pgTAP
+(keine zusätzliche Erweiterung nötig). Es legt zwei Testnutzer an, prüft 28 Regeln und nimmt am Ende mit
+`rollback` alles zurück. Ausführen: Inhalt im **SQL Editor** einfügen → Run; Ergebnis „Alle 28 Rechte-Tests
+bestanden“, sonst bricht es mit „FEHLER: <Nummer> …“ ab. Geprüft: fremder Nutzer sieht/ändert nichts, keine
+fremde Haushalts-ID belegbar, niemand trägt sich in fremde Haushalte ein, last write wins, unveränderliche
+Spalten (auch `id`), feste ID der Mitgliedschaft, kein echtes Löschen, kein Zugriff ohne Anmeldung, und der
+Upsert mit Rückgabe, so wie die App hochlädt (älter = leere Rückgabe = Konflikt verloren).
+Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
+Einladungen, Phase 7) und „privat bleibt privat“ (erste Tabelle mit `visibility`, Phase 5/9).
+Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
+
+### Advisors (Stand Phase 1b)
+- Sicherheit: keine Befunde zur Datenbank.
+- **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
+  Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
+  2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
+  bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
+- Performance: nur „Unused Index“ (Info) für Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+  sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
 

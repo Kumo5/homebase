@@ -1,6 +1,7 @@
 import type { ComponentType, LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { TextKey } from '@/shared/i18n';
+import type { SyncTableConfig } from '@/shared/sync/types';
 
 /** Name der Akzentfarbe aus dem Designsystem (siehe tokens.css, --mod-…) */
 export type ModuleAccent =
@@ -18,7 +19,7 @@ export type ModuleAccent =
 /**
  * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
  * Die App baut daraus Routen, Navigation und die „Mehr“-Übersicht.
- * Weitere Felder (Sync-Tabellen, Suche, Dashboard-Kachel …) kommen dazu, sobald sie gebraucht werden.
+ * Weitere Felder (Suche, Dashboard-Kachel …) kommen dazu, sobald sie gebraucht werden.
  */
 export type ModuleManifest = {
   id: string;
@@ -39,4 +40,6 @@ export type ModuleManifest = {
   hideable: boolean;
   /** Seite, wird erst beim Öffnen geladen (Lazy Loading) */
   page: LazyExoticComponent<ComponentType>;
+  /** Tabellen dieses Moduls für die Sync-Engine, in Upload-Reihenfolge (Eltern vor Kindern) */
+  syncTables?: SyncTableConfig[];
 };

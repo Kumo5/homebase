@@ -1,0 +1,88 @@
+import { compareTs } from '../time';
+import { TransportError, type SyncRow, type SyncTransport } from '../types';
+
+/**
+ * Nachgebauter Server für Tests (nur in *.test.ts benutzt). Wendet dieselben Regeln an wie der
+ * Trigger homebase_private.sync_before_write (supabase/migrations/0001_grundlagen.sql):
+ * - ältere Änderung (updated_at) wird verworfen und fehlt in der Rückgabe
+ * - unveränderliche Spalten bleiben, created_by setzt der Server
+ * - server_updated_at setzt der Server (mit Mikrosekunden und „+00:00“ wie Postgres)
+ */
+export class FakeServer {
+  readonly tables = new Map<string, Map<string, SyncRow>>();
+  /** alle Upsert-Aufrufe in Reihenfolge (Tabellenname je Aufruf) */
+  readonly upsertLog: string[] = [];
+  offline = false;
+  /** alle Zeilen bekommen dieselbe Server-Zeit (Test: Seitengrenze) */
+  freezeClock = false;
+  /** Zeilen mit diesem Wert in `name` lehnt der Server dauerhaft ab (wie ein Check-Constraint) */
+  rejectName: string | null = null;
+  private micros = Date.parse('2026-01-01T00:00:00Z') * 1000;
+  private immutable: Record<string, string[]> = {};
+
+  constructor(immutable: Record<string, string[]> = {}) {
+    this.immutable = immutable;
+  }
+
+  table(name: string): Map<string, SyncRow> {
+    let t = this.tables.get(name);
+    if (!t) this.tables.set(name, (t = new Map()));
+    return t;
+  }
+
+  private nextTs(): string {
+    if (!this.freezeClock) this.micros += 1 + Math.floor(Math.random() * 3);
+    const ms = Math.floor(this.micros / 1000);
+    const rest = String(this.micros % 1000).padStart(3, '0');
+    return `${new Date(ms).toISOString().slice(0, 23)}${rest}+00:00`;
+  }
+
+  private check() {
+    if (this.offline) throw new TransportError('offline', 'Failed to fetch', { status: 0 });
+  }
+
+  /** Transport für ein Gerät eines bestimmten Nutzers */
+  transportFor(userId: string, hooks: { beforeUpsert?: (table: string) => Promise<void> } = {}): SyncTransport {
+    return {
+      upsert: async (table, rows) => {
+        this.check();
+        await hooks.beforeUpsert?.(table);
+        if (this.rejectName && rows.some((r) => r.name === this.rejectName)) {
+          throw new TransportError('permanent', 'new row violates check constraint', { code: '23514', status: 400 });
+        }
+        this.upsertLog.push(table);
+        const store = this.table(table);
+        const accepted: { id: string; updated_at: string }[] = [];
+        for (const raw of rows) {
+          const row = raw as SyncRow;
+          const existing = store.get(row.id);
+          if (existing && compareTs(row.updated_at, existing.updated_at) < 0) continue;
+          const merged: SyncRow = existing ? { ...existing, ...row } : { created_by: userId, ...row };
+          if (existing) for (const col of this.immutable[table] ?? []) merged[col] = existing[col];
+          merged.server_updated_at = this.nextTs();
+          store.set(row.id, merged);
+          accepted.push({ id: merged.id, updated_at: merged.updated_at });
+        }
+        return accepted;
+      },
+
+      fetchChanges: async (table, { since, after, limit, householdId }) => {
+        this.check();
+        const rows = [...this.table(table).values()]
+          .filter((r) => !householdId || r.household_id === householdId)
+          .filter((r) => {
+            const ts = String(r.server_updated_at);
+            if (after) return compareTs(ts, after.ts) > 0 || (compareTs(ts, after.ts) === 0 && r.id > after.id);
+            return !since || compareTs(ts, since) > 0;
+          })
+          .sort((a, b) => compareTs(String(a.server_updated_at), String(b.server_updated_at)) || (a.id < b.id ? -1 : 1));
+        return rows.slice(0, limit).map((r) => ({ ...r }));
+      },
+
+      fetchRows: async (table, ids) => {
+        this.check();
+        return ids.map((id) => this.table(table).get(id)).filter((r): r is SyncRow => Boolean(r)).map((r) => ({ ...r }));
+      },
+    };
+  }
+}

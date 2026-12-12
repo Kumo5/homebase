@@ -1,0 +1,81 @@
+import { t, type TextKey } from '@/shared/i18n';
+import { AUTH_STORAGE_KEY, getSupabase } from '@/shared/supabase/client';
+
+/**
+ * Anmelden, Registrieren, Abmelden (E-Mail + Passwort, kein Magic Link).
+ * Fehler werden in verständliche deutsche Meldungen übersetzt (authErrorMessage).
+ */
+
+/** Adresse, zu der der Bestätigungslink aus der E-Mail zurückführt (muss in Supabase erlaubt sein). */
+export function appUrl(): string {
+  return `${window.location.origin}${import.meta.env.BASE_URL}`;
+}
+
+export async function signIn(email: string, password: string): Promise<void> {
+  const { error } = await getSupabase().auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
+export async function signUp(email: string, password: string): Promise<void> {
+  const { error } = await getSupabase().auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: appUrl() },
+  });
+  if (error) throw error;
+}
+
+/**
+ * Meldet nur dieses Gerät ab. Klappt das ohne Internet nicht, wird die gespeicherte Sitzung trotzdem
+ * entfernt – Abmelden muss immer funktionieren. Rückgabe false: Seite danach neu laden.
+ */
+export async function signOutThisDevice(): Promise<boolean> {
+  try {
+    const { error } = await getSupabase().auth.signOut({ scope: 'local' });
+    if (!error) return true;
+  } catch {
+    // fällt unten durch
+  }
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+  return false;
+}
+
+const CODE_TO_TEXT: Record<string, TextKey> = {
+  invalid_credentials: 'auth.error.invalidCredentials',
+  email_not_confirmed: 'auth.error.emailNotConfirmed',
+  signup_disabled: 'auth.error.signupDisabled',
+  email_provider_disabled: 'auth.error.signupDisabled',
+  user_already_exists: 'auth.error.userExists',
+  email_exists: 'auth.error.userExists',
+  over_email_send_rate_limit: 'auth.error.rateLimit',
+  over_request_rate_limit: 'auth.error.rateLimit',
+  weak_password: 'auth.error.weakPassword',
+  email_address_invalid: 'validation.email',
+};
+
+/** Deutsche Meldung für einen Fehler beim Anmelden/Registrieren. */
+export function authErrorMessage(error: unknown): string {
+  const e = (error ?? {}) as { code?: unknown; status?: unknown; name?: unknown; message?: unknown };
+  const code = typeof e.code === 'string' ? e.code : undefined;
+  if (code && code in CODE_TO_TEXT) return t(CODE_TO_TEXT[code]!);
+
+  const message = typeof e.message === 'string' ? e.message : '';
+  if (e.name === 'AuthRetryableFetchError' || e.status === 0 || /failed to fetch|network/i.test(message)) {
+    return t('auth.error.offline');
+  }
+  if (e.status === 429) return t('auth.error.rateLimit');
+  return t('error.unknown');
+}
+
+/**
+ * Sitzung erneuern (z. B. wenn der Sync „Sitzung abgelaufen“ meldet). Ist sie endgültig ungültig,
+ * meldet supabase-js die Abmeldung und die App wechselt von selbst zur Anmeldeseite.
+ * Ohne Netz passiert nichts – dann einfach später erneut.
+ */
+export async function refreshSession(): Promise<void> {
+  try {
+    await getSupabase().auth.refreshSession();
+  } catch {
+    // bewusst still: der nächste Sync-Lauf zeigt den Zustand weiter an
+  }
+}

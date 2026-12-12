@@ -1,0 +1,91 @@
+import type { HomebaseDB } from './database';
+import type { SyncRow } from '@/shared/sync/types';
+import { compareTs } from '@/shared/sync/time';
+
+/**
+ * Basis-Repository: Alle Module schreiben über diese Funktionen. Jeder Schreibvorgang ist EINE
+ * Transaktion über Datentabelle + Outbox (docs/SYNC.md, Abschnitt 2). Pro Zeile gibt es höchstens
+ * einen Outbox-Eintrag mit der neuesten Fassung.
+ */
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+/** Die Sync-Steuerung hört hier mit und synchronisiert kurz nach einer lokalen Änderung. */
+export function onLocalChange(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function notify() {
+  for (const l of listeners) l();
+}
+
+/**
+ * Zeitstempel für eine Änderung: jetzt, aber mindestens 1 ms nach der bisherigen Fassung.
+ * So gewinnt eine bewusste Änderung auch dann, wenn die vorige Fassung von einem Gerät mit
+ * leicht vorgehender Uhr stammt.
+ */
+export function nextUpdatedAt(previous: string | undefined, now: Date = new Date()): string {
+  if (!previous) return now.toISOString();
+  const prevMs = Math.ceil(Date.parse(previous));
+  return compareTs(now.toISOString(), previous) > 0 ? now.toISOString() : new Date(prevMs + 1).toISOString();
+}
+
+/** Speichert eine Zeile genau so (updated_at muss gesetzt sein) und merkt sie zum Hochladen vor. */
+export async function putRow(db: HomebaseDB, table: string, row: SyncRow): Promise<SyncRow> {
+  await db.transaction('rw', db.rows(table), db._outbox, async () => {
+    await db.rows(table).put(row);
+    await db._outbox.put({ table, row_id: row.id, updated_at: row.updated_at, attempts: 0, next_attempt_at: 0 });
+  });
+  notify();
+  return row;
+}
+
+export type WriteContext = { userId: string; householdId?: string };
+
+/** Neue Zeile anlegen: ID entsteht im Browser, created_* und household_id werden gesetzt. */
+export async function createRow(
+  db: HomebaseDB,
+  table: string,
+  data: Record<string, unknown>,
+  ctx: WriteContext,
+  now: Date = new Date(),
+): Promise<SyncRow> {
+  const ts = now.toISOString();
+  const row: SyncRow = {
+    ...data,
+    id: typeof data.id === 'string' ? data.id : crypto.randomUUID(),
+    ...(ctx.householdId ? { household_id: ctx.householdId } : {}),
+    created_by: ctx.userId,
+    created_at: ts,
+    updated_at: ts,
+    deleted_at: null,
+  };
+  return putRow(db, table, row);
+}
+
+/** Zeile ändern. Unveränderliche Spalten (id, household_id, created_*) bleiben unangetastet. */
+export async function updateRow(
+  db: HomebaseDB,
+  table: string,
+  id: string,
+  patch: Record<string, unknown>,
+  now: Date = new Date(),
+): Promise<SyncRow | undefined> {
+  const existing = await db.rows(table).get(id);
+  if (!existing) return undefined;
+  const { id: _i, household_id: _h, created_by: _c, created_at: _a, server_updated_at: _s, ...allowed } = patch;
+  const row: SyncRow = { ...existing, ...allowed, updated_at: nextUpdatedAt(existing.updated_at, now) };
+  return putRow(db, table, row);
+}
+
+/** Löschen = deleted_at setzen (Soft Delete). Die Oberfläche blendet solche Zeilen aus. */
+export function softDeleteRow(db: HomebaseDB, table: string, id: string, now: Date = new Date()) {
+  return updateRow(db, table, id, { deleted_at: now.toISOString() }, now);
+}
+
+/** „Rückgängig“ nach dem Löschen */
+export function restoreRow(db: HomebaseDB, table: string, id: string, now: Date = new Date()) {
+  return updateRow(db, table, id, { deleted_at: null }, now);
+}

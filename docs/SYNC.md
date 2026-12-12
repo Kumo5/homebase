@@ -1,6 +1,24 @@
 # Offline-Speicherung und Synchronisation
 
-Stand: Phase 0 (Konzept). Umsetzung in Phase 1 unter `src/shared/sync/`, mit Tests.
+Stand: Phase 1b, umgesetzt in `src/shared/sync/` (Engine, Transport, Status, Auslöser), `src/shared/db/`
+(lokale Datenbank, Basis-Repository) und `src/shared/household/` (Erststart). Tests: `engine.test.ts`.
+
+**Abweichungen bei der Umsetzung:**
+- Die Outbox speichert **keine Kopie der Zeile** (`payload`), sondern nur `updated_at` der zu sendenden
+  Fassung. Beim Upload wird die aktuelle Zeile aus der Datentabelle gelesen. Ergebnis wie geplant, aber
+  ohne doppelte Daten.
+- Nach einem verlorenen Upload-Konflikt holt die Engine die gewinnende Fassung **sofort** (`fetchRows`),
+  statt auf den nächsten Download zu warten.
+- Der Download-Stand (cursor) wird **je Seite** gespeichert. Das ist sicher, weil die Seiten nach
+  (server_updated_at, id) sortiert sind; ein Abbruch kostet höchstens eine Seite.
+- Lehnt der Server ein ganzes Paket dauerhaft ab, versucht die Engine die Zeilen **einzeln**, damit eine
+  fehlerhafte Zeile die anderen nicht blockiert.
+- Ein Upload-Fehler zählt nicht als Fehlversuch, solange eine frühere Tabelle (Eltern) selbst noch Einträge
+  in der Outbox hat.
+- Lokale Änderungen bekommen `updated_at` = jetzt, mindestens aber 1 ms nach der bisherigen Fassung
+  (falls diese von einem Gerät mit vorgehender Uhr stammt).
+- Der Sync-Knopf sitzt als Symbol in der Seitenleiste (Tablet/PC) bzw. oben rechts (Handy); die
+  „Sync-Details“ stehen unter Einstellungen → Synchronisation.
 
 ---
 
@@ -30,10 +48,10 @@ Gerät nie Daten zweier Konten mischen.
 | Lokale Tabelle | Inhalt |
 |---|---|
 | eine je Datentabelle (z. B. `shopping_lists`) | dieselben Spalten wie in Supabase |
-| `_outbox` | wartende Änderungen: `table`, `row_id`, `payload` (ganze Zeile), `attempts`, `next_attempt_at`, `last_error` |
+| `_outbox` | wartende Änderungen: `table`, `row_id`, `updated_at` (der zu sendenden Fassung, keine Kopie der Zeile), `attempts`, `next_attempt_at`, `last_error` |
 | `_sync_state` | je Tabelle: `cursor` (letztes gesehenes `server_updated_at`), `last_success_at` |
 | `_conflicts` | Protokoll überschriebener Änderungen (Tabelle, ID, verlorene und gewinnende Fassung, Zeitpunkt) |
-| `_meta` | Haushalt, Rolle, Einstellungen dieses Geräts, „offline verfügbar“-Markierungen |
+| `_meta` | vorgesehen für Einstellungen dieses Geräts und „offline verfügbar“-Markierungen (in Phase 1b noch leer; Haushalt und Rolle liest die App aus den Tabellen `households`/`household_members`) |
 
 ### Schreiben (alle Module über das Basis-Repository)
 Ein Schreibvorgang ist **eine Dexie-Transaktion** über Datentabelle + Outbox:
@@ -147,7 +165,15 @@ Auf Hintergrund-Sync des Browsers verlassen wir uns nicht.
   Sync-Symbol zeigt „wartet“.
 - **Dauerhafte Fehler** (RLS verweigert, Daten ungültig): nach 5 Versuchen als Fehler sichtbar anzeigen,
   mit deutscher Meldung. Die Daten bleiben lokal erhalten und gehen nicht verloren.
-- **Sitzung abgelaufen**: Sync pausiert, die App bittet um erneute Anmeldung. Lokal geht nichts verloren.
+- **Sitzung abgelaufen**: Sync pausiert, das Sync-Symbol zeigt „Sitzung abgelaufen“. Ein Klick darauf erneuert
+  die Anmeldung; ist sie endgültig ungültig, meldet Supabase die Abmeldung und die App führt zur Anmeldeseite.
+  Lokal geht nichts verloren.
+- **Ungültige Zeilen vom Server** (zod-Prüfung schlägt fehl): werden übersprungen und in der Konsole
+  gemeldet; der Download-Stand rückt trotzdem weiter (bewusst: eine kaputte Zeile darf den Abgleich nicht
+  dauerhaft blockieren). Sie kommen wieder, sobald sie auf dem Server erneut geändert werden. Da Server und
+  App dieselben Regeln haben, sollte das nur nach einem Fehler in einer Migration passieren.
+- **Nachladen nach verlorenem Konflikt scheitert**: Der Upload gilt trotzdem als erledigt; der nächste normale
+  Download holt die gewinnende Fassung.
 
 ## 7. Offline-Umfang je Modul
 
@@ -185,6 +211,6 @@ anwendet (LWW, `server_updated_at`), plus `fake-indexeddb` für Dexie.
 | doppeltes Senden | keine Duplikate, gleiches Ergebnis |
 | Abbruch mitten im Sync (Upload und Download) | nichts geht verloren, nächster Lauf macht es fertig |
 | Änderung während eines laufenden Uploads | neuere Fassung bleibt in der Outbox und wird nachgeschickt |
-| bekannte Artikel offline auf zwei Geräten | gleiche ID, kein Doppeleintrag |
+| bekannte Artikel offline auf zwei Geräten | gleiche ID, kein Doppeleintrag (**Phase 3**, kommt mit der Tabelle) |
 | alter Upload nach neuerem | Server behält die neuere Fassung |
 | Erststart: Haushalt, Mitgliedschaft, Profil und erste Daten in einem Lauf | richtige Reihenfolge, keine Fehler |

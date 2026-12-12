@@ -1,0 +1,394 @@
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { HomebaseDB } from '@/shared/db/database';
+import { createRow, softDeleteRow, updateRow } from '@/shared/db/repository';
+import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
+import { personalHouseholdId } from '@/shared/household/ids';
+import { foundationTables } from '@/shared/household/tables';
+import { createSyncEngine, toUploadPayload, type SyncEngine } from './engine';
+import { FakeServer } from './testing/fakeServer';
+import { TransportError, type SyncRow, type SyncTableConfig, type SyncTransport } from './types';
+
+/**
+ * Sync-Tests (docs/SYNC.md, Abschnitt 10): zwei „Geräte“ (je eine eigene lokale Datenbank) gegen einen
+ * nachgebauten Server mit denselben Regeln wie der Datenbank-Trigger.
+ */
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
+
+const itemsTable: SyncTableConfig = {
+  name: 'items',
+  scope: 'household',
+  indexes: ['household_id'],
+  schema: z.looseObject({
+    id: z.uuid(),
+    household_id: z.uuid(),
+    name: z.string(),
+    updated_at: z.string(),
+    deleted_at: z.string().nullable(),
+    server_updated_at: z.string(),
+  }) as z.ZodType<SyncRow>,
+};
+
+const IMMUTABLE = {
+  items: ['household_id', 'created_by', 'created_at'],
+  households: ['created_by', 'created_at'],
+  household_members: ['household_id', 'user_id', 'created_by', 'created_at'],
+  profiles: ['created_at'],
+};
+
+let counter = 0;
+const openDbs: HomebaseDB[] = [];
+
+type Device = { db: HomebaseDB; engine: SyncEngine; transport: SyncTransport };
+
+function device(
+  server: FakeServer,
+  options: {
+    tables?: SyncTableConfig[];
+    transport?: SyncTransport;
+    pageSize?: number;
+    householdId?: () => string | null;
+  } = {},
+): Device {
+  const tables = options.tables ?? [itemsTable];
+  const db = new HomebaseDB(`test-${++counter}`, tables);
+  openDbs.push(db);
+  const transport = options.transport ?? server.transportFor(USER);
+  const engine = createSyncEngine({
+    db,
+    transport,
+    tables,
+    getHouseholdId: options.householdId ?? (() => HOUSEHOLD),
+    downloadPageSize: options.pageSize ?? 500,
+  });
+  return { db, engine, transport };
+}
+
+const ctx = { userId: USER, householdId: HOUSEHOLD };
+const at = (iso: string) => new Date(iso);
+
+afterEach(async () => {
+  for (const db of openDbs.splice(0)) {
+    db.close();
+    await db.delete();
+  }
+});
+
+describe('Sync-Engine', () => {
+  it('offline anlegen, dann online: Zeile ist auf dem Server, Outbox leer', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    server.offline = true;
+    const row = await createRow(a.db, 'items', { name: 'Milch' }, ctx);
+
+    const offlineRun = await a.engine.sync();
+    expect(offlineRun.errorKind).toBe('offline');
+    expect(await a.db._outbox.count()).toBe(1);
+    expect((await a.db._outbox.toArray())[0]!.attempts).toBe(0); // offline zählt nicht als Fehlversuch
+
+    server.offline = false;
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.table('items').get(row.id)?.name).toBe('Milch');
+    expect(server.table('items').get(row.id)?.created_by).toBe(USER);
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+
+  it('lädt created_by und server_updated_at nie hoch', () => {
+    const payload = toUploadPayload({ id: 'x', updated_at: 'y', created_by: 'z', server_updated_at: 'w', name: 'n' });
+    expect(payload).toEqual({ id: 'x', updated_at: 'y', name: 'n' });
+  });
+
+  it('Konflikt zwischen zwei Geräten: neuere Änderung gewinnt überall, Konflikt ist protokolliert', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const b = device(server);
+    const row = await createRow(a.db, 'items', { name: 'Brot' }, ctx, at('2026-03-01T10:00:00Z'));
+    await a.engine.sync();
+    await b.engine.sync();
+
+    // B ändert früher (offline), A ändert später und lädt zuerst hoch
+    await updateRow(b.db, 'items', row.id, { name: 'Brot (B)' }, at('2026-03-01T11:00:00Z'));
+    await updateRow(a.db, 'items', row.id, { name: 'Brot (A)' }, at('2026-03-01T12:00:00Z'));
+    await a.engine.sync();
+    const runB = await b.engine.sync();
+
+    expect(runB.conflicts).toBeGreaterThanOrEqual(1);
+    expect(server.table('items').get(row.id)?.name).toBe('Brot (A)');
+    expect((await b.db.rows('items').get(row.id))?.name).toBe('Brot (A)');
+    const conflicts = await b.db._conflicts.toArray();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({ table: 'items', row_id: row.id, detected: 'upload' });
+    expect(conflicts[0]!.lost.name).toBe('Brot (B)');
+    expect(await b.db._outbox.count()).toBe(0);
+  });
+
+  it('Fehler beim Nachladen nach verlorenem Konflikt: kein zweites Hochladen, kein doppelter Konflikt', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const base = server.transportFor(USER);
+    const failingFetchRows: SyncTransport = {
+      ...base,
+      fetchRows: async () => {
+        throw new TransportError('permanent', 'Nachladen kaputt');
+      },
+    };
+    const b = device(server, { transport: failingFetchRows });
+    const r1 = await createRow(a.db, 'items', { name: 'Brot' }, ctx, at('2026-03-01T10:00:00Z'));
+    const r2 = await createRow(a.db, 'items', { name: 'Milch' }, ctx, at('2026-03-01T10:00:00Z'));
+    await a.engine.sync();
+    await b.engine.sync();
+
+    // B ändert beide Zeilen früher als A → beide Konflikte gehen verloren (zwei Zeilen = ein Paket)
+    await updateRow(b.db, 'items', r1.id, { name: 'Brot (B)' }, at('2026-03-01T11:00:00Z'));
+    await updateRow(b.db, 'items', r2.id, { name: 'Milch (B)' }, at('2026-03-01T11:00:00Z'));
+    await updateRow(a.db, 'items', r1.id, { name: 'Brot (A)' }, at('2026-03-01T12:00:00Z'));
+    await updateRow(a.db, 'items', r2.id, { name: 'Milch (A)' }, at('2026-03-01T12:00:00Z'));
+    await a.engine.sync();
+    await b.engine.sync();
+
+    expect(await b.db._conflicts.count()).toBe(2); // je Zeile genau einmal
+    expect(await b.db._outbox.count()).toBe(0); // abgerechnet, nicht erneut senden
+    // Der normale Download hat die gewinnende Fassung trotzdem geholt
+    expect((await b.db.rows('items').get(r1.id))?.name).toBe('Brot (A)');
+    expect((await b.db.rows('items').get(r2.id))?.name).toBe('Milch (A)');
+  });
+
+  it('Konflikt beim Download: eigene wartende Änderung ist älter → Server-Fassung, Konflikt protokolliert', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const b = device(server);
+    const row = await createRow(a.db, 'items', { name: 'Käse' }, ctx, at('2026-03-01T10:00:00Z'));
+    await a.engine.sync();
+    await b.engine.sync();
+
+    await updateRow(b.db, 'items', row.id, { name: 'Käse (B)' }, at('2026-03-01T11:00:00Z'));
+    // B's Upload wartet gerade (z. B. nach einem Fehler), deshalb wird zuerst heruntergeladen
+    await b.db._outbox.update(['items', row.id], { next_attempt_at: Date.now() + 60_000 });
+    await updateRow(a.db, 'items', row.id, { name: 'Käse (A)' }, at('2026-03-01T12:00:00Z'));
+    await a.engine.sync();
+
+    const runB = await b.engine.sync();
+    expect(runB.conflicts).toBe(1);
+    expect((await b.db.rows('items').get(row.id))?.name).toBe('Käse (A)');
+    expect(await b.db._outbox.count()).toBe(0);
+    const [conflict] = await b.db._conflicts.toArray();
+    expect(conflict).toMatchObject({ detected: 'download', winner_updated_at: '2026-03-01T12:00:00.000Z' });
+  });
+
+  it('wartende eigene Änderung, die neuer ist, bleibt beim Download erhalten', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const b = device(server);
+    const row = await createRow(a.db, 'items', { name: 'Tee' }, ctx, at('2026-03-01T10:00:00Z'));
+    await a.engine.sync();
+    await b.engine.sync();
+    await updateRow(a.db, 'items', row.id, { name: 'Tee (A)' }, at('2026-03-01T11:00:00Z'));
+    await a.engine.sync();
+    await updateRow(b.db, 'items', row.id, { name: 'Tee (B)' }, at('2026-03-01T12:00:00Z'));
+    await b.db._outbox.update(['items', row.id], { next_attempt_at: Date.now() + 60_000 });
+
+    await b.engine.sync();
+    expect((await b.db.rows('items').get(row.id))?.name).toBe('Tee (B)');
+    expect(await b.db._outbox.count()).toBe(1);
+    await b.engine.sync({ manual: true }); // manuell: Wartezeit egal
+    expect(server.table('items').get(row.id)?.name).toBe('Tee (B)');
+  });
+
+  it('viele Zeilen mit gleicher Server-Zeit über eine Seitengrenze: keine Zeile fehlt', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    server.freezeClock = true;
+    for (let i = 0; i < 7; i++) await createRow(a.db, 'items', { name: `Artikel ${i}` }, ctx);
+    await a.engine.sync();
+
+    const b = device(server, { pageSize: 3 });
+    await b.engine.sync();
+    expect(await b.db.rows('items').count()).toBe(7);
+  });
+
+  it('offline löschen: deleted_at kommt auf dem Server und beim zweiten Gerät an', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const b = device(server);
+    const row = await createRow(a.db, 'items', { name: 'Eier' }, ctx);
+    await a.engine.sync();
+    await b.engine.sync();
+
+    server.offline = true;
+    await softDeleteRow(a.db, 'items', row.id);
+    await a.engine.sync();
+    server.offline = false;
+    await a.engine.sync();
+    await b.engine.sync();
+
+    expect(server.table('items').get(row.id)?.deleted_at).toBeTruthy();
+    expect((await b.db.rows('items').get(row.id))?.deleted_at).toBeTruthy();
+  });
+
+  it('doppeltes Senden (Antwort ging verloren): keine Duplikate, gleiches Ergebnis', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const real = server.transportFor(USER);
+    let loseAnswer = true;
+    const flaky: SyncTransport = {
+      ...real,
+      upsert: async (table, rows) => {
+        const result = await real.upsert(table, rows);
+        if (loseAnswer) {
+          loseAnswer = false;
+          throw new TypeError('Failed to fetch'); // Server hat gespeichert, Antwort kam nie an
+        }
+        return result;
+      },
+    };
+    const a = device(server, { transport: flaky });
+    const row = await createRow(a.db, 'items', { name: 'Reis' }, ctx);
+
+    await a.engine.sync();
+    expect(await a.db._outbox.count()).toBe(1); // noch nicht bestätigt
+    await a.engine.sync();
+    expect(await a.db._outbox.count()).toBe(0);
+    expect(server.table('items').size).toBe(1);
+    expect(server.table('items').get(row.id)?.name).toBe('Reis');
+    expect(await a.db._conflicts.count()).toBe(0);
+  });
+
+  it('Abbruch mitten im Download: nichts geht verloren, der nächste Lauf macht es fertig', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    for (let i = 0; i < 5; i++) await createRow(a.db, 'items', { name: `Zeile ${i}` }, ctx);
+    await a.engine.sync();
+
+    const real = server.transportFor(USER);
+    let calls = 0;
+    const breaking: SyncTransport = {
+      ...real,
+      fetchChanges: async (table, opts) => {
+        if (++calls === 2) throw new TypeError('Failed to fetch');
+        return real.fetchChanges(table, opts);
+      },
+    };
+    const b = device(server, { transport: breaking, pageSize: 2 });
+    const first = await b.engine.sync();
+    expect(first.ok).toBe(false);
+    expect(await b.db.rows('items').count()).toBe(2);
+    await b.engine.sync();
+    expect(await b.db.rows('items').count()).toBe(5);
+  });
+
+  it('Änderung während eines laufenden Uploads: neuere Fassung bleibt in der Outbox und wird nachgeschickt', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    let a: Device | undefined;
+    let rowId = '';
+    let changed = false;
+    const transport = server.transportFor(USER, {
+      beforeUpsert: async () => {
+        if (!changed && a) {
+          changed = true;
+          await updateRow(a.db, 'items', rowId, { name: 'Nudeln (neu)' });
+        }
+      },
+    });
+    a = device(server, { transport });
+    rowId = (await createRow(a.db, 'items', { name: 'Nudeln' }, ctx, at('2026-03-01T10:00:00Z'))).id;
+
+    await a.engine.sync();
+    expect(server.table('items').get(rowId)?.name).toBe('Nudeln');
+    expect(await a.db._outbox.count()).toBe(1);
+    await a.engine.sync();
+    expect(server.table('items').get(rowId)?.name).toBe('Nudeln (neu)');
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+
+  it('alter Upload nach neuerem: Server behält die neuere Fassung', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const t = server.transportFor(USER);
+    const base = { id: '33333333-3333-4333-8333-333333333333', household_id: HOUSEHOLD, name: 'neu', deleted_at: null };
+    await t.upsert('items', [{ ...base, updated_at: '2026-03-02T00:00:00.000Z' }]);
+    const answer = await t.upsert('items', [{ ...base, name: 'alt', updated_at: '2026-03-01T00:00:00.000Z' }]);
+    expect(answer).toEqual([]);
+    expect(server.table('items').get(base.id)?.name).toBe('neu');
+  });
+
+  it('eine abgelehnte Zeile blockiert die anderen nicht und wartet mit wachsender Pause', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    server.rejectName = 'kaputt';
+    const good = await createRow(a.db, 'items', { name: 'gut' }, ctx);
+    const bad = await createRow(a.db, 'items', { name: 'kaputt' }, ctx);
+
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(false);
+    expect(run.errorKind).toBe('permanent');
+    expect(server.table('items').has(good.id)).toBe(true);
+    const entry = await a.db._outbox.get(['items', bad.id]);
+    expect(entry?.attempts).toBe(1);
+    expect(entry?.next_attempt_at).toBeGreaterThan(Date.now());
+    expect(entry?.error_kind).toBe('permanent');
+  });
+
+  it('Erststart: Haushalt, Mitgliedschaft, Profil und erste Daten in einem Lauf, richtige Reihenfolge', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const tables = [...foundationTables, itemsTable];
+    let householdId: string | null = null;
+    const a = device(server, { tables, householdId: () => householdId });
+
+    const current = await ensurePersonalHousehold({ db: a.db, userId: USER, email: 'jo@example.org', pull: () => a.engine.sync() });
+    householdId = current.householdId;
+    expect(current).toEqual({ householdId: personalHouseholdId(USER), role: 'owner' });
+    await createRow(a.db, 'items', { name: 'Erster Eintrag' }, { userId: USER, householdId });
+
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.upsertLog).toEqual(['households', 'household_members', 'profiles', 'items']);
+    expect(server.table('profiles').get(USER)?.display_name).toBe('jo');
+  });
+
+  it('zweites Gerät übernimmt den vorhandenen Haushalt statt einen neuen anzulegen', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const tables = [...foundationTables];
+    const a = device(server, { tables });
+    await ensurePersonalHousehold({ db: a.db, userId: USER, email: null, pull: () => a.engine.sync() });
+    await updateRow(a.db, 'households', personalHouseholdId(USER), { name: 'Familie' });
+    await a.engine.sync();
+
+    const b = device(server, { tables });
+    const uploadsBefore = server.upsertLog.length;
+    await ensurePersonalHousehold({ db: b.db, userId: USER, email: null, pull: () => b.engine.sync() });
+    expect((await b.db.rows('households').get(personalHouseholdId(USER)))?.name).toBe('Familie');
+    expect(await b.db._outbox.count()).toBe(0);
+    expect(server.upsertLog.length).toBe(uploadsBefore);
+  });
+
+  it('Kind-Tabelle: Fehler, während die Eltern-Tabelle noch wartet, zählt nicht als Fehlversuch', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const parent: SyncTableConfig = { ...itemsTable, name: 'lists' };
+    const real = server.transportFor(USER);
+    const transport: SyncTransport = {
+      ...real,
+      upsert: async (table, rows) => {
+        if (table === 'lists') throw new TransportError('transient', 'Server überlastet', { status: 503 });
+        if (table === 'items') throw new TransportError('permanent', 'foreign key violation', { code: '23503', status: 409 });
+        return real.upsert(table, rows);
+      },
+    };
+    const a = device(server, { tables: [parent, itemsTable], transport });
+    await createRow(a.db, 'lists', { name: 'Liste' }, ctx);
+    const item = await createRow(a.db, 'items', { name: 'Eintrag' }, ctx);
+    await a.engine.sync();
+    expect((await a.db._outbox.get(['items', item.id]))?.attempts).toBe(0);
+  });
+
+  it('ein Lauf zur Zeit: gleichzeitige Aufrufe laufen nacheinander, nichts doppelt', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    await createRow(a.db, 'items', { name: 'A' }, ctx);
+    await Promise.all([a.engine.sync(), a.engine.sync(), a.engine.sync()]);
+    expect(server.upsertLog).toEqual(['items']);
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+});
+

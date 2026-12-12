@@ -1,0 +1,354 @@
+import type { HomebaseDB } from '@/shared/db/database';
+import { backoffDelay } from './backoff';
+import { DOWNLOAD_OVERLAP_MS, compareTs, minusMs } from './time';
+import {
+  SERVER_ONLY_COLUMNS,
+  TransportError,
+  type ErrorKind,
+  type OutboxEntry,
+  type SyncRow,
+  type SyncRunResult,
+  type SyncTableConfig,
+  type SyncTransport,
+} from './types';
+
+/**
+ * Die Sync-Engine (eine für alle Module). Ablauf und Regeln: docs/SYNC.md, Abschnitte 3 und 4.
+ *   1. UPLOAD   Outbox → Server, Tabellen in der angemeldeten Reihenfolge (Eltern vor Kindern)
+ *   2. DOWNLOAD Änderungen seit dem letzten Stand → lokal, mit „last write wins“
+ * Sicher bei Abbruch: Outbox-Einträge verschwinden erst nach bestätigtem Upload, der Stand
+ * (cursor) wird erst nach erfolgreichem Speichern weitergesetzt.
+ */
+
+export type SyncEngineOptions = {
+  db: HomebaseDB;
+  transport: SyncTransport;
+  /** in Upload-Reihenfolge: households → household_members → profiles → Moduldaten */
+  tables: readonly SyncTableConfig[];
+  /** aktueller Haushalt (für Tabellen mit scope 'household') */
+  getHouseholdId: () => string | null;
+  now?: () => number;
+  uploadBatchSize?: number;
+  downloadPageSize?: number;
+};
+
+export type SyncEngine = {
+  /** Ein Lauf. Läuft schon einer, wird danach genau ein weiterer gestartet. */
+  sync(options?: { manual?: boolean }): Promise<SyncRunResult>;
+};
+
+const SEVERITY: Record<ErrorKind, number> = { transient: 1, permanent: 2, offline: 3, auth: 4 };
+
+function worse(a: ErrorKind | undefined, b: ErrorKind): ErrorKind {
+  return !a || SEVERITY[b] > SEVERITY[a] ? b : a;
+}
+
+function asTransportError(error: unknown): TransportError {
+  if (error instanceof TransportError) return error;
+  if (error instanceof TypeError) return new TransportError('offline', error.message, { cause: error });
+  return new TransportError('transient', error instanceof Error ? error.message : String(error), { cause: error });
+}
+
+/** Zeile für den Upload: Spalten, die nur der Server setzt, fallen weg. */
+export function toUploadPayload(row: SyncRow): Record<string, unknown> {
+  const payload: Record<string, unknown> = { ...row };
+  for (const col of SERVER_ONLY_COLUMNS) delete payload[col];
+  return payload;
+}
+
+export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
+  const {
+    db,
+    transport,
+    tables,
+    getHouseholdId,
+    now = () => Date.now(),
+    uploadBatchSize = 200,
+    downloadPageSize = 500,
+  } = options;
+
+  let running: Promise<SyncRunResult> | null = null;
+  let again: { manual: boolean } | null = null;
+
+  // ------------------------------------------------------------------------------------- Upload
+  /**
+   * Fehlversuch merken. `parentsPending`: Eine frühere Tabelle (Eltern) wartet selbst noch auf den
+   * Upload. Dann ist der Fehler (meist Fremdschlüssel oder Rechte) erwartbar und zählt nicht als
+   * Fehlversuch – der nächste Lauf versucht es einfach erneut (docs/SYNC.md, Abschnitt 3).
+   */
+  async function markFailed(entries: OutboxEntry[], error: TransportError, parentsPending: boolean) {
+    // Offline/Sitzung abgelaufen: kein Fehlversuch der Daten, einfach später erneut.
+    if (error.kind === 'offline' || error.kind === 'auth') return;
+    await db.transaction('rw', db._outbox, async () => {
+      for (const e of entries) {
+        const current = await db._outbox.get([e.table, e.row_id]);
+        if (!current) continue;
+        const attempts = parentsPending ? current.attempts : current.attempts + 1;
+        await db._outbox.put({
+          ...current,
+          attempts,
+          next_attempt_at: parentsPending ? 0 : now() + backoffDelay(attempts),
+          last_error: error.message,
+          error_kind: error.kind,
+        });
+      }
+    });
+  }
+
+  async function settleUploaded(
+    cfg: SyncTableConfig,
+    sent: SyncRow[],
+    accepted: { id: string; updated_at: string }[],
+  ): Promise<{ uploaded: number; lostIds: string[] }> {
+    const acceptedIds = new Set(accepted.map((r) => r.id));
+    const lostIds: string[] = [];
+    await db.transaction('rw', db._outbox, db._conflicts, async () => {
+      for (const row of sent) {
+        if (!acceptedIds.has(row.id)) {
+          // Der Server hat diese Fassung als älter verworfen → verlorener Konflikt
+          lostIds.push(row.id);
+          await db._conflicts.add({
+            table: cfg.name,
+            row_id: row.id,
+            detected: 'upload',
+            lost: row,
+            winner_updated_at: null,
+            at: new Date(now()).toISOString(),
+          });
+        }
+        const entry = await db._outbox.get([cfg.name, row.id]);
+        // Nur entfernen, wenn die Zeile während des Uploads nicht noch einmal geändert wurde
+        if (entry && compareTs(entry.updated_at, row.updated_at) === 0) {
+          await db._outbox.delete([cfg.name, row.id]);
+        }
+      }
+    });
+    return { uploaded: sent.length - lostIds.length, lostIds };
+  }
+
+  /** Lädt eine Tabelle hoch. Rückgabe 'failed': mindestens eine Zeile ging nicht durch. */
+  async function uploadTable(
+    cfg: SyncTableConfig,
+    manual: boolean,
+    parentsPending: boolean,
+    result: SyncRunResult,
+  ): Promise<'ok' | 'failed' | 'abort'> {
+    const due = (await db._outbox.where('table').equals(cfg.name).toArray()).filter(
+      (e) => manual || e.next_attempt_at <= now(),
+    );
+    let status: 'ok' | 'failed' | 'abort' = 'ok';
+
+    for (let i = 0; i < due.length; i += uploadBatchSize) {
+      const chunk = due.slice(i, i + uploadBatchSize);
+      const local = await db.rows(cfg.name).bulkGet(chunk.map((e) => e.row_id));
+      const rows: SyncRow[] = [];
+      const orphaned: OutboxEntry[] = [];
+      chunk.forEach((e, idx) => {
+        const row = local[idx];
+        if (row) rows.push(row);
+        else orphaned.push(e);
+      });
+      if (orphaned.length) await db._outbox.bulkDelete(orphaned.map((e) => [e.table, e.row_id] as [string, string]));
+      if (!rows.length) continue;
+
+      try {
+        const accepted = await transport.upsert(cfg.name, rows.map(toUploadPayload));
+        const { uploaded, lostIds } = await settleUploaded(cfg, rows, accepted);
+        result.uploaded += uploaded;
+        result.conflicts += lostIds.length;
+        if (lostIds.length) await pullRows(cfg, lostIds, result);
+      } catch (raw) {
+        const error = asTransportError(raw);
+        result.errorKind = worse(result.errorKind, error.kind);
+        result.error = error;
+        if (error.kind === 'offline' || error.kind === 'auth') {
+          return 'abort';
+        }
+        if (error.kind === 'permanent' && rows.length > 1) {
+          // Eine fehlerhafte Zeile soll nicht alle anderen blockieren: einzeln versuchen.
+          for (const row of rows) {
+            try {
+              const accepted = await transport.upsert(cfg.name, [toUploadPayload(row)]);
+              const { uploaded, lostIds } = await settleUploaded(cfg, [row], accepted);
+              result.uploaded += uploaded;
+              result.conflicts += lostIds.length;
+              if (lostIds.length) await pullRows(cfg, lostIds, result);
+            } catch (rawSingle) {
+              const single = asTransportError(rawSingle);
+              if (single.kind === 'offline' || single.kind === 'auth') return 'abort';
+              result.errorKind = worse(result.errorKind, single.kind);
+              await markFailed(
+                chunk.filter((e) => e.row_id === row.id),
+                single,
+                parentsPending,
+              );
+              status = 'failed';
+            }
+          }
+        } else {
+          await markFailed(chunk, error, parentsPending);
+          status = 'failed';
+        }
+      }
+    }
+    return status;
+  }
+
+  // ----------------------------------------------------------------------------------- Download
+  /** Spielt Zeilen vom Server ein (Regeln: docs/SYNC.md, Abschnitt 4). Rückgabe: Anzahl Konflikte. */
+  async function applyServerRows(cfg: SyncTableConfig, serverRows: SyncRow[], cursor?: string | null) {
+    let conflicts = 0;
+    let applied = 0;
+    const valid: SyncRow[] = [];
+    for (const raw of serverRows) {
+      const parsed = cfg.schema.safeParse(raw);
+      if (parsed.success) valid.push(parsed.data);
+      else console.error(`[HOMEBASE · Sync] ungültige Zeile in ${cfg.name} übersprungen`, raw, parsed.error);
+    }
+
+    await db.transaction('rw', db.rows(cfg.name), db._outbox, db._conflicts, db._sync_state, async () => {
+      for (const server of valid) {
+        const local = await db.rows(cfg.name).get(server.id);
+        const pending = await db._outbox.get([cfg.name, server.id]);
+        if (!local) {
+          await db.rows(cfg.name).put(server);
+          applied++;
+        } else if (!pending) {
+          if (compareTs(server.updated_at, local.updated_at) >= 0) {
+            await db.rows(cfg.name).put(server);
+            applied++;
+          }
+        } else if (compareTs(local.updated_at, server.updated_at) > 0) {
+          // Eigene wartende Änderung ist neuer → bleibt, gewinnt beim nächsten Upload
+        } else {
+          await db.rows(cfg.name).put(server);
+          await db._outbox.delete([cfg.name, server.id]);
+          applied++;
+          if (compareTs(local.updated_at, server.updated_at) < 0) {
+            conflicts++;
+            await db._conflicts.add({
+              table: cfg.name,
+              row_id: server.id,
+              detected: 'download',
+              lost: local,
+              winner_updated_at: server.updated_at,
+              at: new Date(now()).toISOString(),
+            });
+          }
+        }
+      }
+      if (cursor !== undefined) {
+        await db._sync_state.put({
+          table: cfg.name,
+          cursor,
+          last_success_at: new Date(now()).toISOString(),
+        });
+      }
+    });
+    return { conflicts, applied };
+  }
+
+  /** Gewinnende Fassungen nach einem verlorenen Upload sofort holen. */
+  async function pullRows(cfg: SyncTableConfig, ids: string[], result: SyncRunResult) {
+    // Eigener Fehlerbereich: Scheitert nur das Nachladen, ist der Upload trotzdem abgerechnet
+    // (nicht erneut senden). Der normale Download holt die Fassung dann nach.
+    try {
+      const rows = await transport.fetchRows(cfg.name, ids);
+      await applyServerRows(cfg, rows);
+    } catch (raw) {
+      const error = asTransportError(raw);
+      result.errorKind = worse(result.errorKind, error.kind);
+      result.error = error;
+    }
+  }
+
+  async function downloadTable(cfg: SyncTableConfig, result: SyncRunResult): Promise<'ok' | 'abort'> {
+    const householdId = cfg.scope === 'household' ? getHouseholdId() : undefined;
+    if (cfg.scope === 'household' && !householdId) return 'ok';
+
+    const state = await db._sync_state.get(cfg.name);
+    let cursor = state?.cursor ?? null;
+    const since = cursor ? minusMs(cursor, DOWNLOAD_OVERLAP_MS) : null;
+    let after: { ts: string; id: string } | null = null;
+
+    try {
+      for (;;) {
+        const page = await transport.fetchChanges(cfg.name, {
+          since,
+          after,
+          limit: downloadPageSize,
+          householdId: householdId ?? undefined,
+        });
+        for (const row of page) {
+          const ts = row.server_updated_at;
+          if (ts && (!cursor || compareTs(ts, cursor) > 0)) cursor = ts;
+        }
+        const { conflicts, applied } = await applyServerRows(cfg, page, cursor);
+        result.downloaded += applied;
+        result.conflicts += conflicts;
+        if (page.length < downloadPageSize) break;
+        const last = page[page.length - 1]!;
+        after = { ts: String(last.server_updated_at), id: last.id };
+      }
+    } catch (raw) {
+      const error = asTransportError(raw);
+      result.errorKind = worse(result.errorKind, error.kind);
+      result.error = error;
+      return error.kind === 'offline' || error.kind === 'auth' ? 'abort' : 'ok';
+    }
+    return 'ok';
+  }
+
+  // ------------------------------------------------------------------------------------- Lauf
+  async function runOnce(manual: boolean): Promise<SyncRunResult> {
+    const result: SyncRunResult = { ok: true, uploaded: 0, downloaded: 0, conflicts: 0 };
+
+    let failed = false;
+    for (const [index, cfg] of tables.entries()) {
+      const earlier = tables.slice(0, index).map((t) => t.name);
+      const parentsPending =
+        earlier.length > 0 && (await db._outbox.where('table').anyOf(earlier).count()) > 0;
+      const status = await uploadTable(cfg, manual, parentsPending, result);
+      if (status === 'abort') return { ...result, ok: false };
+      if (status === 'failed') failed = true;
+    }
+
+    for (const cfg of tables) {
+      const status = await downloadTable(cfg, result);
+      if (status === 'abort') return { ...result, ok: false };
+    }
+
+    result.ok = !result.errorKind && !failed;
+    return result;
+  }
+
+  async function withLock<T>(fn: () => Promise<T>): Promise<T> {
+    // Web Locks: nur ein Lauf gleichzeitig, auch über mehrere Tabs desselben Kontos.
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (locks) return locks.request(`homebase-sync:${db.name}`, fn) as Promise<T>;
+    return fn();
+  }
+
+  function sync({ manual = false }: { manual?: boolean } = {}): Promise<SyncRunResult> {
+    if (running) {
+      again = { manual: manual || (again?.manual ?? false) };
+      return running;
+    }
+    running = (async () => {
+      try {
+        let result = await withLock(() => runOnce(manual));
+        while (again) {
+          const next = again;
+          again = null;
+          result = await withLock(() => runOnce(next.manual));
+        }
+        return result;
+      } finally {
+        running = null;
+      }
+    })();
+    return running;
+  }
+
+  return { sync };
+}

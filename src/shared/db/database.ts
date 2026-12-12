@@ -1,0 +1,59 @@
+import { Dexie, type Table } from 'dexie';
+import type {
+  ConflictEntry,
+  MetaEntry,
+  OutboxEntry,
+  SyncRow,
+  SyncStateEntry,
+  SyncTableConfig,
+} from '@/shared/sync/types';
+
+/**
+ * Version der lokalen Datenbank. **Um 1 erhöhen, sobald eine Tabelle oder ein Index dazukommt**
+ * (z. B. wenn ein Modul neue Sync-Tabellen anmeldet). Dexie gleicht die Struktur dann selbst an.
+ */
+export const LOCAL_DB_VERSION = 1;
+
+/** Je Konto eine eigene Datenbank, damit sich auf einem geteilten Gerät nie Daten mischen. */
+export function localDbName(userId: string): string {
+  return `homebase-${userId}`;
+}
+
+/**
+ * Lokale Datenbank (IndexedDB über Dexie). Die Oberfläche liest und schreibt nur hier.
+ * Interne Tabellen beginnen mit „_“ (docs/SYNC.md, Abschnitt 2).
+ */
+export class HomebaseDB extends Dexie {
+  _outbox!: Table<OutboxEntry, [string, string]>;
+  _sync_state!: Table<SyncStateEntry, string>;
+  _conflicts!: Table<ConflictEntry, number>;
+  _meta!: Table<MetaEntry, string>;
+
+  constructor(name: string, tables: readonly SyncTableConfig[], version = LOCAL_DB_VERSION) {
+    super(name);
+    const stores: Record<string, string> = {
+      _outbox: '&[table+row_id], table',
+      _sync_state: '&table',
+      _conflicts: '++id, at',
+      _meta: '&key',
+    };
+    for (const t of tables) {
+      stores[t.name] = ['&id', 'server_updated_at', ...(t.indexes ?? [])].join(', ');
+    }
+    this.version(version).stores(stores);
+  }
+
+  /** Zugriff auf eine synchronisierte Datentabelle */
+  rows(table: string): Table<SyncRow, string> {
+    return this.table(table);
+  }
+}
+
+export function openDatabase(userId: string, tables: readonly SyncTableConfig[]): HomebaseDB {
+  return new HomebaseDB(localDbName(userId), tables);
+}
+
+/** Löscht die lokale Datenbank eines Kontos (beim Abmelden, docs/SYNC.md Abschnitt 8). */
+export async function deleteDatabase(userId: string): Promise<void> {
+  await Dexie.delete(localDbName(userId));
+}

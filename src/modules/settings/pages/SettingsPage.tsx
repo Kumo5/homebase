@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
-import { LogIn, Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import type { ThemePreference } from '@/shared/theme/theme';
-import { Button } from '@/shared/ui/button';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { PageHeader } from '@/shared/ui/page-header';
+import { AccountSection } from '../components/AccountSection';
+import { SyncSection } from '../components/SyncSection';
 
 const themeOptions: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: t('settings.theme.system'), icon: Monitor },
@@ -96,15 +96,12 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        <Section title={t('settings.account')} hint={t('settings.account.text')}>
-          <div>
-            <Button asChild variant="outline">
-              <Link to="/anmelden">
-                <LogIn data-icon="inline-start" aria-hidden />
-                {t('settings.account.login')}
-              </Link>
-            </Button>
-          </div>
+        <Section title={t('settings.sync')} hint={t('settings.sync.hint')}>
+          <SyncSection />
+        </Section>
+
+        <Section title={t('settings.account')}>
+          <AccountSection />
         </Section>
 
         <Section title={t('settings.about')}>

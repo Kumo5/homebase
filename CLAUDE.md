@@ -5,15 +5,19 @@ du eine neue Phase beginnst.
 
 ## Aktueller Stand
 - Phase 0 (Analyse und Gesamtplan): abgeschlossen.
-- **Phase 1a (Gerüst): abgeschlossen**, wartet auf OK des Nutzers. Enthalten: Vite-Projekt, Designsystem
-  Salbei (`src/styles/tokens.css`), App-Rahmen mit Navigation (Handy/Tablet/PC), Start, Mehr, Einstellungen
-  (Hell/Dunkel, Bereiche ausblenden), Login/Registrieren **nur als Oberfläche**, PWA (Manifest, Icons,
-  Service Worker mit Update-Hinweis, Offline-Start), Designübersicht (nur `npm run dev`), Logik-Tests.
-- Es gibt noch **keine Datenbanktabellen** und keine Supabase-Verbindung.
-- **Nächste Phase: 1b – Daten** (Migrationen Schema `homebase`, Haushalt, RLS, Advisor-Fix, Login gegen Supabase,
-  Dexie, Sync-Engine mit Tests). Pakete für 1b sind freigegeben: supabase-js, dexie, dexie-react-hooks, date-fns,
-  uuid, fake-indexeddb (dev). **DB-Änderungen trotzdem vorher zeigen und fragen.**
-- ⚠️ In 1b den Nutzer erinnern: Schema `homebase` unter *Data API → Exposed schemas* freigeben.
+- Phase 1a (Gerüst): abgeschlossen (Design, Navigation, Einstellungen, PWA).
+- **Phase 1b (Daten): abgeschlossen**, wartet auf OK des Nutzers. Enthalten: Migrationen `0001_grundlagen`,
+  `0002_fundament`, `0003_ids_schuetzen` (angewendet), Rechte-Test `supabase/tests/rechte.sql` (28 Prüfungen), echtes Anmelden mit
+  Seitenschutz (ganze App nur mit Login), lokale Datenbank je Konto (Dexie), Sync-Engine mit Tests,
+  Haushalt beim ersten Login, Sync-Symbol, Einstellungen → Synchronisation und Konto (Abmelden).
+- Supabase ist eingerichtet: Schema `homebase` freigegeben, Adressen (5173, 4173, kumo5.github.io) eingetragen,
+  Konto des Nutzers angelegt, **Registrierung gesperrt** (gilt für das ganze Projekt „meine-apps“).
+- Advisor-Warnung „Leaked Password Protection“ ist bewusst akzeptiert (Free Plan, siehe `DATENBANK.md`).
+- **Nächste Phase: 2 – Veröffentlichen** (GitHub-Repo `homebase`, GitHub Actions/Pages; Site URL in Supabase auf
+  `https://kumo5.github.io/homebase/` umstellen; `.env`-Werte als GitHub-Secrets/Variablen). Hochladen nur nach Rückfrage.
+- `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
+- Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
+  `src/shared/db/database.ts` um 1 erhöhen.
 - Bekannt: `npm audit` meldet 4 mittlere Schwachstellen in `glob`/`minimatch` innerhalb von `workbox-build`
   (nur Build-Werkzeug von vite-plugin-pwa, landet nicht in der App). Behebung nur per Downgrade → bei Updates erneut prüfen.
 - Umgebung: Wird `node` in einer Claude-Sitzung nicht gefunden, `C:\Program Files\nodejs` vor den PATH setzen.
@@ -72,6 +76,8 @@ docs/           VISION · ARCHITEKTUR · DATENBANK · SYNC · DESIGN · EINRICHT
 - Oberfläche liest/schreibt **nur lokal** (Dexie). Supabase nur über `shared/sync`, `shared/auth`, `shared/files`.
 - Jede synchronisierte Tabelle: `id, household_id, created_by, created_at, updated_at, deleted_at, server_updated_at`
   (+ `visibility` bei persönlichen Daten). Soft Delete. RLS nach Vorlage in `docs/DATENBANK.md`.
+  Ausnahmen (begründet in `DATENBANK.md` Abschnitt 2): `households` ohne `household_id`, `profiles` ohne
+  `household_id`/`created_by`/`deleted_at`.
 - Module importieren voneinander nur `api.ts`. `shared/` importiert nie aus `modules/`.
 - Alle Texte in `src/shared/i18n/de.ts`; Formatierung de-DE, Euro, Geld in Cent.
 - Keine festen Farbwerte im Code, nur Design-Tokens.

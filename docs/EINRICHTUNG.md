@@ -16,6 +16,18 @@ dem fett geschriebenen Begriff.
 - Danach die Claude-App (bzw. jedes offene Terminal) **komplett neu starten**.
 - Prüfen: `node --version` zeigt `v26.…`, `npm --version` zeigt eine Versionsnummer.
 
+**Falls `npm` in PowerShell nicht startet** und eine rote Meldung erscheint wie
+„… npm.ps1 kann nicht geladen werden, da die Ausführung von Skripts auf diesem System deaktiviert ist“:
+Windows blockiert in PowerShell standardmäßig Skripte, und `npm` ist dort ein kleines Skript. Einmalig
+in PowerShell ausführen (ohne Administratorrechte, gilt nur für dein Benutzerkonto):
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+Die Frage mit **J** (bzw. **Y**) bestätigen, PowerShell schließen und neu öffnen. `RemoteSigned` erlaubt
+Skripte von deinem eigenen PC und verlangt für heruntergeladene Skripte eine Signatur. Das ist die übliche
+Einstellung für Entwickler. Alternative ohne Änderung: in der **Eingabeaufforderung (cmd)** arbeiten
+oder `npm.cmd` statt `npm` tippen.
+
 ### Git
 Ist installiert (2.56). Für Phase 2 kommt ein GitHub-Konto dazu.
 
@@ -23,7 +35,7 @@ Ist installiert (2.56). Für Phase 2 kommt ein GitHub-Konto dazu.
 
 ## 2. Supabase einrichten
 
-### 2.1 Schema „homebase“ freigeben ⚠️ (Phase 1, nachdem die erste Migration angewendet ist)
+### 2.1 Schema „homebase“ freigeben ✅ (erledigt in Phase 1b)
 Ohne diesen Schritt kann die App ihre Tabellen nicht erreichen (Fehler „schema must be one of …“).
 1. Supabase-Dashboard → Projekt **meine-apps**.
 2. **Project Settings → Data API** (oder **Integrations → Data API → Settings**).
@@ -31,7 +43,9 @@ Ohne diesen Schritt kann die App ihre Tabellen nicht erreichen (Fehler „schema
 4. **Speichern.**
 Das Schema `homebase_private` wird **nicht** freigegeben.
 
-### 2.2 Projekt-URL und Schlüssel in die App eintragen (Phase 1)
+### 2.2 Projekt-URL und Schlüssel in die App eintragen ✅ (erledigt in Phase 1b)
+Auf diesem PC ist die Datei `.env` schon angelegt. Die Schritte brauchst du nur auf einem anderen PC
+oder wenn du den Projektordner neu herunterlädst.
 1. Dashboard → **Project Settings → API Keys** (bzw. **Connect**).
 2. Kopiere die **Project URL** und den **publishable key** (beginnt mit `sb_publishable_…`;
    ältere Projekte: „anon public“).
@@ -43,19 +57,20 @@ Das Schema `homebase_private` wird **nicht** freigegeben.
 4. **Niemals** den `service_role`-/`secret`-Schlüssel eintragen oder weitergeben.
    Die `.env` wird nicht zu GitHub hochgeladen (steht in `.gitignore`).
 
-### 2.3 Login-Einstellungen (Phase 1/2)
+### 2.3 Login-Einstellungen ✅ (erledigt in Phase 1b, Site URL in Phase 2 umstellen)
 Dashboard → **Authentication**:
 - **Sign In / Providers → Email**: aktiv lassen. Magic Link wird von der App nicht genutzt.
 - **URL Configuration**:
   - **Site URL**: lokal zunächst `http://localhost:5173/homebase/`, ab Phase 2 `https://kumo5.github.io/homebase/`
-  - **Redirect URLs**: beide Adressen eintragen.
+  - **Redirect URLs**: `http://localhost:5173/homebase/`, `http://localhost:4173/homebase/` und
+    `https://kumo5.github.io/homebase/` (alle drei sind eingetragen).
 - E-Mail-Bestätigung: bleibt **eingeschaltet** (entschieden nach Phase 0). Der eingebaute E-Mail-Versand im Free Plan
   schafft nur wenige Mails pro Stunde.
 - Hinweis zu Links in E-Mails (Bestätigen, Passwort zurücksetzen): Sie funktionieren nur im **selben
   Browser**, in dem du sie angefordert hast. Auf dem iPhone hat die installierte App einen eigenen Speicher,
   getrennt von Safari. Lege dein Konto deshalb am besten **am PC** an und bestätige es auch dort.
 
-### 2.4 Registrierung sperren 🔒 (direkt nachdem du dein eigenes Konto angelegt hast)
+### 2.4 Registrierung sperren 🔒 ✅ (erledigt in Phase 1b)
 1. Dashboard → **Authentication → Sign In / Providers** (bzw. **Settings**).
 2. **Allow new users to sign up** ausschalten → **Speichern**.
 3. Test: In der App mit einer anderen E-Mail registrieren. Das muss jetzt fehlschlagen.
@@ -63,12 +78,39 @@ Dashboard → **Authentication**:
 darin. Wenn eine andere App später offene Registrierung braucht, besprechen wir das dann.
 Spätere Mitglieder kommen nur per Einladung (Phase 7).
 
+### 2.4a Ein Konto im Dashboard löschen (z. B. nach einem Tippfehler beim Registrieren)
+**Fall 1: Du hast dich mit diesem Konto noch nie in HOMEBASE angemeldet** (z. B. E-Mail-Adresse vertippt,
+Konto nie bestätigt). Dann gibt es dazu noch keine HOMEBASE-Daten. Löschen geht direkt:
+Dashboard → **Authentication → Users** → beim Nutzer auf **⋯** → **Delete user**.
+
+**Fall 2: Du hast dich mit dem Konto schon in HOMEBASE angemeldet.** Dann hat die App deinen Haushalt
+angelegt, und das direkte Löschen schlägt mit einer Meldung wie
+„violates foreign key constraint households_created_by_fkey“ fehl. Das ist **Absicht**: Der Haushalt
+gehört dem Konto, und die Datenbank soll ihn nie stillschweigend mitlöschen (gemeinsame Daten anderer
+Mitglieder ab Phase 7). So gehst du vor:
+1. In der App auf dem PC (und ggf. auf dem Handy) **Mehr → Einstellungen → Abmelden**.
+   So verschwinden auch die lokalen Daten dieses Kontos.
+2. Dashboard → **SQL Editor** → **New query**, folgenden Text einfügen und **deine E-Mail-Adresse** einsetzen:
+   ```sql
+   -- Löscht alle Haushalte, die dieses Konto angelegt hat, samt Mitgliedschaften.
+   -- Vor Phase 7 ist das nur dein persönlicher Haushalt.
+   delete from homebase.households
+   where created_by = (select id from auth.users where email = 'deine@adresse.de');
+   ```
+   Auf **Run** klicken. Supabase fragt bei Lösch-Befehlen nach, das bestätigen.
+3. Danach den Nutzer wie in Fall 1 löschen. Das Profil verschwindet dabei automatisch mit.
+
+⚠️ Das lässt sich **nicht rückgängig** machen. Ab Phase 7 (gemeinsame Haushalte) übernimmt das die
+Funktion „Konto löschen“ in der App, die diese Anleitung ersetzt.
+
 ### 2.5 Wichtig zum Free Plan
 - **Pausieren nach 7 Tagen ohne Nutzung:** Supabase pausiert kostenlose Projekte, wenn eine Woche lang
   niemand darauf zugreift. HOMEBASE funktioniert dann weiter offline, synchronisiert aber nicht mehr.
   Lösung: im Dashboard auf **Restore project** klicken. Wer die App regelmäßig nutzt, ist davon nicht betroffen.
 - **Keine Sicherungen, die du selbst herunterladen kannst:** Nutze regelmäßig den JSON-Export der App (ab Phase 3).
 - Speicher: 500 MB Datenbank, 1 GB Dateien.
+- **Schutz vor bekannten Passwörtern** (*Prevent use of leaked passwords*) ist im Free Plan gesperrt. Der
+  Sicherheits-Advisor zeigt deshalb dauerhaft eine Warnung; sie ist bewusst akzeptiert (`DATENBANK.md`).
 
 ---
 

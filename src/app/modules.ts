@@ -1,6 +1,8 @@
 import { lazy } from 'react';
 import { Palette } from 'lucide-react';
+import { foundationTables } from '@/shared/household/tables';
 import type { ModuleManifest } from '@/shared/modules/types';
+import type { SyncTableConfig } from '@/shared/sync/types';
 import { dashboardModule } from '@/modules/dashboard';
 import { settingsModule } from '@/modules/settings';
 
@@ -29,4 +31,14 @@ export const modules: readonly ModuleManifest[] = [
         } satisfies ModuleManifest,
       ]
     : []),
+];
+
+/**
+ * Alle Tabellen für die Sync-Engine, in Upload-Reihenfolge: zuerst das Fundament (Haushalt,
+ * Mitgliedschaft, Profil), dann die Module. Kommt eine Tabelle dazu: LOCAL_DB_VERSION
+ * in src/shared/db/database.ts um 1 erhöhen.
+ */
+export const syncTables: readonly SyncTableConfig[] = [
+  ...foundationTables,
+  ...modules.flatMap((m) => m.syncTables ?? []),
 ];

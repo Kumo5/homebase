@@ -73,6 +73,7 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
 ├─ .github/workflows/deploy.yml  (Phase 2)
 ├─ docs/                         VISION, ARCHITEKTUR, DATENBANK, SYNC, DESIGN, EINRICHTUNG
 ├─ supabase/migrations/          0001_….sql, 0002_….sql … (nummeriert, nie nachträglich ändern)
+├─ supabase/tests/               rechte.sql (Rechte-Tests, nimmt alles zurück)
 ├─ public/                       logo.svg (Quelle) + daraus erzeugte Icons (npm run icons)
 ├─ index.html · vite.config.ts · pwa-assets.config.ts · components.json (shadcn) · tsconfig*.json
 └─ src/
@@ -82,18 +83,18 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
    │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), Logo
    │  ├─ pages/                  „Mehr“-Übersicht, 404
-   │  ├─ auth/                   Anmelden/Registrieren (1a: nur Oberfläche)
+   │  ├─ auth/                   Seite Anmelden/Registrieren
    │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
    ├─ shared/
    │  ├─ ui/                     shadcn/ui-Komponenten + eigene Bausteine (EmptyState, ConfirmDialog, FormField, ModuleIcon …)
    │  ├─ modules/                Manifest-Typ, Navigation aus der Registry, ausgeblendete Bereiche, Akzent-Klassen
    │  ├─ theme/                  Hell/Dunkel (System, manuell)
    │  ├─ pwa/                    Update-Hinweis, iPhone-Installationshinweis
-   │  ├─ db/                     Dexie-Datenbank, Tabellen-Definitionen, Basis-Repository
-   │  ├─ sync/                   Sync-Engine, Outbox, Tabellen-Registrierung, Backoff
+   │  ├─ db/                     Dexie-Datenbank je Konto, Basis-Repository (createRow, updateRow, softDeleteRow)
+   │  ├─ sync/                   Sync-Engine, Supabase-Transport, Auslöser, Status, DataProvider, Sync-Symbol
    │  ├─ supabase/               einziger Ort, an dem der Supabase-Client erzeugt wird
-   │  ├─ auth/                   Login, Logout, Sitzung
-   │  ├─ household/              aktueller Haushalt, Rolle, Rechte-Prüfung im Frontend
+   │  ├─ auth/                   Login, Logout, Sitzung (AuthProvider), Seitenschutz (RequireAuth), Fehlermeldungen
+   │  ├─ household/              Fundament-Tabellen (zod), feste IDs, Haushalt beim ersten Login
    │  ├─ validation/             gemeinsame zod-Bausteine (Pflichtspalten, Geld, Datum)
    │  ├─ errors/                 zentrale Fehlerbehandlung, deutsche Meldungen
    │  ├─ i18n/                   de.ts + t()-Funktion, Zahl/Datum/Euro-Formatierung (de-DE)
