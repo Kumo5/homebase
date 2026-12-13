@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003 und 0004)
+-- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003, 0004 und 0005)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -46,6 +46,7 @@ declare
   ea uuid;  -- Eintrag auf A's Liste
   kb uuid;  -- Kategorie von B
   ib uuid;  -- bekannter Artikel von B
+  im uuid;  -- Artikel "Hafermilch" von A (Ziel eines Umzugs, 0005)
   n  int;
   t1 timestamptz;
 begin
@@ -296,6 +297,55 @@ begin
   exception when foreign_key_violation then null;
   end;
 
+  -- ---------------------------------------------------------------- Umbenennen per Umzug (0005)
+  -- A benennt "Milch" in "Hafermilch" um: neuer Artikel, alter zeigt darauf und ist gelöscht
+  im := extensions.uuid_generate_v5(ns, ha::text || ':item:hafermilch');
+  insert into homebase.items (id, household_id, name, name_key, sort_order, updated_at)
+    values (im, ha, 'Hafermilch', 'hafermilch', 10, '2004-05-01');
+  update homebase.items set merged_into = im, merged_at = '2004-05-01', deleted_at = '2004-05-01',
+    updated_at = '2004-05-01' where id = ia;
+  perform pg_temp.pruefe((select merged_into from homebase.items where id = ia) = im
+    and (select deleted_at from homebase.items where id = ia) is not null,
+    '43 Umzug: alter Artikel zeigt auf den neuen und ist gelöscht');
+
+  -- Ein Gerät, das offline war, lädt den alten Artikel "lebendig" hoch (kennt den Umzug nicht)
+  with r as (
+    insert into homebase.items (id, household_id, name, name_key, use_count, deleted_at, merged_into, merged_at, updated_at)
+      values (ia, ha, 'Milch', 'milch', 5, null, null, null, '2004-06-01')
+    on conflict (id) do update set use_count = excluded.use_count, deleted_at = excluded.deleted_at,
+      merged_into = excluded.merged_into, merged_at = excluded.merged_at, updated_at = excluded.updated_at
+    returning id
+  ) select count(*) into n from r;
+  perform pg_temp.pruefe(n = 1 and (select merged_into from homebase.items where id = ia) = im
+    and (select deleted_at from homebase.items where id = ia) is not null,
+    '44 veraltete Fassung eines Offline-Geräts holt den umgezogenen Artikel nicht zurück');
+
+  -- Ältere App-Version (kennt merged_* nicht, schickt nur deleted_at = null)
+  update homebase.items set deleted_at = null, updated_at = '2004-06-02' where id = ia;
+  perform pg_temp.pruefe((select deleted_at from homebase.items where id = ia) is not null,
+    '45 ein zusammengeführter Artikel bleibt gelöscht, auch für ältere App-Versionen');
+
+  -- Wer den Umzug kennt (gleiches merged_at), darf den alten Artikel bewusst wiederbeleben
+  update homebase.items set merged_into = null, deleted_at = null, updated_at = '2004-07-01' where id = ia;
+  perform pg_temp.pruefe((select merged_into from homebase.items where id = ia) is null
+    and (select deleted_at from homebase.items where id = ia) is null,
+    '46 bewusstes Wiederbeleben (Umzug bekannt) ist erlaubt');
+
+  begin
+    update homebase.items set merged_into = ia, merged_at = '2004-08-01', deleted_at = '2004-08-01',
+      updated_at = '2004-08-01' where id = ia;
+    raise exception 'FEHLER: 47 ein Artikel darf nicht in sich selbst umziehen';
+  exception when check_violation then null;
+  end;
+
+  set constraints homebase.items_merged_into_fk immediate;
+  begin
+    update homebase.items set merged_into = ib, merged_at = '2004-08-02', deleted_at = '2004-08-02',
+      updated_at = '2004-08-02' where id = im;
+    raise exception 'FEHLER: 48 ein Umzug darf nicht auf einen Artikel aus einem anderen Haushalt zeigen';
+  exception when foreign_key_violation then null;
+  end;
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -315,9 +365,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 42 Rechte-Tests bestanden.';
+  raise notice 'Alle 48 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 42 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 48 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

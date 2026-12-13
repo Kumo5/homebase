@@ -19,23 +19,61 @@ du eine neue Phase beginnst.
   Site URL in Supabase umgestellt. Vom Nutzer getestet: installiert und Offline-Start auf PC (Firefox, an die Taskleiste
   geheftet), Android (Samsung, Chrome) und iPad (Safari, Home-Bildschirm); danach weiterhin genau ein Haushalt.
   Git-Adresse des Projekts: `268394882+Kumo5@users.noreply.github.com`. **Jeder Push = Veröffentlichung → nur nach Rückfrage.**
-  Hochladen klappt im Terminal-Bereich der App (Anmeldung über den Git Credential Manager), nicht über das Bash-Werkzeug.
+  Hochladen klappt per Bash: `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 timeout 60 git push origin main` (Anmeldung über den Git Credential Manager).
   Claudes eingebauter Browser startet auf github.io keinen Service Worker; Offline-Tests deshalb im echten Browser.
   Ist sein Fenster ausgeblendet, laufen dort keine CSS-Animationen zu Ende → geschlossene Dialoge/Blätter bleiben
   scheinbar hängen. Das ist kein App-Fehler; Dialoge dann im sichtbaren Fenster oder im echten Browser prüfen.
-- **Phase 3a (Einkauf im Kern): umgesetzt, wartet auf Test/OK des Nutzers** (2026-12-13). Nach dem ersten
-  Nutzertest korrigiert: Kategorie im Bearbeiten-Blatt wurde nie gespeichert (Startwert falsch festgehalten,
-  Logik jetzt in `shopping/data/entryForm.ts` mit Tests); lange Listennamen: `PageHeader` bricht um,
-  `main` hat `overflow-x-clip` (Handy nie seitlich verschiebbar). Wünsche 3–5 stehen im 3b-Plan (VISION.md). Migration `0004_einkauf`
-  angewendet (Rechte-Test 42 Prüfungen), Katalog in `src/shared/catalog/`, Modul `src/modules/shopping/`,
-  `LOCAL_DB_VERSION` = 2, Upload-Reihenfolge per `references` + `checkUploadOrder` abgesichert. Plan vom Nutzer
-  freigegeben (2026-12-13), aufgeteilt in 3a → Pause/OK → 3b. **Für 3b vorgemerkt:** Beim Umbenennen bekannter
-  Artikel `name_key` im Katalog-Repository ausdrücklich herausfiltern und `isSmallCorrection` nutzen (der Server
-  schützt `name_key` schon, lokal noch nicht); beim Löschen von Kategorien Einträge/Artikel bewusst behandeln.
-  (Inhalt: `docs/VISION.md` Roadmap). Entscheidungen: privat = eigener Haushalt (Einkauf ohne `visibility`),
-  Umbenennen bekannter Artikel nur bei kleinen Korrekturen (`name_key` bleibt), globale Suche erst ab Phase 4/5,
-  nur JSON-Export (Import später). Migration `0004_einkauf` + erweiterter Rechte-Test werden dem Nutzer **vor**
-  jeder Ausführung gezeigt.
+- **Phase 3a (Einkauf im Kern): abgeschlossen** (2026-12-13, Nutzer hat nach Korrektur alles auf dem Handy bestätigt).
+  Migration `0004_einkauf` angewendet, Katalog in `src/shared/catalog/`, Modul `src/modules/shopping/`,
+  `LOCAL_DB_VERSION` = 2, Upload-Reihenfolge per `references` + `checkUploadOrder`. Korrektur nach Nutzertest:
+  Kategorie-Speichern (`shopping/data/entryForm.ts`), `PageHeader` bricht um, `main` hat `overflow-x-clip`.
+  Entscheidungen: privat = eigener Haushalt (Einkauf ohne `visibility`), globale Suche ab Phase 4/5, nur JSON-Export.
+- **Phase 3b (Bedienung & Ordnung): begonnen, HIER WEITERMACHEN** (Stand 2026-12-13 abends, Zwischen-Commit, nicht hochgeladen).
+  Plan vom Nutzer freigegeben (2026-12-13), Phasen jetzt **3b → 3c → 3d** (Inhalt: `docs/VISION.md` Roadmap ist noch
+  auf altem Stand → beim Abschluss von 3b anpassen):
+  - **3b:** (3) Übersicht aller Listen als Blatt (ersetzt Chip-Reihe auf Handy/Tablet, PC-Spalte bleibt) + mehrere
+    Listen auswählen/löschen mit Rückgängig · (4) Einträge auswählen (Auswahlkreise statt Abhak-Kästchen) + gemeinsam
+    entfernen · (5) Kategorien-Verwaltung (`?ansicht=kategorien`: anlegen, umbenennen, Symbol, sortieren, löschen →
+    Artikel/offene Einträge nach „Sonstiges“, „Sonstiges“ nicht löschbar, Rückgängig) · (6) Artikel umbenennen im
+    Bearbeiten-Blatt + erster Buchstabe groß beim Anlegen (nur wenn erstes Wort ganz klein, „iPhone“ bleibt; bestehende
+    Artikel nicht automatisch ändern) · (8) Drag & Drop („Reihenfolge ändern“-Modus, nur am Griff ⠿ 44 px, Tastatur
+    geht; Kategorien und Artikel innerhalb der Kategorie; **eine Reihenfolge für den ganzen Haushalt**, pro Geschäft
+    evtl. in 3c) · (9) Kategorie-Symbole aus ~40 Vorlagen (Feld `icon` gibt es schon).
+  - **3c:** Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, Dashboard-Kachel,
+    JSON-Export → danach 1–2 Wochen Praxistest.
+  - **3d:** Bilder (Supabase Storage, privater Bucket wie `DATENBANK.md` §6): Fotos für Artikel (Wunsch 10), eigene
+    Kategorie-Bilder (Rest von 9). Eigenen Plan vorlegen.
+  - **Freigegeben:** Pakete `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` (noch NICHT installiert;
+    kein `@dnd-kit/modifiers` → senkrechte Begrenzung selbst als Modifier). **Jede Namensänderung erlaubt** (ersetzt
+    die alte Regel „nur kleine Korrekturen“): gleicher `name_key` → nur `name` ändern; sonst Umzug.
+  - **Migration `0005_einkauf_reihenfolge` ist geschrieben, aber NICHT angewendet.** Nutzer hat sie gesehen und will
+    „Probelauf + Anwenden“ freigeben → **vor dem Ausführen trotzdem kurz bestätigen lassen.** Ablauf: Probelauf
+    (begin; 0005; `supabase/tests/rechte.sql` jetzt 48 Prüfungen, 43–48 neu; rollback) → bei Erfolg `apply_migration` →
+    Advisors. Inhalt: `items.sort_order` (null = nach Namen), `merged_into`/`merged_at` + Trigger
+    `items_zusammenfuehren` (`homebase_private.items_merge_guard`): Fassung mit anderem `merged_at` als der Server
+    kann einen Umzug nicht rückgängig machen; umgezogen ⇒ gelöscht; Wiederbeleben nur mit bekanntem `merged_at`.
+  - **Umbenennen-Konzept (noch nicht programmiert):**
+    - Katalog `renameItem`: Ziel = Artikel mit neuem `name_key` (fehlt → anlegen mit Kategorie, Favorit, sort_order,
+      use_count; vorhanden/gelöscht → wiederbeleben, `merged_at` behalten; Favorit = ODER). Alter Artikel:
+      `merged_into` = Ziel, `merged_at` = jetzt, `deleted_at` = jetzt. `name_key` lokal nie per `updateRow` ändern.
+    - `rememberItem` für einen lokal umgezogenen Artikel (Gerät kennt den Umzug) → bewusst wiederbeleben
+      (`merged_into` null, `merged_at` behalten), nicht umleiten („Milch“ nach „Hafermilch“ bleibt möglich).
+    - Shopping `repairMergedEntries` (idempotent, läuft nach Umbenennen und per Hook, wenn Einträge auf umgezogene
+      Artikel zeigen): `merged_into`-Kette bis zum aktiven Artikel folgen (Zyklus-/Tiefenschutz), Eintrag umhängen;
+      gibt es in derselben Liste schon einen offenen Eintrag des Ziels → zusammenlegen, Gewinner **deterministisch**
+      = kleinstes (created_at, id) (beide Geräte entscheiden gleich), Menge/Notiz übernehmen, falls dem Gewinner fehlend.
+      Künftige Module mit `item_id` (Vorrat) brauchen dieselbe Reparatur.
+    - FakeServer (`src/shared/sync/testing/fakeServer.ts`) braucht eine Option für Tabellen-Regeln (Guard), die den
+      Trigger nachbildet.
+  - **Sync-Tests (Nutzerwunsch):** Offline-Gerät legt mit altem Namen Eintrag an bzw. ändert Eintrag, während anderes
+    Gerät umbenennt → nach Abgleich nichts verloren, keine Duplikate, keine verwaisten Einträge. **Zusätzlich Ketten:**
+    „Toilettenpaier“ → „Toilettenpapier“ → „Klopapier“, während ein anderes Gerät offline noch den ersten Namen nutzt.
+    Außerdem: Wiederbeleben mit bekanntem Umzug; älteres Gerät ohne neue Spalten.
+  - Bekannt: Item-Einstellungen (Kategorie/Favorit), die ein Offline-Gerät während eines Umzugs am alten Artikel
+    ändert, gehen am toten Artikel verloren (Einträge sind sicher) → dem Nutzer offen sagen.
+  - Nächste Schritte: 0005 bestätigen lassen + anwenden → Pakete installieren → Katalog-Logik + Tests (Umbenennen,
+    Reparatur, Reihenfolge, Großschreibung) → Oberfläche → alles selbst durchspielen (auch 360 px) → Prüfagent →
+    Doku → Commit → Rückfrage vor Push → kurze Rest-Checkliste.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.
