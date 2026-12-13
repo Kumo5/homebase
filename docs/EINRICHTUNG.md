@@ -127,7 +127,10 @@ npm run dev
 ```
 - Browser öffnen: **http://localhost:5173/homebase/**
 - Änderungen am Code erscheinen sofort.
-- **Ohne Service Worker:** Installieren und Offline funktionieren hier absichtlich nicht.
+- **Ohne Service Worker:** Installieren und Offline funktionieren hier absichtlich nicht. Das gilt auch für
+  den Offline-Modus in den Entwicklertools: Die Anzeige „Offline“ am Sync-Symbol lässt sich hier prüfen,
+  aber **nicht neu laden**, denn ohne Service Worker findet der Browser die App dann nicht. Den echten
+  Offline-Start testest du mit `npm run preview` (3b) oder mit der veröffentlichten App (ab Phase 2).
 - Nur hier gibt es unter **Mehr → Designübersicht** alle Bausteine auf einen Blick.
 - Beenden: im PowerShell-Fenster **Strg + C**.
 

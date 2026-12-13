@@ -6,7 +6,7 @@ du eine neue Phase beginnst.
 ## Aktueller Stand
 - Phase 0 (Analyse und Gesamtplan): abgeschlossen.
 - Phase 1a (Gerüst): abgeschlossen (Design, Navigation, Einstellungen, PWA).
-- **Phase 1b (Daten): abgeschlossen**, wartet auf OK des Nutzers. Enthalten: Migrationen `0001_grundlagen`,
+- Phase 1b (Daten): abgeschlossen und vom Nutzer bestätigt (2026-12-13). Enthalten: Migrationen `0001_grundlagen`,
   `0002_fundament`, `0003_ids_schuetzen` (angewendet), Rechte-Test `supabase/tests/rechte.sql` (28 Prüfungen), echtes Anmelden mit
   Seitenschutz (ganze App nur mit Login), lokale Datenbank je Konto (Dexie), Sync-Engine mit Tests,
   Haushalt beim ersten Login, Sync-Symbol, Einstellungen → Synchronisation und Konto (Abmelden).
