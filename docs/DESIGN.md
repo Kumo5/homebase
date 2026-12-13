@@ -103,6 +103,11 @@ Schreibweise, gedämpfte Farbe.
 - Ausgeblendete Module (Einstellungen) verschwinden aus Seitenleiste und „Mehr“.
 - Hauptaktion je Seite gut erreichbar: auf dem Handy unten (Eingabezeile „Artikel eingeben“ bzw. runder
   Knopf), auf dem PC oben.
+  **Abweichung Einkauf (Phase 3a):** Die Eingabezeile steht auch auf dem Handy **oben** (beim Scrollen fest am
+  oberen Rand). Grund: Vorschläge und Favoriten klappen darunter auf, die Handy-Tastatur verdeckt den unteren Rand,
+  und die Navigation unten ist schon belegt. Im Einkaufsmodus gibt es keine Eingabe, nur Abhaken.
+- Angepasste shadcn-Bausteine (Phase 3a): `checkbox` mit 24-px-Kästchen, Radius 7 px und 44 px Tippfläche;
+  `dropdown-menu` mit 44 px hohen Einträgen. Einkaufsmodus: ganze Zeile tippbar, mindestens 56 px hoch.
 - **Sync-Status** immer sichtbar, aber dezent: kleiner Punkt + Text unter dem Seitentitel
   („Synchronisiert vor 1 Min.“, „3 Änderungen warten“, „Offline – alles wird lokal gespeichert“).
 - **Tastatur** (PC): sichtbarer Fokusrahmen (2 px `primary`, 2 px Abstand), sinnvolle Tab-Reihenfolge,

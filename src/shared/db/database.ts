@@ -12,7 +12,7 @@ import type {
  * Version der lokalen Datenbank. **Um 1 erhöhen, sobald eine Tabelle oder ein Index dazukommt**
  * (z. B. wenn ein Modul neue Sync-Tabellen anmeldet). Dexie gleicht die Struktur dann selbst an.
  */
-export const LOCAL_DB_VERSION = 1;
+export const LOCAL_DB_VERSION = 2;
 
 /** Je Konto eine eigene Datenbank, damit sich auf einem geteilten Gerät nie Daten mischen. */
 export function localDbName(userId: string): string {

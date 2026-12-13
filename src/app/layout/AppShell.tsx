@@ -63,8 +63,8 @@ export function AppShell() {
         tabIndex={-1}
         className="relative min-w-0 flex-1 px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-[calc(env(safe-area-inset-bottom)+104px)] outline-none sm:px-6 md:px-8 md:pt-10 md:pb-12 lg:px-12"
       >
-        {/* Handy: Sync-Symbol oben rechts */}
-        <SyncIndicator className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-2 md:hidden" />
+        {/* Handy: Sync-Symbol oben rechts, über festen Kopfzeilen der Seiten (z. B. Einkaufsmodus) */}
+        <SyncIndicator className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-2 z-20 md:hidden" />
         <div className="mx-auto w-full max-w-5xl">
           <Suspense fallback={<div className="h-40" aria-busy="true" />}>
             <Outlet />

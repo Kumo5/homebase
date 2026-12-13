@@ -21,7 +21,14 @@ du eine neue Phase beginnst.
   Git-Adresse des Projekts: `268394882+Kumo5@users.noreply.github.com`. **Jeder Push = Veröffentlichung → nur nach Rückfrage.**
   Hochladen klappt im Terminal-Bereich der App (Anmeldung über den Git Credential Manager), nicht über das Bash-Werkzeug.
   Claudes eingebauter Browser startet auf github.io keinen Service Worker; Offline-Tests deshalb im echten Browser.
-- **Phase 3a (Einkauf im Kern): in Arbeit**, Plan vom Nutzer freigegeben (2026-12-13), aufgeteilt in 3a → Pause/OK → 3b
+  Ist sein Fenster ausgeblendet, laufen dort keine CSS-Animationen zu Ende → geschlossene Dialoge/Blätter bleiben
+  scheinbar hängen. Das ist kein App-Fehler; Dialoge dann im sichtbaren Fenster oder im echten Browser prüfen.
+- **Phase 3a (Einkauf im Kern): umgesetzt, wartet auf Test/OK des Nutzers** (2026-12-13). Migration `0004_einkauf`
+  angewendet (Rechte-Test 42 Prüfungen), Katalog in `src/shared/catalog/`, Modul `src/modules/shopping/`,
+  `LOCAL_DB_VERSION` = 2, Upload-Reihenfolge per `references` + `checkUploadOrder` abgesichert. Plan vom Nutzer
+  freigegeben (2026-12-13), aufgeteilt in 3a → Pause/OK → 3b. **Für 3b vorgemerkt:** Beim Umbenennen bekannter
+  Artikel `name_key` im Katalog-Repository ausdrücklich herausfiltern und `isSmallCorrection` nutzen (der Server
+  schützt `name_key` schon, lokal noch nicht); beim Löschen von Kategorien Einträge/Artikel bewusst behandeln.
   (Inhalt: `docs/VISION.md` Roadmap). Entscheidungen: privat = eigener Haushalt (Einkauf ohne `visibility`),
   Umbenennen bekannter Artikel nur bei kleinen Korrekturen (`name_key` bleibt), globale Suche erst ab Phase 4/5,
   nur JSON-Export (Import später). Migration `0004_einkauf` + erweiterter Rechte-Test werden dem Nutzer **vor**

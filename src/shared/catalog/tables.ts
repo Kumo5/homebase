@@ -1,0 +1,61 @@
+import { z } from 'zod';
+import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
+
+/**
+ * Gemeinsame Katalog-Tabellen (Migration 0004_einkauf): Kategorien, Geschäfte, bekannte Artikel.
+ * Einkauf nutzt sie heute, Vorrat und Rezepte später. Sie gehören deshalb keinem Modul, sondern
+ * werden in src/app/modules.ts direkt nach dem Fundament angemeldet.
+ */
+
+const timestamp = z.string().min(1);
+const base = {
+  id: z.uuid(),
+  household_id: z.uuid(),
+  created_by: z.uuid(),
+  created_at: timestamp,
+  updated_at: timestamp,
+  deleted_at: timestamp.nullable(),
+  server_updated_at: timestamp,
+};
+
+export const categorySchema = z.looseObject({
+  ...base,
+  name: z.string().min(1).max(50),
+  sort_order: z.number().int(),
+  icon: z.string().max(40).nullable(),
+});
+
+export const storeSchema = z.looseObject({
+  ...base,
+  name: z.string().min(1).max(50),
+  sort_order: z.number().int(),
+});
+
+export const itemSchema = z.looseObject({
+  ...base,
+  name: z.string().min(1).max(100),
+  name_key: z.string().min(1).max(100),
+  category_id: z.uuid().nullable(),
+  default_quantity: z.number().positive().nullable(),
+  default_unit: z.string().min(1).max(20).nullable(),
+  is_favorite: z.boolean(),
+  use_count: z.number().int().min(0),
+  last_used_at: timestamp.nullable(),
+});
+
+export type CategoryRow = z.infer<typeof categorySchema>;
+export type StoreRow = z.infer<typeof storeSchema>;
+export type ItemRow = z.infer<typeof itemSchema>;
+
+/** Reihenfolge = Upload-Reihenfolge (Eltern vor Kindern, geprüft von checkUploadOrder). */
+export const catalogTables: SyncTableConfig[] = [
+  { name: 'categories', schema: categorySchema as z.ZodType<SyncRow>, scope: 'household', indexes: ['household_id'] },
+  { name: 'stores', schema: storeSchema as z.ZodType<SyncRow>, scope: 'household', indexes: ['household_id'] },
+  {
+    name: 'items',
+    schema: itemSchema as z.ZodType<SyncRow>,
+    scope: 'household',
+    indexes: ['household_id'],
+    references: { category_id: 'categories' },
+  },
+];

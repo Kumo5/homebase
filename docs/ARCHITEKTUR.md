@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Phase 2 (Gerüst, Daten, Sync und Veröffentlichung umgesetzt). Jede Entscheidung hat eine kurze Begründung.
+Stand: Phase 3a (Gerüst, Daten, Sync, Veröffentlichung und Einkauf im Kern umgesetzt). Jede Entscheidung hat eine kurze Begründung.
 Wer etwas daran ändern will: erst hier begründen, dann umsetzen.
 
 ---
@@ -99,7 +99,8 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ errors/                 zentrale Fehlerbehandlung, deutsche Meldungen
    │  ├─ i18n/                   de.ts + t()-Funktion, Zahl/Datum/Euro-Formatierung (de-DE)
    │  ├─ search/                 globale Suche (sammelt Suchanbieter der Module)
-   │  ├─ catalog/                gemeinsame Daten: bekannte Artikel, Kategorien, Geschäfte (ab Phase 3)
+   │  ├─ catalog/                gemeinsame Daten: bekannte Artikel, Kategorien, Geschäfte (seit Phase 3a:
+   │  │                          feste IDs, Namen/Schlüssel, Vorbelegung, Schnelleingabe, Einheiten, Vorschläge)
    │  ├─ files/                  Upload, Bildverkleinerung (ab Phase 10)
    │  └─ lib/                    kleine Hilfsfunktionen (uuid, Zeit, Wiederholungen)
    ├─ styles/                    tokens.css (Design-Tokens als CSS-Variablen), globals.css
@@ -119,6 +120,14 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
 ```
 
 Tests liegen neben dem Code (`outbox.test.ts` neben `outbox.ts`), damit sie beim Ändern nicht vergessen werden.
+
+**So sieht das erste echte Modul aus (Einkauf, Phase 3a):** `src/modules/shopping/` mit `index.ts` (Manifest),
+`data/tables.ts` (zod-Schemas + Sync-Anmeldung, statt eigener `schemas.ts`/`types.ts`: Typen werden direkt aus
+den Schemas abgeleitet), `data/repository.ts` (alle Schreibvorgänge), `data/hooks.ts` (Lesen mit `useLiveQuery`,
+immer nach aktivem Haushalt gefiltert), `data/grouping.ts` (Sortierung nach Kategorie), `components/`, `pages/`.
+Ein `api.ts` kommt erst, wenn ein anderes Modul (Vorrat, Phase 4) etwas vom Einkauf braucht.
+Bekannte Artikel, Kategorien und Geschäfte liegen in `src/shared/catalog/` und werden in `src/app/modules.ts`
+**zwischen** Fundament und Modulen registriert (Upload-Reihenfolge: Eltern vor Kindern, geprüft von `checkUploadOrder`).
 
 ---
 

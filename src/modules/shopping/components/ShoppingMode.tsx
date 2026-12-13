@@ -1,0 +1,132 @@
+import { Check, Sun } from 'lucide-react';
+import { categoryIcon } from '@/shared/catalog/icons';
+import { formatQuantity } from '@/shared/catalog/units';
+import { t } from '@/shared/i18n';
+import { cn } from '@/shared/lib/utils';
+import { Button } from '@/shared/ui/button';
+import type { EntryGroup, EntryView } from '../data/grouping';
+import { useWakeLock } from './useWakeLock';
+
+/**
+ * Einkaufsmodus: nur abhaken. Große Zeilen (56 px), die ganze Zeile ist die Tippfläche, nach Kategorie in
+ * Supermarkt-Reihenfolge; Abgehaktes rutscht nach unten. Der Bildschirm bleibt an, wo der Browser das kann.
+ */
+export function ShoppingMode({
+  listName,
+  groups,
+  checked,
+  onToggle,
+  onFinish,
+  onExit,
+}: {
+  listName: string;
+  groups: EntryGroup[];
+  checked: EntryView[];
+  onToggle: (entry: EntryView, checked: boolean) => void;
+  onFinish: () => void;
+  onExit: () => void;
+}) {
+  const screenOn = useWakeLock(true);
+  const open = groups.reduce((n, g) => n + g.entries.length, 0);
+  const total = open + checked.length;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-border bg-background/95 pt-[calc(env(safe-area-inset-top)+8px)] pr-14 pb-3 pl-4 backdrop-blur md:static md:pr-0 md:pl-0 md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0">
+        <div className="min-w-0">
+          <h1 className="truncate text-[22px] leading-tight font-bold">{listName}</h1>
+          <p className="text-sm font-medium text-muted-foreground tabular-nums" aria-live="polite">
+            {t('shopping.mode.progress', { done: checked.length, total })}
+          </p>
+        </div>
+        <Button onClick={onExit}>{t('shopping.mode.done')}</Button>
+      </header>
+
+      {screenOn ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Sun aria-hidden className="size-4" />
+          {t('shopping.mode.screenOn')}
+        </p>
+      ) : null}
+
+      {total === 0 ? <p className="text-muted-foreground">{t('shopping.empty.title')}</p> : null}
+
+      {open === 0 && total > 0 ? (
+        <div className="flex flex-col items-start gap-3 rounded-2xl border border-border bg-card px-5 py-6">
+          <h2 className="text-[19px] font-semibold">{t('shopping.mode.allDone')}</h2>
+          <p className="text-muted-foreground">{t('shopping.mode.allDoneText')}</p>
+          <Button onClick={onFinish}>{t('shopping.finish')}</Button>
+        </div>
+      ) : null}
+
+      {groups.map((group) => {
+        const Icon = categoryIcon(group.category?.icon);
+        const title = group.category?.name ?? t('catalog.category.none');
+        return (
+          <section key={group.key} aria-label={title}>
+            <h2 className="flex items-center gap-2 px-1 pb-2 text-sm font-semibold text-muted-foreground">
+              <Icon aria-hidden className="size-4 text-mod-shopping" />
+              {title}
+            </h2>
+            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+              {group.entries.map((entry) => (
+                <ModeRow key={entry.id} entry={entry} onToggle={onToggle} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      {checked.length ? (
+        <section aria-label={t('shopping.checked.title', { count: checked.length })}>
+          <h2 className="px-1 pb-2 text-sm font-semibold text-muted-foreground">
+            {t('shopping.checked.title', { count: checked.length })}
+          </h2>
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card/60">
+            {checked.map((entry) => (
+              <ModeRow key={entry.id} entry={entry} onToggle={onToggle} />
+            ))}
+          </ul>
+          {open > 0 ? (
+            <Button variant="outline" className="mt-3" onClick={onFinish}>
+              {t('shopping.finish')}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: EntryView, checked: boolean) => void }) {
+  const done = Boolean(entry.checked_at);
+  const quantity = formatQuantity(entry.quantity, entry.unit);
+  return (
+    <li>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        onClick={() => onToggle(entry, !done)}
+        className="flex min-h-14 w-full items-center gap-4 px-4 py-2.5 text-left transition-colors active:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'flex size-7 shrink-0 items-center justify-center rounded-[7px] border-[1.5px] transition-colors duration-150 motion-reduce:transition-none',
+            done ? 'border-mod-shopping bg-mod-shopping text-on-accent' : 'border-input',
+          )}
+        >
+          {done ? <Check className="size-4.5" strokeWidth={2.5} /> : null}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className={cn('block text-[17px] break-words', done && 'text-muted-foreground line-through decoration-1')}>
+            {entry.name}
+          </span>
+          {entry.note ? <span className="block text-sm text-muted-foreground">{entry.note}</span> : null}
+        </span>
+        {quantity ? <span className="shrink-0 font-medium text-muted-foreground tabular-nums">{quantity}</span> : null}
+      </button>
+    </li>
+  );
+}

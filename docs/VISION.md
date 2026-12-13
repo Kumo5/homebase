@@ -115,7 +115,7 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **1b** ✅ | Daten: Migrationen, Haushalt, RLS, Login gegen Supabase, Dexie, Sync-Engine mit Tests | Anmelden, Daten auf allen Geräten gleich |
 | **1** (gesamt) | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
 | **2** ✅ | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://kumo5.github.io/homebase/`, installiert und offline getestet auf PC, Android, iPad |
-| **3a** | Einkauf im Kern: Listen, Einträge (Menge, Einheit, Notiz, Schnelleingabe), Vorschläge, Favoriten, Kategorien (vorbelegt), Einkaufsmodus | Einkaufen funktioniert → Pause/OK |
+| **3a** 🔶 | Einkauf im Kern: Listen, Einträge (Menge, Einheit, Notiz, Schnelleingabe), Vorschläge, Favoriten, Kategorien (vorbelegt), Einkaufsmodus | Einkaufen funktioniert → Pause/OK (umgesetzt 2026-12-13, Test durch den Nutzer offen) |
 | **3b** | Kategorien/Geschäfte/bekannte Artikel verwalten, Geschäft je Eintrag + Filter, Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
 | 4 | Vorrat | |
 | 5 | Aufgaben, Putzplan, Notizen | |
