@@ -21,6 +21,12 @@ export type SyncTableConfig = {
    * 'user' = der Server filtert selbst über RLS (Fundament-Tabellen)
    */
   scope: 'household' | 'user';
+  /**
+   * Fremdschlüssel: Spalte → Tabelle, auf die sie verweist (z. B. { list_id: 'shopping_lists' }).
+   * Die Engine prüft beim Start, dass jede dieser Tabellen VOR dieser hochgeladen wird
+   * (`checkUploadOrder`). household_id muss nicht eingetragen werden: das Fundament steht immer vorn.
+   */
+  references?: Record<string, string>;
   /** zusätzliche lokale Indizes, z. B. ['household_id'] */
   indexes?: string[];
   /** Offline-Stufe (docs/SYNC.md, Abschnitt 7). Technisch gleich, nur die Anzeige unterscheidet sich. */

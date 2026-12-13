@@ -19,9 +19,28 @@ export class FakeServer {
   rejectName: string | null = null;
   private micros = Date.parse('2026-01-01T00:00:00Z') * 1000;
   private immutable: Record<string, string[]> = {};
+  /** Fremdschlüssel je Tabelle (Spalte → Eltern-Tabelle), geprüft wie in Postgres */
+  private foreignKeys: Record<string, Record<string, string>> = {};
 
-  constructor(immutable: Record<string, string[]> = {}) {
+  constructor(immutable: Record<string, string[]> = {}, foreignKeys: Record<string, Record<string, string>> = {}) {
     this.immutable = immutable;
+    this.foreignKeys = foreignKeys;
+  }
+
+  /** Wie Postgres: Verweist eine Zeile auf eine Elternzeile, die es (noch) nicht gibt, scheitert der ganze Aufruf. */
+  private checkForeignKeys(table: string, rows: Record<string, unknown>[]) {
+    for (const [column, parent] of Object.entries(this.foreignKeys[table] ?? {})) {
+      for (const row of rows) {
+        const value = row[column];
+        if (value != null && !this.table(parent).has(String(value))) {
+          throw new TransportError(
+            'permanent',
+            `insert or update on table "${table}" violates foreign key constraint (${column})`,
+            { code: '23503', status: 409 },
+          );
+        }
+      }
+    }
   }
 
   table(name: string): Map<string, SyncRow> {
@@ -50,6 +69,7 @@ export class FakeServer {
         if (this.rejectName && rows.some((r) => r.name === this.rejectName)) {
           throw new TransportError('permanent', 'new row violates check constraint', { code: '23514', status: 400 });
         }
+        this.checkForeignKeys(table, rows);
         this.upsertLog.push(table);
         const store = this.table(table);
         const accepted: { id: string; updated_at: string }[] = [];

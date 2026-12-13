@@ -21,7 +21,11 @@ du eine neue Phase beginnst.
   Git-Adresse des Projekts: `268394882+Kumo5@users.noreply.github.com`. **Jeder Push = Veröffentlichung → nur nach Rückfrage.**
   Hochladen klappt im Terminal-Bereich der App (Anmeldung über den Git Credential Manager), nicht über das Bash-Werkzeug.
   Claudes eingebauter Browser startet auf github.io keinen Service Worker; Offline-Tests deshalb im echten Browser.
-- **Nächste Phase: 3 (Einkauf + Dashboard-Grundversion).** Erst Plan zeigen, auf OK warten.
+- **Phase 3a (Einkauf im Kern): in Arbeit**, Plan vom Nutzer freigegeben (2026-12-13), aufgeteilt in 3a → Pause/OK → 3b
+  (Inhalt: `docs/VISION.md` Roadmap). Entscheidungen: privat = eigener Haushalt (Einkauf ohne `visibility`),
+  Umbenennen bekannter Artikel nur bei kleinen Korrekturen (`name_key` bleibt), globale Suche erst ab Phase 4/5,
+  nur JSON-Export (Import später). Migration `0004_einkauf` + erweiterter Rechte-Test werden dem Nutzer **vor**
+  jeder Ausführung gezeigt.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.
@@ -113,6 +117,7 @@ sehen alles. Zusätzlich behält **jede Person einen eigenen Bereich**, den die 
 - Rechte-Test `supabase/tests/rechte.sql` je neuer Tabelle erweitern, sobald es private Zeilen gibt: „privat bleibt privat“.
 - Details und offene Punkte für Phase 7: `docs/VISION.md` Abschnitt 1a.
 
-Für spätere Phasen vorgemerkt: Phase 3, Umbenennen bekannter Artikel (Vorschlag in `DATENBANK.md`). Phase 7,
+Für spätere Phasen vorgemerkt: Teilen einzelner Listen mit bestimmten Personen ist vorerst über mehrere Haushalte
+gelöst, Teilen pro Liste eventuell später nachrüsten. Phase 7,
 Verhalten von „Konto löschen“ bei gemeinsamen Daten. Phase 9, wie Einkäufe automatisch in die Finanzen
 einfließen, obwohl die Liste keine Preise kennt (Vorschlag in `VISION.md`).

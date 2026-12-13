@@ -45,6 +45,14 @@ Die Einladungen kommen erst in **Phase 7**. Damit dann nichts umgebaut werden mu
    Zähler, Export eines gemeinsamen Haushalts.
 4. Sobald eine Tabelle private Zeilen haben kann, prüft der Rechte-Test „privat bleibt privat“.
 
+**Festgelegt je Modul:**
+- **Einkauf (Phase 3, entschieden 2026-12-13):** Der private Bereich ist der **eigene Haushalt**. Im
+  Familienhaushalt ist beim Einkauf alles gemeinsam (Listen, Einträge, bekannte Artikel, Favoriten, Kategorien,
+  Geschäfte). Die Einkaufstabellen haben deshalb keine Spalte `visibility`. So kann nichts Privates über die
+  Artikelvorschläge sichtbar werden.
+- **Teilen einzelner Listen mit bestimmten Personen:** vorerst über mehrere Haushalte gelöst (z. B. ein eigener
+  Haushalt mit genau diesen Personen). Teilen pro Liste kann eventuell später nachgerüstet werden.
+
 **Offene Punkte für Phase 7** (vorgemerkt, nicht jetzt zu bauen):
 - Haushalt wechseln (Auswahl in der App) und ggf. eine gemeinsame Ansicht beider Haushalte (z. B. im Dashboard).
 - Die Sync-Engine lädt Modul-Tabellen heute nur für den **aktiven** Haushalt. Mit mehreren Haushalten muss sie
@@ -88,9 +96,9 @@ Pfeil „A ◄─ B“ heißt: B benutzt A (über `api.ts`).
 
 | Funktion | Ab Phase | Umsetzung |
 |---|---|---|
-| Globale Suche | 3 (Einkauf), wächst | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter |
+| Globale Suche | 4 oder 5 (sobald es mehr als ein Modul gibt; entschieden 2026-12-13), wächst | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter. Im Einkauf sucht das Eingabefeld selbst |
 | Benachrichtigungsübersicht | 6 | Liste in der App (fällige Aufgaben, Fristen, ablaufende Vorräte) |
-| Export / Backup | 3 (JSON), CSV je Modul später | JSON-Export und -Import aller Daten des Haushalts |
+| Export / Backup | 3b (nur JSON-Export), Import und CSV je Modul später | JSON-Export aller Daten des aktiven Haushalts; Import erst später (kann Daten überschreiben, Supabase ist ohnehin die Sicherung) |
 | Konto löschen | 7 (bevor weitere Mitglieder dazukommen) | doppelte Bestätigung, Edge Function |
 | Push-Nachrichten | 11 | Integration, optional |
 
@@ -107,7 +115,8 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **1b** ✅ | Daten: Migrationen, Haushalt, RLS, Login gegen Supabase, Dexie, Sync-Engine mit Tests | Anmelden, Daten auf allen Geräten gleich |
 | **1** (gesamt) | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
 | **2** ✅ | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://kumo5.github.io/homebase/`, installiert und offline getestet auf PC, Android, iPad |
-| **3** | Einkauf + Dashboard-Grundversion (+ JSON-Export) | erste nutzbare Version → **1–2 Wochen Praxistest** |
+| **3a** | Einkauf im Kern: Listen, Einträge (Menge, Einheit, Notiz, Schnelleingabe), Vorschläge, Favoriten, Kategorien (vorbelegt), Einkaufsmodus | Einkaufen funktioniert → Pause/OK |
+| **3b** | Kategorien/Geschäfte/bekannte Artikel verwalten, Geschäft je Eintrag + Filter, Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
 | 4 | Vorrat | |
 | 5 | Aufgaben, Putzplan, Notizen | |
 | 6 | Kalender, Benachrichtigungsübersicht | |

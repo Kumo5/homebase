@@ -56,7 +56,30 @@ export function toUploadPayload(row: SyncRow): Record<string, unknown> {
   return payload;
 }
 
+/**
+ * Prüft die Upload-Reihenfolge: Jede Tabelle, auf die eine andere per Fremdschlüssel verweist
+ * (`references`), muss in der Liste vorher stehen. Sonst würde z. B. ein offline angelegter Eintrag
+ * vor seinem neuen Artikel hochgeladen und vom Server abgelehnt. Ein Fehler hier ist ein
+ * Programmierfehler und fällt schon in den Tests auf (src/app/modules.test.ts).
+ */
+export function checkUploadOrder(tables: readonly SyncTableConfig[]): void {
+  const seen = new Set<string>();
+  for (const cfg of tables) {
+    if (seen.has(cfg.name)) throw new Error(`Sync-Tabelle „${cfg.name}“ ist doppelt angemeldet.`);
+    for (const [column, parent] of Object.entries(cfg.references ?? {})) {
+      if (!seen.has(parent)) {
+        throw new Error(
+          `Sync-Reihenfolge falsch: „${cfg.name}.${column}“ verweist auf „${parent}“, ` +
+            `aber „${parent}“ wird nicht vorher hochgeladen.`,
+        );
+      }
+    }
+    seen.add(cfg.name);
+  }
+}
+
 export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
+  checkUploadOrder(options.tables);
   const {
     db,
     transport,

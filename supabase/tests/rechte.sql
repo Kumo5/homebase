@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für das Fundament (Phase 1b, erweitert um 0003)
+-- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003 und 0004)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -38,6 +38,14 @@ declare
   ha uuid;  -- persönlicher Haushalt von A
   hb uuid;  -- persönlicher Haushalt von B
   hc uuid;  -- feste Haushalts-ID eines dritten (nicht vorhandenen) Nutzers C
+  ns uuid := 'ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989';  -- Namensraum der festen IDs
+  ka uuid;  -- Kategorie von A
+  sa uuid;  -- Geschäft von A
+  ia uuid;  -- bekannter Artikel "Milch" von A
+  la uuid;  -- Einkaufsliste von A
+  ea uuid;  -- Eintrag auf A's Liste
+  kb uuid;  -- Kategorie von B
+  ib uuid;  -- bekannter Artikel von B
   n  int;
   t1 timestamptz;
 begin
@@ -186,6 +194,108 @@ begin
   ) select count(*) into n from r;
   perform pg_temp.pruefe(n = 1, '28 Upsert des eigenen Profils klappt');
 
+  -- ---------------------------------------------------------------- Einkauf (0004): A im eigenen Haushalt
+  ka := gen_random_uuid(); sa := gen_random_uuid(); la := gen_random_uuid(); ea := gen_random_uuid();
+  ia := extensions.uuid_generate_v5(ns, ha::text || ':item:milch');
+  insert into homebase.categories (id, household_id, name) values (ka, ha, 'Milchprodukte');
+  insert into homebase.stores (id, household_id, name) values (sa, ha, 'Markt');
+  insert into homebase.items (id, household_id, name, name_key, category_id, updated_at)
+    values (ia, ha, 'Milch', 'milch', ka, '2004-01-01');
+  insert into homebase.shopping_lists (id, household_id, name) values (la, ha, 'Wocheneinkauf');
+  insert into homebase.shopping_list_entries (id, household_id, list_id, item_id, quantity, unit, category_id, store_id,
+                                              updated_at)
+    values (ea, ha, la, ia, 2, 'l', ka, sa, '2004-01-01');
+  perform pg_temp.pruefe((select created_by from homebase.shopping_list_entries where id = ea) = a
+    and (select count(*) from homebase.items where household_id = ha) = 1,
+    '29 A legt Kategorie, Geschäft, Artikel, Liste und Eintrag im eigenen Haushalt an');
+
+  begin
+    insert into homebase.items (id, household_id, name, name_key) values (gen_random_uuid(), ha, 'Milch', 'milch');
+    raise exception 'FEHLER: 30 bekannter Artikel ohne seine feste ID (Duplikat) muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  update homebase.items set name = 'Hafermilch', name_key = 'hafermilch', updated_at = '2004-01-02' where id = ia;
+  perform pg_temp.pruefe((select name_key from homebase.items where id = ia) = 'milch'
+    and (select name from homebase.items where id = ia) = 'Hafermilch',
+    '31 name_key bleibt fest, nur der Anzeigename ändert sich');
+
+  update homebase.shopping_list_entries set household_id = hb, updated_at = '2004-01-02' where id = ea;
+  perform pg_temp.pruefe((select household_id from homebase.shopping_list_entries where id = ea) = ha,
+    '32 ein Eintrag wandert nie in einen anderen Haushalt (household_id unveränderlich)');
+
+  begin
+    update homebase.shopping_list_entries set quantity = 0, updated_at = '2004-01-03' where id = ea;
+    raise exception 'FEHLER: 33 Menge 0 oder kleiner muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    delete from homebase.shopping_list_entries where id = ea;
+    raise exception 'FEHLER: 34 echtes Löschen eines Eintrags muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+
+  with r as (
+    insert into homebase.shopping_list_entries (id, household_id, list_id, item_id, quantity, unit, checked_at,
+                                                checked_by, updated_at)
+      values (ea, ha, la, ia, 3, 'l', '2004-02-01', a, '2004-02-01')
+    on conflict (id) do update set quantity = excluded.quantity, unit = excluded.unit,
+      checked_at = excluded.checked_at, checked_by = excluded.checked_by, updated_at = excluded.updated_at
+    returning id, updated_at
+  ) select count(*) into n from r;
+  perform pg_temp.pruefe(n = 1 and (select quantity from homebase.shopping_list_entries where id = ea) = 3,
+    '35 Upsert eines Eintrags (so lädt die App hoch) klappt und gibt die Zeile zurück');
+
+  with r as (
+    insert into homebase.shopping_list_entries (id, household_id, list_id, item_id, quantity, updated_at)
+      values (ea, ha, la, ia, 9, '2004-01-15')
+    on conflict (id) do update set quantity = excluded.quantity, updated_at = excluded.updated_at
+    returning id, updated_at
+  ) select count(*) into n from r;
+  perform pg_temp.pruefe(n = 0 and (select quantity from homebase.shopping_list_entries where id = ea) = 3,
+    '36 älterer Upsert eines Eintrags wird verworfen (Konflikt verloren)');
+
+  -- ---------------------------------------------------------------- Einkauf: B sieht und ändert nichts von A
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(
+        not exists (select 1 from homebase.categories            where household_id = ha)
+    and not exists (select 1 from homebase.stores                where household_id = ha)
+    and not exists (select 1 from homebase.items                 where household_id = ha)
+    and not exists (select 1 from homebase.shopping_lists        where household_id = ha)
+    and not exists (select 1 from homebase.shopping_list_entries where household_id = ha),
+    '37 B sieht keine Einkaufsdaten von A');
+
+  begin
+    insert into homebase.shopping_lists (id, household_id, name) values (gen_random_uuid(), ha, 'eingeschleust');
+    raise exception 'FEHLER: 38 B darf keine Liste in A''s Haushalt anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
+  update homebase.shopping_list_entries set quantity = 99, updated_at = '2100-01-01' where id = ea;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '39 B kann A''s Eintrag nicht ändern');
+
+  -- B legt im eigenen Haushalt einen Artikel an und versucht, ihn auf A's Liste zu setzen
+  kb := gen_random_uuid();
+  ib := extensions.uuid_generate_v5(ns, hb::text || ':item:brot');
+  insert into homebase.categories (id, household_id, name) values (kb, hb, 'Backwaren');
+  insert into homebase.items (id, household_id, name, name_key, category_id) values (ib, hb, 'Brot', 'brot', kb);
+  begin
+    insert into homebase.shopping_list_entries (id, household_id, list_id, item_id)
+      values (gen_random_uuid(), hb, la, ib);
+    raise exception 'FEHLER: 40 ein Eintrag darf nicht auf eine Liste aus einem anderen Haushalt verweisen';
+  exception when foreign_key_violation then null;
+  end;
+
+  -- ---------------------------------------------------------------- Einkauf: A darf nicht auf B's Daten verweisen
+  perform pg_temp.als(a);
+  begin
+    update homebase.shopping_list_entries set category_id = kb, updated_at = '2004-03-01' where id = ea;
+    raise exception 'FEHLER: 41 ein Eintrag darf nicht auf eine Kategorie aus einem anderen Haushalt verweisen';
+  exception when foreign_key_violation then null;
+  end;
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -195,14 +305,19 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.shopping_list_entries;
+    raise exception 'FEHLER: 42 Nicht angemeldete Besucher dürfen keine Einkaufsdaten lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform homebase_private.is_household_member(ha);
     raise exception 'FEHLER: 22 Nicht angemeldete Besucher dürfen die Rechte-Funktionen nicht aufrufen';
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 28 Rechte-Tests bestanden.';
+  raise notice 'Alle 42 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 28 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 42 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

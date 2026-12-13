@@ -74,7 +74,9 @@ sync():
               (created_by wird NICHT mitgeschickt, siehe Abschnitt 4a)
               Tabellen in der Reihenfolge ihrer Abhängigkeiten: households → household_members →
               profiles → Daten (Eltern vor Kindern, z. B. Listen vor Einträgen). Die Reihenfolge
-              steht in der Sync-Registrierung. Ein Fremdschlüssel- oder Rechtefehler, dessen
+              steht in der Sync-Registrierung; jede Tabelle nennt ihre Fremdschlüssel (`references`),
+              und die Engine prüft beim Start, dass deren Tabellen vorher kommen (`checkUploadOrder`).
+              Die Reihenfolge, in der der Nutzer Zeilen anlegt, spielt keine Rolle. Ein Fremdschlüssel- oder Rechtefehler, dessen
               Elternzeile selbst noch in der Outbox wartet, zählt nicht als dauerhafter Fehler.
               Antwort auswerten, je Zeile:
                 - zurückgegeben mit gleichem updated_at → angekommen
@@ -220,3 +222,6 @@ anwendet (LWW, `server_updated_at`), plus `fake-indexeddb` für Dexie.
 | bekannte Artikel offline auf zwei Geräten | gleiche ID, kein Doppeleintrag (**Phase 3**, kommt mit der Tabelle) |
 | alter Upload nach neuerem | Server behält die neuere Fassung |
 | Erststart: Haushalt, Mitgliedschaft, Profil und erste Daten in einem Lauf | richtige Reihenfolge, keine Fehler |
+| offline neue Kategorie, neuer Artikel, Liste und Eintrag (sogar „falsch herum“ angelegt), Server prüft Fremdschlüssel | Upload in der Reihenfolge Kategorien → Artikel → Listen → Einträge, alles kommt an |
+| Elternzeile (Kategorie) scheitert vorübergehend | Artikel und Eintrag warten ohne Fehlversuch, der nächste Lauf lädt alles hoch |
+| falsche Reihenfolge in der Registrierung | wird beim Start erkannt (Fehler), geprüft auch für die echten App-Tabellen (`src/app/modules.test.ts`) |

@@ -6,7 +6,7 @@ import { createRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { personalHouseholdId } from '@/shared/household/ids';
 import { foundationTables } from '@/shared/household/tables';
-import { createSyncEngine, toUploadPayload, type SyncEngine } from './engine';
+import { checkUploadOrder, createSyncEngine, toUploadPayload, type SyncEngine } from './engine';
 import { FakeServer } from './testing/fakeServer';
 import { TransportError, type SyncRow, type SyncTableConfig, type SyncTransport } from './types';
 
@@ -389,6 +389,108 @@ describe('Sync-Engine', () => {
     await Promise.all([a.engine.sync(), a.engine.sync(), a.engine.sync()]);
     expect(server.upsertLog).toEqual(['items']);
     expect(await a.db._outbox.count()).toBe(0);
+  });
+});
+
+describe('Sync-Engine: Fremdschlüssel (Eltern vor Kindern)', () => {
+  const plain = (name: string, references?: Record<string, string>): SyncTableConfig => ({
+    name,
+    scope: 'household',
+    indexes: ['household_id'],
+    references,
+    schema: z.looseObject({
+      id: z.uuid(),
+      household_id: z.uuid(),
+      updated_at: z.string(),
+      deleted_at: z.string().nullable(),
+      server_updated_at: z.string(),
+    }) as z.ZodType<SyncRow>,
+  });
+
+  // Gleiche Reihenfolge und Verweise wie in supabase/migrations/0004_einkauf.sql
+  const shoppingTables = [
+    plain('categories'),
+    plain('items', { category_id: 'categories' }),
+    plain('shopping_lists'),
+    plain('shopping_list_entries', { list_id: 'shopping_lists', item_id: 'items', category_id: 'categories' }),
+  ];
+  const FOREIGN_KEYS = Object.fromEntries(shoppingTables.map((t) => [t.name, t.references ?? {}]));
+  const SHOPPING_IMMUTABLE = Object.fromEntries(
+    shoppingTables.map((t) => [t.name, ['household_id', 'created_by', 'created_at']]),
+  );
+
+  it('offline neue Kategorie, neuer Artikel und Eintrag (in beliebiger Reihenfolge angelegt): alles kommt an', async () => {
+    const server = new FakeServer(SHOPPING_IMMUTABLE, FOREIGN_KEYS);
+    const a = device(server, { tables: shoppingTables });
+    server.offline = true;
+
+    // Absichtlich „falsch herum“ angelegt: erst der Eintrag, dann seine Eltern.
+    const categoryId = crypto.randomUUID();
+    const itemId = crypto.randomUUID();
+    const listId = crypto.randomUUID();
+    const entry = await createRow(
+      a.db,
+      'shopping_list_entries',
+      { list_id: listId, item_id: itemId, category_id: categoryId, quantity: 2 },
+      ctx,
+    );
+    await createRow(a.db, 'shopping_lists', { id: listId, name: 'Wocheneinkauf' }, ctx);
+    await createRow(a.db, 'items', { id: itemId, name: 'Milch', category_id: categoryId }, ctx);
+    await createRow(a.db, 'categories', { id: categoryId, name: 'Milchprodukte' }, ctx);
+    expect((await a.engine.sync()).errorKind).toBe('offline');
+
+    server.offline = false;
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.upsertLog).toEqual(['categories', 'items', 'shopping_lists', 'shopping_list_entries']);
+    expect(server.table('shopping_list_entries').get(entry.id)?.item_id).toBe(itemId);
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+
+  it('Kategorie scheitert vorübergehend: Artikel und Eintrag warten ohne Fehlversuch, nächster Lauf lädt alles', async () => {
+    const server = new FakeServer(SHOPPING_IMMUTABLE, FOREIGN_KEYS);
+    const real = server.transportFor(USER);
+    let categoryFailures = 1;
+    const transport: SyncTransport = {
+      ...real,
+      upsert: async (table, rows) => {
+        if (table === 'categories' && categoryFailures-- > 0) {
+          throw new TransportError('transient', 'Server überlastet', { status: 503 });
+        }
+        return real.upsert(table, rows);
+      },
+    };
+    const a = device(server, { tables: shoppingTables, transport });
+    const category = await createRow(a.db, 'categories', { name: 'Milchprodukte' }, ctx);
+    const item = await createRow(a.db, 'items', { name: 'Milch', category_id: category.id }, ctx);
+    const list = await createRow(a.db, 'shopping_lists', { name: 'Wocheneinkauf' }, ctx);
+    const entry = await createRow(
+      a.db,
+      'shopping_list_entries',
+      { list_id: list.id, item_id: item.id, category_id: category.id },
+      ctx,
+    );
+
+    const first = await a.engine.sync();
+    expect(first.ok).toBe(false);
+    expect((await a.db._outbox.get(['categories', category.id]))?.attempts).toBe(1);
+    // Kinder sind am Fremdschlüssel gescheitert, zählt aber nicht als Fehlversuch (Eltern warten noch)
+    expect((await a.db._outbox.get(['items', item.id]))?.attempts).toBe(0);
+    expect((await a.db._outbox.get(['shopping_list_entries', entry.id]))?.attempts).toBe(0);
+    expect(server.table('shopping_lists').has(list.id)).toBe(true);
+
+    const second = await a.engine.sync({ manual: true });
+    expect(second.ok).toBe(true);
+    expect(server.table('shopping_list_entries').has(entry.id)).toBe(true);
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+
+  it('falsche Reihenfolge wird schon beim Start erkannt', () => {
+    expect(() => checkUploadOrder(shoppingTables)).not.toThrow();
+    const [categories, items, lists, entries] = shoppingTables;
+    expect(() => checkUploadOrder([items!, categories!])).toThrow(/items\.category_id.*categories/);
+    expect(() => checkUploadOrder([categories!, items!, entries!, lists!])).toThrow(/shopping_lists/);
+    expect(() => checkUploadOrder([categories!, categories!])).toThrow(/doppelt/);
   });
 });
 

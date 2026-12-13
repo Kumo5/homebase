@@ -1,8 +1,9 @@
 # Datenbank
 
-Stand: Phase 1b. **Angewendet:** `0001_grundlagen`, `0002_fundament` (Schemas, Rollen-Typ, Sync-Trigger,
+Stand: Phase 3a. **Angewendet:** `0001_grundlagen`, `0002_fundament` (Schemas, Rollen-Typ, Sync-Trigger,
 Tabellen `households`, `household_members`, `profiles` mit RLS), `0003_ids_schuetzen` (`id` unveränderlich,
-feste ID auch für die eigene Mitgliedschaft). Die Modul-Tabellen (Abschnitt 5) sind noch Konzept.
+feste ID auch für die eigene Mitgliedschaft), `0004_einkauf` (Kategorien, Geschäfte, bekannte Artikel, Listen,
+Einträge; Abschnitt 5). Die übrigen Modul-Tabellen in Abschnitt 5 sind noch Konzept.
 Jede Änderung kommt als nummerierte Datei nach `supabase/migrations/` und wird **erst nach Rückfrage** angewendet.
 
 Supabase-Projekt: `meine-apps` (Ref `wjaefsxhantlwhcxauwh`, Region eu-west-1, Postgres 17, Free Plan).
@@ -221,23 +222,25 @@ Fundament-Policies:
   und ändern. Die Regeln für `households` müssen dann auf „Mitglied/Eigentümer“ allein umgestellt werden.
 
 **Tests für Rechte** (umgesetzt in Phase 1b): `supabase/tests/rechte.sql`, ein einfaches SQL-Skript statt pgTAP
-(keine zusätzliche Erweiterung nötig). Es legt zwei Testnutzer an, prüft 28 Regeln und nimmt am Ende mit
-`rollback` alles zurück. Ausführen: Inhalt im **SQL Editor** einfügen → Run; Ergebnis „Alle 28 Rechte-Tests
+(keine zusätzliche Erweiterung nötig). Es legt zwei Testnutzer an, prüft 42 Regeln und nimmt am Ende mit
+`rollback` alles zurück. Ausführen: Inhalt im **SQL Editor** einfügen → Run; Ergebnis „Alle 42 Rechte-Tests
 bestanden“, sonst bricht es mit „FEHLER: <Nummer> …“ ab. Geprüft: fremder Nutzer sieht/ändert nichts, keine
 fremde Haushalts-ID belegbar, niemand trägt sich in fremde Haushalte ein, last write wins, unveränderliche
 Spalten (auch `id`), feste ID der Mitgliedschaft, kein echtes Löschen, kein Zugriff ohne Anmeldung, und der
-Upsert mit Rückgabe, so wie die App hochlädt (älter = leere Rückgabe = Konflikt verloren).
+Upsert mit Rückgabe, so wie die App hochlädt (älter = leere Rückgabe = Konflikt verloren). Seit `0004` (Prüfungen
+29–42): Einkaufsdaten nur im eigenen Haushalt, feste Artikel-ID (kein Duplikat), `name_key` und `household_id`
+unveränderlich, Menge > 0, keine Verweise in fremde Haushalte, Upsert und last write wins für Einträge.
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 1b)
+### Advisors (Stand Phase 3a, nach `0004_einkauf`)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info) für Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 14×) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -247,18 +250,23 @@ Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 Alle Tabellen folgen dem Standardmuster (Abschnitt 2). Gezeigt sind nur die **zusätzlichen** Spalten.
 Die Skizze ist ein Entwurf: Details werden in der jeweiligen Phase festgelegt und erst dann angelegt.
 
-### Gemeinsam: bekannte Artikel und Kategorien (Phase 3)
+### Gemeinsam: bekannte Artikel, Kategorien, Geschäfte (Phase 3a, **angewendet** mit `0004_einkauf`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `items` (bekannte Artikel, gemeinsam für Einkauf, Vorrat, Rezepte) | `name`, `name_key` (klein geschrieben, ohne doppelte Leerzeichen), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `name_key`** → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Umbenennen: Vorschlag (in Phase 3 festlegen): Nur kleine Korrekturen am Anzeigenamen (`name`), `name_key` bleibt fest. Für einen ganz anderen Namen legt man einen neuen Artikel an. |
-| `categories` | `kind` (`'item' \| 'finance' \| 'document'`), `name`, `sort_order`, `icon`. Für `item` vorbelegt nach Supermarkt-Reihenfolge |
-| `stores` (Geschäfte) | `name`, `sort_order`, `color` |
+| `items` (bekannte Artikel, gemeinsam für Einkauf, später Vorrat und Rezepte) | `name` (Anzeigename), `name_key` (klein geschrieben, ohne doppelte Leerzeichen; **unveränderlich**), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `':item:'` + `name_key`**, die Datenbank prüft das (`items_feste_id`) → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Umbenennen (entschieden 2026-12-13): nur kleine Korrekturen am Anzeigenamen; für einen ganz anderen Namen legt man einen neuen Artikel an. `use_count`/`last_used_at` dienen nur der Reihenfolge der Vorschläge; geht bei gleichzeitigen Änderungen auf zwei Geräten einmal ein Zähler verloren, ist das hinnehmbar. |
+| `categories` | `name`, `sort_order`, `icon`. Nur für Artikel (Finanzen bekommen in Phase 9 eine eigene Tabelle). Vorbelegt in Supermarkt-Reihenfolge, mit festen IDs (UUID v5 aus Haushalt + Schlüssel), damit zwei Geräte sie nicht doppelt anlegen |
+| `stores` (Geschäfte) | `name`, `sort_order` (Oberfläche ab 3b) |
 
-### Einkauf (Phase 3)
+### Einkauf (Phase 3a, **angewendet** mit `0004_einkauf`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `shopping_lists` | `name`, `store_id` (optional), `sort_order`, `archived_at`, `visibility` |
-| `shopping_list_entries` | `list_id`, `item_id`, `quantity numeric`, `unit`, `note`, `category_id` (Kopie, änderbar), `store_id`, `checked_at`, `checked_by`, `sort_order` |
+| `shopping_lists` | `name`, `sort_order`. **Keine** `visibility`: Privat = eigener Haushalt (entschieden 2026-12-13, `VISION.md` 1a) |
+| `shopping_list_entries` | `list_id`, `item_id`, `quantity numeric` (> 0), `unit`, `note`, `category_id` (Kopie vom Artikel, änderbar), `store_id`, `checked_at`, `checked_by`. Reihenfolge ergibt sich aus Kategorie und Name, deshalb kein `sort_order`. „Einkauf abschließen“ setzt `deleted_at` |
+
+**Verweise bleiben im selben Haushalt:** Alle Fremdschlüssel der Einkaufstabellen sind zusammengesetzt
+(`(household_id, list_id)` → `shopping_lists (household_id, id)` usw.). Die Datenbank lehnt damit jeden Verweis
+auf eine Zeile aus einem anderen Haushalt ab (Rechte-Test 40/41). Dafür hat jede Eltern-Tabelle `unique (household_id, id)`.
+Die Sync-Engine lädt Eltern vor Kindern hoch (`references` in der Sync-Registrierung, `SYNC.md` Abschnitt 3).
 
 Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bund …), keine Tabelle.
 
