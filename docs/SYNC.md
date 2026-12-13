@@ -196,6 +196,12 @@ synchronisieren oder trotzdem abmelden.
 Supabase Realtime meldet nur „in Tabelle X hat sich etwas geändert“. Die App startet dann einen normalen
 Sync-Lauf. Es gibt also keinen zweiten Datenweg, nur einen zusätzlichen Auslöser.
 
+**Vormerkung für Phase 7 (mehrere Haushalte):** Tabellen mit `scope: 'household'` werden heute nur für den
+**aktiven** Haushalt geladen (`getHouseholdId()`), und der Download-Stand gilt je Tabelle. Sobald ein Konto in einem
+eigenen und einem gemeinsamen Haushalt ist, muss der Abgleich alle Haushalte abdecken (Download-Stand je Tabelle
+und Haushalt). Wird eine Zeile für jemanden unsichtbar (z. B. auf „privat“ gestellt), erfährt dessen Gerät das nicht
+von selbst. Beides wird in Phase 7 gelöst, siehe `VISION.md` Abschnitt 1a.
+
 ## 10. Automatische Tests (Phase 1)
 
 Getestet wird gegen eine **nachgebaute Server-Seite im Speicher**, die dieselben Regeln wie der Trigger

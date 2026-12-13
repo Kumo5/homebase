@@ -29,7 +29,7 @@ Einstellung für Entwickler. Alternative ohne Änderung: in der **Eingabeaufford
 oder `npm.cmd` statt `npm` tippen.
 
 ### Git
-Ist installiert (2.56). Für Phase 2 kommt ein GitHub-Konto dazu.
+Ist installiert (2.56). Das GitHub-Konto (Kumo5) ist eingerichtet, siehe Abschnitt 4.
 
 ---
 
@@ -57,12 +57,11 @@ oder wenn du den Projektordner neu herunterlädst.
 4. **Niemals** den `service_role`-/`secret`-Schlüssel eintragen oder weitergeben.
    Die `.env` wird nicht zu GitHub hochgeladen (steht in `.gitignore`).
 
-### 2.3 Login-Einstellungen ✅ (erledigt in Phase 1b, Site URL in Phase 2 umstellen)
+### 2.3 Login-Einstellungen ✅ (erledigt in Phase 1b, Site URL in Phase 2 umgestellt)
 Dashboard → **Authentication**:
 - **Sign In / Providers → Email**: aktiv lassen. Magic Link wird von der App nicht genutzt.
 - **URL Configuration**:
-  - **Site URL**: `https://kumo5.github.io/homebase/` (umstellen in Phase 2, sobald die App online ist;
-    vorher `http://localhost:5173/homebase/`).
+  - **Site URL**: `https://kumo5.github.io/homebase/` (seit Phase 2; vorher `http://localhost:5173/homebase/`).
     Lokales Testen klappt trotzdem, weil die App beim Registrieren ihre eigene Adresse mitschickt.
   - **Redirect URLs**: `http://localhost:5173/homebase/`, `http://localhost:4173/homebase/` und
     `https://kumo5.github.io/homebase/` (alle drei sind eingetragen).
@@ -132,7 +131,7 @@ npm run dev
 - **Ohne Service Worker:** Installieren und Offline funktionieren hier absichtlich nicht. Das gilt auch für
   den Offline-Modus in den Entwicklertools: Die Anzeige „Offline“ am Sync-Symbol lässt sich hier prüfen,
   aber **nicht neu laden**, denn ohne Service Worker findet der Browser die App dann nicht. Den echten
-  Offline-Start testest du mit `npm run preview` (3b) oder mit der veröffentlichten App (ab Phase 2).
+  Offline-Start testest du mit `npm run preview` (3b) oder mit der veröffentlichten App.
 - Nur hier gibt es unter **Mehr → Designübersicht** alle Bausteine auf einen Blick.
 - Beenden: im PowerShell-Fenster **Strg + C**.
 
@@ -170,13 +169,13 @@ npm run preview
 4. App öffnen. Nach wenigen Sekunden erscheint unten „Neue Version verfügbar“. Auf **Aktualisieren** klicken, dann steht „(Test)“ in der Überschrift.
 5. Die Änderung in `de.ts` wieder rückgängig machen.
 
-**Aufräumen nach dem Test:** Die lokal installierte App gilt nur für `localhost:4173`. Nach Phase 2 installierst
-du die echte Version von `https://kumo5.github.io/homebase/`. Die Test-App kannst du dann im Fenster über
-⋮ → **Deinstallieren** entfernen.
+**Aufräumen nach dem Test:** Eine lokal installierte Test-App gilt nur für `localhost:4173`. Für den Alltag
+nutzt du die veröffentlichte Version von `https://kumo5.github.io/homebase/`. Die Test-App kannst du im
+Fenster über ⋮ → **Deinstallieren** entfernen.
 
-**Handy:** Auf dem Handy lässt sich die lokale Version nicht sinnvoll installieren. Service Worker
-brauchen eine sichere Verbindung (https), und die gibt es erst mit GitHub Pages in Phase 2. Die Handy-Ansicht
-kannst du vorher in Chrome am PC prüfen: **F12 → Symbol „Geräte-Symbolleiste“ (Strg + Umschalt + M)**
+**Handy:** Auf dem Handy installierst du immer die veröffentlichte App (https), nicht die lokale Version
+(Service Worker brauchen eine sichere Verbindung). Die Handy-Ansicht einer lokalen Version kannst du in
+Chrome am PC prüfen: **F12 → Symbol „Geräte-Symbolleiste“ (Strg + Umschalt + M)**
 → oben ein Handy wie „Galaxy S20“ wählen.
 
 ## 4. Veröffentlichen (GitHub Pages)
@@ -194,7 +193,8 @@ Bei jedem Hochladen (Push) auf `main` startet GitHub automatisch den Ablauf
 - Von Hand neu starten: Actions → „Veröffentlichen“ → **Run workflow**.
 - Geöffnete oder installierte Apps zeigen danach „Neue Version verfügbar“ → **Aktualisieren**.
 
-### 4.2 Einmalige Einrichtung (Phase 2)
+### 4.2 Einmalige Einrichtung ✅ (erledigt in Phase 2)
+Steht hier zum Nachschlagen, falls das Repository einmal neu angelegt werden muss.
 1. **Repository anlegen:** github.com → oben rechts **+** → **New repository**.
    Name `homebase`, **Public**, **kein** README, keine .gitignore, keine Lizenz → **Create repository**.
 2. **Pages einschalten:** Repository → **Settings** → links **Pages** → bei **Source** „**GitHub Actions**“ wählen.
@@ -212,7 +212,8 @@ Bei jedem Hochladen (Push) auf `main` startet GitHub automatisch den Ablauf
    git push -u origin main
    ```
    Beim ersten Mal öffnet sich ein Fenster zur GitHub-Anmeldung („Sign in with your browser“), danach merkt
-   sich Windows die Anmeldung.
+   sich Windows die Anmeldung. Wichtig: Den Befehl in einem **richtigen Terminal** ausführen (PowerShell oder
+   der Terminal-Bereich der Claude-App). Aus Claudes Hintergrund-Befehlen heraus erscheint das Anmeldefenster nicht.
 5. **Supabase:** Authentication → URL Configuration → **Site URL** auf `https://kumo5.github.io/homebase/`.
 
 **Falls die Pages-Seite in Schritt 2 noch keine Auswahl anbietet** (bei einem leeren Repository möglich): erst
@@ -229,6 +230,7 @@ Adresse: **https://kumo5.github.io/homebase/**. Danach einmal anmelden. Die App 
 ihre Daten dauerhaft zu behalten (Firefox fragt eventuell nach → erlauben).
 - **Android (Chrome):** Seite öffnen → Menü ⋮ → **App installieren**.
 - **Windows 11 (Chrome/Edge):** Installieren-Symbol rechts in der Adressleiste.
+- **Windows 11 (Firefox):** Seite an die Taskleiste heften (in Phase 2 so getestet, Offline-Start klappt).
 - **iPhone/iPad (Safari):** Teilen-Symbol → **Zum Home-Bildschirm**.
   ⚠️ **Auf dem iPhone unbedingt so installieren.** Safari kann gespeicherte Daten von Webseiten, die nicht
   installiert sind, nach einigen Wochen ohne Nutzung löschen. Die Daten liegen zwar zusätzlich in Supabase,

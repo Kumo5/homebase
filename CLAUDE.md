@@ -13,11 +13,15 @@ du eine neue Phase beginnst.
 - Supabase ist eingerichtet: Schema `homebase` freigegeben, Adressen (5173, 4173, kumo5.github.io) eingetragen,
   Konto des Nutzers angelegt, **Registrierung gesperrt** (gilt für das ganze Projekt „meine-apps“).
 - Advisor-Warnung „Leaked Password Protection“ ist bewusst akzeptiert (Free Plan, siehe `DATENBANK.md`).
-- **Phase 2 (Veröffentlichen): in Arbeit.** Öffentliches Repo `Kumo5/homebase`, `.github/workflows/deploy.yml`
-  (Push auf `main` → Tests, Build, GitHub Pages), Supabase-Werte als **Actions-Variables** (nicht Secrets, sind öffentlich),
-  `navigator.storage.persist()` nach dem Login. Git-Adresse des Projekts: `268394882+Kumo5@users.noreply.github.com`
-  (Commits vor dem ersten Push umgeschrieben). Jeder spätere Push = Veröffentlichung → nur nach Rückfrage.
-  Offen: Repo anlegen/Pages/Variables (Nutzer), erster Push, danach **Site URL in Supabase umstellen**, Tests auf PC/Android/iPhone.
+- Phase 2 (Veröffentlichen): abgeschlossen (2026-12-13). App online unter `https://kumo5.github.io/homebase/`,
+  öffentliches Repo `Kumo5/homebase`, `.github/workflows/deploy.yml` (Push auf `main` → Tests, Build, GitHub Pages),
+  Supabase-Werte als **Actions-Variables** (nicht Secrets, sind öffentlich), `navigator.storage.persist()` nach dem Login,
+  Site URL in Supabase umgestellt. Vom Nutzer getestet: installiert und Offline-Start auf PC (Firefox, an die Taskleiste
+  geheftet), Android (Samsung, Chrome) und iPad (Safari, Home-Bildschirm); danach weiterhin genau ein Haushalt.
+  Git-Adresse des Projekts: `268394882+Kumo5@users.noreply.github.com`. **Jeder Push = Veröffentlichung → nur nach Rückfrage.**
+  Hochladen klappt im Terminal-Bereich der App (Anmeldung über den Git Credential Manager), nicht über das Bash-Werkzeug.
+  Claudes eingebauter Browser startet auf github.io keinen Service Worker; Offline-Tests deshalb im echten Browser.
+- **Nächste Phase: 3 (Einkauf + Dashboard-Grundversion).** Erst Plan zeigen, auf OK warten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.
@@ -97,6 +101,17 @@ docs/           VISION · ARCHITEKTUR · DATENBANK · SYNC · DESIGN · EINRICHT
 7. GitHub-Benutzername: **Kumo5** → App-Adresse `https://kumo5.github.io/homebase/`.
 
 Node.js v26.15.0 / npm 11.21 installiert (Phase 1a geprüft).
+
+## Familie und eigener Bereich (Wunsch des Nutzers, 2026-12-13) – gilt ab Phase 3 für jedes Modul
+Später (Einladungen in Phase 7) teilen sich Familienmitglieder **einen gemeinsamen Haushalt**: alle tragen ein, alle
+sehen alles. Zusätzlich behält **jede Person einen eigenen Bereich**, den die anderen nicht sehen: den eigenen
+(persönlichen) Haushalt und/oder private Einträge (`visibility = 'private'`). Für jedes Modul heißt das:
+- Nie annehmen, dass es nur einen Haushalt gibt: Jede Zeile hat `household_id`, jede lokale Abfrage filtert nach dem
+  aktiven Haushalt, Verweise (z. B. Eintrag → Artikel) bleiben im selben Haushalt.
+- Im Plan jedes Moduls festlegen und begründen: Was ist gemeinsam, was kann privat sein, was gehört einer Person
+  (z. B. „erledigt von“, Favoriten)? Nichts Privates darf über Umwege sichtbar werden (Vorschläge, Suche, Dashboard, Zähler).
+- Rechte-Test `supabase/tests/rechte.sql` je neuer Tabelle erweitern, sobald es private Zeilen gibt: „privat bleibt privat“.
+- Details und offene Punkte für Phase 7: `docs/VISION.md` Abschnitt 1a.
 
 Für spätere Phasen vorgemerkt: Phase 3, Umbenennen bekannter Artikel (Vorschlag in `DATENBANK.md`). Phase 7,
 Verhalten von „Konto löschen“ bei gemeinsamen Daten. Phase 9, wie Einkäufe automatisch in die Finanzen

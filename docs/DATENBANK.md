@@ -167,6 +167,9 @@ dürfen einladen. Annahme über eine Funktion, die den Nutzer als Mitglied eintr
 - `visibility = 'private'`: **nur** `created_by` sieht und bearbeitet es, egal welche Rolle andere haben.
 - Standard: `household` für Einkauf, Vorrat, Aufgaben, Kalender, Rezepte, Notizen.
   `private` für Finanzen, Verträge/Rechnungen, Dokumente (Vorgabe Sicherheit).
+- Wunsch des Nutzers (2026-12-13): gemeinsamer Familienhaushalt **plus** eigener Bereich je Person (eigener Haushalt
+  und/oder private Einträge). Jeder Modul-Plan legt ab Phase 3 fest, was gemeinsam und was privat ist, siehe
+  `VISION.md` Abschnitt 1a.
 
 ### Zentrale Funktionen (Schema `homebase_private`, `security definer`, `set search_path = ''`, stabil)
 ```sql
@@ -225,7 +228,7 @@ fremde Haushalts-ID belegbar, niemand trägt sich in fremde Haushalte ein, last 
 Spalten (auch `id`), feste ID der Mitgliedschaft, kein echtes Löschen, kein Zugriff ohne Anmeldung, und der
 Upsert mit Rückgabe, so wie die App hochlädt (älter = leere Rückgabe = Konflikt verloren).
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
-Einladungen, Phase 7) und „privat bleibt privat“ (erste Tabelle mit `visibility`, Phase 5/9).
+Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 1b)

@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Phase 1a (Gerüst umgesetzt; Daten und Sync folgen in 1b). Jede Entscheidung hat eine kurze Begründung.
+Stand: Phase 2 (Gerüst, Daten, Sync und Veröffentlichung umgesetzt). Jede Entscheidung hat eine kurze Begründung.
 Wer etwas daran ändern will: erst hier begründen, dann umsetzen.
 
 ---

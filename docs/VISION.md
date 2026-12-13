@@ -28,6 +28,32 @@ Zusatzfunktionen kommen erst danach. Externe Integrationen sind nie Voraussetzun
 
 Bis ein Modul gebaut ist, erscheint es nicht in der Navigation. Es gibt keine leeren „Bald verfügbar“-Seiten.
 
+## 1a. Gemeinsamer Haushalt und eigener Bereich (Wunsch des Nutzers, 2026-12-13)
+
+**Ziel:** Familienmitglieder haben später einen **gemeinsamen Haushalt** mit dem Nutzer. Darin tragen alle ein
+und sehen alles. Zusätzlich behält **jede Person ihren eigenen Bereich**, den die anderen nicht sehen:
+- den **eigenen Haushalt** (den persönlichen Haushalt hat jedes Konto schon seit Phase 1b; er bleibt bestehen,
+  auch wenn man einem Familienhaushalt beitritt), und/oder
+- **private Einträge** im gemeinsamen Haushalt (`visibility = 'private'`, nur die anlegende Person sieht sie).
+
+Die Einladungen kommen erst in **Phase 7**. Damit dann nichts umgebaut werden muss, gilt **ab Phase 3 für jedes Modul**:
+1. Alle Daten gehören zu genau einem Haushalt (`household_id`). Die Oberfläche zeigt immer den **aktiven Haushalt**
+   und filtert lokal danach. Kein Code nimmt an, dass es nur einen Haushalt gibt.
+2. Jeder Modul-Plan legt fest: was gemeinsam ist, was privat sein kann und was einer Person gehört
+   (z. B. „abgehakt von“, „erledigt von“, Favoriten). Die Wahl wird im Plan begründet.
+3. Private Inhalte dürfen auch **nicht über Umwege** sichtbar werden: Artikelvorschläge, Suche, Dashboard-Kacheln,
+   Zähler, Export eines gemeinsamen Haushalts.
+4. Sobald eine Tabelle private Zeilen haben kann, prüft der Rechte-Test „privat bleibt privat“.
+
+**Offene Punkte für Phase 7** (vorgemerkt, nicht jetzt zu bauen):
+- Haushalt wechseln (Auswahl in der App) und ggf. eine gemeinsame Ansicht beider Haushalte (z. B. im Dashboard).
+- Die Sync-Engine lädt Modul-Tabellen heute nur für den **aktiven** Haushalt. Mit mehreren Haushalten muss sie
+  alle Haushalte des Kontos abgleichen (oder beim Wechsel nachladen).
+- Wird ein Eintrag nachträglich von „gemeinsam“ auf „privat“ gestellt, verschwindet er auf den Geräten der anderen
+  nicht von selbst (sie bekommen keine Änderung mehr). Lösung in Phase 7 festlegen, bis dahin Sichtbarkeit nur beim
+  Anlegen wählen.
+- Rollen (Eigentümer, Mitglied, Gast) und „Konto löschen“ bei gemeinsamen Daten (siehe `DATENBANK.md`).
+
 ## 2. Abhängigkeiten
 
 ```
@@ -80,12 +106,12 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **1a** ✅ | Gerüst: Projekt, Designsystem, Navigation, Einstellungen, Login-Oberfläche, PWA | lokal startbar, installierbar, offline |
 | **1b** ✅ | Daten: Migrationen, Haushalt, RLS, Login gegen Supabase, Dexie, Sync-Engine mit Tests | Anmelden, Daten auf allen Geräten gleich |
 | **1** (gesamt) | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
-| **2** | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://<github-name>.github.io/homebase/` |
+| **2** ✅ | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://kumo5.github.io/homebase/`, installiert und offline getestet auf PC, Android, iPad |
 | **3** | Einkauf + Dashboard-Grundversion (+ JSON-Export) | erste nutzbare Version → **1–2 Wochen Praxistest** |
 | 4 | Vorrat | |
 | 5 | Aufgaben, Putzplan, Notizen | |
 | 6 | Kalender, Benachrichtigungsübersicht | |
-| 7 | Haushaltsmitglieder, Einladungen, Konto löschen, optional Realtime | |
+| 7 | Haushaltsmitglieder, Einladungen, Haushalt wechseln, Konto löschen, optional Realtime | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a) |
 | 8 | Rezepte und Essensplan | |
 | 9 | Finanzen, Verträge und Rechnungen | |
 | 10 | Dokumente (Storage) | |
