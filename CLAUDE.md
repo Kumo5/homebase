@@ -13,8 +13,11 @@ du eine neue Phase beginnst.
 - Supabase ist eingerichtet: Schema `homebase` freigegeben, Adressen (5173, 4173, kumo5.github.io) eingetragen,
   Konto des Nutzers angelegt, **Registrierung gesperrt** (gilt für das ganze Projekt „meine-apps“).
 - Advisor-Warnung „Leaked Password Protection“ ist bewusst akzeptiert (Free Plan, siehe `DATENBANK.md`).
-- **Nächste Phase: 2 – Veröffentlichen** (GitHub-Repo `homebase`, GitHub Actions/Pages; Site URL in Supabase auf
-  `https://kumo5.github.io/homebase/` umstellen; `.env`-Werte als GitHub-Secrets/Variablen). Hochladen nur nach Rückfrage.
+- **Phase 2 (Veröffentlichen): in Arbeit.** Öffentliches Repo `Kumo5/homebase`, `.github/workflows/deploy.yml`
+  (Push auf `main` → Tests, Build, GitHub Pages), Supabase-Werte als **Actions-Variables** (nicht Secrets, sind öffentlich),
+  `navigator.storage.persist()` nach dem Login. Git-Adresse des Projekts: `268394882+Kumo5@users.noreply.github.com`
+  (Commits vor dem ersten Push umgeschrieben). Jeder spätere Push = Veröffentlichung → nur nach Rückfrage.
+  Offen: Repo anlegen/Pages/Variables (Nutzer), erster Push, danach **Site URL in Supabase umstellen**, Tests auf PC/Android/iPhone.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.

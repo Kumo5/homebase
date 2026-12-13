@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { signOutThisDevice } from '@/shared/auth/auth';
 import { deleteDatabase, openDatabase, type HomebaseDB } from '@/shared/db/database';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
+import { requestPersistentStorage } from '@/shared/pwa/persistStorage';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import type { HouseholdRole } from '@/shared/household/tables';
 import { t } from '@/shared/i18n';
@@ -95,6 +96,9 @@ export function DataProvider({
           return { ok: false, uploaded: 0, downloaded: 0, conflicts: 0, errorKind: 'transient', error } as SyncRunResult;
         });
     };
+
+    // Lokale Daten dauerhaft behalten (nur angemeldet: vorher gibt es nichts zu schützen)
+    void requestPersistentStorage();
 
     (async () => {
       const lastSuccess = (await db._sync_state.toArray())

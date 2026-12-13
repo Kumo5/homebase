@@ -1,0 +1,86 @@
+# Veröffentlicht HOMEBASE auf GitHub Pages: https://kumo5.github.io/homebase/
+# Läuft bei jedem Push auf "main" und lässt sich unter Actions → „Veröffentlichen“ → „Run workflow“ von Hand starten.
+# Ablauf: Werte prüfen → Pakete installieren → Tests → Typprüfung und Build → veröffentlichen. Schlägt ein Schritt fehl,
+# bleibt die bisherige Version online.
+name: Veröffentlichen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Nur das Nötigste: Code lesen und auf Pages veröffentlichen.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Nie zwei Veröffentlichungen gleichzeitig; eine laufende wird nicht abgebrochen.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Prüfen und bauen
+    runs-on: ubuntu-latest
+    env:
+      # Öffentliche Werte aus Settings → Secrets and variables → Actions → Variables
+      # (nur Projekt-URL und publishable key, NIEMALS den service_role/secret key).
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v7
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Supabase-Werte vorhanden?
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::VITE_SUPABASE_URL oder VITE_SUPABASE_PUBLISHABLE_KEY fehlt (Settings → Secrets and variables → Actions → Variables, siehe docs/EINRICHTUNG.md)."
+            exit 1
+          fi
+          # Nur der öffentliche Schlüssel ist erlaubt. Alles andere (sb_secret_…, alte service_role-Schlüssel eyJ…)
+          # bricht ab, damit nie ein geheimer Schlüssel in der öffentlichen App landet.
+          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) ;;
+            *) echo "::error::VITE_SUPABASE_PUBLISHABLE_KEY muss mit sb_publishable_ beginnen. Niemals den geheimen Schlüssel eintragen."; exit 1 ;;
+          esac
+          case "$VITE_SUPABASE_URL" in
+            https://*) ;;
+            *) echo "::error::VITE_SUPABASE_URL muss mit https:// beginnen."; exit 1 ;;
+          esac
+
+      - name: Pakete installieren
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Build (mit Typprüfung)
+        run: npm run build
+
+      - name: Pages vorbereiten
+        uses: actions/configure-pages@v6
+
+      - name: Ergebnis hochladen
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Veröffentlichen
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v5

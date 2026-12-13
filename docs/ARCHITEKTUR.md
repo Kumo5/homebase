@@ -70,9 +70,9 @@ Bewusst **nicht** eingesetzt (einfach vor clever):
 einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase“
 ├─ CLAUDE.md                     Einstieg für jede neue Sitzung
 ├─ .env.example                  VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY (ohne echte Werte)
-├─ .github/workflows/deploy.yml  (Phase 2)
 ├─ docs/                         VISION, ARCHITEKTUR, DATENBANK, SYNC, DESIGN, EINRICHTUNG
 ├─ supabase/migrations/          0001_….sql, 0002_….sql … (nummeriert, nie nachträglich ändern)
+├─ .github/workflows/deploy.yml  Veröffentlichen: Tests, Build, GitHub Pages (bei Push auf main)
 ├─ supabase/tests/               rechte.sql (Rechte-Tests, nimmt alles zurück)
 ├─ public/                       logo.svg (Quelle) + daraus erzeugte Icons (npm run icons)
 ├─ index.html · vite.config.ts · pwa-assets.config.ts · components.json (shadcn) · tsconfig*.json
@@ -89,7 +89,7 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ ui/                     shadcn/ui-Komponenten + eigene Bausteine (EmptyState, ConfirmDialog, FormField, ModuleIcon …)
    │  ├─ modules/                Manifest-Typ, Navigation aus der Registry, ausgeblendete Bereiche, Akzent-Klassen
    │  ├─ theme/                  Hell/Dunkel (System, manuell)
-   │  ├─ pwa/                    Update-Hinweis, iPhone-Installationshinweis
+   │  ├─ pwa/                    Update-Hinweis, iPhone-Installationshinweis, dauerhafter Speicher (persist)
    │  ├─ db/                     Dexie-Datenbank je Konto, Basis-Repository (createRow, updateRow, softDeleteRow)
    │  ├─ sync/                   Sync-Engine, Supabase-Transport, Auslöser, Status, DataProvider, Sync-Symbol
    │  ├─ supabase/               einziger Ort, an dem der Supabase-Client erzeugt wird

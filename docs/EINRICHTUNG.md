@@ -61,7 +61,9 @@ oder wenn du den Projektordner neu herunterlädst.
 Dashboard → **Authentication**:
 - **Sign In / Providers → Email**: aktiv lassen. Magic Link wird von der App nicht genutzt.
 - **URL Configuration**:
-  - **Site URL**: lokal zunächst `http://localhost:5173/homebase/`, ab Phase 2 `https://kumo5.github.io/homebase/`
+  - **Site URL**: `https://kumo5.github.io/homebase/` (umstellen in Phase 2, sobald die App online ist;
+    vorher `http://localhost:5173/homebase/`).
+    Lokales Testen klappt trotzdem, weil die App beim Registrieren ihre eigene Adresse mitschickt.
   - **Redirect URLs**: `http://localhost:5173/homebase/`, `http://localhost:4173/homebase/` und
     `https://kumo5.github.io/homebase/` (alle drei sind eingetragen).
 - E-Mail-Bestätigung: bleibt **eingeschaltet** (entschieden nach Phase 0). Der eingebaute E-Mail-Versand im Free Plan
@@ -177,10 +179,54 @@ brauchen eine sichere Verbindung (https), und die gibt es erst mit GitHub Pages 
 kannst du vorher in Chrome am PC prüfen: **F12 → Symbol „Geräte-Symbolleiste“ (Strg + Umschalt + M)**
 → oben ein Handy wie „Galaxy S20“ wählen.
 
-## 4. Veröffentlichen (ab Phase 2)
-Kommt in Phase 2: GitHub-Repository `homebase`, automatisches Veröffentlichen bei jedem Push auf `main`.
+## 4. Veröffentlichen (GitHub Pages)
+Die App liegt unter **https://kumo5.github.io/homebase/**. Der Code liegt im öffentlichen Repository
+**github.com/Kumo5/homebase**. Öffentlich ist nötig, weil GitHub Pages im kostenlosen Konto nur damit geht.
+Geheimes ist nicht darin: Die `.env` wird nie hochgeladen, und der publishable key ist dafür gedacht, in der
+App sichtbar zu sein. Deine Daten schützen Login und Zugriffsregeln (RLS) der Datenbank.
 
-## 5. App installieren (ab Phase 2)
+### 4.1 So wird veröffentlicht
+Bei jedem Hochladen (Push) auf `main` startet GitHub automatisch den Ablauf
+`.github/workflows/deploy.yml`: Pakete installieren → Tests → Typprüfung und Build → veröffentlichen.
+- Fortschritt: Repository → Reiter **Actions** → „Veröffentlichen“. Grüner Haken = online (nach 1–3 Minuten).
+- Roter Kreis = etwas ist fehlgeschlagen. Die **bisherige Version bleibt online**. Auf den Lauf klicken, der
+  rote Schritt zeigt den Grund.
+- Von Hand neu starten: Actions → „Veröffentlichen“ → **Run workflow**.
+- Geöffnete oder installierte Apps zeigen danach „Neue Version verfügbar“ → **Aktualisieren**.
+
+### 4.2 Einmalige Einrichtung (Phase 2)
+1. **Repository anlegen:** github.com → oben rechts **+** → **New repository**.
+   Name `homebase`, **Public**, **kein** README, keine .gitignore, keine Lizenz → **Create repository**.
+2. **Pages einschalten:** Repository → **Settings** → links **Pages** → bei **Source** „**GitHub Actions**“ wählen.
+3. **Supabase-Werte eintragen:** Repository → **Settings** → links **Secrets and variables → Actions** →
+   Reiter **Variables** → **New repository variable**, zweimal:
+   - Name `VITE_SUPABASE_URL`, Wert wie in deiner `.env`
+   - Name `VITE_SUPABASE_PUBLISHABLE_KEY`, Wert wie in deiner `.env` (beginnt mit `sb_publishable_`)
+   Niemals den geheimen Schlüssel (`sb_secret_…`/service_role) eintragen. Der Ablauf bricht dann absichtlich ab.
+   Werden die Variables erst nach dem Hochladen eingetragen: Actions → „Veröffentlichen“ → **Run workflow**.
+4. **Hochladen:** im Projektordner
+   ```powershell
+   git remote add origin https://github.com/Kumo5/homebase.git
+   ```
+   ```powershell
+   git push -u origin main
+   ```
+   Beim ersten Mal öffnet sich ein Fenster zur GitHub-Anmeldung („Sign in with your browser“), danach merkt
+   sich Windows die Anmeldung.
+5. **Supabase:** Authentication → URL Configuration → **Site URL** auf `https://kumo5.github.io/homebase/`.
+
+**Falls die Pages-Seite in Schritt 2 noch keine Auswahl anbietet** (bei einem leeren Repository möglich): erst
+hochladen (Schritt 4), dann Source auf „GitHub Actions“ stellen und unter **Actions** den fehlgeschlagenen
+Lauf mit **Re-run all jobs** neu starten.
+
+### 4.3 Git-Adresse
+Commits tragen die anonyme GitHub-Adresse `268394882+Kumo5@users.noreply.github.com` (für dieses Projekt
+eingestellt mit `git config user.email`), damit deine echte E-Mail-Adresse im öffentlichen Repository
+nicht sichtbar ist.
+
+## 5. App installieren
+Adresse: **https://kumo5.github.io/homebase/**. Danach einmal anmelden. Die App bittet den Browser dabei,
+ihre Daten dauerhaft zu behalten (Firefox fragt eventuell nach → erlauben).
 - **Android (Chrome):** Seite öffnen → Menü ⋮ → **App installieren**.
 - **Windows 11 (Chrome/Edge):** Installieren-Symbol rechts in der Adressleiste.
 - **iPhone/iPad (Safari):** Teilen-Symbol → **Zum Home-Bildschirm**.
