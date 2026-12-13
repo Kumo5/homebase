@@ -41,7 +41,7 @@ export function EntryRow({
           <span className={cn('block break-words', checked && 'text-muted-foreground line-through decoration-1')}>
             {entry.name}
           </span>
-          {entry.note ? <span className="block text-sm text-muted-foreground">{entry.note}</span> : null}
+          {entry.note ? <span className="block text-sm break-words text-muted-foreground">{entry.note}</span> : null}
         </span>
         {quantity ? <span className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums">{quantity}</span> : null}
       </button>

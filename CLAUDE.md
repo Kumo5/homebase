@@ -23,7 +23,10 @@ du eine neue Phase beginnst.
   Claudes eingebauter Browser startet auf github.io keinen Service Worker; Offline-Tests deshalb im echten Browser.
   Ist sein Fenster ausgeblendet, laufen dort keine CSS-Animationen zu Ende → geschlossene Dialoge/Blätter bleiben
   scheinbar hängen. Das ist kein App-Fehler; Dialoge dann im sichtbaren Fenster oder im echten Browser prüfen.
-- **Phase 3a (Einkauf im Kern): umgesetzt, wartet auf Test/OK des Nutzers** (2026-12-13). Migration `0004_einkauf`
+- **Phase 3a (Einkauf im Kern): umgesetzt, wartet auf Test/OK des Nutzers** (2026-12-13). Nach dem ersten
+  Nutzertest korrigiert: Kategorie im Bearbeiten-Blatt wurde nie gespeichert (Startwert falsch festgehalten,
+  Logik jetzt in `shopping/data/entryForm.ts` mit Tests); lange Listennamen: `PageHeader` bricht um,
+  `main` hat `overflow-x-clip` (Handy nie seitlich verschiebbar). Wünsche 3–5 stehen im 3b-Plan (VISION.md). Migration `0004_einkauf`
   angewendet (Rechte-Test 42 Prüfungen), Katalog in `src/shared/catalog/`, Modul `src/modules/shopping/`,
   `LOCAL_DB_VERSION` = 2, Upload-Reihenfolge per `references` + `checkUploadOrder` abgesichert. Plan vom Nutzer
   freigegeben (2026-12-13), aufgeteilt in 3a → Pause/OK → 3b. **Für 3b vorgemerkt:** Beim Umbenennen bekannter

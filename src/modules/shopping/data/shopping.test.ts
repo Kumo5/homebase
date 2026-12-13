@@ -5,6 +5,7 @@ import { catalogTables, type CategoryRow, type ItemRow } from '@/shared/catalog/
 import { HomebaseDB } from '@/shared/db/database';
 import { checkUploadOrder, createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
+import { entryPatchFromForm } from './entryForm';
 import { checkedEntries, groupOpenEntries, toEntryViews } from './grouping';
 import {
   addToList,
@@ -151,5 +152,49 @@ describe('Einkauf: Daten', () => {
     if (added.status !== 'added') throw new Error('nicht hinzugefügt');
     expect(server.table('shopping_list_entries').get(added.entry.id)).toMatchObject({ list_id: list.id, quantity: 2 });
     expect(await db._outbox.count()).toBe(0);
+  });
+});
+
+describe('Einkauf: Bearbeiten-Formular', () => {
+  const base = { quantity: '2', unit: 'kg', note: '', categoryId: '', initialCategoryId: '' };
+
+  it('neu gewählte Kategorie wird mitgeschickt', () => {
+    const patch = entryPatchFromForm({ ...base, initialCategoryId: 'sonstiges-id', categoryId: 'obst-id' });
+    expect(patch).toEqual({ quantity: 2, unit: 'kg', note: null, category_id: 'obst-id' });
+  });
+
+  it('„Ohne Kategorie“ gewählt → category_id null', () => {
+    expect(entryPatchFromForm({ ...base, initialCategoryId: 'x', categoryId: '' })?.category_id).toBeNull();
+  });
+
+  it('Kategorie unverändert → nicht mitgeschickt (gelöschte Kategorie bleibt erhalten)', () => {
+    expect(entryPatchFromForm({ ...base, initialCategoryId: 'x', categoryId: 'x' })).not.toHaveProperty('category_id');
+  });
+
+  it('ungültige Menge → null; Komma-Zahl wird verstanden', () => {
+    expect(entryPatchFromForm({ ...base, quantity: 'abc' })).toBeNull();
+    expect(entryPatchFromForm({ ...base, quantity: '1,5' })?.quantity).toBe(1.5);
+  });
+
+  it('ganzer Weg: Sonstiges → Milchprodukte speichern, Artikel erneut hinzufügen landet gleich richtig', async () => {
+    const db = openDb();
+    await ensureShoppingDefaults(db, ctx);
+    const listId = defaultListId(HOUSEHOLD);
+    const added = await addToList(db, ctx, listId, 'Joghurt');
+    if (added.status !== 'added') throw new Error('nicht angelegt');
+    const sonstiges = presetCategoryId(HOUSEHOLD, 'sonstiges');
+    const milch = presetCategoryId(HOUSEHOLD, 'milch');
+    expect(added.entry.category_id).toBe(sonstiges);
+
+    const patch = entryPatchFromForm({ ...base, quantity: '', unit: '', initialCategoryId: sonstiges, categoryId: milch });
+    await updateEntry(db, added.entry.id, patch!);
+    expect((await entriesOf(db, listId))[0]!.category_id).toBe(milch);
+    expect(((await db.rows('items').get(added.item.id)) as ItemRow).category_id).toBe(milch);
+
+    await setChecked(db, added.entry.id, true, USER);
+    await finishShopping(db, listId);
+    const again = await addToList(db, ctx, listId, 'Joghurt');
+    expect(again.status).toBe('added');
+    if (again.status === 'added') expect(again.entry.category_id).toBe(milch);
   });
 });

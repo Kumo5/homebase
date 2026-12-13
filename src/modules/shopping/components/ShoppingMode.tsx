@@ -123,7 +123,7 @@ function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: Entr
           <span className={cn('block text-[17px] break-words', done && 'text-muted-foreground line-through decoration-1')}>
             {entry.name}
           </span>
-          {entry.note ? <span className="block text-sm text-muted-foreground">{entry.note}</span> : null}
+          {entry.note ? <span className="block text-sm break-words text-muted-foreground">{entry.note}</span> : null}
         </span>
         {quantity ? <span className="shrink-0 font-medium text-muted-foreground tabular-nums">{quantity}</span> : null}
       </button>

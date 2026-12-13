@@ -8,24 +8,13 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
+import { entryPatchFromForm, formatQuantityInput } from '../data/entryForm';
 import type { EntryView } from '../data/grouping';
 import type { EntryPatch } from '../data/repository';
 import { shoppingCheckbox } from './EntryRow';
 
 const selectClass =
   'h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
-
-/** „1,5“ → 1.5; leer → null; ungültig → undefined */
-function parseQuantity(text: string): number | null | undefined {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const n = Number(trimmed.replace(',', '.'));
-  return Number.isFinite(n) && n > 0 && n <= 100000 ? n : undefined;
-}
-
-function formatInput(n: number | null): string {
-  return n == null ? '' : String(n).replace('.', ',');
-}
 
 /**
  * Blatt von unten: Menge, Einheit, Notiz, Kategorie, Favorit; „Von der Liste nehmen“.
@@ -74,14 +63,15 @@ function EditForm({
   onRemove: (entry: EntryView) => void;
 }) {
   const id = useId();
-  const [quantity, setQuantity] = useState(formatInput(entry.quantity));
+  const [quantity, setQuantity] = useState(formatQuantityInput(entry.quantity));
   const [unit, setUnit] = useState(entry.unit ?? '');
   const [note, setNote] = useState(entry.note ?? '');
-  // Nur eine noch vorhandene Kategorie vorbelegen; sonst „Ohne Kategorie“ (passt zur Anzeige in der Liste)
-  const [categoryId, setCategoryId] = useState(
+  // Nur eine noch vorhandene Kategorie vorbelegen; sonst „Ohne Kategorie“ (passt zur Anzeige in der Liste).
+  // Der Startwert wird einmal beim Öffnen festgehalten: Nur wenn die Auswahl davon abweicht, wird gespeichert.
+  const [initialCategoryId] = useState(() =>
     entry.category_id && categories.some((c) => c.id === entry.category_id) ? entry.category_id : '',
   );
-  const initialCategoryId = categoryId;
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [favorite, setFavorite] = useState(Boolean(entry.item?.is_favorite));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -92,24 +82,14 @@ function EditForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const q = parseQuantity(quantity);
-    if (q === undefined) {
+    const patch = entryPatchFromForm({ quantity, unit, note, categoryId, initialCategoryId });
+    if (!patch) {
       setError(t('shopping.entry.quantityInvalid'));
       return;
     }
     setBusy(true);
     try {
-      await onSave(
-        entry,
-        {
-          quantity: q,
-          unit: unit || null,
-          note: note.trim().slice(0, 200) || null,
-          // Unverändert lassen, wenn die Person nichts gewählt hat (z. B. bei einer gelöschten Kategorie)
-          ...(categoryId !== initialCategoryId ? { category_id: categoryId || null } : {}),
-        },
-        favorite,
-      );
+      await onSave(entry, patch, favorite);
     } finally {
       setBusy(false);
     }
@@ -118,7 +98,7 @@ function EditForm({
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5 px-4 pb-4">
       <SheetHeader className="px-0 pb-0">
-        <SheetTitle className="text-[19px] font-semibold">{entry.name}</SheetTitle>
+        <SheetTitle className="text-[19px] font-semibold [overflow-wrap:anywhere]">{entry.name}</SheetTitle>
         <SheetDescription>{t('shopping.entry.editTitle')}</SheetDescription>
       </SheetHeader>
 
