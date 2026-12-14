@@ -6,6 +6,7 @@ import {
   type HouseholdContext,
   type RenameResult,
 } from '@/shared/catalog/repository';
+import { setItemStore } from '@/shared/catalog/manage';
 import type { ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { softDeleteRow, updateRow } from '@/shared/db/repository';
@@ -51,6 +52,7 @@ function mergedFields(winner: ShoppingEntryRow, loser: ShoppingEntryRow): Partia
   if ((joined || null) !== (winner.note ?? null)) patch.note = joined || null;
   if (!winner.category_id && loser.category_id) patch.category_id = loser.category_id;
   if (!winner.store_id && loser.store_id) patch.store_id = loser.store_id;
+  if (!winner.priority_id && loser.priority_id) patch.priority_id = loser.priority_id;
   return patch;
 }
 
@@ -182,6 +184,8 @@ export async function saveEntryEdit(
     result = await renameItemEverywhere(db, ctx, entry.item_id, cleaned, now);
     if (result.status === 'moved') {
       itemId = result.item.id;
+      const store = input.patch.store_id;
+      if (store !== undefined && (result.item.default_store_id ?? null) !== store) await setItemStore(db, itemId, store, now);
       const category = input.patch.category_id;
       if (category !== undefined && result.item.category_id !== category) {
         await setItemCategory(db, itemId, category, now);

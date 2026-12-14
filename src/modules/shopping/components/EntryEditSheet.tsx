@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
-import type { CategoryRow } from '@/shared/catalog/tables';
+import type { CategoryRow, StoreRow } from '@/shared/catalog/tables';
 import { ITEM_NAME_MAX } from '@/shared/catalog/names';
 import { UNITS } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
@@ -12,7 +12,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { entryPatchFromForm, formatQuantityInput } from '../data/entryForm';
 import type { EntryView } from '../data/grouping';
 import type { EntryPatch } from '../data/repository';
+import type { PriorityInfo } from '../data/priorities';
+import { effectivePriorityId } from '../data/priorities';
 import { shoppingCheckbox } from './EntryRow';
+import { colorClasses, priorityIcon } from './priorityStyle';
+import { cn } from '@/shared/lib/utils';
 
 const selectClass =
   'h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -24,12 +28,16 @@ const selectClass =
 export function EntryEditSheet({
   entry,
   categories,
+  stores,
+  priorities,
   onClose,
   onSave,
   onRemove,
 }: {
   entry: EntryView | null;
   categories: readonly CategoryRow[];
+  stores: readonly StoreRow[];
+  priorities: PriorityInfo;
   onClose: () => void;
   onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) => Promise<void>;
   onRemove: (entry: EntryView) => void;
@@ -45,7 +53,15 @@ export function EntryEditSheet({
         }}
         className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto sm:rounded-b-none">
         {entry ? (
-          <EditForm key={entry.id} entry={entry} categories={categories} onSave={onSave} onRemove={onRemove} />
+          <EditForm
+            key={entry.id}
+            entry={entry}
+            categories={categories}
+            stores={stores}
+            priorities={priorities}
+            onSave={onSave}
+            onRemove={onRemove}
+          />
         ) : null}
       </SheetContent>
     </Sheet>
@@ -55,11 +71,15 @@ export function EntryEditSheet({
 function EditForm({
   entry,
   categories,
+  stores,
+  priorities,
   onSave,
   onRemove,
 }: {
   entry: EntryView;
   categories: readonly CategoryRow[];
+  stores: readonly StoreRow[];
+  priorities: PriorityInfo;
   onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) => Promise<void>;
   onRemove: (entry: EntryView) => void;
 }) {
@@ -75,6 +95,11 @@ function EditForm({
     entry.category_id && categories.some((c) => c.id === entry.category_id) ? entry.category_id : '',
   );
   const [categoryId, setCategoryId] = useState(initialCategoryId);
+  // Geschäft und Priorität: genauso nur speichern, wenn sich die Auswahl ändert
+  const [initialStoreId] = useState(() => (entry.store_id && stores.some((s) => s.id === entry.store_id) ? entry.store_id : ''));
+  const [storeId, setStoreId] = useState(initialStoreId);
+  const [initialPriorityId] = useState(() => effectivePriorityId(entry, priorities));
+  const [priorityId, setPriorityId] = useState(initialPriorityId);
   const [favorite, setFavorite] = useState(Boolean(entry.item?.is_favorite));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -89,7 +114,18 @@ function EditForm({
       setNameError(t('validation.required'));
       return;
     }
-    const patch = entryPatchFromForm({ quantity, unit, note, categoryId, initialCategoryId });
+    const patch = entryPatchFromForm({
+      quantity,
+      unit,
+      note,
+      categoryId,
+      initialCategoryId,
+      storeId,
+      initialStoreId,
+      priorityId,
+      initialPriorityId,
+      normalPriorityId: priorities.normalId,
+    });
     if (!patch) {
       setError(t('shopping.entry.quantityInvalid'));
       return;
@@ -150,6 +186,34 @@ function EditForm({
         </div>
       </div>
 
+      {priorities.list.length ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-2 text-[15px] font-medium">{t('shopping.entry.priority')}</legend>
+          <div className="flex flex-wrap gap-2">
+            {priorities.list.map((p) => {
+              const Icon = priorityIcon(p.icon);
+              const active = priorityId === p.id;
+              const colors = colorClasses(p.color);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPriorityId(p.id)}
+                  className={cn(
+                    'inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                    active ? cn('border-current', colors.soft, colors.text) : 'border-border bg-card hover:bg-muted',
+                  )}
+                >
+                  <Icon aria-hidden className={cn('size-4', colors.text)} />
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+
       <FormField
         id={`${id}-note`}
         label={t('shopping.entry.note')}
@@ -182,6 +246,31 @@ function EditForm({
           {t('shopping.entry.categoryHint')}
         </p>
       </div>
+
+      {stores.length ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-store`} className="text-[15px]">
+            {t('shopping.entry.store')}
+          </Label>
+          <select
+            id={`${id}-store`}
+            value={storeId}
+            onChange={(e) => setStoreId(e.target.value)}
+            aria-describedby={`${id}-store-hint`}
+            className={selectClass}
+          >
+            <option value="">{t('shopping.entry.store.none')}</option>
+            {stores.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <p id={`${id}-store-hint`} className="text-sm text-muted-foreground">
+            {t('shopping.entry.storeHint')}
+          </p>
+        </div>
+      ) : null}
 
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
         <Checkbox

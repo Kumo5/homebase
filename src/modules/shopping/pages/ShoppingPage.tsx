@@ -1,16 +1,21 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowUpDown, Ellipsis, ListChecks, Pencil, ShoppingBasket, ShoppingCart, Tags, Trash2 } from 'lucide-react';
-import type { QuickInput } from '@/shared/catalog/quickInput';
 import {
-  createCategory,
-  otherCategoryId,
-  reorderCategories,
-  reorderItems,
-  updateCategory,
-} from '@/shared/catalog/repository';
-import type { CategoryRow } from '@/shared/catalog/tables';
+  ArrowUpDown,
+  Ellipsis,
+  Flag,
+  ListChecks,
+  Package,
+  Pencil,
+  ShoppingBasket,
+  ShoppingCart,
+  Store,
+  Tags,
+  Trash2,
+} from 'lucide-react';
+import type { QuickInput } from '@/shared/catalog/quickInput';
+import { reorderCategories, reorderItems } from '@/shared/catalog/repository';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
@@ -26,19 +31,29 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
 import { AddItemBar } from '../components/AddItemBar';
-import { CategoryDialog, type CategoryInput } from '../components/CategoryDialog';
-import { CategoryManager } from '../components/CategoryManager';
 import { EntryEditSheet } from '../components/EntryEditSheet';
 import { CheckedEntries, EntryGroups } from '../components/EntryGroups';
+import { FilterBar, HiddenHint } from '../components/FilterBar';
 import { ListNameDialog } from '../components/ListNameDialog';
 import { ListOverviewSheet, ListPickerButton } from '../components/ListOverview';
 import { ListSwitcher } from '../components/ListSwitcher';
+import { colorClasses, priorityIcon } from '../components/priorityStyle';
 import { ShoppingMode } from '../components/ShoppingMode';
 import { SortEntries } from '../components/SortEntries';
-import { deleteCategory, restoreCategory } from '../data/categories';
+import { applyEntryFilter, NO_FILTER, useEntryFilter } from '../data/filter';
 import { checkedEntries, groupOpenEntries, toEntryViews, type EntryView } from '../data/grouping';
-import { useCategories, useEntries, useItems, useLists, useMergeRepair, useShoppingSetup } from '../data/hooks';
+import {
+  useCategories,
+  useEntries,
+  useItems,
+  useLists,
+  useMergeRepair,
+  usePriorityRows,
+  useShoppingSetup,
+  useStores,
+} from '../data/hooks';
 import { saveEntryEdit } from '../data/merge';
+import { priorityInfo, storedPriorityId } from '../data/priorities';
 import {
   addToList,
   createList,
@@ -49,13 +64,14 @@ import {
   removeEntry,
   renameList,
   restoreEntries,
+  restoreEntriesPriority,
   restoreList,
   restoreLists,
   setChecked,
+  setEntriesPriority,
   type EntryPatch,
 } from '../data/repository';
-
-const UNDO_MS = 6000;
+import { isManageView, ManageView, UNDO_MS, type ManageViewName } from './ManageView';
 
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
@@ -73,9 +89,13 @@ function run(task: Promise<unknown>, context: string) {
  */
 let addQueue: Promise<unknown> = Promise.resolve();
 
-/** Arbeitsweise der Liste: normal, Einträge auswählen (gemeinsam entfernen), Reihenfolge ändern */
-type ListMode = 'normal' | 'select' | 'sort';
-
+/**
+ * Einkauf. Ansichten über die Adresse (Zurück-Taste führt jeweils zurück):
+ * - `liste=<id>` aktive Liste
+ * - `modus=einkaufen` Einkaufsmodus, `modus=sortieren` Reihenfolge ändern
+ * - `ansicht=kategorien|geschaefte|prioritaeten|artikel` Verwaltung
+ * „Einträge auswählen“ bleibt ein Zustand der Seite (kurzlebig, kein eigener Schritt zurück).
+ */
 export default function ShoppingPage() {
   const ready = useShoppingSetup();
   const { db, userId, householdId } = useData();
@@ -84,31 +104,51 @@ export default function ShoppingPage() {
   const entries = useEntries();
   const items = useItems();
   const categories = useCategories();
+  const priorityRows = usePriorityRows();
+  const stores = useStores();
   useMergeRepair(entries, items);
   const [params, setParams] = useSearchParams();
+  const [filter, setFilter] = useEntryFilter(householdId);
   const [editing, setEditing] = useState<EntryView | null>(null);
   const [nameDialog, setNameDialog] = useState<'create' | 'rename' | null>(null);
   const [overview, setOverview] = useState<{ open: boolean; select: boolean }>({ open: false, select: false });
-  const [mode, setMode] = useState<ListMode>('normal');
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [categoryDialog, setCategoryDialog] = useState<{ open: boolean; category: CategoryRow | null }>({
-    open: false,
-    category: null,
-  });
 
   const activeList = useMemo(() => {
     if (!lists?.length) return null;
     return lists.find((l) => l.id === params.get('liste')) ?? lists[0]!;
   }, [lists, params]);
-  const shopping = params.get('modus') === 'einkaufen' && activeList !== null;
-  const managingCategories = params.get('ansicht') === 'kategorien';
+  const modus = params.get('modus');
+  const shopping = modus === 'einkaufen' && activeList !== null;
+  const sorting = modus === 'sortieren' && activeList !== null;
+  const view = params.get('ansicht');
 
+  const info = useMemo(() => priorityInfo(priorityRows ?? [], householdId), [priorityRows, householdId]);
   const views = useMemo(
-    () => (activeList && entries && items ? toEntryViews(entries.filter((e) => e.list_id === activeList.id), items) : []),
-    [activeList, entries, items],
+    () =>
+      activeList && entries && items
+        ? toEntryViews(
+            entries.filter((e) => e.list_id === activeList.id),
+            items,
+            { priorities: info, stores: stores ?? [] },
+          )
+        : [],
+    [activeList, entries, items, info, stores],
   );
-  const groups = useMemo(() => groupOpenEntries(views, categories ?? []), [views, categories]);
-  const checked = useMemo(() => checkedEntries(views), [views]);
+  const storeIds = useMemo(() => new Set((stores ?? []).map((s) => s.id)), [stores]);
+  // Liste: nur Geschäftsfilter; Einkaufsmodus: Priorität UND Geschäft
+  const filtered = useMemo(
+    () => applyEntryFilter(views, filter, { priorities: info, storeIds, usePriority: shopping }),
+    [views, filter, info, storeIds, shopping],
+  );
+  const hiddenOpen = useMemo(() => {
+    const visible = new Set(filtered.visible.map((v) => v.id));
+    return views.filter((v) => !v.checked_at && !visible.has(v.id)).length;
+  }, [views, filtered]);
+  const groups = useMemo(() => groupOpenEntries(filtered.visible, categories ?? []), [filtered, categories]);
+  const allGroups = useMemo(() => groupOpenEntries(views, categories ?? []), [views, categories]);
+  const checked = useMemo(() => checkedEntries(filtered.visible), [filtered]);
   const openItemIds = useMemo(() => new Set(views.filter((v) => !v.checked_at).map((v) => v.item_id)), [views]);
   const openCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -116,11 +156,13 @@ export default function ShoppingPage() {
     return counts;
   }, [entries]);
 
-  if (!ready || !lists || !entries || !items || !categories) return <LoadingScreen label={t('shopping.preparing')} />;
+  if (!ready || !lists || !entries || !items || !categories || !priorityRows || !stores) {
+    return <LoadingScreen label={t('shopping.preparing')} />;
+  }
 
   function updateParams(patch: Record<string, string | null>) {
     if ('liste' in patch || 'modus' in patch || 'ansicht' in patch) {
-      setMode('normal');
+      setSelecting(false);
       setSelected(new Set());
     }
     setParams(
@@ -132,13 +174,25 @@ export default function ShoppingPage() {
         }
         return next;
       },
-      { replace: !('modus' in patch) && !('ansicht' in patch) },
+      // Einkaufsmodus, Sortieren und Verwaltung sind eigene Schritte im Verlauf (Zurück-Taste)
+      { replace: !(patch.modus || patch.ansicht) },
     );
   }
 
-  function startMode(next: ListMode) {
+  /** Zurück aus Einkaufsmodus/Sortieren/Verwaltung: Verlauf nutzen, sonst Adresse direkt ändern */
+  function leave(key: 'modus' | 'ansicht') {
+    if (window.history.state?.idx > 0) window.history.back();
+    else updateParams({ [key]: null });
+  }
+
+  function startSelecting() {
     setSelected(new Set());
-    setMode(next);
+    setSelecting(true);
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
   }
 
   // ---- Aktionen: Einträge ----
@@ -151,10 +205,16 @@ export default function ShoppingPage() {
     try {
       const result = await task;
       if (result.status === 'exists') {
+        const name = result.item.name;
+        const priority = info.byId.get(result.entry.priority_id ?? '')?.name ?? '';
         toast(
-          result.updated
-            ? t('shopping.add.alreadyUpdated', { name: result.item.name })
-            : t('shopping.add.already', { name: result.item.name }),
+          result.quantityChanged && result.priorityChanged
+            ? t('shopping.add.alreadyBoth', { name, priority })
+            : result.priorityChanged
+              ? t('shopping.add.alreadyPriority', { name, priority })
+              : result.updated
+                ? t('shopping.add.alreadyUpdated', { name })
+                : t('shopping.add.already', { name }),
         );
       }
     } catch (error) {
@@ -204,10 +264,12 @@ export default function ShoppingPage() {
     });
   }
 
+  const selectedIds = [...selected].filter((id) => filtered.visible.some((v) => v.id === id));
+
   function handleRemoveSelected() {
-    const ids = [...selected].filter((id) => views.some((v) => v.id === id));
+    const ids = selectedIds;
     if (!ids.length) return;
-    startMode('normal');
+    stopSelecting();
     run(
       removeEntries(db, ids).then(() =>
         toast(ids.length === 1 ? t('shopping.select.removed.one') : t('shopping.select.removed.many', { count: ids.length }), {
@@ -219,12 +281,27 @@ export default function ShoppingPage() {
     );
   }
 
+  function handlePrioritySelected(priorityId: string, name: string) {
+    const ids = selectedIds;
+    if (!ids.length) return;
+    stopSelecting();
+    run(
+      setEntriesPriority(db, ids, storedPriorityId(priorityId, householdId)).then((before) =>
+        toast(ids.length === 1 ? t('shopping.select.prioritySetOne', { name }) : t('shopping.select.prioritySet', { name, count: ids.length }), {
+          duration: UNDO_MS,
+          action: { label: t('common.undo'), onClick: () => run(restoreEntriesPriority(db, before), 'Rückgängig') },
+        }),
+      ),
+      'Priorität setzen',
+    );
+  }
+
   function handleFinish() {
     if (!activeList) return;
     // Alles erledigt → zurück zur Liste, statt einen leeren Einkaufsmodus stehen zu lassen
-    if (shopping && groups.length === 0) updateParams({ modus: null });
+    if (shopping && allGroups.length === 0) leave('modus');
     run(
-      finishShopping(db, activeList.id).then((ids) => {
+      finishShopping(db, activeList.id, new Date(), new Set(filtered.visible.map((v) => v.id))).then((ids) => {
         if (!ids.length) return;
         toast(ids.length === 1 ? t('shopping.finished.one') : t('shopping.finished.many', { count: ids.length }), {
           duration: UNDO_MS,
@@ -271,7 +348,7 @@ export default function ShoppingPage() {
 
   function handleDeleteLists(ids: string[]) {
     if (!ids.length) return;
-    const names = (lists ?? []).filter((l) => ids.includes(l.id)).map((l) => l.name);
+    const names = lists?.filter((l) => ids.includes(l.id)).map((l) => l.name) ?? [];
     setOverview({ open: false, select: false });
     run(
       deleteLists(db, ids).then(() => {
@@ -285,41 +362,6 @@ export default function ShoppingPage() {
     );
   }
 
-  // ---- Aktionen: Reihenfolge und Kategorien ----
-
-  function handleMoveCategories(ids: string[]) {
-    run(reorderCategories(db, householdId, ids), 'Reihenfolge speichern');
-  }
-
-  function handleMoveItems(categoryId: string | null, itemIds: string[]) {
-    run(reorderItems(db, householdId, categoryId, itemIds), 'Reihenfolge speichern');
-  }
-
-  async function handleCategorySubmit(input: CategoryInput) {
-    try {
-      if (categoryDialog.category) await updateCategory(db, categoryDialog.category.id, input);
-      else await createCategory(db, ctx, input);
-      setCategoryDialog({ open: false, category: null });
-    } catch (error) {
-      showError(error, 'Kategorie speichern');
-    }
-  }
-
-  function handleCategoryDelete() {
-    const category = categoryDialog.category;
-    if (!category) return;
-    setCategoryDialog({ open: false, category: null });
-    run(
-      deleteCategory(db, householdId, category.id).then((deleted) =>
-        toast(t('shopping.categories.deleted', { name: category.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreCategory(db, deleted), 'Rückgängig') },
-        }),
-      ),
-      'Kategorie löschen',
-    );
-  }
-
   // ---- Darstellung ----
 
   const dialogs = (
@@ -327,6 +369,8 @@ export default function ShoppingPage() {
       <EntryEditSheet
         entry={editing}
         categories={categories}
+        stores={stores}
+        priorities={info}
         onClose={() => setEditing(null)}
         onSave={handleSave}
         onRemove={handleRemove}
@@ -355,31 +399,14 @@ export default function ShoppingPage() {
         }}
         onDelete={handleDeleteLists}
       />
-      <CategoryDialog
-        open={categoryDialog.open}
-        category={categoryDialog.category}
-        canDelete={categoryDialog.category?.id !== otherCategoryId(householdId)}
-        onOpenChange={(open) => !open && setCategoryDialog({ open: false, category: null })}
-        onSubmit={handleCategorySubmit}
-        onDelete={handleCategoryDelete}
-      />
     </>
   );
 
-  if (managingCategories) {
-    return (
-      <>
-        <CategoryManager
-          categories={categories}
-          onBack={() => updateParams({ ansicht: null })}
-          onNew={() => setCategoryDialog({ open: true, category: null })}
-          onEdit={(category) => setCategoryDialog({ open: true, category })}
-          onReorder={handleMoveCategories}
-        />
-        {dialogs}
-      </>
-    );
+  if (isManageView(view)) {
+    return <ManageView view={view as ManageViewName} onBack={() => leave('ansicht')} />;
   }
+
+  const resetFilter = () => setFilter(NO_FILTER);
 
   if (shopping && activeList) {
     return (
@@ -390,7 +417,10 @@ export default function ShoppingPage() {
           checked={checked}
           onToggle={handleToggle}
           onFinish={handleFinish}
-          onExit={() => updateParams({ modus: null })}
+          onExit={() => leave('modus')}
+          filters={<FilterBar filter={filter} onChange={setFilter} priorities={info.list} stores={stores} />}
+          hiddenOpen={hiddenOpen}
+          onResetFilter={resetFilter}
         />
         {dialogs}
       </>
@@ -413,9 +443,8 @@ export default function ShoppingPage() {
     );
   }
 
-  const isEmpty = groups.length === 0 && checked.length === 0;
-  const selection = mode === 'select' ? { selected, onSelect: toggleSelected } : undefined;
-  const selectedCount = [...selected].filter((id) => views.some((v) => v.id === id)).length;
+  const isEmpty = allGroups.length === 0 && checkedEntries(views).length === 0;
+  const selection = selecting ? { selected, onSelect: toggleSelected } : undefined;
 
   return (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
@@ -432,21 +461,25 @@ export default function ShoppingPage() {
       </aside>
 
       <div className="min-w-0 max-w-2xl">
-        {mode === 'sort' ? (
+        {sorting ? (
           <>
             <PageHeader
               title={t('shopping.sort.title')}
-              actions={<Button onClick={() => startMode('normal')}>{t('shopping.sort.done')}</Button>}
+              actions={<Button onClick={() => leave('modus')}>{t('shopping.sort.done')}</Button>}
             />
             <p className="pb-5 text-muted-foreground">{t('shopping.sort.hint')}</p>
-            <SortEntries groups={groups} onMoveCategory={handleMoveCategories} onMoveItems={handleMoveItems} />
+            <SortEntries
+              groups={allGroups}
+              onMoveCategory={(ids) => run(reorderCategories(db, householdId, ids), 'Reihenfolge speichern')}
+              onMoveItems={(categoryId, itemIds) => run(reorderItems(db, householdId, categoryId, itemIds), 'Reihenfolge speichern')}
+            />
           </>
         ) : (
           <>
             <PageHeader
               title={activeList.name}
               actions={
-                mode === 'normal' ? (
+                selecting ? null : (
                   <>
                     <Button
                       className="bg-mod-shopping text-on-accent hover:bg-mod-shopping/90"
@@ -463,17 +496,30 @@ export default function ShoppingPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem disabled={isEmpty} onSelect={() => startMode('select')}>
+                        <DropdownMenuItem disabled={isEmpty} onSelect={startSelecting}>
                           <ListChecks />
                           {t('shopping.select.start')}
                         </DropdownMenuItem>
-                        <DropdownMenuItem disabled={groups.length === 0} onSelect={() => startMode('sort')}>
+                        <DropdownMenuItem disabled={allGroups.length === 0} onSelect={() => updateParams({ modus: 'sortieren' })}>
                           <ArrowUpDown />
                           {t('shopping.sort.start')}
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => updateParams({ ansicht: 'kategorien' })}>
                           <Tags />
                           {t('shopping.categories.manage')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => updateParams({ ansicht: 'geschaefte' })}>
+                          <Store />
+                          {t('shopping.stores.manage')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => updateParams({ ansicht: 'prioritaeten' })}>
+                          <Flag />
+                          {t('shopping.priorities.manage')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => updateParams({ ansicht: 'artikel' })}>
+                          <Package />
+                          {t('shopping.items.manage')}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={() => setNameDialog('rename')}>
@@ -487,23 +533,42 @@ export default function ShoppingPage() {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </>
-                ) : null
+                )
               }
             />
 
-            {mode === 'select' ? (
+            {selecting ? (
               <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 pt-2 pb-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
                 <p className="min-w-0 flex-1 basis-40 font-semibold" aria-live="polite">
-                  {selectedCount ? t('shopping.select.count', { count: selectedCount }) : t('shopping.select.hint')}
+                  {selectedIds.length ? t('shopping.select.count', { count: selectedIds.length }) : t('shopping.select.hint')}
                 </p>
-                <div className="ml-auto flex gap-2">
-                  <Button variant="ghost" onClick={() => setSelected(new Set(views.map((v) => v.id)))}>
+                <div className="ml-auto flex flex-wrap justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setSelected(new Set(filtered.visible.map((v) => v.id)))}>
                     {t('shopping.select.all')}
                   </Button>
-                  <Button variant="outline" onClick={() => startMode('normal')}>
+                  <Button variant="outline" onClick={stopSelecting}>
                     {t('common.cancel')}
                   </Button>
-                  <Button variant="destructive" disabled={selectedCount === 0} onClick={handleRemoveSelected}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" disabled={selectedIds.length === 0}>
+                        <Flag />
+                        {t('shopping.select.priority')}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {info.list.map((p) => {
+                        const Icon = priorityIcon(p.icon);
+                        return (
+                          <DropdownMenuItem key={p.id} onSelect={() => handlePrioritySelected(p.id, p.name)}>
+                            <Icon className={colorClasses(p.color).text} />
+                            {p.name}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <Button variant="destructive" disabled={selectedIds.length === 0} onClick={handleRemoveSelected}>
                     <Trash2 />
                     {t('shopping.select.remove')}
                   </Button>
@@ -525,6 +590,12 @@ export default function ShoppingPage() {
                 />
               ) : (
                 <>
+                  {stores.length ? (
+                    <div className="flex flex-col gap-3">
+                      <FilterBar filter={filter} onChange={setFilter} stores={stores} />
+                      <HiddenHint hidden={hiddenOpen} onReset={() => setFilter({ ...filter, stores: null })} />
+                    </div>
+                  ) : null}
                   <EntryGroups groups={groups} onToggle={handleToggle} onEdit={setEditing} selection={selection} />
                   <CheckedEntries
                     entries={checked}

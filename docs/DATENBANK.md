@@ -230,18 +230,21 @@ Spalten (auch `id`), feste ID der Mitgliedschaft, kein echtes Löschen, kein Zug
 Upsert mit Rückgabe, so wie die App hochlädt (älter = leere Rückgabe = Konflikt verloren). Seit `0004` (Prüfungen
 29–42): Einkaufsdaten nur im eigenen Haushalt, feste Artikel-ID (kein Duplikat), `name_key` und `household_id`
 unveränderlich, Menge > 0, keine Verweise in fremde Haushalte, Upsert und last write wins für Einträge.
-Seit `0005` (Prüfungen 43–48): Umzug bleibt bestehen gegen veraltete Offline-Fassungen und ältere App-Versionen, bewusstes Wiederbeleben mit bekanntem `merged_at` geht, kein Umzug auf sich selbst oder in einen fremden Haushalt. Zusammen **48 Prüfungen**.
+Seit `0005` (Prüfungen 43–48): Umzug bleibt bestehen gegen veraltete Offline-Fassungen und ältere App-Versionen, bewusstes Wiederbeleben mit bekanntem `merged_at` geht, kein Umzug auf sich selbst oder in einen fremden Haushalt.
+Seit `0006` (Prüfungen 49–56): Prioritäten anlegen und zuweisen, Geschäft am Artikel merken, nur feste Farben,
+kein echtes Löschen, fremder Nutzer sieht/legt keine Prioritäten an, kein Verweis auf Priorität oder Geschäft aus einem
+anderen Haushalt, ohne Anmeldung kein Lesen. Zusammen **56 Prüfungen** (Probelauf 2026-12-14 vor dem Anwenden: alle grün).
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 3b, nach `0005_einkauf_reihenfolge`, unverändert gegenüber 3a)
+### Advisors (Stand Phase 3c, nach `0006_einkauf_prioritaeten`, unverändert gegenüber 3b)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 14×) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 17×) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -256,13 +259,24 @@ Die Skizze ist ein Entwurf: Details werden in der jeweiligen Phase festgelegt un
 |---|---|
 | `items` (bekannte Artikel, gemeinsam für Einkauf, später Vorrat und Rezepte) | `name` (Anzeigename), `name_key` (klein geschrieben, ohne doppelte Leerzeichen; **unveränderlich**), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `':item:'` + `name_key`**, die Datenbank prüft das (`items_feste_id`) → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Seit `0005`: `sort_order int` (leer = nach Namen; **eine Reihenfolge für den ganzen Haushalt**), `merged_into uuid` + `merged_at` (Umbenennen, siehe unten). `use_count`/`last_used_at` dienen nur der Reihenfolge der Vorschläge; geht bei gleichzeitigen Änderungen auf zwei Geräten einmal ein Zähler verloren, ist das hinnehmbar. |
 | `categories` | `name`, `sort_order`, `icon`. Nur für Artikel (Finanzen bekommen in Phase 9 eine eigene Tabelle). Vorbelegt in Supermarkt-Reihenfolge, mit festen IDs (UUID v5 aus Haushalt + Schlüssel), damit zwei Geräte sie nicht doppelt anlegen |
-| `stores` (Geschäfte) | `name`, `sort_order` (Oberfläche ab 3b) |
+| `stores` (Geschäfte) | `name`, `sort_order`. Oberfläche seit 3c (`?ansicht=geschaefte`). Löschen = `deleted_at`; Einträge und Artikel, die darauf zeigen, gelten dann als „ohne Geschäft“ (nichts wird umgeschrieben, Rückgängig stellt alles wieder her) |
+
+Seit `0006`: `items.default_store_id` (Geschäft, das sich der Artikel merkt; zusammengesetzter Fremdschlüssel
+`items_default_store_fk`). Ein neuer Eintrag übernimmt es, solange das Geschäft nicht gelöscht ist; wer im Eintrag
+das Geschäft ändert, ändert es auch am Artikel. „Artikel vergessen“ (3c) = `deleted_at` + Favorit aus; Einträge
+bleiben, erneutes Eintippen belebt den Artikel wieder.
 
 ### Einkauf (Phase 3a, **angewendet** mit `0004_einkauf`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `shopping_lists` | `name`, `sort_order`. **Keine** `visibility`: Privat = eigener Haushalt (entschieden 2026-12-13, `VISION.md` 1a) |
 | `shopping_list_entries` | `list_id`, `item_id`, `quantity numeric` (> 0), `unit`, `note`, `category_id` (Kopie vom Artikel, änderbar), `store_id`, `checked_at`, `checked_by`. Reihenfolge ergibt sich aus Kategorie (`categories.sort_order`) und Artikel (`items.sort_order`, dann Name), deshalb kein eigenes `sort_order`. „Einkauf abschließen“ setzt `deleted_at` |
+
+| `shopping_priorities` (seit `0006`) | `name` (1–30), `sort_order`, `color` (nur `rot, orange, gelb, gruen, blau, lila, grau` → Design-Tokens `--prio-*`), `icon`. Drei Vorlagen mit festen IDs (UUID v5 aus Haushalt + `:priority:` + Schlüssel): Dringend, Normal, Optional. „Normal“ ist nicht löschbar. Wichtigkeit ergibt sich aus der Reihenfolge: vor „Normal“ = fällt auf, danach = weniger wichtig |
+
+`shopping_list_entries.priority_id` (seit `0006`, Fremdschlüssel `entries_priority_fk`): leer = „Normal“, damit
+ältere App-Versionen weiterarbeiten. Gehört zum Eintrag, nicht zum Artikel (Dringlichkeit hängt von der Situation ab).
+Eine gelöschte oder unbekannte Priorität gilt in der App als „Normal“ (nichts verwaist, nichts wird umgeschrieben).
 
 **Verweise bleiben im selben Haushalt:** Alle Fremdschlüssel der Einkaufstabellen sind zusammengesetzt
 (`(household_id, list_id)` → `shopping_lists (household_id, id)` usw.). Die Datenbank lehnt damit jeden Verweis

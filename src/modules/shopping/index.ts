@@ -18,5 +18,6 @@ export const shoppingModule: ModuleManifest = {
   order: 10,
   hideable: true,
   page: lazy(() => import('./pages/ShoppingPage')),
+  dashboardTile: lazy(() => import('./components/ShoppingTile')),
   syncTables: shoppingTables,
 };

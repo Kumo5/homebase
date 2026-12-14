@@ -161,6 +161,15 @@ geht, gelten drei Regeln:
 Abgedeckt in `src/modules/shopping/data/rename.test.ts` (Offline anlegen/ändern mit altem Namen, Zusammenlegen,
 Kette, über Kreuz, ältere App-Version, Wiederbeleben).
 
+### 4d. Priorität oder Geschäft gelöscht, während ein anderes Gerät sie zuweist (Phase 3c)
+Gelöscht wird nur weich (`deleted_at`), Einträge werden **nicht** umgeschrieben. Weist ein Offline-Gerät einem
+Eintrag eine Priorität zu, die inzwischen gelöscht ist, bleibt die Zuordnung gespeichert, die App zeigt den Eintrag
+aber als „Normal“ (`effectivePriorityId`). Ein gelöschtes Geschäft gilt genauso als „ohne Geschäft“ (Eintrag bleibt
+in jedem Filter sichtbar). „Rückgängig“ stellt beides vollständig wieder her. Kein Fremdschlüssel bricht, weil die
+Zeile weiter existiert. Abgedeckt in `src/modules/shopping/data/phase3c.test.ts` (zwei Geräte).
+
+Der Filter (Priorität/Geschäft) wird **nur auf dem Gerät** gemerkt (`localStorage`, je Haushalt) und nicht synchronisiert.
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde

@@ -10,8 +10,15 @@ describe('Modul-Registry', () => {
 });
 
 describe('Modul-Registry: Einkauf', () => {
-  it('Katalog vor dem Einkauf, alle fünf Tabellen der Migration 0004 angemeldet', () => {
+  it('Katalog vor dem Einkauf, alle Tabellen der Migrationen 0004 und 0006 angemeldet', () => {
     const names = syncTables.map((t) => t.name);
-    expect(names.slice(3)).toEqual(['categories', 'stores', 'items', 'shopping_lists', 'shopping_list_entries']);
+    expect(names.slice(3)).toEqual([
+      'categories',
+      'stores',
+      'items',
+      'shopping_lists',
+      'shopping_priorities',
+      'shopping_list_entries',
+    ]);
   });
 });

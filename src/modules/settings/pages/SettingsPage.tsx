@@ -9,6 +9,7 @@ import type { ThemePreference } from '@/shared/theme/theme';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { PageHeader } from '@/shared/ui/page-header';
 import { AccountSection } from '../components/AccountSection';
+import { ExportSection } from '../components/ExportSection';
 import { SyncSection } from '../components/SyncSection';
 
 const themeOptions: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -98,6 +99,10 @@ export default function SettingsPage() {
 
         <Section title={t('settings.sync')} hint={t('settings.sync.hint')}>
           <SyncSection />
+        </Section>
+
+        <Section title={t('settings.export')} hint={t('settings.export.hint')}>
+          <ExportSection />
         </Section>
 
         <Section title={t('settings.account')}>

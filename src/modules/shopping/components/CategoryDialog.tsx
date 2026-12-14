@@ -16,6 +16,7 @@ export function CategoryDialog({
   open,
   category,
   canDelete,
+  isDuplicate,
   onOpenChange,
   onSubmit,
   onDelete,
@@ -24,6 +25,8 @@ export function CategoryDialog({
   /** null = neu anlegen */
   category: CategoryRow | null;
   canDelete: boolean;
+  /** gibt es den Namen schon (bei einer anderen Kategorie)? */
+  isDuplicate: (name: string) => boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (input: CategoryInput) => Promise<void>;
   onDelete: () => void;
@@ -36,6 +39,7 @@ export function CategoryDialog({
             key={category?.id ?? 'neu'}
             category={category}
             canDelete={canDelete}
+            isDuplicate={isDuplicate}
             onSubmit={onSubmit}
             onDelete={onDelete}
           />
@@ -48,11 +52,13 @@ export function CategoryDialog({
 function CategoryForm({
   category,
   canDelete,
+  isDuplicate,
   onSubmit,
   onDelete,
 }: {
   category: CategoryRow | null;
   canDelete: boolean;
+  isDuplicate: (name: string) => boolean;
   onSubmit: (input: CategoryInput) => Promise<void>;
   onDelete: () => void;
 }) {
@@ -66,6 +72,10 @@ function CategoryForm({
     event.preventDefault();
     if (!name.trim()) {
       setError(t('validation.required'));
+      return;
+    }
+    if (isDuplicate(name)) {
+      setError(t('shopping.categories.duplicate'));
       return;
     }
     setBusy(true);

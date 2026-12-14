@@ -92,7 +92,7 @@ export function AddItemBar({
                 label={item.name}
                 amount={amount}
                 favorite={item.is_favorite}
-                onClick={() => void add({ name: item.name, quantity: parsed.quantity, unit: parsed.unit })}
+                onClick={() => void add({ name: item.name, quantity: parsed.quantity, unit: parsed.unit, urgent: parsed.urgent })}
               />
             </li>
           ))}

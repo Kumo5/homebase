@@ -48,6 +48,8 @@ export const itemSchema = z.looseObject({
   merged_into: z.uuid().nullable().optional(),
   /** Zeitpunkt des letzten Umzugs; wer ihn kennt, darf den Artikel wiederbeleben (Trigger in 0005) */
   merged_at: timestamp.nullable().optional(),
+  // ab 0006: Geschäft, das sich der Artikel merkt (neue Einträge bekommen es); null = ohne
+  default_store_id: z.uuid().nullable().optional(),
 });
 
 export type CategoryRow = z.infer<typeof categorySchema>;
@@ -63,6 +65,6 @@ export const catalogTables: SyncTableConfig[] = [
     schema: itemSchema as z.ZodType<SyncRow>,
     scope: 'household',
     indexes: ['household_id'],
-    references: { category_id: 'categories' },
+    references: { category_id: 'categories', default_store_id: 'stores' },
   },
 ];

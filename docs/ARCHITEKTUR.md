@@ -155,13 +155,23 @@ export const notesModule: ModuleManifest = {
   order: 10,                     // Reihenfolge
   hideable: true,                // in den Einstellungen ausblendbar?
   page: lazy(() => import('./pages/NotesPage')),
+  syncTables: [notesTable],      // meldet Tabellen bei der Sync-Engine an (ab 1b)
+  dashboardTile: lazy(() => import('./components/NotesTile')), // Kachel für die Startseite (ab 3c)
   // kommen dazu, sobald gebraucht:
-  // syncTables: [notesTable],   // meldet Tabellen bei der Sync-Engine an (ab 1b)
   // search: searchNotes,        // Anbieter für die globale Suche
-  // dashboard: NotesWidget,     // Kachel für das Dashboard
   // notifications: dueNotes,    // Einträge für die Benachrichtigungsübersicht
 };
 ```
+
+**Startseiten-Kachel (ab 3c):** Die Startseite zeigt die `dashboardTile` aller Bereiche, die auf diesem Gerät
+nicht ausgeblendet sind (Reihenfolge nach `order`), sonst den Leerzustand. Eine Kachel liest selbst lokal (Dexie)
+und zeigt **nur, was alle im aktiven Haushalt sehen dürfen** (keine privaten Zeilen anderer zählen).
+Erste Kachel: `shopping/components/ShoppingTile.tsx`.
+
+**Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen
+Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,
+und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.
+Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Kein Import.
 
 Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
 zeigt die `primary`-Module, die es schon gibt (höchstens 4), plus „Mehr“. Solange Einkauf, Aufgaben und

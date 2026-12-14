@@ -42,4 +42,10 @@ export type ModuleManifest = {
   page: LazyExoticComponent<ComponentType>;
   /** Tabellen dieses Moduls für die Sync-Engine, in Upload-Reihenfolge (Eltern vor Kindern) */
   syncTables?: SyncTableConfig[];
+  /**
+   * Kachel für die Startseite (ab Phase 3c), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
+   * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der Reihenfolge von `order`.
+   * Wichtig: Eine Kachel zeigt nur, was alle im aktiven Haushalt sehen dürfen (nichts Privates).
+   */
+  dashboardTile?: LazyExoticComponent<ComponentType>;
 };

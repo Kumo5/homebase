@@ -94,6 +94,7 @@ export async function rememberItem(
       sort_order: null,
       merged_into: null,
       merged_at: null,
+      default_store_id: null,
     },
     ctx,
     now,
@@ -156,6 +157,7 @@ export async function renameItem(
         sort_order: old.sort_order ?? null,
         merged_into: null,
         merged_at: null,
+        default_store_id: old.default_store_id ?? null,
       },
       ctx,
       now,
@@ -174,6 +176,9 @@ export async function renameItem(
         is_favorite: target.is_favorite || old.is_favorite,
         category_id: wasActive ? (target.category_id ?? old.category_id) : old.category_id,
         sort_order: wasActive ? (target.sort_order ?? old.sort_order ?? null) : (old.sort_order ?? null),
+        default_store_id: wasActive
+          ? (target.default_store_id ?? old.default_store_id ?? null)
+          : (old.default_store_id ?? null),
         use_count: target.use_count + old.use_count,
         last_used_at: lastUsed,
       },
@@ -193,7 +198,8 @@ export async function renameItem(
 
 /**
  * Folgt der Umzugskette (merged_into) bis zum Artikel, der noch gilt. Schutz gegen Kreise und sehr lange Ketten.
- * Fehlt ein Glied lokal (noch nicht geladen), bleibt es beim letzten bekannten Artikel.
+ * Fehlt ein Glied lokal (noch nicht geladen), bleibt es beim letzten bekannten Artikel: Der Eintrag rückt so weit
+ * vor, wie dieses Gerät die Kette kennt, und den Rest erledigt die nächste Reparatur, sobald das Glied ankommt.
  */
 export function resolveMergedItem(id: string, byId: ReadonlyMap<string, ItemRow>): string {
   let current = byId.get(id);
@@ -201,7 +207,7 @@ export function resolveMergedItem(id: string, byId: ReadonlyMap<string, ItemRow>
   while (current?.merged_into && !seen.has(current.id) && seen.size < 20) {
     seen.add(current.id);
     const next = byId.get(current.merged_into);
-    if (!next) return current.merged_into;
+    if (!next) return current.id;
     current = next;
   }
   return current?.id ?? id;
@@ -220,6 +226,8 @@ async function writeOrder(db: HomebaseDB, table: string, ordered: readonly strin
 /**
  * Artikel einer Kategorie neu ordnen (gilt für alle Listen des Haushalts). `shownNewOrder`: die in der Liste
  * gezeigten Artikel in der neuen Reihenfolge; alle anderen Artikel der Kategorie behalten ihren Platz.
+ * Gezeigte Artikel, deren eigene Kategorie abweicht (der Eintrag steht in einer anderen Kategorie als der
+ * Artikel), zählen hier mit: Sonst landeten sie immer am Ende, egal wohin man sie zieht.
  */
 export async function reorderItems(
   db: HomebaseDB,
@@ -228,8 +236,9 @@ export async function reorderItems(
   shownNewOrder: readonly string[],
   now = new Date(),
 ) {
+  const shown = new Set(shownNewOrder);
   const items = ((await db.rows('items').where('household_id').equals(householdId).toArray()) as ItemRow[])
-    .filter((i) => !i.deleted_at && (i.category_id ?? null) === categoryId)
+    .filter((i) => shown.has(i.id) || (!i.deleted_at && (i.category_id ?? null) === categoryId))
     .sort(byPlaceThenName);
   await writeOrder(db, 'items', reorderWithSlots(items.map((i) => i.id), shownNewOrder), now);
 }

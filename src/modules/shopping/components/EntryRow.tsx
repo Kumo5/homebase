@@ -1,8 +1,10 @@
+import { Store } from 'lucide-react';
 import { formatQuantity } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
 import type { EntryView } from '../data/grouping';
+import { colorClasses, PriorityBadge } from './priorityStyle';
 
 /** Kästchen in der Akzentfarbe des Einkaufs (docs/DESIGN.md: Akzent markiert das Abhak-Kästchen) */
 export const shoppingCheckbox =
@@ -13,6 +15,30 @@ const selectCircle = 'rounded-full data-checked:border-primary data-checked:bg-p
 
 export type EntrySelection = { selected: ReadonlySet<string>; onSelect: (entry: EntryView) => void };
 
+/** Zusatzzeile unter dem Namen: Priorität (außer Normal) und Geschäft; abgehakt ohne Hervorhebung */
+export function EntryMeta({ entry, checked }: { entry: EntryView; checked: boolean }) {
+  const showPriority = !checked && entry.level !== 'normal' && entry.priority;
+  if (!showPriority && !entry.store) return null;
+  return (
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+      {showPriority ? <PriorityBadge priority={entry.priority} level={entry.level} /> : null}
+      {entry.store ? (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <Store aria-hidden className="size-3.5 shrink-0" />
+          <span className="sr-only">{t('shopping.entry.store')}: </span>
+          <span className="break-words">{entry.store.name}</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Wichtige Einträge (Priorität vor „Normal“) bekommen links einen farbigen Rand */
+export function highlightClass(entry: EntryView): string {
+  if (entry.checked_at || entry.level !== 'high' || !entry.priority) return '';
+  return cn('border-l-4', colorClasses(entry.priority.color).border);
+}
+
 function EntryText({ entry, quantity, checked }: { entry: EntryView; quantity: string; checked: boolean }) {
   return (
     <>
@@ -20,6 +46,7 @@ function EntryText({ entry, quantity, checked }: { entry: EntryView; quantity: s
         <span className={cn('block break-words', checked && 'text-muted-foreground line-through decoration-1')}>
           {entry.name}
         </span>
+        <EntryMeta entry={entry} checked={checked} />
         {entry.note ? <span className="block text-sm break-words text-muted-foreground">{entry.note}</span> : null}
       </span>
       {quantity ? <span className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums">{quantity}</span> : null}
@@ -49,10 +76,11 @@ export function EntryRow({
   if (selection) {
     const selected = selection.selected.has(entry.id);
     return (
-      <li>
+      <li className={highlightClass(entry)}>
         <label
           className={cn(
-            'flex min-h-12 cursor-pointer items-center gap-3 py-2 pr-4 pl-4 transition-colors',
+            'flex min-h-12 cursor-pointer items-center gap-3 py-2 pr-4 transition-colors',
+            highlightClass(entry) ? 'pl-3' : 'pl-4',
             selected && 'bg-primary/8',
           )}
         >
@@ -69,7 +97,7 @@ export function EntryRow({
   }
 
   return (
-    <li className="flex min-h-12 items-center gap-1 pl-4">
+    <li className={cn('flex min-h-12 items-center gap-1 pl-4', highlightClass(entry) && cn(highlightClass(entry), 'pl-3'))}>
       <Checkbox
         checked={checked}
         onCheckedChange={(value) => onToggle(entry, value === true)}

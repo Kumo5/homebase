@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check, Sun } from 'lucide-react';
 import { categoryIcon } from '@/shared/catalog/icons';
 import { formatQuantity } from '@/shared/catalog/units';
@@ -5,6 +6,8 @@ import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import type { EntryGroup, EntryView } from '../data/grouping';
+import { EntryMeta, highlightClass } from './EntryRow';
+import { HiddenHint } from './FilterBar';
 import { useWakeLock } from './useWakeLock';
 
 /**
@@ -18,6 +21,9 @@ export function ShoppingMode({
   onToggle,
   onFinish,
   onExit,
+  filters,
+  hiddenOpen = 0,
+  onResetFilter,
 }: {
   listName: string;
   groups: EntryGroup[];
@@ -25,6 +31,11 @@ export function ShoppingMode({
   onToggle: (entry: EntryView, checked: boolean) => void;
   onFinish: () => void;
   onExit: () => void;
+  /** Filter-Chips (Priorität, Geschäft) */
+  filters?: ReactNode;
+  /** offene Einträge, die der Filter gerade ausblendet */
+  hiddenOpen?: number;
+  onResetFilter?: () => void;
 }) {
   const screenOn = useWakeLock(true);
   const open = groups.reduce((n, g) => n + g.entries.length, 0);
@@ -49,9 +60,16 @@ export function ShoppingMode({
         </p>
       ) : null}
 
-      {total === 0 ? <p className="text-muted-foreground">{t('shopping.empty.title')}</p> : null}
+      {filters}
+      {onResetFilter ? <HiddenHint hidden={hiddenOpen} onReset={onResetFilter} /> : null}
 
-      {open === 0 && total > 0 ? (
+      {total === 0 && hiddenOpen === 0 ? <p className="text-muted-foreground">{t('shopping.empty.title')}</p> : null}
+
+      {open === 0 && hiddenOpen > 0 ? (
+        <p className="text-muted-foreground">{t('shopping.mode.filterDone')}</p>
+      ) : null}
+
+      {open === 0 && total > 0 && hiddenOpen === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-2xl border border-border bg-card px-5 py-6">
           <h2 className="text-[19px] font-semibold">{t('shopping.mode.allDone')}</h2>
           <p className="text-muted-foreground">{t('shopping.mode.allDoneText')}</p>
@@ -102,13 +120,16 @@ function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: Entr
   const done = Boolean(entry.checked_at);
   const quantity = formatQuantity(entry.quantity, entry.unit);
   return (
-    <li>
+    <li className={highlightClass(entry)}>
       <button
         type="button"
         role="checkbox"
         aria-checked={done}
         onClick={() => onToggle(entry, !done)}
-        className="flex min-h-14 w-full items-center gap-4 px-4 py-2.5 text-left transition-colors active:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+        className={cn(
+          'flex min-h-14 w-full items-center gap-4 px-4 py-2.5 text-left transition-colors active:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+          highlightClass(entry) && 'pl-3',
+        )}
       >
         <span
           aria-hidden
@@ -123,6 +144,7 @@ function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: Entr
           <span className={cn('block text-[17px] break-words', done && 'text-muted-foreground line-through decoration-1')}>
             {entry.name}
           </span>
+          <EntryMeta entry={entry} checked={done} />
           {entry.note ? <span className="block text-sm break-words text-muted-foreground">{entry.note}</span> : null}
         </span>
         {quantity ? <span className="shrink-0 font-medium text-muted-foreground tabular-nums">{quantity}</span> : null}

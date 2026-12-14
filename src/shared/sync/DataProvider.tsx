@@ -21,6 +21,8 @@ export type DataContextValue = {
   email: string | null;
   householdId: string;
   role: HouseholdRole;
+  /** alle Sync-Tabellen in Upload-Reihenfolge (z. B. für den JSON-Export) */
+  tables: readonly SyncTableConfig[];
   status: SyncStatusStore;
   /** manueller Sync (ignoriert Wartezeiten nach Fehlern) */
   syncNow: () => Promise<SyncRunResult>;
@@ -124,6 +126,7 @@ export function DataProvider({
         email,
         householdId: current.householdId,
         role: current.role,
+        tables,
         status,
         syncNow: () => track(engine.sync({ manual: true })),
         logout: async () => {

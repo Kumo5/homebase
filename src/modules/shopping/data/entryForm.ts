@@ -20,20 +20,33 @@ export type EntryFormValues = {
   categoryId: string;
   /** Kategorie beim Öffnen des Blatts ('' = ohne oder gelöscht) */
   initialCategoryId: string;
+  /** gewähltes Geschäft ('' = ohne); fehlt = Feld nicht im Formular */
+  storeId?: string;
+  initialStoreId?: string;
+  /** gewählte Priorität (ID; „Normal“ wird als leer gespeichert) */
+  priorityId?: string;
+  initialPriorityId?: string;
+  /** ID von „Normal“ */
+  normalPriorityId?: string;
 };
 
 /**
- * Formularwerte → Änderung für `updateEntry`. Die Kategorie wird nur mitgeschickt, wenn die Person eine
- * andere gewählt hat (eine gelöschte Kategorie wird so nicht still überschrieben).
+ * Formularwerte → Änderung für `updateEntry`. Kategorie, Geschäft und Priorität werden nur mitgeschickt, wenn
+ * die Person etwas anderes gewählt hat (ein gelöschter Wert wird so nicht still überschrieben).
  * Rückgabe `null` = Menge ungültig.
  */
 export function entryPatchFromForm(values: EntryFormValues): EntryPatch | null {
   const quantity = parseQuantity(values.quantity);
   if (quantity === undefined) return null;
+  const priority = values.priorityId ?? '';
   return {
     quantity,
     unit: values.unit || null,
     note: values.note.trim().slice(0, 200) || null,
     ...(values.categoryId !== values.initialCategoryId ? { category_id: values.categoryId || null } : {}),
+    ...(values.storeId !== undefined && values.storeId !== values.initialStoreId ? { store_id: values.storeId || null } : {}),
+    ...(values.priorityId !== undefined && values.priorityId !== values.initialPriorityId
+      ? { priority_id: priority && priority !== values.normalPriorityId ? priority : null }
+      : {}),
   };
 }

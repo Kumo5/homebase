@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003, 0004 und 0005)
+-- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003, 0004, 0005 und 0006)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -47,6 +47,9 @@ declare
   kb uuid;  -- Kategorie von B
   ib uuid;  -- bekannter Artikel von B
   im uuid;  -- Artikel "Hafermilch" von A (Ziel eines Umzugs, 0005)
+  pa uuid;  -- Priorität von A (0006)
+  pb uuid;  -- Priorität von B (0006)
+  sb uuid;  -- Geschäft von B (0006)
   n  int;
   t1 timestamptz;
 begin
@@ -346,6 +349,59 @@ begin
   exception when foreign_key_violation then null;
   end;
 
+  -- ---------------------------------------------------------------- Prioritäten und gemerktes Geschäft (0006)
+  pa := gen_random_uuid();
+  insert into homebase.shopping_priorities (id, household_id, name, sort_order, color, icon)
+    values (pa, ha, 'Dringend', 10, 'rot', 'alert');
+  update homebase.shopping_list_entries set priority_id = pa, updated_at = '2004-09-01' where id = ea;
+  update homebase.items set default_store_id = sa, updated_at = '2004-09-01' where id = im;
+  perform pg_temp.pruefe((select priority_id from homebase.shopping_list_entries where id = ea) = pa
+    and (select default_store_id from homebase.items where id = im) = sa
+    and (select created_by from homebase.shopping_priorities where id = pa) = a,
+    '49 A legt eine Priorität an, weist sie einem Eintrag zu und ein Artikel merkt sich ein Geschäft');
+
+  begin
+    insert into homebase.shopping_priorities (id, household_id, name, color) values (gen_random_uuid(), ha, 'Bunt', 'pink');
+    raise exception 'FEHLER: 50 eine Farbe außerhalb der festen Liste muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    delete from homebase.shopping_priorities where id = pa;
+    raise exception 'FEHLER: 51 echtes Löschen einer Priorität muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- B: sieht nichts von A, darf nichts in A's Haushalt anlegen; legt eigene Priorität und eigenes Geschäft an
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.shopping_priorities where household_id = ha),
+    '52 B sieht keine Prioritäten von A');
+
+  begin
+    insert into homebase.shopping_priorities (id, household_id, name) values (gen_random_uuid(), ha, 'eingeschleust');
+    raise exception 'FEHLER: 53 B darf keine Priorität in A''s Haushalt anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
+  pb := gen_random_uuid();
+  sb := gen_random_uuid();
+  insert into homebase.shopping_priorities (id, household_id, name) values (pb, hb, 'Später');
+  insert into homebase.stores (id, household_id, name) values (sb, hb, 'Laden B');
+
+  -- A: darf nicht auf Priorität oder Geschäft aus B's Haushalt verweisen
+  perform pg_temp.als(a);
+  begin
+    update homebase.shopping_list_entries set priority_id = pb, updated_at = '2004-09-02' where id = ea;
+    raise exception 'FEHLER: 54 ein Eintrag darf nicht auf eine Priorität aus einem anderen Haushalt verweisen';
+  exception when foreign_key_violation then null;
+  end;
+
+  begin
+    update homebase.items set default_store_id = sb, updated_at = '2004-09-02' where id = im;
+    raise exception 'FEHLER: 55 ein Artikel darf sich kein Geschäft aus einem anderen Haushalt merken';
+  exception when foreign_key_violation then null;
+  end;
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -360,14 +416,19 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.shopping_priorities;
+    raise exception 'FEHLER: 56 Nicht angemeldete Besucher dürfen keine Prioritäten lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform homebase_private.is_household_member(ha);
     raise exception 'FEHLER: 22 Nicht angemeldete Besucher dürfen die Rechte-Funktionen nicht aufrufen';
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 48 Rechte-Tests bestanden.';
+  raise notice 'Alle 56 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 48 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 56 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

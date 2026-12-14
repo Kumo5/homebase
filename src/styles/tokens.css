@@ -39,6 +39,15 @@
   --mod-contracts: #5b5f7a;
   --mod-documents: #6a6560;
   --mod-default: var(--primary);
+
+  /* Prioritäten im Einkauf (Phase 3c): gedeckte Töne, auf Karte und Hintergrund mind. 4.5:1 */
+  --prio-rot: #b3372f;
+  --prio-orange: #a8521a;
+  --prio-gelb: #866500;
+  --prio-gruen: #3d7542;
+  --prio-blau: #33669c;
+  --prio-lila: #77508f;
+  --prio-grau: #5e6760;
   --on-accent: #ffffff;
 
   /* Form */
@@ -85,6 +94,13 @@
   --mod-recipes: color-mix(in oklab, #7a5a3a 55%, white);
   --mod-contracts: color-mix(in oklab, #5b5f7a 55%, white);
   --mod-documents: color-mix(in oklab, #6a6560 55%, white);
+  --prio-rot: color-mix(in oklab, #b3372f 55%, white);
+  --prio-orange: color-mix(in oklab, #a8521a 55%, white);
+  --prio-gelb: color-mix(in oklab, #866500 55%, white);
+  --prio-gruen: color-mix(in oklab, #3d7542 55%, white);
+  --prio-blau: color-mix(in oklab, #33669c 55%, white);
+  --prio-lila: color-mix(in oklab, #77508f 55%, white);
+  --prio-grau: #9aa49c;
   --on-accent: #161816;
 
   --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);

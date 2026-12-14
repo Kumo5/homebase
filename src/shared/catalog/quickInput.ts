@@ -1,7 +1,16 @@
 import { cleanName, ITEM_NAME_MAX } from './names';
 import { unitFromText, type Unit } from './units';
 
-export type QuickInput = { name: string; quantity: number | null; unit: Unit | null };
+export type QuickInput = {
+  name: string;
+  quantity: number | null;
+  unit: Unit | null;
+  /** „!“ am Anfang („!Milch“, „! 2 l Milch“): als dringend markieren (Phase 3c) */
+  urgent?: boolean;
+};
+
+/** „!“ (auch mehrere) am Anfang der Eingabe */
+const URGENT = /^!+\s*/;
 
 const NUMBER = String.raw`(\d+(?:[.,]\d+)?)`;
 /** „2 kg Äpfel“, „2kg Äpfel“, „2x Milch“, „1,5 l Milch“ */
@@ -17,9 +26,16 @@ function toNumber(text: string): number | null {
 /**
  * Schnelleingabe: erkennt Menge und Einheit am Anfang oder Ende („2 kg Äpfel“, „Äpfel 2 kg“).
  * Ein Wort nach der Zahl, das keine bekannte Einheit ist, gehört zum Namen („3 Zitronen“ → 3, „Zitronen“).
+ * Ein „!“ am Anfang markiert den Eintrag als dringend („!Milch“).
  */
 export function parseQuickInput(text: string): QuickInput {
-  const input = cleanName(text);
+  const cleaned = cleanName(text);
+  const urgent = URGENT.test(cleaned);
+  const parsed = parseAmount(urgent ? cleaned.replace(URGENT, '') : cleaned);
+  return urgent ? { ...parsed, urgent: true } : parsed;
+}
+
+function parseAmount(input: string): QuickInput {
   const plain: QuickInput = { name: input.slice(0, ITEM_NAME_MAX), quantity: null, unit: null };
 
   const lead = LEADING.exec(input);

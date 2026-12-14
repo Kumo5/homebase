@@ -43,6 +43,13 @@
   --color-mod-contracts: var(--mod-contracts);
   --color-mod-documents: var(--mod-documents);
   --color-mod-default: var(--mod-default);
+  --color-prio-rot: var(--prio-rot);
+  --color-prio-orange: var(--prio-orange);
+  --color-prio-gelb: var(--prio-gelb);
+  --color-prio-gruen: var(--prio-gruen);
+  --color-prio-blau: var(--prio-blau);
+  --color-prio-lila: var(--prio-lila);
+  --color-prio-grau: var(--prio-grau);
 
   /* Radien nach Hierarchie: Kästchen · Knöpfe/Felder · Karten/Listen · Dialoge/Blätter */
   --radius-sm: 7px;
@@ -90,5 +97,13 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Waagerecht wischbare Chip-Reihen (Filter): ohne sichtbare Bildlaufleiste, Wischen/Scrollen bleibt */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

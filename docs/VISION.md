@@ -117,7 +117,7 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **2** ✅ | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://kumo5.github.io/homebase/`, installiert und offline getestet auf PC, Android, iPad |
 | **3a** ✅ | Einkauf im Kern: Listen, Einträge (Menge, Einheit, Notiz, Schnelleingabe), Vorschläge, Favoriten, Kategorien (vorbelegt), Einkaufsmodus | Einkaufen funktioniert → Pause/OK (abgeschlossen 2026-12-13 nach Korrektur und Nutzertest) |
 | **3b** ✅ | Bedienung & Ordnung: Übersicht aller Listen (Blatt), mehrere Listen löschen, Einträge auswählen und gemeinsam entfernen, Kategorien verwalten (anlegen, umbenennen, ~50 Symbole, sortieren, löschen → „Sonstiges“), Artikel umbenennen (Umzug, offline-sicher), Großschreibung beim Anlegen, Reihenfolge per Drag & Drop (eine für den ganzen Haushalt) | abgeschlossen 2026-12-14 |
-| **3c** | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
+| **3c** ✅ | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
 | **3d** | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder | eigener Plan |
 | 4 | Vorrat | |
 | 5 | Aufgaben, Putzplan, Notizen | |
@@ -130,7 +130,12 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 
 Die Reihenfolge ab Phase 4 kann sich ändern.
 
-### 4a. Prioritäten im Einkauf (Wunsch 2026-12-14, Plan für 3c)
+### 4a. Prioritäten im Einkauf (Wunsch 2026-12-14, umgesetzt in 3c)
+**Umgesetzt wie unten beschrieben** (Plan vom Nutzer bestätigt). Ergänzungen: „!Milch“ in der Schnelleingabe macht
+den Eintrag dringend (auch einen, der schon auf der Liste steht); mehrere Einträge auf einmal per „Auswählen →
+Priorität“; Wichtigkeit ergibt sich aus der Reihenfolge (vor „Normal“ = fällt auf mit farbigem Rand, danach =
+kleiner Hinweis, „Normal“ zeigt nichts); keine Umsortierung nach Priorität. Der Prioritätsfilter gilt nur im
+Einkaufsmodus, der Geschäftsfilter in Liste und Einkaufsmodus (UND-verknüpft); Einträge ohne Geschäft sind immer sichtbar.
 **Wunsch:** Prioritäten anlegen, umbenennen, löschen (z. B. „Dringend“, „Normal“, „Optional“), Einträgen zuweisen,
 dringende Einträge fallen auf (Farbe/Symbol), im Einkaufsmodus nach Priorität filtern (alle oder nur bestimmte).
 

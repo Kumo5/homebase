@@ -1,7 +1,20 @@
-import type { CategoryRow, ItemRow } from '@/shared/catalog/tables';
-import type { ShoppingEntryRow } from './tables';
+import type { CategoryRow, ItemRow, StoreRow } from '@/shared/catalog/tables';
+import { effectivePriorityId, priorityLevel, type PriorityInfo, type PriorityLevel } from './priorities';
+import type { PriorityRow, ShoppingEntryRow } from './tables';
 
-export type EntryView = ShoppingEntryRow & { name: string; item: ItemRow | undefined };
+export type EntryView = ShoppingEntryRow & {
+  name: string;
+  item: ItemRow | undefined;
+  /** Priorität, die gilt (eigene oder „Normal“); null nur, solange die Prioritäten noch nicht geladen sind */
+  priority: PriorityRow | null;
+  /** „high“ = wichtiger als Normal (fällt auf), „low“ = weniger wichtig (kleiner Hinweis) */
+  level: PriorityLevel;
+  /** zugewiesenes Geschäft, sofern es das noch gibt */
+  store: StoreRow | null;
+};
+
+/** Was die Einträge zusätzlich zum Artikel brauchen (Prioritäten, Geschäfte) */
+export type EntryLookups = { priorities: PriorityInfo; stores: readonly StoreRow[] };
 
 export type EntryGroup = { key: string; category: CategoryRow | null; entries: EntryView[] };
 
@@ -13,14 +26,31 @@ const byPlace = (a: EntryView, b: EntryView) => {
   return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
 };
 
-/** Einträge einer Liste mit Artikelnamen verbinden; gelöschte Einträge fallen weg. */
-export function toEntryViews(entries: readonly ShoppingEntryRow[], items: readonly ItemRow[]): EntryView[] {
+/**
+ * Einträge einer Liste mit Artikelnamen, Priorität und Geschäft verbinden; gelöschte Einträge fallen weg.
+ * Eine gelöschte Priorität zählt als „Normal“, ein gelöschtes Geschäft als „ohne Geschäft“.
+ */
+export function toEntryViews(
+  entries: readonly ShoppingEntryRow[],
+  items: readonly ItemRow[],
+  lookups?: EntryLookups,
+): EntryView[] {
   const itemsById = new Map(items.map((i) => [i.id, i]));
+  const storesById = new Map((lookups?.stores ?? []).filter((s) => !s.deleted_at).map((s) => [s.id, s]));
   return entries
     .filter((e) => !e.deleted_at)
     .map((e) => {
       const item = itemsById.get(e.item_id);
-      return { ...e, item, name: item?.name ?? '…' };
+      const info = lookups?.priorities;
+      const priorityId = info ? effectivePriorityId(e, info) : null;
+      return {
+        ...e,
+        item,
+        name: item?.name ?? '…',
+        priority: (info && priorityId && info.byId.get(priorityId)) || null,
+        level: info && priorityId ? priorityLevel(priorityId, info) : 'normal',
+        store: (e.store_id && storesById.get(e.store_id)) || null,
+      };
     });
 }
 

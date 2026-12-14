@@ -48,6 +48,23 @@ Hell = Wert unten. Dunkel = automatisch aufgehellt (`color-mix(in oklab, <farbe>
 Akzentfarben markieren nur, **wo man ist**: aktiver Navigationspunkt, Abhak-Kästchen, aktive Liste,
 Modulsymbol. Knöpfe für Hauptaktionen bleiben überall `primary`, damit sich die Bedienung überall gleich anfühlt.
 
+### Prioritätsfarben (Einkauf, Phase 3c)
+Für eigene Prioritäten gibt es eine feste kleine Auswahl, Tokens `--prio-*` (Tailwind `text-prio-rot` usw.).
+Dunkel = wie oben aufgehellt (55 %), „grau“ hat im Dunkelmodus einen eigenen Wert `#9AA49C`.
+
+| Name | Hell | Kontrast Text auf Karte / auf zartem Hintergrund (12 %), hell · dunkel |
+|---|---|---|
+| rot | `#B3372F` | 6,0 / 5,0 · 6,2 / 5,1 |
+| orange | `#A8521A` | 5,4 / 4,6 · 6,5 / 5,3 |
+| gelb | `#866500` | 5,4 / 4,6 (Hintergrund 14 %) · 6,6 / 5,2 |
+| gruen | `#3D7542` | 5,5 / 4,7 · 6,5 / 5,2 |
+| blau | `#33669C` | 6,0 / 5,1 · 6,2 / 5,0 |
+| lila | `#77508F` | 6,3 / 5,3 · 6,1 / 4,9 |
+| grau | `#5E6760` | 5,9 / 5,0 · 5,9 / 4,8 |
+
+Priorität nie nur über Farbe: immer Symbol + Name (Bildschirmleser: „Priorität: Dringend“). Wichtige Einträge
+(vor „Normal“) bekommen zusätzlich einen farbigen Rand links; „Normal“ zeigt nichts, damit die Liste ruhig bleibt.
+
 ### Kontrast (WCAG AA geprüft, Phase 0)
 Text auf Hintergrund 14 : 1 · Nebentext 4,6 : 1 · weiß auf `primary` 5,9 : 1 · Akzente mit weißer Schrift
 ≥ 4,7 : 1 · Dunkelmodus Text 14 : 1, Nebentext 6,7 : 1. Neue Farben werden vor der Verwendung genauso geprüft.
