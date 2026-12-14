@@ -56,6 +56,16 @@ export function restoreList(db: HomebaseDB, id: string, now = new Date()) {
   return restoreRow(db, 'shopping_lists', id, now);
 }
 
+/** Mehrere Listen löschen (Auswahl in der Übersicht); Rückgabe: ihre IDs für „Rückgängig“ */
+export async function deleteLists(db: HomebaseDB, ids: readonly string[], now = new Date()): Promise<string[]> {
+  for (const id of ids) await softDeleteRow(db, 'shopping_lists', id, now);
+  return [...ids];
+}
+
+export async function restoreLists(db: HomebaseDB, ids: readonly string[], now = new Date()) {
+  for (const id of ids) await restoreRow(db, 'shopping_lists', id, now);
+}
+
 export type AddResult =
   | { status: 'added'; entry: ShoppingEntryRow; item: ItemRow }
   | { status: 'exists'; entry: ShoppingEntryRow; item: ItemRow; updated: boolean }
@@ -139,6 +149,12 @@ export async function updateEntry(db: HomebaseDB, entryId: string, patch: EntryP
 
 export function removeEntry(db: HomebaseDB, entryId: string, now = new Date()) {
   return softDeleteRow(db, 'shopping_list_entries', entryId, now);
+}
+
+/** Mehrere Einträge auf einmal von der Liste nehmen (Auswahl); Rückgabe: IDs für „Rückgängig“ */
+export async function removeEntries(db: HomebaseDB, ids: readonly string[], now = new Date()): Promise<string[]> {
+  for (const id of ids) await softDeleteRow(db, 'shopping_list_entries', id, now);
+  return [...ids];
 }
 
 export function restoreEntries(db: HomebaseDB, entryIds: readonly string[], now = new Date()) {

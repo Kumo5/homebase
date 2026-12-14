@@ -4,6 +4,7 @@ import type { CategoryRow, ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { reportError } from '@/shared/errors/errors';
 import { useData } from '@/shared/sync/DataProvider';
+import { needsMergeRepair, repairMergedEntries } from './merge';
 import { ensureShoppingDefaults } from './repository';
 import type { ShoppingEntryRow, ShoppingListRow } from './tables';
 
@@ -89,4 +90,42 @@ export function useShoppingSetup(): boolean {
   }, [db, userId, householdId, syncNow]);
 
   return ready;
+}
+
+/**
+ * Einträge auf umbenannte (umgezogene) Artikel umhängen, sobald dieses Gerät einen Umzug kennt: nach dem
+ * eigenen Umbenennen und nach jedem Abgleich mit einem Gerät, das umbenannt hat (merge.ts).
+ * Je Haushalt läuft höchstens eine Reparatur; kommt währenddessen Neues an, läuft sie danach noch einmal.
+ */
+export function useMergeRepair(entries: readonly ShoppingEntryRow[] | undefined, items: readonly ItemRow[] | undefined) {
+  const { db, householdId } = useData();
+  useEffect(() => {
+    if (!entries || !items || !needsMergeRepair(entries, items)) return;
+    void runRepair(db, householdId);
+  }, [db, householdId, entries, items]);
+}
+
+type RepairState = { running: boolean; again: boolean };
+const repairStates = new WeakMap<HomebaseDB, Map<string, RepairState>>();
+
+async function runRepair(db: HomebaseDB, householdId: string) {
+  let states = repairStates.get(db);
+  if (!states) repairStates.set(db, (states = new Map()));
+  const state = states.get(householdId) ?? { running: false, again: false };
+  states.set(householdId, state);
+  if (state.running) {
+    state.again = true;
+    return;
+  }
+  state.running = true;
+  try {
+    do {
+      state.again = false;
+      await repairMergedEntries(db, householdId);
+    } while (state.again);
+  } catch (error) {
+    reportError(error, 'Einträge nach Umbenennen umhängen');
+  } finally {
+    state.running = false;
+  }
 }

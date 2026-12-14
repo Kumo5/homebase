@@ -41,6 +41,13 @@ export const itemSchema = z.looseObject({
   is_favorite: z.boolean(),
   use_count: z.number().int().min(0),
   last_used_at: timestamp.nullable(),
+  // ab 0005 (ältere lokale Zeilen haben die Felder evtl. noch nicht → optional)
+  /** Platz in der Kategorie, für alle Listen; null = nach den sortierten, alphabetisch */
+  sort_order: z.number().int().nullable().optional(),
+  /** Umbenannt: der Artikel ist in diesen Artikel umgezogen (und gelöscht) */
+  merged_into: z.uuid().nullable().optional(),
+  /** Zeitpunkt des letzten Umzugs; wer ihn kennt, darf den Artikel wiederbeleben (Trigger in 0005) */
+  merged_at: timestamp.nullable().optional(),
 });
 
 export type CategoryRow = z.infer<typeof categorySchema>;

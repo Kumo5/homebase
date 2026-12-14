@@ -5,7 +5,13 @@ export type EntryView = ShoppingEntryRow & { name: string; item: ItemRow | undef
 
 export type EntryGroup = { key: string; category: CategoryRow | null; entries: EntryView[] };
 
-const byName = (a: EntryView, b: EntryView) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+/** Innerhalb einer Kategorie: Platz des Artikels (Drag & Drop, gilt für alle Listen), sonst alphabetisch */
+const byPlace = (a: EntryView, b: EntryView) => {
+  const pa = a.item?.sort_order ?? Number.POSITIVE_INFINITY;
+  const pb = b.item?.sort_order ?? Number.POSITIVE_INFINITY;
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+};
 
 /** Einträge einer Liste mit Artikelnamen verbinden; gelöschte Einträge fallen weg. */
 export function toEntryViews(entries: readonly ShoppingEntryRow[], items: readonly ItemRow[]): EntryView[] {
@@ -20,7 +26,7 @@ export function toEntryViews(entries: readonly ShoppingEntryRow[], items: readon
 
 /**
  * Offene Einträge nach Kategorie gruppieren, in Supermarkt-Reihenfolge (sort_order der Kategorie),
- * innerhalb einer Gruppe alphabetisch. Einträge ohne (oder mit gelöschter) Kategorie kommen ans Ende.
+ * innerhalb einer Gruppe nach Platz des Artikels, dann alphabetisch. Einträge ohne (oder mit gelöschter) Kategorie kommen ans Ende.
  */
 export function groupOpenEntries(entries: readonly EntryView[], categories: readonly CategoryRow[]): EntryGroup[] {
   const active = new Map(categories.filter((c) => !c.deleted_at).map((c) => [c.id, c]));
@@ -34,7 +40,7 @@ export function groupOpenEntries(entries: readonly EntryView[], categories: read
     group.entries.push(entry);
   }
   return [...groups.values()]
-    .map((g) => ({ ...g, entries: g.entries.sort(byName) }))
+    .map((g) => ({ ...g, entries: g.entries.sort(byPlace) }))
     .sort((a, b) => {
       if (!a.category) return 1;
       if (!b.category) return -1;

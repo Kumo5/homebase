@@ -28,52 +28,22 @@ du eine neue Phase beginnst.
   `LOCAL_DB_VERSION` = 2, Upload-Reihenfolge per `references` + `checkUploadOrder`. Korrektur nach Nutzertest:
   Kategorie-Speichern (`shopping/data/entryForm.ts`), `PageHeader` bricht um, `main` hat `overflow-x-clip`.
   Entscheidungen: privat = eigener Haushalt (Einkauf ohne `visibility`), globale Suche ab Phase 4/5, nur JSON-Export.
-- **Phase 3b (Bedienung & Ordnung): begonnen, HIER WEITERMACHEN** (Stand 2026-12-13 abends, Zwischen-Commit, nicht hochgeladen).
-  Plan vom Nutzer freigegeben (2026-12-13), Phasen jetzt **3b → 3c → 3d** (Inhalt: `docs/VISION.md` Roadmap ist noch
-  auf altem Stand → beim Abschluss von 3b anpassen):
-  - **3b:** (3) Übersicht aller Listen als Blatt (ersetzt Chip-Reihe auf Handy/Tablet, PC-Spalte bleibt) + mehrere
-    Listen auswählen/löschen mit Rückgängig · (4) Einträge auswählen (Auswahlkreise statt Abhak-Kästchen) + gemeinsam
-    entfernen · (5) Kategorien-Verwaltung (`?ansicht=kategorien`: anlegen, umbenennen, Symbol, sortieren, löschen →
-    Artikel/offene Einträge nach „Sonstiges“, „Sonstiges“ nicht löschbar, Rückgängig) · (6) Artikel umbenennen im
-    Bearbeiten-Blatt + erster Buchstabe groß beim Anlegen (nur wenn erstes Wort ganz klein, „iPhone“ bleibt; bestehende
-    Artikel nicht automatisch ändern) · (8) Drag & Drop („Reihenfolge ändern“-Modus, nur am Griff ⠿ 44 px, Tastatur
-    geht; Kategorien und Artikel innerhalb der Kategorie; **eine Reihenfolge für den ganzen Haushalt**, pro Geschäft
-    evtl. in 3c) · (9) Kategorie-Symbole aus ~40 Vorlagen (Feld `icon` gibt es schon).
-  - **3c:** Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, Dashboard-Kachel,
-    JSON-Export → danach 1–2 Wochen Praxistest.
-  - **3d:** Bilder (Supabase Storage, privater Bucket wie `DATENBANK.md` §6): Fotos für Artikel (Wunsch 10), eigene
-    Kategorie-Bilder (Rest von 9). Eigenen Plan vorlegen.
-  - **Freigegeben:** Pakete `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` (noch NICHT installiert;
-    kein `@dnd-kit/modifiers` → senkrechte Begrenzung selbst als Modifier). **Jede Namensänderung erlaubt** (ersetzt
-    die alte Regel „nur kleine Korrekturen“): gleicher `name_key` → nur `name` ändern; sonst Umzug.
-  - **Migration `0005_einkauf_reihenfolge` ist geschrieben, aber NICHT angewendet.** Nutzer hat sie gesehen und will
-    „Probelauf + Anwenden“ freigeben → **vor dem Ausführen trotzdem kurz bestätigen lassen.** Ablauf: Probelauf
-    (begin; 0005; `supabase/tests/rechte.sql` jetzt 48 Prüfungen, 43–48 neu; rollback) → bei Erfolg `apply_migration` →
-    Advisors. Inhalt: `items.sort_order` (null = nach Namen), `merged_into`/`merged_at` + Trigger
-    `items_zusammenfuehren` (`homebase_private.items_merge_guard`): Fassung mit anderem `merged_at` als der Server
-    kann einen Umzug nicht rückgängig machen; umgezogen ⇒ gelöscht; Wiederbeleben nur mit bekanntem `merged_at`.
-  - **Umbenennen-Konzept (noch nicht programmiert):**
-    - Katalog `renameItem`: Ziel = Artikel mit neuem `name_key` (fehlt → anlegen mit Kategorie, Favorit, sort_order,
-      use_count; vorhanden/gelöscht → wiederbeleben, `merged_at` behalten; Favorit = ODER). Alter Artikel:
-      `merged_into` = Ziel, `merged_at` = jetzt, `deleted_at` = jetzt. `name_key` lokal nie per `updateRow` ändern.
-    - `rememberItem` für einen lokal umgezogenen Artikel (Gerät kennt den Umzug) → bewusst wiederbeleben
-      (`merged_into` null, `merged_at` behalten), nicht umleiten („Milch“ nach „Hafermilch“ bleibt möglich).
-    - Shopping `repairMergedEntries` (idempotent, läuft nach Umbenennen und per Hook, wenn Einträge auf umgezogene
-      Artikel zeigen): `merged_into`-Kette bis zum aktiven Artikel folgen (Zyklus-/Tiefenschutz), Eintrag umhängen;
-      gibt es in derselben Liste schon einen offenen Eintrag des Ziels → zusammenlegen, Gewinner **deterministisch**
-      = kleinstes (created_at, id) (beide Geräte entscheiden gleich), Menge/Notiz übernehmen, falls dem Gewinner fehlend.
-      Künftige Module mit `item_id` (Vorrat) brauchen dieselbe Reparatur.
-    - FakeServer (`src/shared/sync/testing/fakeServer.ts`) braucht eine Option für Tabellen-Regeln (Guard), die den
-      Trigger nachbildet.
-  - **Sync-Tests (Nutzerwunsch):** Offline-Gerät legt mit altem Namen Eintrag an bzw. ändert Eintrag, während anderes
-    Gerät umbenennt → nach Abgleich nichts verloren, keine Duplikate, keine verwaisten Einträge. **Zusätzlich Ketten:**
-    „Toilettenpaier“ → „Toilettenpapier“ → „Klopapier“, während ein anderes Gerät offline noch den ersten Namen nutzt.
-    Außerdem: Wiederbeleben mit bekanntem Umzug; älteres Gerät ohne neue Spalten.
-  - Bekannt: Item-Einstellungen (Kategorie/Favorit), die ein Offline-Gerät während eines Umzugs am alten Artikel
-    ändert, gehen am toten Artikel verloren (Einträge sind sicher) → dem Nutzer offen sagen.
-  - Nächste Schritte: 0005 bestätigen lassen + anwenden → Pakete installieren → Katalog-Logik + Tests (Umbenennen,
-    Reparatur, Reihenfolge, Großschreibung) → Oberfläche → alles selbst durchspielen (auch 360 px) → Prüfagent →
-    Doku → Commit → Rückfrage vor Push → kurze Rest-Checkliste.
+- **Phase 3b (Bedienung & Ordnung): abgeschlossen** (2026-12-14, hochgeladen; Handy-Checkliste beim Nutzer offen).
+  Migration `0005_einkauf_reihenfolge` angewendet (Probelauf 48/48 grün, Advisors unverändert). Pakete `@dnd-kit/core`,
+  `@dnd-kit/sortable`, `@dnd-kit/utilities` installiert. Enthalten: Listen-Übersicht als Blatt + mehrere Listen löschen,
+  Einträge auswählen/entfernen, Kategorien-Verwaltung (`?ansicht=kategorien`, 51 Symbole, „Sonstiges“ fest),
+  Umbenennen als Umzug (offline-sicher, Ketten, über Kreuz → `docs/SYNC.md` 4c, `DATENBANK.md` §5), Großschreibung
+  beim Anlegen (Artikel und Kategorien), Reihenfolge per Drag & Drop (eine für den Haushalt). 125 Tests.
+  Testdaten am 2026-12-14 auf Wunsch per SQL aufgeräumt (nur `deleted_at`, wiederherstellbar): 1 Liste „Einkauf“, 12 Kategorien.
+  Bekannte Grenze (akzeptiert): Kategorie/Favorit, die ein Offline-Gerät am alten Artikel während eines Umzugs ändert, gehen verloren.
+- **Phase 3c: als Nächstes, HIER WEITERMACHEN → zuerst Plan vorlegen und auf OK warten.** Inhalt: Geschäfte verwalten +
+  Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten (auch löschen), **Prioritäten** (Wunsch 2026-12-14,
+  Einschätzung in `docs/VISION.md` 4a: am Eintrag, eigene Prioritäten mit 3 Vorlagen wie Kategorien, „Normal“ fest,
+  Filter im Einkaufsmodus per Chips, braucht Migration `0006`), Dashboard-Kachel, JSON-Export → danach 1–2 Wochen
+  Praxistest. Offene Hinweise aus der 3b-Prüfung: abweichende Eintrags-/Artikelkategorie beim Sortieren, doppelte
+  Kategorienamen, Zurück-Taste im Sortiermodus, fehlendes Kettenglied lokal (`resolveMergedItem`).
+- **Phase 3d:** Bilder (Supabase Storage, privater Bucket wie `DATENBANK.md` §6): Fotos für Artikel, eigene
+  Kategorie-Bilder. Eigenen Plan vorlegen.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.
@@ -87,6 +57,7 @@ du eine neue Phase beginnst.
 - Phasenweise arbeiten. Vor jeder Phase einen Plan zeigen (Dateien, Pakete, DB-Änderungen, Auswirkungen).
   Nach jeder Phase: selbst testen, Doku aktualisieren, Git-Commit, Testanleitung geben, **auf OK warten**.
 - **Vorher fragen** bei: Pakete installieren, DB-Tabellen anlegen/ändern, zu GitHub hochladen, Dateien löschen.
+  **Jedes schreibende SQL** (auch Aufräumen von Testdaten) vorher im Chat zeigen, unberührte Tabellen nennen, auf OK warten.
 - Einfach vor clever. Funktionierende Module nicht ohne Grund umbauen. Unklar → nachfragen.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 

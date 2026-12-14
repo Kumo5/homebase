@@ -98,7 +98,7 @@ Pfeil „A ◄─ B“ heißt: B benutzt A (über `api.ts`).
 |---|---|---|
 | Globale Suche | 4 oder 5 (sobald es mehr als ein Modul gibt; entschieden 2026-12-13), wächst | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter. Im Einkauf sucht das Eingabefeld selbst |
 | Benachrichtigungsübersicht | 6 | Liste in der App (fällige Aufgaben, Fristen, ablaufende Vorräte) |
-| Export / Backup | 3b (nur JSON-Export), Import und CSV je Modul später | JSON-Export aller Daten des aktiven Haushalts; Import erst später (kann Daten überschreiben, Supabase ist ohnehin die Sicherung) |
+| Export / Backup | 3c (nur JSON-Export), Import und CSV je Modul später | JSON-Export aller Daten des aktiven Haushalts; Import erst später (kann Daten überschreiben, Supabase ist ohnehin die Sicherung) |
 | Konto löschen | 7 (bevor weitere Mitglieder dazukommen) | doppelte Bestätigung, Edge Function |
 | Push-Nachrichten | 11 | Integration, optional |
 
@@ -116,7 +116,9 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **1** (gesamt) | Fundament: Projekt aufsetzen, Designsystem, App-Gerüst mit Navigation, Login, automatischer Haushalt, Haushalts-RLS, Sync-Engine mit Tests, PWA-Grundlage | leere, aber vollständige App, die man lokal starten, anmelden und offline öffnen kann |
 | **2** ✅ | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://kumo5.github.io/homebase/`, installiert und offline getestet auf PC, Android, iPad |
 | **3a** ✅ | Einkauf im Kern: Listen, Einträge (Menge, Einheit, Notiz, Schnelleingabe), Vorschläge, Favoriten, Kategorien (vorbelegt), Einkaufsmodus | Einkaufen funktioniert → Pause/OK (abgeschlossen 2026-12-13 nach Korrektur und Nutzertest) |
-| **3b** | Kategorien/Geschäfte/bekannte Artikel verwalten (inkl. **eigene Kategorien anlegen**), Geschäft je Eintrag + Filter, **Mehrfachauswahl: mehrere Listen gemeinsam löschen, mehrere Einträge einer Liste gemeinsam entfernen** (Wünsche aus dem 3a-Test), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
+| **3b** ✅ | Bedienung & Ordnung: Übersicht aller Listen (Blatt), mehrere Listen löschen, Einträge auswählen und gemeinsam entfernen, Kategorien verwalten (anlegen, umbenennen, ~50 Symbole, sortieren, löschen → „Sonstiges“), Artikel umbenennen (Umzug, offline-sicher), Großschreibung beim Anlegen, Reihenfolge per Drag & Drop (eine für den ganzen Haushalt) | abgeschlossen 2026-12-14 |
+| **3c** | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
+| **3d** | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder | eigener Plan |
 | 4 | Vorrat | |
 | 5 | Aufgaben, Putzplan, Notizen | |
 | 6 | Kalender, Benachrichtigungsübersicht | |
@@ -127,6 +129,26 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | 11 | Integrationen (einzeln nach Absprache) | |
 
 Die Reihenfolge ab Phase 4 kann sich ändern.
+
+### 4a. Prioritäten im Einkauf (Wunsch 2026-12-14, Plan für 3c)
+**Wunsch:** Prioritäten anlegen, umbenennen, löschen (z. B. „Dringend“, „Normal“, „Optional“), Einträgen zuweisen,
+dringende Einträge fallen auf (Farbe/Symbol), im Einkaufsmodus nach Priorität filtern (alle oder nur bestimmte).
+
+**Einschätzung (Vorschlag, wird im 3c-Plan bestätigt):**
+- **Am Eintrag, nicht am Produkt.** Dringlichkeit hängt von der Situation ab: Milch ist heute dringend, nächste
+  Woche normal. Am Produkt wäre sie nach dem Einkauf falsch. Neue Einträge bekommen die Standard-Priorität „Normal“.
+- **Eigene Prioritäten statt fester Stufen**, weil Anlegen/Umbenennen/Löschen gewünscht ist. Aufbau wie bei den
+  Kategorien (Muster gibt es schon): Tabelle `shopping_priorities` (Name, Reihenfolge, Farbe aus wenigen
+  Design-Token-Akzenten, Symbol), drei Vorlagen mit festen IDs (keine Doppel auf zwei Geräten), „Normal“ ist
+  Standard und nicht löschbar. Löschen einer Priorität → ihre Einträge werden „Normal“, mit „Rückgängig“.
+  Eintrag bekommt `priority_id` (leer = Normal, damit ältere App-Versionen weiter funktionieren).
+- **Auffallen:** farbiger Punkt bzw. Symbol in der Zeile, „Dringend“ zusätzlich deutlich hervorgehoben.
+  Keine reine Farbe als einziges Merkmal (Barrierefreiheit): Symbol + Name für Bildschirmleser.
+- **Filter im Einkaufsmodus:** Chips „Alle“ + je Priorität, Mehrfachauswahl (z. B. Dringend + Normal). Der Filter
+  gilt nur auf diesem Gerät und wird lokal gemerkt. Gruppierung nach Kategorie bleibt; ausgeblendete Einträge
+  werden gezählt („3 ausgeblendet“), damit nichts vergessen wird.
+- Braucht Migration `0006` (neue Tabelle + Spalte), Rechte-Test-Erweiterung und Sync-Test (Priorität offline
+  gelöscht, während ein anderes Gerät sie zuweist → Eintrag fällt auf „Normal“ zurück, nichts verwaist).
 
 ### Vorschlag zur Aufteilung von Phase 1
 Phase 1 ist groß. Vorschlag: zwei Teilschritte mit je eigenem Halt.

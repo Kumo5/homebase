@@ -2,12 +2,17 @@ import { categoryIcon } from '@/shared/catalog/icons';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import type { EntryGroup, EntryView } from '../data/grouping';
-import { EntryRow } from './EntryRow';
+import { EntryRow, type EntrySelection } from './EntryRow';
 
-type Handlers = { onToggle: (entry: EntryView, checked: boolean) => void; onEdit: (entry: EntryView) => void };
+type Handlers = {
+  onToggle: (entry: EntryView, checked: boolean) => void;
+  onEdit: (entry: EntryView) => void;
+  /** gesetzt = Auswahlmodus */
+  selection?: EntrySelection;
+};
 
 /** Kategorie-Überschrift: kleines Symbol in der Akzentfarbe, Name gedämpft (docs/DESIGN.md, Typografie) */
-function GroupTitle({ name, icon }: { name: string; icon: string | null }) {
+export function GroupTitle({ name, icon }: { name: string; icon: string | null }) {
   const Icon = categoryIcon(icon);
   return (
     <h3 className="flex items-center gap-2 px-1 pb-2 text-sm font-semibold text-muted-foreground">
@@ -41,6 +46,7 @@ export function CheckedEntries({
   onFinish,
   ...handlers
 }: { entries: EntryView[]; onFinish: () => void } & Handlers) {
+  const selecting = Boolean(handlers.selection);
   if (!entries.length) return null;
   return (
     <section aria-label={t('shopping.checked.title', { count: entries.length })} className="flex flex-col gap-2">
@@ -52,7 +58,7 @@ export function CheckedEntries({
           <EntryRow key={entry.id} entry={entry} {...handlers} />
         ))}
       </ul>
-      <FinishButton onFinish={onFinish} />
+      {selecting ? null : <FinishButton onFinish={onFinish} />}
     </section>
   );
 }

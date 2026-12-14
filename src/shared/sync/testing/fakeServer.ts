@@ -7,7 +7,11 @@ import { TransportError, type SyncRow, type SyncTransport } from '../types';
  * - ältere Änderung (updated_at) wird verworfen und fehlt in der Rückgabe
  * - unveränderliche Spalten bleiben, created_by setzt der Server
  * - server_updated_at setzt der Server (mit Mikrosekunden und „+00:00“ wie Postgres)
+ * - optional: Regeln einzelner Tabellen (`guards`), die zusätzliche Trigger nachbilden
+ *   (z. B. items_zusammenfuehren aus 0005: serverItemsMergeGuard in shared/catalog/mergeGuard.ts)
  */
+export type RowGuard = (existing: SyncRow, incoming: SyncRow) => SyncRow;
+
 export class FakeServer {
   readonly tables = new Map<string, Map<string, SyncRow>>();
   /** alle Upsert-Aufrufe in Reihenfolge (Tabellenname je Aufruf) */
@@ -21,10 +25,16 @@ export class FakeServer {
   private immutable: Record<string, string[]> = {};
   /** Fremdschlüssel je Tabelle (Spalte → Eltern-Tabelle), geprüft wie in Postgres */
   private foreignKeys: Record<string, Record<string, string>> = {};
+  private guards: Record<string, RowGuard> = {};
 
-  constructor(immutable: Record<string, string[]> = {}, foreignKeys: Record<string, Record<string, string>> = {}) {
+  constructor(
+    immutable: Record<string, string[]> = {},
+    foreignKeys: Record<string, Record<string, string>> = {},
+    guards: Record<string, RowGuard> = {},
+  ) {
     this.immutable = immutable;
     this.foreignKeys = foreignKeys;
+    this.guards = guards;
   }
 
   /** Wie Postgres: Verweist eine Zeile auf eine Elternzeile, die es (noch) nicht gibt, scheitert der ganze Aufruf. */
@@ -77,8 +87,10 @@ export class FakeServer {
           const row = raw as SyncRow;
           const existing = store.get(row.id);
           if (existing && compareTs(row.updated_at, existing.updated_at) < 0) continue;
-          const merged: SyncRow = existing ? { ...existing, ...row } : { created_by: userId, ...row };
+          let merged: SyncRow = existing ? { ...existing, ...row } : { created_by: userId, ...row };
           if (existing) for (const col of this.immutable[table] ?? []) merged[col] = existing[col];
+          const guard = this.guards[table];
+          if (existing && guard) merged = guard(existing, merged);
           merged.server_updated_at = this.nextTs();
           store.set(row.id, merged);
           accepted.push({ id: merged.id, updated_at: merged.updated_at });

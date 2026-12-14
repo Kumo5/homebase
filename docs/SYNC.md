@@ -143,6 +143,24 @@ und dabei `created_by = A` mitsenden, lehnt die RLS-Regel „anlegen“ (`create
 Upsert ab, denn Postgres prüft diese Regel bei einem Upsert immer. Lokal setzt das Gerät
 `created_by` beim Anlegen trotzdem sofort auf die eigene Nutzer-ID, damit die Oberfläche es kennt.
 
+### 4c. Artikel umbenennen, während ein anderes Gerät offline ist (Phase 3b)
+Umbenennen ist ein **Umzug** auf einen neuen Artikel (`DATENBANK.md` Abschnitt 5). Damit dabei nichts verloren
+geht, gelten drei Regeln:
+1. **Server schützt den Umzug** (Trigger `items_zusammenfuehren`): Lädt ein Gerät, das den Umzug nicht kennt,
+   den alten Artikel hoch, bleibt er umgezogen und gelöscht.
+2. **Jedes Gerät repariert seine Einträge selbst** (`shopping/data/merge.ts`, `repairMergedEntries`), sobald es
+   einen Umzug kennt: nach dem eigenen Umbenennen und nach jedem Abgleich (`useMergeRepair`). Einträge folgen der
+   `merged_into`-Kette bis zum aktiven Artikel (Ketten wie „Toilettenpaier“ → „Toilettenpapier“ → „Klopapier“).
+3. **Doppel werden deterministisch zusammengelegt:** Stehen danach zwei offene Einträge desselben Artikels auf
+   einer Liste, gewinnt der älteste (`created_at`, dann `id`), auf allen Geräten gleich. Vom anderen wird
+   übernommen, was dem Gewinner fehlt (Menge, bei gleicher Einheit die größere; Notizen werden verbunden;
+   Kategorie und Geschäft, falls leer).
+4. **Über Kreuz umbenannt** (A: X → Y, B offline: Y → X): Zeigen zwei Artikel aufeinander, wird der mit dem
+   jüngsten Umzug wiederbelebt (bei Gleichstand die größere ID). Alle Geräte entscheiden gleich.
+
+Abgedeckt in `src/modules/shopping/data/rename.test.ts` (Offline anlegen/ändern mit altem Namen, Zusammenlegen,
+Kette, über Kreuz, ältere App-Version, Wiederbeleben).
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde

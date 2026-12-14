@@ -129,6 +129,13 @@ Ein `api.ts` kommt erst, wenn ein anderes Modul (Vorrat, Phase 4) etwas vom Eink
 Bekannte Artikel, Kategorien und Geschäfte liegen in `src/shared/catalog/` und werden in `src/app/modules.ts`
 **zwischen** Fundament und Modulen registriert (Upload-Reihenfolge: Eltern vor Kindern, geprüft von `checkUploadOrder`).
 
+Seit Phase 3b: `shared/catalog/order.ts` (Reihenfolge per Platztausch, nur geänderte Zeilen speichern),
+`shared/catalog/mergeGuard.ts` (Spiegel des Umzug-Triggers für den FakeServer der Tests), `renameItem` und
+`resolveMergedItem` im Katalog-Repository. Im Einkauf: `data/merge.ts` (Einträge nach Umbenennen umhängen,
+Doppel zusammenlegen, Bearbeiten speichern), `data/categories.ts` (Kategorie löschen/zurückholen).
+Drag & Drop als gemeinsamer Baustein in `shared/ui/sortable.tsx` (@dnd-kit, nur am Griff, nur senkrecht,
+Tastatur bleibt im eigenen Bereich).
+
 ---
 
 ## 4. Muster: ein neues Modul hinzufügen

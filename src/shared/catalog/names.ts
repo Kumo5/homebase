@@ -17,8 +17,9 @@ export function nameKey(name: string): string {
 }
 
 /**
- * Umbenennen ist nur eine kleine Korrektur (entschieden 2026-12-13): Groß-/Kleinschreibung und Leerzeichen.
- * „milch“ → „Milch“ geht, „Milch“ → „Hafermilch“ nicht (das wäre ein neuer Artikel).
+ * Kleine Korrektur = gleicher Schlüssel (nur Groß-/Kleinschreibung und Leerzeichen): Beim Umbenennen ändert
+ * sich dann nur der Anzeigename. Jede andere Änderung ist ein Umzug auf einen neuen Artikel (renameItem,
+ * entschieden 2026-12-13, ersetzt die frühere Regel „nur kleine Korrekturen“).
  */
 export function isSmallCorrection(oldName: string, newName: string): boolean {
   const cleaned = cleanName(newName);
@@ -31,4 +32,16 @@ export function searchKey(text: string): string {
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .replace(/ß/g, 'ss');
+}
+
+/**
+ * Erster Buchstabe groß beim Anlegen („kartoffeln“ → „Kartoffeln“), aber nur, wenn das erste Wort ganz klein
+ * geschrieben ist: „iPhone-Kabel“ oder „eBay-Paket“ bleiben, wie sie sind.
+ */
+export function capitalizeFirst(name: string): string {
+  const firstWord = name.split(' ')[0] ?? '';
+  if (!firstWord || firstWord !== firstWord.toLocaleLowerCase('de-DE')) return name;
+  const first = name.charAt(0);
+  const upper = first.toLocaleUpperCase('de-DE');
+  return upper.length === 1 && upper !== first ? upper + name.slice(1) : name;
 }

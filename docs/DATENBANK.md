@@ -1,9 +1,9 @@
 # Datenbank
 
-Stand: Phase 3a. **Angewendet:** `0001_grundlagen`, `0002_fundament` (Schemas, Rollen-Typ, Sync-Trigger,
+Stand: Phase 3b. **Angewendet:** `0001_grundlagen`, `0002_fundament` (Schemas, Rollen-Typ, Sync-Trigger,
 Tabellen `households`, `household_members`, `profiles` mit RLS), `0003_ids_schuetzen` (`id` unveränderlich,
 feste ID auch für die eigene Mitgliedschaft), `0004_einkauf` (Kategorien, Geschäfte, bekannte Artikel, Listen,
-Einträge; Abschnitt 5). Die übrigen Modul-Tabellen in Abschnitt 5 sind noch Konzept.
+Einträge; Abschnitt 5), `0005_einkauf_reihenfolge` (Reihenfolge und Umbenennen bei Artikeln, Abschnitt 5). Die übrigen Modul-Tabellen in Abschnitt 5 sind noch Konzept.
 Jede Änderung kommt als nummerierte Datei nach `supabase/migrations/` und wird **erst nach Rückfrage** angewendet.
 
 Supabase-Projekt: `meine-apps` (Ref `wjaefsxhantlwhcxauwh`, Region eu-west-1, Postgres 17, Free Plan).
@@ -230,11 +230,12 @@ Spalten (auch `id`), feste ID der Mitgliedschaft, kein echtes Löschen, kein Zug
 Upsert mit Rückgabe, so wie die App hochlädt (älter = leere Rückgabe = Konflikt verloren). Seit `0004` (Prüfungen
 29–42): Einkaufsdaten nur im eigenen Haushalt, feste Artikel-ID (kein Duplikat), `name_key` und `household_id`
 unveränderlich, Menge > 0, keine Verweise in fremde Haushalte, Upsert und last write wins für Einträge.
+Seit `0005` (Prüfungen 43–48): Umzug bleibt bestehen gegen veraltete Offline-Fassungen und ältere App-Versionen, bewusstes Wiederbeleben mit bekanntem `merged_at` geht, kein Umzug auf sich selbst oder in einen fremden Haushalt. Zusammen **48 Prüfungen**.
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 3a, nach `0004_einkauf`)
+### Advisors (Stand Phase 3b, nach `0005_einkauf_reihenfolge`, unverändert gegenüber 3a)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
@@ -253,7 +254,7 @@ Die Skizze ist ein Entwurf: Details werden in der jeweiligen Phase festgelegt un
 ### Gemeinsam: bekannte Artikel, Kategorien, Geschäfte (Phase 3a, **angewendet** mit `0004_einkauf`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `items` (bekannte Artikel, gemeinsam für Einkauf, später Vorrat und Rezepte) | `name` (Anzeigename), `name_key` (klein geschrieben, ohne doppelte Leerzeichen; **unveränderlich**), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `':item:'` + `name_key`**, die Datenbank prüft das (`items_feste_id`) → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Umbenennen (entschieden 2026-12-13): nur kleine Korrekturen am Anzeigenamen; für einen ganz anderen Namen legt man einen neuen Artikel an. `use_count`/`last_used_at` dienen nur der Reihenfolge der Vorschläge; geht bei gleichzeitigen Änderungen auf zwei Geräten einmal ein Zähler verloren, ist das hinnehmbar. |
+| `items` (bekannte Artikel, gemeinsam für Einkauf, später Vorrat und Rezepte) | `name` (Anzeigename), `name_key` (klein geschrieben, ohne doppelte Leerzeichen; **unveränderlich**), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `':item:'` + `name_key`**, die Datenbank prüft das (`items_feste_id`) → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Seit `0005`: `sort_order int` (leer = nach Namen; **eine Reihenfolge für den ganzen Haushalt**), `merged_into uuid` + `merged_at` (Umbenennen, siehe unten). `use_count`/`last_used_at` dienen nur der Reihenfolge der Vorschläge; geht bei gleichzeitigen Änderungen auf zwei Geräten einmal ein Zähler verloren, ist das hinnehmbar. |
 | `categories` | `name`, `sort_order`, `icon`. Nur für Artikel (Finanzen bekommen in Phase 9 eine eigene Tabelle). Vorbelegt in Supermarkt-Reihenfolge, mit festen IDs (UUID v5 aus Haushalt + Schlüssel), damit zwei Geräte sie nicht doppelt anlegen |
 | `stores` (Geschäfte) | `name`, `sort_order` (Oberfläche ab 3b) |
 
@@ -261,12 +262,26 @@ Die Skizze ist ein Entwurf: Details werden in der jeweiligen Phase festgelegt un
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `shopping_lists` | `name`, `sort_order`. **Keine** `visibility`: Privat = eigener Haushalt (entschieden 2026-12-13, `VISION.md` 1a) |
-| `shopping_list_entries` | `list_id`, `item_id`, `quantity numeric` (> 0), `unit`, `note`, `category_id` (Kopie vom Artikel, änderbar), `store_id`, `checked_at`, `checked_by`. Reihenfolge ergibt sich aus Kategorie und Name, deshalb kein `sort_order`. „Einkauf abschließen“ setzt `deleted_at` |
+| `shopping_list_entries` | `list_id`, `item_id`, `quantity numeric` (> 0), `unit`, `note`, `category_id` (Kopie vom Artikel, änderbar), `store_id`, `checked_at`, `checked_by`. Reihenfolge ergibt sich aus Kategorie (`categories.sort_order`) und Artikel (`items.sort_order`, dann Name), deshalb kein eigenes `sort_order`. „Einkauf abschließen“ setzt `deleted_at` |
 
 **Verweise bleiben im selben Haushalt:** Alle Fremdschlüssel der Einkaufstabellen sind zusammengesetzt
 (`(household_id, list_id)` → `shopping_lists (household_id, id)` usw.). Die Datenbank lehnt damit jeden Verweis
 auf eine Zeile aus einem anderen Haushalt ab (Rechte-Test 40/41). Dafür hat jede Eltern-Tabelle `unique (household_id, id)`.
 Die Sync-Engine lädt Eltern vor Kindern hoch (`references` in der Sync-Registrierung, `SYNC.md` Abschnitt 3).
+
+**Umbenennen = Umzug (`0005`, entschieden 2026-12-13).** `name_key` bleibt unveränderlich, weil die ID daraus
+berechnet wird. Ändert sich nur Groß-/Kleinschreibung (gleicher `name_key`), wird nur `name` geändert. Sonst
+zieht der Artikel auf den Artikel mit dem neuen Namen um: Ziel wird angelegt oder wiederbelebt (erbt Kategorie,
+Favorit, Reihenfolge, Zähler), der alte bekommt `merged_into` = Ziel, `merged_at` und `deleted_at`.
+Einträge hängt jedes Gerät selbst um (`repairMergedEntries`, `SYNC.md` 4c). Regeln in der Datenbank:
+- Trigger `items_zusammenfuehren` (`homebase_private.items_merge_guard`): Eine Fassung mit **anderem**
+  `merged_at` als der Server kann einen Umzug nicht rückgängig machen (z. B. ein Offline-Gerät, das den Umzug
+  nicht kennt, oder eine ältere App-Version). Nur wer den Umzug kennt (gleiches `merged_at`), darf wiederbeleben.
+- Umgezogen ⇒ gelöscht (`items_merged_ist_geloescht`), nicht auf sich selbst (`items_merged_nicht_selbst`),
+  Ziel im selben Haushalt (zusammengesetzter Fremdschlüssel, `deferrable`).
+- **Künftige Module mit `item_id`** (Vorrat, Rezepte) brauchen dieselbe Reparatur ihrer Zeilen.
+- Bekannte Grenze (vom Nutzer akzeptiert): Ändert ein Offline-Gerät Kategorie oder Favorit am **alten** Artikel,
+  während ein anderes umbenennt, geht diese Einstellung verloren. Die Einträge selbst bleiben erhalten.
 
 Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bund …), keine Tabelle.
 

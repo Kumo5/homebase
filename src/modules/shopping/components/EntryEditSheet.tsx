@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { CategoryRow } from '@/shared/catalog/tables';
+import { ITEM_NAME_MAX } from '@/shared/catalog/names';
 import { UNITS } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
@@ -30,7 +31,7 @@ export function EntryEditSheet({
   entry: EntryView | null;
   categories: readonly CategoryRow[];
   onClose: () => void;
-  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean) => Promise<void>;
+  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) => Promise<void>;
   onRemove: (entry: EntryView) => void;
 }) {
   return (
@@ -59,10 +60,12 @@ function EditForm({
 }: {
   entry: EntryView;
   categories: readonly CategoryRow[];
-  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean) => Promise<void>;
+  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) => Promise<void>;
   onRemove: (entry: EntryView) => void;
 }) {
   const id = useId();
+  const [name, setName] = useState(entry.name);
+  const [nameError, setNameError] = useState<string | undefined>();
   const [quantity, setQuantity] = useState(formatQuantityInput(entry.quantity));
   const [unit, setUnit] = useState(entry.unit ?? '');
   const [note, setNote] = useState(entry.note ?? '');
@@ -82,6 +85,10 @@ function EditForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!name.trim()) {
+      setNameError(t('validation.required'));
+      return;
+    }
     const patch = entryPatchFromForm({ quantity, unit, note, categoryId, initialCategoryId });
     if (!patch) {
       setError(t('shopping.entry.quantityInvalid'));
@@ -89,7 +96,7 @@ function EditForm({
     }
     setBusy(true);
     try {
-      await onSave(entry, patch, favorite);
+      await onSave(entry, patch, favorite, name);
     } finally {
       setBusy(false);
     }
@@ -101,6 +108,19 @@ function EditForm({
         <SheetTitle className="text-[19px] font-semibold [overflow-wrap:anywhere]">{entry.name}</SheetTitle>
         <SheetDescription>{t('shopping.entry.editTitle')}</SheetDescription>
       </SheetHeader>
+
+      <FormField
+        id={`${id}-name`}
+        label={t('shopping.entry.name')}
+        value={name}
+        maxLength={ITEM_NAME_MAX}
+        autoComplete="off"
+        error={nameError}
+        onChange={(e) => {
+          setName(e.target.value);
+          setNameError(undefined);
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-3">
         <FormField
