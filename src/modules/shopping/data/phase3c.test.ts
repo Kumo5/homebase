@@ -21,7 +21,6 @@ import { HomebaseDB } from '@/shared/db/database';
 import { buildExport, exportFileName } from '@/shared/db/exportData';
 import { checkUploadOrder, createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { tileSummary } from '../components/ShoppingTile';
 import { entryPatchFromForm } from './entryForm';
 import { applyEntryFilter, isFilterActive, toggleSelection } from './filter';
 import { groupOpenEntries, toEntryViews } from './grouping';
@@ -42,6 +41,7 @@ import {
 } from './priorities';
 import { addToList, createList, ensureShoppingDefaults, finishShopping, setChecked, setEntriesPriority, updateEntry } from './repository';
 import { shoppingTables, type PriorityRow, type ShoppingEntryRow } from './tables';
+import { tileLists } from './tile';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
@@ -399,24 +399,32 @@ describe('Offene Punkte aus der 3b-Prüfung', () => {
 
 // ------------------------------------------------------------------------------------------------ Startseite
 describe('Kachel „Einkauf“', () => {
-  it('zählt offene Einträge nur auf nicht gelöschten Listen, wichtige getrennt, und nennt die vollste Liste', async () => {
+  it('zeigt Listen in App-Reihenfolge, roten Punkt nur bei offenen dringenden Einträgen, höchstens 5', async () => {
     const db = openDb();
     await ensureShoppingDefaults(db, ctx);
     const other = await createList(db, ctx, 'Drogerie');
     await added(db, '!Milch');
-    await added(db, 'Brot');
-    const seife = await addToList(db, ctx, other.id, 'Seife');
+    const seife = await addToList(db, ctx, other.id, '!Seife');
     if (seife.status !== 'added') throw new Error('nicht angelegt');
-    const done = await added(db, 'Eier');
-    await setChecked(db, done.entry.id, true, USER);
-    const lists = (await db.rows('shopping_lists').toArray()) as unknown as { id: string; name: string }[];
+    await setChecked(db, seife.entry.id, true, USER); // abgehakt zählt nicht
     const info = priorityInfo(await priorities(db), HOUSEHOLD);
-    expect(tileSummary(lists, await entries(db), info)).toEqual({
-      open: 3,
-      urgent: 1,
-      top: { id: LIST, name: 'Einkaufsliste', count: 2 },
+    const lists = [
+      { id: LIST, name: 'Einkaufsliste', deleted_at: null },
+      { id: other.id, name: 'Drogerie', deleted_at: null },
+      { id: 'weg', name: 'Gelöscht', deleted_at: '2026-01-01T00:00:00Z' },
+    ];
+    expect(tileLists(lists, await entries(db), info)).toEqual({
+      lists: [
+        { id: LIST, name: 'Einkaufsliste', urgent: true },
+        { id: other.id, name: 'Drogerie', urgent: false },
+      ],
+      more: false,
     });
-    expect(tileSummary(lists.filter((l) => l.id !== LIST), await entries(db), info)).toMatchObject({ open: 1, urgent: 0 });
+    const many = Array.from({ length: 6 }, (_, i) => ({ id: `l${i}`, name: `Liste ${i}` }));
+    const result = tileLists(many, [], info);
+    expect(result.lists.map((l) => l.id)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4']);
+    expect(result.more).toBe(true);
+    expect(tileLists(many.slice(0, 5), [], info).more).toBe(false);
   });
 });
 

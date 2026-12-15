@@ -48,7 +48,7 @@ du eine neue Phase beginnst.
   Geschäftsnamen ohne automatische Großschreibung (Wunsch 2026-12-15, z. B. „dm“).
   **Jetzt: 1–2 Wochen Praxistest**, Handy-Checkliste beim Nutzer.
 - Praxistest 3c vom Nutzer abgeschlossen (2026-12-15).
-- **Phase 3d (Bilder): fertig, noch nicht hochgeladen** (2026-12-15, Handy-Checkliste beim Nutzer offen).
+- **Phase 3d (Bilder): abgeschlossen und hochgeladen** (2026-12-15, Handy-Checkliste vom Nutzer bestätigt).
   Migration `0007_bilder` angewendet (Bucket `homebase-files` privat, 2 MB, WebP/JPEG/PNG; Spalten `image_path` an
   `items`/`categories`; Rechte-Test jetzt **73/73 grün**; Advisors: nur Leaked Password, 14× Unused Index).
   `LOCAL_DB_VERSION` = 4 (`_files`, `_file_deletes`). Code in `src/shared/files/`, Ablauf in `docs/SYNC.md` 7a.
@@ -56,8 +56,10 @@ du eine neue Phase beginnst.
   Kategorie-Bild statt Symbol, offline sofort sichtbar und später hochgeladen. Alte Bilder werden erst nach 7 Tagen
   gelöscht, nach dem Datenabgleich und nur, wenn weder lokal noch auf dem Server eine Zeile darauf zeigt.
   Akzeptierte Grenzen: HEIC in Firefox, Export ohne Bilder, seltene Dateileichen. 165 Tests.
-- **Danach (eigener kleiner Punkt):** Einkauf-Kachel **Variante B** (Listen direkt in der Kachel, max. 5, dann
-  „Alle Listen“, „Neue Liste“, roter Punkt bei dringenden Einträgen, keine Zahlen). Regel für alle Kacheln in `DESIGN.md`.
+  Vorschaubild ist überall ein eigener Knopf (`ImageZoomButton`): Vergrößern hakt nie ab.
+- **Einkauf-Kachel Variante B: fertig, noch nicht hochgeladen** (2026-12-15). Listen direkt in der Kachel (max. 5,
+  `shopping/data/tile.ts`), roter Punkt bei dringenden Einträgen, keine Zahlen, „Alle Listen“ (nur bei mehr als 5) und
+  „Neue Liste“ über die einmaligen Adressen `?listen=alle` / `?neu=liste`. Regel für alle Kacheln in `DESIGN.md`.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).

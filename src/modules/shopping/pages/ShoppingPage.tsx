@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
@@ -97,6 +97,8 @@ let addQueue: Promise<unknown> = Promise.resolve();
  * - `liste=<id>` aktive Liste
  * - `modus=einkaufen` Einkaufsmodus, `modus=sortieren` Reihenfolge ändern
  * - `ansicht=kategorien|geschaefte|prioritaeten|artikel` Verwaltung
+ * - `listen=alle` / `neu=liste` (von der Startseiten-Kachel): öffnet einmalig die Listen-Übersicht bzw.
+ *   „Neue Liste“ und verschwindet dann aus der Adresse (Zurück führt zur Startseite)
  * „Einträge auswählen“ bleibt ein Zustand der Seite (kurzlebig, kein eigener Schritt zurück).
  */
 export default function ShoppingPage() {
@@ -158,6 +160,26 @@ export default function ShoppingPage() {
     for (const e of entries ?? []) if (!e.checked_at) counts.set(e.list_id, (counts.get(e.list_id) ?? 0) + 1);
     return counts;
   }, [entries]);
+
+  // Einmalige Aufträge aus der Adresse (Startseiten-Kachel): ausführen und ohne neuen Verlaufsschritt entfernen
+  const listsLoaded = ready && lists !== undefined;
+  useEffect(() => {
+    if (!listsLoaded) return;
+    const showAll = params.get('listen') === 'alle';
+    const createNew = params.get('neu') === 'liste';
+    if (!showAll && !createNew) return;
+    if (showAll) setOverview({ open: true, select: false });
+    if (createNew) setNameDialog('create');
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('listen');
+        next.delete('neu');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [listsLoaded, params, setParams]);
 
   if (!ready || !lists || !entries || !items || !categories || !priorityRows || !stores) {
     return <LoadingScreen label={t('shopping.preparing')} />;

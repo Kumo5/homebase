@@ -411,15 +411,12 @@ export const de = {
   'shopping.items.selectHint': 'Tippe die Artikel an, die HOMEBASE vergessen soll.',
   'shopping.items.selectToggle': '{name} auswählen',
 
-  // Phase 3c: Startseite
-  'shopping.tile.open.none': 'Nichts offen',
-  'shopping.tile.open.one': '1 Artikel offen',
-  'shopping.tile.open.many': '{count} Artikel offen',
-  'shopping.tile.urgent.one': 'davon 1 dringend',
-  'shopping.tile.urgent.many': 'davon {count} dringend',
-  'shopping.tile.list': 'Meiste Einträge: {name} ({count})',
-  'shopping.tile.empty': 'Alle Listen sind leer.',
-  'shopping.tile.go': 'Einkauf öffnen',
+  // Startseiten-Kachel (Variante B)
+  'shopping.tile.lists': 'Einkaufslisten',
+  'shopping.tile.urgent': 'hat dringende Einträge',
+  'shopping.tile.noLists': 'Noch keine Liste.',
+  'shopping.tile.all': 'Alle Listen',
+  'shopping.tile.new': 'Neue Liste',
 
   'sort.handle': '{name} verschieben',
   'sort.a11y.instructions': 'Zum Verschieben die Leertaste drücken, mit den Pfeiltasten bewegen und mit der Leertaste ablegen. Escape bricht ab.',
