@@ -147,7 +147,7 @@ Schreibweise, gedämpfte Farbe.
 | EmptyState | Symbol + ein Satz, was hier hinkommt + Knopf für die erste Aktion („Lege deine erste Einkaufsliste an“) |
 | SyncIndicator | Punkt + Text (siehe oben) |
 | ModuleIcon | Symbol in Akzentfarbe auf leicht getöntem Grund |
-| Bilder (Phase 3d) | Vorschaubild **40 px** links neben dem Namen, nur wenn es ein Foto gibt (kein Platzhalter, kein Schalter). Antippen vergrößert (Dialog), Tippfläche 44 px. Kategorie-Bild ersetzt das Symbol: 24 px in Überschriften, 36 px in der Verwaltung; ohne Bild oder solange es lädt, erscheint das Symbol. Bilder sind dekorativ (`alt=""`), der Name steht immer daneben. Auswahl im Dialog: „Foto aufnehmen“, „Aus Galerie wählen“, „Bild entfernen“; gespeichert wird erst mit „Speichern“, danach Toast mit „Rückgängig“ |
+| Bilder (Phase 3d) | Vorschaubild **40 px** links neben dem Namen, nur wenn es ein Foto gibt (kein Platzhalter, kein Schalter). Antippen vergrößert (Dialog), Tippfläche 44 px; das Vorschaubild ist immer ein **eigener Knopf** neben dem Zeilenknopf (`ImageZoomButton`), damit es nie abhakt oder den Bearbeiten-Dialog öffnet. Liste und „Bekannte Artikel“: links vom Namen; Einkaufsmodus: rechts am Zeilenende. Kategorie-Bild ersetzt das Symbol: 24 px in Überschriften, 36 px in der Verwaltung; ohne Bild oder solange es lädt, erscheint das Symbol. Bilder sind dekorativ (`alt=""`), der Name steht immer daneben. Auswahl im Dialog: „Foto aufnehmen“, „Aus Galerie wählen“, „Bild entfernen“; gespeichert wird erst mit „Speichern“, danach Toast mit „Rückgängig“ |
 
 ### Startseiten-Kacheln (Regel, festgelegt 2026-12-15)
 Jede Kachel zeigt **das Wichtigste direkt antippbar**, **keine Statistik**: also z. B. die Einkaufslisten selbst

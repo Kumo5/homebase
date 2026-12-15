@@ -4,6 +4,7 @@ import { knownItems } from '@/shared/catalog/manage';
 import { searchKey } from '@/shared/catalog/names';
 import type { CategoryRow, ItemRow, StoreRow } from '@/shared/catalog/tables';
 import { formatQuantity } from '@/shared/catalog/units';
+import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { Thumbnail } from '@/shared/files/Thumbnail';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -173,19 +174,16 @@ export function ItemManager({
                     </>
                   );
                   const hasSub = item.is_favorite || Boolean(store) || Boolean(amount);
-                  const content = (
-                    <>
-                      <Thumbnail path={item.image_path} className="size-10" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words">{item.name}</span>
-                        {hasSub ? (
-                          <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{sub}</span>
-                        ) : null}
-                      </span>
-                    </>
+                  const text = (
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words">{item.name}</span>
+                      {hasSub ? (
+                        <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{sub}</span>
+                      ) : null}
+                    </span>
                   );
                   return (
-                    <li key={item.id}>
+                    <li key={item.id} className={selecting ? undefined : 'flex items-center'}>
                       {selecting ? (
                         <label
                           className={cn(
@@ -199,17 +197,25 @@ export function ItemManager({
                             aria-label={t('shopping.items.selectToggle', { name: item.name })}
                             className="rounded-full data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground"
                           />
-                          {content}
+                          <Thumbnail path={item.image_path} className="size-10" />
+                          {text}
                         </label>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => onEdit(item)}
-                          aria-label={t('shopping.items.edit', { name: item.name })}
-                          className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                        >
-                          {content}
-                        </button>
+                        <>
+                          {/* Foto als eigener Knopf: Antippen vergrößert, ohne den Bearbeiten-Dialog zu öffnen */}
+                          {item.image_path ? <ImageZoomButton path={item.image_path} name={item.name} className="ml-2" /> : null}
+                          <button
+                            type="button"
+                            onClick={() => onEdit(item)}
+                            aria-label={t('shopping.items.edit', { name: item.name })}
+                            className={cn(
+                              'flex min-h-12 min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+                              item.image_path && 'pl-2',
+                            )}
+                          >
+                            {text}
+                          </button>
+                        </>
                       )}
                     </li>
                   );

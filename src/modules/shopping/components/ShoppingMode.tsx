@@ -6,7 +6,8 @@ import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import type { EntryGroup, EntryView } from '../data/grouping';
-import { EntryMeta, EntryThumbnail, highlightClass } from './EntryRow';
+import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
+import { EntryMeta, highlightClass } from './EntryRow';
 import { HiddenHint } from './FilterBar';
 import { useWakeLock } from './useWakeLock';
 
@@ -118,15 +119,17 @@ export function ShoppingMode({
 function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: EntryView, checked: boolean) => void }) {
   const done = Boolean(entry.checked_at);
   const quantity = formatQuantity(entry.quantity, entry.unit);
+  const imagePath = entry.item?.image_path ?? null;
   return (
-    <li className={highlightClass(entry)}>
+    // Foto als eigener Knopf rechts daneben: Antippen vergrößert, ohne abzuhaken
+    <li className={cn('flex items-center', highlightClass(entry))}>
       <button
         type="button"
         role="checkbox"
         aria-checked={done}
         onClick={() => onToggle(entry, !done)}
         className={cn(
-          'flex min-h-14 w-full items-center gap-4 px-4 py-2.5 text-left transition-colors active:bg-muted focus-visible:bg-muted focus-visible:outline-none',
+          'flex min-h-14 min-w-0 flex-1 items-center gap-4 px-4 py-2.5 text-left transition-colors active:bg-muted focus-visible:bg-muted focus-visible:outline-none',
           highlightClass(entry) && 'pl-3',
         )}
       >
@@ -139,7 +142,6 @@ function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: Entr
         >
           {done ? <Check className="size-4.5" strokeWidth={2.5} /> : null}
         </span>
-        <EntryThumbnail entry={entry} />
         <span className="min-w-0 flex-1">
           <span className={cn('block text-[17px] break-words', done && 'text-muted-foreground line-through decoration-1')}>
             {entry.name}
@@ -149,6 +151,7 @@ function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: Entr
         </span>
         {quantity ? <span className="shrink-0 font-medium text-muted-foreground tabular-nums">{quantity}</span> : null}
       </button>
+      {imagePath ? <ImageZoomButton path={imagePath} name={entry.name} className="mr-2" /> : null}
     </li>
   );
 }
