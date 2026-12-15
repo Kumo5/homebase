@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003, 0004, 0005 und 0006)
+-- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003, 0004, 0005, 0006 und 0007)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -50,9 +50,18 @@ declare
   pa uuid;  -- Priorität von A (0006)
   pb uuid;  -- Priorität von B (0006)
   sb uuid;  -- Geschäft von B (0006)
+  fa text;  -- Bildpfad von A (0007)
+  fb text;  -- Bildpfad von B (0007)
   n  int;
   t1 timestamptz;
 begin
+  -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
+  perform pg_temp.pruefe((select not public and file_size_limit = 2097152
+      and allowed_mime_types @> array['image/webp', 'image/jpeg', 'image/png']
+      and cardinality(allowed_mime_types) = 3
+      from storage.buckets where id = 'homebase-files'),
+    '73 Bucket homebase-files ist privat, höchstens 2 MB, nur WebP/JPEG/PNG');
+
   -- ---------------------------------------------------------------- A richtet sich ein (Erststart)
   perform pg_temp.als(a);
   ha := homebase_private.personal_household_id();
@@ -418,6 +427,87 @@ begin
   exception when foreign_key_violation then null;
   end;
 
+  -- ---------------------------------------------------------------- Bilder (0007)
+  -- Supabase sperrt direktes Löschen in storage.objects (Schutz-Trigger). Für diesen Test wird die Sperre
+  -- nur innerhalb dieser Transaktion aufgehoben, damit die eigentlichen Lösch-Regeln geprüft werden können.
+  perform set_config('storage.allow_delete_query', 'true', true);
+
+  -- A (noch angemeldet): Bild im eigenen Ordner, Artikel und Kategorie merken sich den Pfad
+  fa := ha::text || '/einkauf/' || gen_random_uuid()::text || '.webp';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', fa);
+  update homebase.items set image_path = fa, updated_at = '2005-01-01' where id = im;
+  update homebase.categories set image_path = fa, updated_at = '2100-01-01' where id = ka;  -- Kategorie wurde mit now() angelegt
+  perform pg_temp.pruefe((select image_path from homebase.items where id = im) = fa
+    and (select image_path from homebase.categories where id = ka) = fa
+    and exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fa),
+    '60 A lädt ein Bild in den eigenen Ordner, Artikel und Kategorie merken sich den Pfad');
+
+  begin
+    update homebase.items set image_path = hb::text || '/einkauf/' || gen_random_uuid()::text || '.webp',
+      updated_at = '2005-01-02' where id = im;
+    raise exception 'FEHLER: 61 ein Bildpfad darf nicht in den Ordner eines anderen Haushalts zeigen';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update homebase.categories set image_path = 'https://example.invalid/bild.webp', updated_at = '2100-01-02'
+      where id = ka;
+    raise exception 'FEHLER: 62 ein Bildpfad in falscher Form muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', hc::text || '/einkauf/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 63 Hochladen in den Ordner eines Haushalts ohne Mitgliedschaft muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', ha::text || '/finanzen/' || gen_random_uuid()::text || '.pdf');
+    raise exception 'FEHLER: 64 Pfad außerhalb des Musters (anderer Ordner, anderer Typ) muss abgelehnt werden';
+  exception when insufficient_privilege then null;
+  end;
+
+  update storage.objects set name = ha::text || '/einkauf/' || gen_random_uuid()::text || '.webp'
+    where bucket_id = 'homebase-files' and name = fa;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '65 ein hochgeladenes Bild kann nicht überschrieben oder umbenannt werden');
+
+  -- B: sieht nichts von A, kann nichts in A's Ordner ablegen oder dort löschen; eigenes Bild klappt
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where bucket_id = 'homebase-files'
+      and name like ha::text || '/%'),
+    '66 B sieht keine Bilder von A');
+
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', ha::text || '/einkauf/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 67 B darf kein Bild in A''s Ordner hochladen';
+  exception when insufficient_privilege then null;
+  end;
+
+  delete from storage.objects where bucket_id = 'homebase-files' and name = fa;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '68 B darf kein Bild von A löschen');
+
+  fb := hb::text || '/einkauf/' || gen_random_uuid()::text || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', fb);
+  update homebase.categories set image_path = fb, updated_at = '2100-01-03' where id = kb;
+  perform pg_temp.pruefe((select image_path from homebase.categories where id = kb) = fb,
+    '69 B lädt ein eigenes Bild hoch und die eigene Kategorie merkt es sich');
+
+  -- A: eigenes Bild ist noch da (Gegenprobe zu 68), B's Bild unsichtbar; A darf das eigene Bild löschen
+  perform pg_temp.als(a);
+  perform pg_temp.pruefe(exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fa)
+    and not exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fb),
+    '70 A''s Bild ist nach dem Versuch von B noch da, B''s Bild sieht A nicht');
+
+  delete from storage.objects where bucket_id = 'homebase-files' and name = fa;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1, '71 A darf das eigene Bild löschen');
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -437,14 +527,19 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    select count(*) into n from storage.objects where bucket_id = 'homebase-files';
+    perform pg_temp.pruefe(n = 0, '72 Nicht angemeldete Besucher dürfen keine Bilder sehen');
+  exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
+  end;
+  begin
     perform homebase_private.is_household_member(ha);
     raise exception 'FEHLER: 22 Nicht angemeldete Besucher dürfen die Rechte-Funktionen nicht aufrufen';
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 59 Rechte-Tests bestanden.';
+  raise notice 'Alle 73 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 59 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 73 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

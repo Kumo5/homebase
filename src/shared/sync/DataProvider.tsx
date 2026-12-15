@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { signOutThisDevice } from '@/shared/auth/auth';
 import { deleteDatabase, openDatabase, type HomebaseDB } from '@/shared/db/database';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
+import { combineResults, createFileSync, type FileRunResult, type FileSync } from '@/shared/files/fileSync';
+import { createSupabaseFileTransport, createSupabaseReferenceCheck } from '@/shared/files/supabaseFiles';
 import { requestPersistentStorage } from '@/shared/pwa/persistStorage';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import type { HouseholdRole } from '@/shared/household/tables';
@@ -24,6 +26,8 @@ export type DataContextValue = {
   /** alle Sync-Tabellen in Upload-Reihenfolge (z. B. für den JSON-Export) */
   tables: readonly SyncTableConfig[];
   status: SyncStatusStore;
+  /** Bilder: hochladen/löschen läuft mit jedem Sync, Herunterladen bei Bedarf (docs/SYNC.md Abschnitt 7a) */
+  files: FileSync;
   /** manueller Sync (ignoriert Wartezeiten nach Fehlern) */
   syncNow: () => Promise<SyncRunResult>;
   /** Abmelden: lokale Daten dieses Kontos löschen, dann abmelden (docs/SYNC.md, Abschnitt 8) */
@@ -31,6 +35,10 @@ export type DataContextValue = {
 };
 
 const DataContext = createContext<DataContextValue | null>(null);
+
+/** Tabellen mit der Spalte image_path (Migration 0007). Nur diese prüft das Löschen von Bildern. */
+const IMAGE_TABLES = ['items', 'categories'];
+
 
 /** Text für die letzte Fehlermeldung in den Sync-Details */
 function describe(error: unknown): string {
@@ -75,6 +83,28 @@ export function DataProvider({
       tables,
       getHouseholdId: () => householdId,
     });
+    const imageTables = IMAGE_TABLES.filter((name) => tables.some((t) => t.name === name));
+    const files = createFileSync({
+      db,
+      transport: createSupabaseFileTransport(getSupabase()),
+      imageTables,
+      referencedOnServer: createSupabaseReferenceCheck(getSupabase(), imageTables),
+    });
+    const fileError = (error: unknown): FileRunResult => ({
+      ok: false,
+      uploaded: 0,
+      removed: 0,
+      errorKind: 'transient',
+      error,
+    });
+    // Jeder Lauf: erst Bilder hochladen (damit eine Zeile möglichst nie vor ihrem Bild ankommt), dann Datenzeilen,
+    // zuletzt nicht mehr gebrauchte Bilder löschen (der Server kennt dann den neuen Stand der Zeilen)
+    const runAll = async (options?: { manual?: boolean }): Promise<SyncRunResult> => {
+      const uploadResult = await files.run({ deletes: false }).catch(fileError);
+      const result = await engine.sync(options);
+      const deleteResult = await files.run({ uploads: false }).catch(fileError);
+      return combineResults(combineResults(result, uploadResult), deleteResult);
+    };
     const status = createSyncStatusStore();
 
     const track = (run: Promise<SyncRunResult>): Promise<SyncRunResult> => {
@@ -114,11 +144,11 @@ export function DataProvider({
         db,
         userId,
         email,
-        pull: () => (navigator.onLine ? track(engine.sync({ manual: true })) : Promise.resolve()),
+        pull: () => (navigator.onLine ? track(runAll({ manual: true })) : Promise.resolve()),
       });
       if (cancelled) return;
       householdId = current.householdId;
-      stopScheduler = startSyncScheduler(engine, (run) => void track(run));
+      stopScheduler = startSyncScheduler({ sync: runAll }, (run) => void track(run));
 
       setValue({
         db,
@@ -128,7 +158,8 @@ export function DataProvider({
         role: current.role,
         tables,
         status,
-        syncNow: () => track(engine.sync({ manual: true })),
+        files,
+        syncNow: () => track(runAll({ manual: true })),
         logout: async () => {
           stopScheduler?.();
           // Erst abmelden (die Oberfläche wechselt zur Anmeldeseite und gibt die Datenbank frei),

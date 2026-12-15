@@ -158,6 +158,7 @@ export async function renameItem(
         merged_into: null,
         merged_at: null,
         default_store_id: old.default_store_id ?? null,
+        image_path: old.image_path ?? null,
       },
       ctx,
       now,
@@ -179,6 +180,8 @@ export async function renameItem(
         default_store_id: wasActive
           ? (target.default_store_id ?? old.default_store_id ?? null)
           : (old.default_store_id ?? null),
+        // Foto: wie Kategorie und Geschäft (das Ziel behält sein eigenes, sonst kommt das vom alten Artikel)
+        image_path: wasActive ? (target.image_path ?? old.image_path ?? null) : (old.image_path ?? null),
         use_count: target.use_count + old.use_count,
         last_used_at: lastUsed,
       },

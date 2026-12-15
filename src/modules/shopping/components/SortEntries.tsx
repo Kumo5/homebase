@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { categoryIcon } from '@/shared/catalog/icons';
+import { CategoryAvatar } from '@/shared/catalog/CategoryAvatar';
 import { formatQuantity } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -91,11 +91,10 @@ function SortableGroup({ group }: { group: EntryGroup }) {
 
 function GroupBody({ group, handle }: { group: EntryGroup; handle?: ReactNode }) {
   const name = group.category?.name ?? t('catalog.category.none');
-  const Icon = categoryIcon(group.category?.icon);
   return (
     <div>
       <h3 className="flex min-h-11 items-center gap-2 pb-1 pl-1 text-sm font-semibold text-muted-foreground">
-        <Icon aria-hidden className="size-4 text-mod-shopping" strokeWidth={2} />
+        <CategoryAvatar category={group.category} />
         <span className="min-w-0 flex-1 break-words">{name}</span>
         {handle}
       </h3>

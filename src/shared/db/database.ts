@@ -1,4 +1,5 @@
 import { Dexie, type Table } from 'dexie';
+import type { FileDelete, LocalFile } from '@/shared/files/types';
 import type {
   ConflictEntry,
   MetaEntry,
@@ -12,7 +13,7 @@ import type {
  * Version der lokalen Datenbank. **Um 1 erhöhen, sobald eine Tabelle oder ein Index dazukommt**
  * (z. B. wenn ein Modul neue Sync-Tabellen anmeldet). Dexie gleicht die Struktur dann selbst an.
  */
-export const LOCAL_DB_VERSION = 3;
+export const LOCAL_DB_VERSION = 4;
 
 /** Je Konto eine eigene Datenbank, damit sich auf einem geteilten Gerät nie Daten mischen. */
 export function localDbName(userId: string): string {
@@ -28,6 +29,10 @@ export class HomebaseDB extends Dexie {
   _sync_state!: Table<SyncStateEntry, string>;
   _conflicts!: Table<ConflictEntry, number>;
   _meta!: Table<MetaEntry, string>;
+  /** Bilder: lokale Kopien und Dateien, die noch hochgeladen werden müssen (seit Version 4) */
+  _files!: Table<LocalFile, string>;
+  /** Bilder, die auf dem Server gelöscht werden sollen (seit Version 4) */
+  _file_deletes!: Table<FileDelete, string>;
 
   constructor(name: string, tables: readonly SyncTableConfig[], version = LOCAL_DB_VERSION) {
     super(name);
@@ -36,6 +41,8 @@ export class HomebaseDB extends Dexie {
       _sync_state: '&table',
       _conflicts: '++id, at',
       _meta: '&key',
+      _files: '&path, upload',
+      _file_deletes: '&path',
     };
     for (const t of tables) {
       stores[t.name] = ['&id', 'server_updated_at', ...(t.indexes ?? [])].join(', ');

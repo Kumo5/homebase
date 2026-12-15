@@ -23,6 +23,8 @@ export const categorySchema = z.looseObject({
   name: z.string().min(1).max(50),
   sort_order: z.number().int(),
   icon: z.string().max(40).nullable(),
+  // ab 0007: eigenes Bild statt Symbol (Pfad im Bucket homebase-files); null = Symbol
+  image_path: z.string().max(200).nullable().optional(),
 });
 
 export const storeSchema = z.looseObject({
@@ -50,6 +52,8 @@ export const itemSchema = z.looseObject({
   merged_at: timestamp.nullable().optional(),
   // ab 0006: Geschäft, das sich der Artikel merkt (neue Einträge bekommen es); null = ohne
   default_store_id: z.uuid().nullable().optional(),
+  // ab 0007: Foto des Artikels (Pfad im Bucket homebase-files); null = kein Foto
+  image_path: z.string().max(200).nullable().optional(),
 });
 
 export type CategoryRow = z.infer<typeof categorySchema>;

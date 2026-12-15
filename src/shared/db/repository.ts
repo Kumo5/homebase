@@ -21,6 +21,11 @@ function notify() {
   for (const l of listeners) l();
 }
 
+/** Für Änderungen außerhalb der Datentabellen (z. B. ein neues Bild): Sync bald starten */
+export function notifyLocalChange(): void {
+  notify();
+}
+
 /**
  * Zeitstempel für eine Änderung: jetzt, aber mindestens 1 ms nach der bisherigen Fassung.
  * So gewinnt eine bewusste Änderung auch dann, wenn die vorige Fassung von einem Gerät mit

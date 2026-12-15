@@ -1,9 +1,9 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { refreshSession } from '@/shared/auth/auth';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useData } from './DataProvider';
 import { indicatorView } from './indicator';
+import { usePendingCounts } from './pending';
 import { useSyncStatusStore } from './status';
 
 const toneClass = {
@@ -22,7 +22,7 @@ const toneClass = {
 export function SyncIndicator({ withLabel = false, className }: { withLabel?: boolean; className?: string }) {
   const { status, db, syncNow } = useData();
   const { phase } = useSyncStatusStore(status);
-  const pending = useLiveQuery(() => db._outbox.count(), [db], 0);
+  const pending = usePendingCounts(db).total;
   const view = indicatorView(phase, pending);
   const label = t(view.label);
   const Icon = view.icon;
@@ -64,7 +64,7 @@ const ANNOUNCED: ReadonlySet<string> = new Set(['offline', 'auth', 'error']);
 export function SyncAnnouncer() {
   const { status, db } = useData();
   const { phase } = useSyncStatusStore(status);
-  const pending = useLiveQuery(() => db._outbox.count(), [db], 0);
+  const pending = usePendingCounts(db).total;
   return (
     <span aria-live="polite" className="sr-only">
       {ANNOUNCED.has(phase) ? t(indicatorView(phase, pending).label) : ''}

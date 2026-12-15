@@ -1,17 +1,19 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
-import { CATEGORY_ICON_CHOICES } from '@/shared/catalog/icons';
+import { CATEGORY_ICON_CHOICES, categoryIcon } from '@/shared/catalog/icons';
 import { CATEGORY_NAME_MAX } from '@/shared/catalog/repository';
 import type { CategoryRow } from '@/shared/catalog/tables';
+import { ImagePicker } from '@/shared/files/ImagePicker';
+import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
 
-export type CategoryInput = { name: string; icon: string | null };
+export type CategoryInput = { name: string; icon: string | null; image: ImageDraft };
 
-/** Dialog „Neue Kategorie“ bzw. „Kategorie bearbeiten“: Name, Symbol aus Vorlagen, ggf. löschen */
+/** Dialog „Neue Kategorie“ bzw. „Kategorie bearbeiten“: Name, Symbol aus Vorlagen, eigenes Bild, ggf. löschen */
 export function CategoryDialog({
   open,
   category,
@@ -65,6 +67,7 @@ function CategoryForm({
   const id = useId();
   const [name, setName] = useState(category?.name ?? '');
   const [icon, setIcon] = useState<string | null>(category?.icon ?? 'tag');
+  const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -80,7 +83,7 @@ function CategoryForm({
     }
     setBusy(true);
     try {
-      await onSubmit({ name, icon });
+      await onSubmit({ name, icon, image });
     } finally {
       setBusy(false);
     }
@@ -130,6 +133,14 @@ function CategoryForm({
           })}
         </div>
       </fieldset>
+      <ImagePicker
+        id={`${id}-image`}
+        currentPath={category?.image_path ?? null}
+        draft={image}
+        onChange={setImage}
+        hint={t('files.categoryHint')}
+        fallback={<SelectedIcon icon={icon} />}
+      />
       {category && !canDelete ? <p className="text-sm text-muted-foreground">{t('shopping.categories.otherFixed')}</p> : null}
       <DialogFooter className="gap-2 sm:justify-between">
         {category && canDelete ? (
@@ -153,4 +164,10 @@ function CategoryForm({
       </DialogFooter>
     </form>
   );
+}
+
+/** Vorschau ohne Bild: das gewählte Symbol */
+function SelectedIcon({ icon }: { icon: string | null }) {
+  const Icon = categoryIcon(icon);
+  return <Icon aria-hidden className="size-8 text-mod-shopping" />;
 }

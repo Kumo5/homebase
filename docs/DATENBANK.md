@@ -234,18 +234,22 @@ Seit `0005` (Prüfungen 43–48): Umzug bleibt bestehen gegen veraltete Offline-
 Seit `0006` (Prüfungen 49–56): Prioritäten anlegen und zuweisen, Geschäft am Artikel merken, nur feste Farben,
 kein echtes Löschen, fremder Nutzer sieht/legt keine Prioritäten an, kein Verweis auf Priorität oder Geschäft aus einem
 anderen Haushalt, ohne Anmeldung kein Lesen, fremde Priorität nicht änderbar (57–59, ergänzt nach der Prüfung).
-Zusammen **59 Prüfungen** (Probelauf 2026-12-15: alle grün).
+Seit `0007` (Prüfungen 60–73): Bild am Artikel/an der Kategorie nur mit einem Pfad im eigenen Haushalt und in der
+festen Form (`<haushalt>/einkauf/<uuid>.webp|jpg|png`, falsche Form wird abgelehnt), Hochladen/Lesen/Löschen im
+Bucket nur im eigenen Haushalt, fremder Nutzer sieht und löscht keine Bilder, kein Überschreiben (keine
+Update-Policy), ohne Anmeldung keine Bilder (72), Bucket privat mit 2 MB und 3 Bildtypen (73).
+Zusammen **73 Prüfungen** (Probelauf 2026-12-15: alle grün).
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 3c, nach `0006_einkauf_prioritaeten`, unverändert gegenüber 3b)
+### Advisors (Stand Phase 3d, nach `0007_bilder`)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 17×) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 14×; in 3c 17×) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -258,8 +262,8 @@ Die Skizze ist ein Entwurf: Details werden in der jeweiligen Phase festgelegt un
 ### Gemeinsam: bekannte Artikel, Kategorien, Geschäfte (Phase 3a, **angewendet** mit `0004_einkauf`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `items` (bekannte Artikel, gemeinsam für Einkauf, später Vorrat und Rezepte) | `name` (Anzeigename), `name_key` (klein geschrieben, ohne doppelte Leerzeichen; **unveränderlich**), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `':item:'` + `name_key`**, die Datenbank prüft das (`items_feste_id`) → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Seit `0005`: `sort_order int` (leer = nach Namen; **eine Reihenfolge für den ganzen Haushalt**), `merged_into uuid` + `merged_at` (Umbenennen, siehe unten). `use_count`/`last_used_at` dienen nur der Reihenfolge der Vorschläge; geht bei gleichzeitigen Änderungen auf zwei Geräten einmal ein Zähler verloren, ist das hinnehmbar. |
-| `categories` | `name`, `sort_order`, `icon`. Nur für Artikel (Finanzen bekommen in Phase 9 eine eigene Tabelle). Vorbelegt in Supermarkt-Reihenfolge, mit festen IDs (UUID v5 aus Haushalt + Schlüssel), damit zwei Geräte sie nicht doppelt anlegen |
+| `items` (bekannte Artikel, gemeinsam für Einkauf, später Vorrat und Rezepte) | `name` (Anzeigename), `name_key` (klein geschrieben, ohne doppelte Leerzeichen; **unveränderlich**), `category_id`, `default_quantity numeric`, `default_unit`, `is_favorite bool`, `use_count int`, `last_used_at`. **ID = UUID v5 aus `household_id` + `':item:'` + `name_key`**, die Datenbank prüft das (`items_feste_id`) → keine Doppeleinträge, auch offline nicht. Wird ein gelöschter Artikel wieder eingegeben, wird er wiederhergestellt (`deleted_at = null`). Seit `0005`: `sort_order int` (leer = nach Namen; **eine Reihenfolge für den ganzen Haushalt**), `merged_into uuid` + `merged_at` (Umbenennen, siehe unten). `use_count`/`last_used_at` dienen nur der Reihenfolge der Vorschläge; geht bei gleichzeitigen Änderungen auf zwei Geräten einmal ein Zähler verloren, ist das hinnehmbar. Seit `0007`: `image_path` (Foto, Abschnitt 6; beim Umbenennen wandert es mit). |
+| `categories` | `name`, `sort_order`, `icon`. Nur für Artikel (Finanzen bekommen in Phase 9 eine eigene Tabelle). Vorbelegt in Supermarkt-Reihenfolge, mit festen IDs (UUID v5 aus Haushalt + Schlüssel), damit zwei Geräte sie nicht doppelt anlegen. Seit `0007`: `image_path` (eigenes Bild statt Symbol, Abschnitt 6) |
 | `stores` (Geschäfte) | `name`, `sort_order`. Oberfläche seit 3c (`?ansicht=geschaefte`). Löschen = `deleted_at`; Einträge und Artikel, die darauf zeigen, gelten dann als „ohne Geschäft“ (nichts wird umgeschrieben, Rückgängig stellt alles wieder her) |
 
 Seit `0006`: `items.default_store_id` (Geschäft, das sich der Artikel merkt; zusammengesetzter Fremdschlüssel
@@ -351,15 +355,24 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 
 ---
 
-## 6. Storage (ab Phase 10, Rezeptbilder ggf. Phase 8)
+## 6. Storage (seit Phase 3d, **angewendet** mit `0007_bilder`)
 
 - Ein privater Bucket `homebase-files`, Pfad: `<household_id>/<modul>/<datei-id>.<endung>`.
-- Policies auf `storage.objects`: erster Pfadteil muss ein Haushalt sein, in dem der Nutzer Mitglied ist
-  (`(storage.foldername(name))[1]::uuid`). Schreiben nur mit Rolle owner/member.
-  Private Dokumente: Zugriff zusätzlich über die `documents`-Zeile (`created_by`) geprüft.
-- Bucket-Limits: max. 10 MB je Datei, erlaubte Typen: PDF, JPEG, PNG, WebP, HEIC.
-  Bilder werden vorher im Browser auf max. 2000 px und WebP/JPEG verkleinert.
-- Free Plan: insgesamt 1 GB Speicher, deshalb sparsam.
+  Heute nur `einkauf` (Artikelfotos, Kategorie-Bilder); weitere Ordner kommen mit ihrer Phase dazu.
+- Pfad-Prüfung: `homebase_private.storage_household(name)` liefert die Haushalts-ID nur, wenn der ganze Pfad die
+  feste Form hat (`<uuid>/einkauf/<uuid>.webp|jpg|png`), sonst `null` → kein Zugriff.
+- Policies auf `storage.objects` (alle `to authenticated`, nur Bucket `homebase-files`): **lesen** als Mitglied
+  (`is_household_member`), **hochladen** und **löschen** mit Schreibrecht (`can_write`). **Kein Update**: eine Datei
+  wird nie überschrieben; ein neues Bild bekommt eine neue Datei-ID.
+- Spalten `items.image_path` und `categories.image_path` (leer = kein Bild bzw. Symbol). Prüfregel
+  `…_bild_im_eigenen_haushalt`: der Pfad muss zum Haushalt der Zeile gehören (`coalesce(…, false)`, damit ein
+  falsch geformter Pfad nicht durchrutscht).
+- Bucket-Limits: max. **2 MB** je Datei, erlaubte Typen: WebP, JPEG, PNG. Bilder werden vorher im Browser auf
+  max. **800 px** verkleinert (WebP, in Safari JPEG) und sind meist nur 5–80 KB groß.
+  Für Dokumente (Phase 10) werden Limit und Typen (PDF) mit einer eigenen Migration erweitert.
+- Private Dokumente (Phase 10): Zugriff zusätzlich über die `documents`-Zeile (`created_by`) prüfen.
+- Free Plan: insgesamt 1 GB Speicher, deshalb sparsam. Ersetzte/entfernte Bilder löscht die App nach
+  7 Tagen selbst, wenn keine Zeile mehr darauf zeigt (`docs/SYNC.md` Abschnitt 7a).
 
 ---
 

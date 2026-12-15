@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Check, Sun } from 'lucide-react';
-import { categoryIcon } from '@/shared/catalog/icons';
+import { CategoryAvatar } from '@/shared/catalog/CategoryAvatar';
 import { formatQuantity } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import type { EntryGroup, EntryView } from '../data/grouping';
-import { EntryMeta, highlightClass } from './EntryRow';
+import { EntryMeta, EntryThumbnail, highlightClass } from './EntryRow';
 import { HiddenHint } from './FilterBar';
 import { useWakeLock } from './useWakeLock';
 
@@ -78,12 +78,11 @@ export function ShoppingMode({
       ) : null}
 
       {groups.map((group) => {
-        const Icon = categoryIcon(group.category?.icon);
         const title = group.category?.name ?? t('catalog.category.none');
         return (
           <section key={group.key} aria-label={title}>
             <h2 className="flex items-center gap-2 px-1 pb-2 text-sm font-semibold text-muted-foreground">
-              <Icon aria-hidden className="size-4 text-mod-shopping" />
+              <CategoryAvatar category={group.category} />
               {title}
             </h2>
             <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
@@ -140,6 +139,7 @@ function ModeRow({ entry, onToggle }: { entry: EntryView; onToggle: (entry: Entr
         >
           {done ? <Check className="size-4.5" strokeWidth={2.5} /> : null}
         </span>
+        <EntryThumbnail entry={entry} />
         <span className="min-w-0 flex-1">
           <span className={cn('block text-[17px] break-words', done && 'text-muted-foreground line-through decoration-1')}>
             {entry.name}

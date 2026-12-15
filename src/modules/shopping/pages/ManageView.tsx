@@ -28,6 +28,8 @@ import { StoreDialog } from '../components/StoreDialog';
 import { deleteCategory, restoreCategory } from '../data/categories';
 import { useCategories, useItems, usePriorityRows, useStores } from '../data/hooks';
 import { saveItemEdit } from '../data/items';
+import { showImageToast } from '../components/imageToast';
+import { applyImageDraft } from '@/shared/files/store';
 import {
   createPriority,
   deletePriority,
@@ -83,9 +85,16 @@ function Categories({ categories, onBack }: { categories: CategoryRow[]; onBack:
 
   async function submit(input: CategoryInput) {
     try {
-      if (dialog.category) await updateCategory(db, dialog.category.id, input);
-      else await createCategory(db, { userId, householdId }, input);
+      const { image, ...fields } = input;
+      const saved = dialog.category
+        ? await updateCategory(db, dialog.category.id, fields)
+        : await createCategory(db, { userId, householdId }, fields);
+      const change = saved
+        ? await applyImageDraft(db, { table: 'categories', id: saved.id, householdId, folder: 'einkauf' }, image)
+        : null;
       setDialog({ open: false, category: null });
+      // Rückgängig nur bei bestehenden Kategorien (bei einer neuen ist „Bild entfernen“ im Dialog dasselbe)
+      if (dialog.category) showImageToast(db, change, fields.name.trim() || dialog.category.name, UNDO_MS);
     } catch (error) {
       showError(error, 'Kategorie speichern');
     }
@@ -285,9 +294,13 @@ function Items({
 
   async function save(item: ItemRow, input: ItemEditInput) {
     try {
-      const result = await saveItemEdit(db, { userId, householdId }, item.id, input);
+      const { image, ...fields } = input;
+      const result = await saveItemEdit(db, { userId, householdId }, item.id, fields);
       if (result?.status === 'moved') toast(t('shopping.entry.renamed', { from: item.name, to: result.item.name }));
+      const target = result?.item ?? item;
+      const change = await applyImageDraft(db, { table: 'items', id: target.id, householdId, folder: 'einkauf' }, image);
       setEditing(null);
+      showImageToast(db, change, target.name, UNDO_MS);
     } catch (error) {
       showError(error, 'Artikel speichern');
     }

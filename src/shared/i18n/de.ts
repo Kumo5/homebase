@@ -49,7 +49,8 @@ export const de = {
   'settings.sync.conflicts.item': '{table}, {time}',
 
   'logout.pending.title': 'Noch nicht alles übertragen',
-  'logout.pending.text': 'Es gibt {count} nicht übertragene Änderungen. Wenn du dich jetzt abmeldest, gehen sie verloren.',
+  'logout.pending.text':
+    'Es gibt {count} nicht übertragene Änderungen oder Bilder. Wenn du dich jetzt abmeldest, gehen sie verloren.',
   'logout.pending.confirm': 'Trotzdem abmelden',
 
   'sync.now': 'Jetzt synchronisieren',
@@ -432,6 +433,25 @@ export const de = {
   'common.confirm': 'Bestätigen',
   'common.delete': 'Löschen',
   'common.close': 'Schließen',
+
+  // Bilder (Phase 3d)
+  'files.image': 'Bild',
+  'files.take': 'Foto aufnehmen',
+  'files.choose': 'Aus Galerie wählen',
+  'files.remove': 'Bild entfernen',
+  'files.keepRemoved': 'Bild wird beim Speichern entfernt.',
+  'files.preparing': 'Bild wird vorbereitet …',
+  'files.unsupported': 'Dieses Bild kann HOMEBASE nicht öffnen. Wähle ein Foto im Format JPEG, PNG oder WebP.',
+  'files.tooLarge': 'Das Bild ist zu groß. Wähle ein anderes.',
+  'files.notLoaded': 'Das Bild ist noch nicht auf diesem Gerät. Es wird geladen, sobald eine Verbindung besteht.',
+  'files.preview': 'Vorschau',
+  'files.show': 'Bild von {name} vergrößern',
+  'files.changed': 'Bild von „{name}“ geändert',
+  'files.removed': 'Bild von „{name}“ entfernt',
+  'files.undoTooLate': 'Das alte Bild ist schon gelöscht und lässt sich nicht mehr zurückholen.',
+  'files.categoryHint': 'Ein eigenes Bild ersetzt das Symbol. Ohne Bild wird wieder das Symbol gezeigt.',
+  'settings.sync.filesOne': 'Ein Bild wartet auf das Hochladen.',
+  'settings.sync.filesMany': '{count} Bilder warten auf das Hochladen.',
 } as const;
 
 export type TextKey = keyof typeof de;

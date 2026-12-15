@@ -1,0 +1,108 @@
+import type { HomebaseDB } from '@/shared/db/database';
+import { notifyLocalChange, updateRow } from '@/shared/db/repository';
+import { AppError } from '@/shared/errors/errors';
+import type { SyncRow } from '@/shared/sync/types';
+import type { ImageDraft, PreparedImage } from './types';
+
+/**
+ * Lokale Seite der Dateien: neue Bilder ablegen, Löschungen vormerken, Bild an einer Zeile setzen.
+ * Der Abgleich mit dem Server passiert in fileSync.ts.
+ */
+
+/** Ordner der Bilder je Bereich. Die Datenbank erlaubt vorerst nur „einkauf“ (Migration 0007). */
+export type FileFolder = 'einkauf';
+
+/**
+ * Wartezeit, bevor eine nicht mehr gebrauchte Datei auf dem Server gelöscht wird: 7 Tage.
+ * - viel länger als jede „Rückgängig“-Meldung (auch wenn sie im Hintergrund angehalten wird)
+ * - ein Gerät, das offline noch die alte Fassung der Zeile hat, kann in der Zeit synchronisieren;
+ *   kommt das alte Bild dadurch zurück, sieht der Server-Check vor dem Löschen das (fileSync.ts)
+ */
+export const FILE_DELETE_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Pfad wie in Migration 0007 verlangt: <household_id>/<ordner>/<zufällige uuid>.<endung> */
+export function newFilePath(householdId: string, folder: FileFolder, ext: PreparedImage['ext']): string {
+  return `${householdId}/${folder}/${crypto.randomUUID()}.${ext}`;
+}
+
+/** Neue Datei lokal ablegen und zum Hochladen vormerken */
+export async function storeNewFile(db: HomebaseDB, path: string, image: PreparedImage, now = new Date()): Promise<void> {
+  await putNewFile(db, path, image, now);
+  notifyLocalChange();
+}
+
+function putNewFile(db: HomebaseDB, path: string, image: PreparedImage, now: Date) {
+  return db._files.put({
+    path,
+    data: image.data,
+    type: image.type,
+    upload: 1,
+    attempts: 0,
+    next_attempt_at: 0,
+    created_at: now.toISOString(),
+  });
+}
+
+/** Datei zum Löschen vormerken (nach FILE_DELETE_DELAY_MS) */
+export async function scheduleFileDelete(db: HomebaseDB, path: string, now = Date.now(), delay = FILE_DELETE_DELAY_MS) {
+  await db._file_deletes.put({ path, due_at: now + delay, attempts: 0, next_attempt_at: 0 });
+}
+
+/** Vorgemerkte Löschung zurücknehmen („Rückgängig“) */
+export async function cancelFileDelete(db: HomebaseDB, path: string) {
+  await db._file_deletes.delete(path);
+}
+
+/** Anzahl Dateien, die noch hochgeladen werden müssen (für das Sync-Symbol) */
+export function pendingUploads(db: HomebaseDB): Promise<number> {
+  return db._files.where('upload').equals(1).count();
+}
+
+export type ImageChange = { table: string; id: string; previous: string | null; current: string | null };
+
+/**
+ * Führt die Bild-Änderung eines Dialogs aus. Die Zeile muss im Haushalt `householdId` liegen.
+ * Ein ersetztes oder entferntes Bild wird erst nach einer Wartezeit gelöscht (siehe undoImageChange).
+ * Rückgabe: null, wenn sich nichts geändert hat.
+ */
+export async function applyImageDraft(
+  db: HomebaseDB,
+  target: { table: string; id: string; householdId: string; folder: FileFolder },
+  draft: ImageDraft | undefined,
+  now = new Date(),
+): Promise<ImageChange | null> {
+  if (!draft || draft.kind === 'keep') return null;
+  const row = (await db.rows(target.table).get(target.id)) as (SyncRow & { image_path?: string | null }) | undefined;
+  if (!row) return null;
+  const previous = row.image_path ?? null;
+  if (draft.kind === 'remove' && !previous) return null;
+
+  const current = draft.kind === 'new' ? newFilePath(target.householdId, target.folder, draft.image.ext) : null;
+  // alles oder nichts: Datei, Zeile (mit Outbox) und vorgemerkte Löschung in einer Transaktion
+  await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(target.table)], async () => {
+    // erst die Datei, dann die Zeile: so zeigt die Zeile nie auf ein Bild, das dieses Gerät nicht hat
+    if (draft.kind === 'new' && current) await putNewFile(db, current, draft.image, now);
+    await updateRow(db, target.table, target.id, { image_path: current }, now);
+    if (previous) await scheduleFileDelete(db, previous, now.getTime());
+  });
+  notifyLocalChange();
+  return { table: target.table, id: target.id, previous, current };
+}
+
+/**
+ * „Rückgängig“: altes Bild wieder setzen, seine Löschung abbrechen, das neue Bild zum Löschen vormerken.
+ * Ist das alte Bild schon gelöscht (Löschung erledigt), wird nichts geändert: die Zeile soll nie auf
+ * eine Datei zeigen, die es nicht mehr gibt.
+ */
+export async function undoImageChange(db: HomebaseDB, change: ImageChange, now = new Date()) {
+  await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(change.table)], async () => {
+    if (change.previous) {
+      const stillThere = (await db._file_deletes.get(change.previous)) ?? (await db._files.get(change.previous));
+      if (!stillThere) throw new AppError('files.undoTooLate');
+    }
+    await updateRow(db, change.table, change.id, { image_path: change.previous }, now);
+    if (change.previous) await cancelFileDelete(db, change.previous);
+    if (change.current) await scheduleFileDelete(db, change.current, now.getTime(), 0);
+  });
+  notifyLocalChange();
+}

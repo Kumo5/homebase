@@ -1,4 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
+import { ImagePicker } from '@/shared/files/ImagePicker';
+import type { ImageDraft } from '@/shared/files/types';
 import { Trash2 } from 'lucide-react';
 import type { CategoryRow, StoreRow } from '@/shared/catalog/tables';
 import { ITEM_NAME_MAX } from '@/shared/catalog/names';
@@ -39,7 +41,7 @@ export function EntryEditSheet({
   stores: readonly StoreRow[];
   priorities: PriorityInfo;
   onClose: () => void;
-  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) => Promise<void>;
+  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string, image: ImageDraft) => Promise<void>;
   onRemove: (entry: EntryView) => void;
 }) {
   return (
@@ -80,7 +82,7 @@ function EditForm({
   categories: readonly CategoryRow[];
   stores: readonly StoreRow[];
   priorities: PriorityInfo;
-  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) => Promise<void>;
+  onSave: (entry: EntryView, patch: EntryPatch, favorite: boolean, name: string, image: ImageDraft) => Promise<void>;
   onRemove: (entry: EntryView) => void;
 }) {
   const id = useId();
@@ -101,6 +103,8 @@ function EditForm({
   const [initialPriorityId] = useState(() => effectivePriorityId(entry, priorities));
   const [priorityId, setPriorityId] = useState(initialPriorityId);
   const [favorite, setFavorite] = useState(Boolean(entry.item?.is_favorite));
+  // Foto gehört zum Artikel (gilt für alle Listen), wird aber auch hier gepflegt
+  const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -132,7 +136,7 @@ function EditForm({
     }
     setBusy(true);
     try {
-      await onSave(entry, patch, favorite, name);
+      await onSave(entry, patch, favorite, name, image);
     } finally {
       setBusy(false);
     }
@@ -157,6 +161,8 @@ function EditForm({
           setNameError(undefined);
         }}
       />
+
+      <ImagePicker id={`${id}-image`} currentPath={entry.item?.image_path ?? null} draft={image} onChange={setImage} />
 
       <div className="grid grid-cols-2 gap-3">
         <FormField

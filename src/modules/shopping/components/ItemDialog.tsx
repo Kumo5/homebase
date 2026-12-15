@@ -4,6 +4,8 @@ import type { ItemDefaults } from '@/shared/catalog/manage';
 import { ITEM_NAME_MAX } from '@/shared/catalog/names';
 import type { CategoryRow, ItemRow, StoreRow } from '@/shared/catalog/tables';
 import { UNITS } from '@/shared/catalog/units';
+import { ImagePicker } from '@/shared/files/ImagePicker';
+import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -16,9 +18,9 @@ import { shoppingCheckbox } from './EntryRow';
 const selectClass =
   'h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 
-export type ItemEditInput = { name: string; defaults: ItemDefaults };
+export type ItemEditInput = { name: string; defaults: ItemDefaults; image: ImageDraft };
 
-/** Bekannten Artikel bearbeiten: Name, Kategorie, Geschäft, Standardmenge, Favorit; „Vergessen“ */
+/** Bekannten Artikel bearbeiten: Name, Foto, Kategorie, Geschäft, Standardmenge, Favorit; „Vergessen“ */
 export function ItemDialog({
   item,
   categories,
@@ -72,6 +74,7 @@ function ItemForm({
   const [quantityError, setQuantityError] = useState<string | undefined>();
   const [unit, setUnit] = useState(item.default_unit ?? '');
   const [favorite, setFavorite] = useState(item.is_favorite);
+  const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
   const [busy, setBusy] = useState(false);
 
   const unitOptions = UNITS.map((u) => u.value as string);
@@ -91,7 +94,7 @@ function ItemForm({
     };
     setBusy(true);
     try {
-      await onSave(item, { name, defaults });
+      await onSave(item, { name, defaults, image });
     } finally {
       setBusy(false);
     }
@@ -115,6 +118,7 @@ function ItemForm({
           setNameError(undefined);
         }}
       />
+      <ImagePicker id={`${id}-image`} currentPath={item.image_path ?? null} draft={image} onChange={setImage} />
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-category`} className="text-[15px]">
           {t('shopping.entry.category')}

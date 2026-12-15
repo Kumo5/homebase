@@ -19,7 +19,8 @@ export function AccountSection() {
     setBusy(true);
     try {
       if (navigator.onLine) await syncNow();
-      const left = await db._outbox.count();
+      // Datenzeilen und Bilder, die noch nicht auf dem Server sind (beides ginge beim Abmelden verloren)
+      const left = (await db._outbox.count()) + (await db._files.where('upload').equals(1).count());
       if (left > 0) {
         setPending(left);
         setConfirmOpen(true);

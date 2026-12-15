@@ -4,6 +4,7 @@ import { knownItems } from '@/shared/catalog/manage';
 import { searchKey } from '@/shared/catalog/names';
 import type { CategoryRow, ItemRow, StoreRow } from '@/shared/catalog/tables';
 import { formatQuantity } from '@/shared/catalog/units';
+import { Thumbnail } from '@/shared/files/Thumbnail';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -149,7 +150,7 @@ export function ItemManager({
         <div className="flex flex-col gap-5">
           {groups.map((group) => (
             <section key={group.key} aria-label={group.category?.name ?? t('catalog.category.none')}>
-              <GroupTitle name={group.category?.name ?? t('catalog.category.none')} icon={group.category?.icon ?? null} />
+              <GroupTitle name={group.category?.name ?? t('catalog.category.none')} category={group.category} />
               <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
                 {group.items.map((item) => {
                   const store = item.default_store_id ? storeNames.get(item.default_store_id) : undefined;
@@ -173,12 +174,15 @@ export function ItemManager({
                   );
                   const hasSub = item.is_favorite || Boolean(store) || Boolean(amount);
                   const content = (
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words">{item.name}</span>
-                      {hasSub ? (
-                        <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{sub}</span>
-                      ) : null}
-                    </span>
+                    <>
+                      <Thumbnail path={item.image_path} className="size-10" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words">{item.name}</span>
+                        {hasSub ? (
+                          <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">{sub}</span>
+                        ) : null}
+                      </span>
+                    </>
                   );
                   return (
                     <li key={item.id}>

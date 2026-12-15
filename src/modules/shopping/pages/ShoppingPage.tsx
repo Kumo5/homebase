@@ -72,6 +72,9 @@ import {
   type EntryPatch,
 } from '../data/repository';
 import { isManageView, ManageView, UNDO_MS, type ManageViewName } from './ManageView';
+import { showImageToast } from '../components/imageToast';
+import { applyImageDraft } from '@/shared/files/store';
+import type { ImageDraft } from '@/shared/files/types';
 
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
@@ -227,7 +230,7 @@ export default function ShoppingPage() {
     run(setChecked(db, entry.id, value, userId), 'Abhaken');
   }
 
-  async function handleSave(entry: EntryView, patch: EntryPatch, favorite: boolean, name: string) {
+  async function handleSave(entry: EntryView, patch: EntryPatch, favorite: boolean, name: string, image: ImageDraft) {
     try {
       const result = await saveEntryEdit(
         db,
@@ -236,7 +239,11 @@ export default function ShoppingPage() {
         { patch, favorite, name },
       );
       if (result?.status === 'moved') toast(t('shopping.entry.renamed', { from: entry.name, to: result.item.name }));
+      // Foto gehört zum Artikel; nach einem Umzug zum neuen Artikel
+      const itemId = result?.item.id ?? entry.item_id;
+      const change = await applyImageDraft(db, { table: 'items', id: itemId, householdId, folder: 'einkauf' }, image);
       setEditing(null);
+      showImageToast(db, change, result?.item.name ?? entry.name, UNDO_MS);
     } catch (error) {
       showError(error, 'Eintrag speichern');
     }

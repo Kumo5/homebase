@@ -32,7 +32,7 @@ lokalen Datenbank (Dexie). Die Sync-Engine gleicht im Hintergrund ab. Ergebnis: 
 bedienbar, auch im Flugmodus. Supabase ist die Sicherung und die Verbindung zu den anderen Geräten.
 
 Einzige Ausnahmen, die direkt mit Supabase sprechen: Login/Logout (`shared/auth`) und
-Datei-Up-/Download (`shared/files`, ab Phase 10).
+Datei-Up-/Download (`shared/files`, seit Phase 3d für Bilder, siehe `SYNC.md` 7a).
 
 ---
 
@@ -101,7 +101,8 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ search/                 globale Suche (sammelt Suchanbieter der Module)
    │  ├─ catalog/                gemeinsame Daten: bekannte Artikel, Kategorien, Geschäfte (seit Phase 3a:
    │  │                          feste IDs, Namen/Schlüssel, Vorbelegung, Schnelleingabe, Einheiten, Vorschläge)
-   │  ├─ files/                  Upload, Bildverkleinerung (ab Phase 10)
+   │  ├─ files/                  Bilder (seit Phase 3d): Verkleinern, lokale Ablage, Hoch-/Herunterladen,
+   │  │                          verzögertes Löschen, ImagePicker, ImageViewer, Thumbnail
    │  └─ lib/                    kleine Hilfsfunktionen (uuid, Zeit, Wiederholungen)
    ├─ styles/                    tokens.css (Design-Tokens als CSS-Variablen), globals.css
    └─ modules/

@@ -1,5 +1,8 @@
-import { Store } from 'lucide-react';
+import { useState } from 'react';
+import { ImageIcon, Store } from 'lucide-react';
 import { formatQuantity } from '@/shared/catalog/units';
+import { ImageViewer } from '@/shared/files/ImageViewer';
+import { Thumbnail } from '@/shared/files/Thumbnail';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -30,6 +33,24 @@ export function EntryMeta({ entry, checked }: { entry: EntryView; checked: boole
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Foto des Artikels in der Zeile (ca. 40 px), nur wenn der Artikel eines hat */
+export function EntryThumbnail({ entry, placeholder = false }: { entry: EntryView; placeholder?: boolean }) {
+  // placeholder: im Knopf zum Vergrößern ein Symbol zeigen, solange das Bild noch nicht auf dem Gerät ist
+  return (
+    <Thumbnail
+      path={entry.item?.image_path}
+      className="size-10"
+      fallback={
+        placeholder ? (
+          <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <ImageIcon aria-hidden className="size-5" />
+          </span>
+        ) : null
+      }
+    />
   );
 }
 
@@ -72,6 +93,8 @@ export function EntryRow({
 }) {
   const checked = Boolean(entry.checked_at);
   const quantity = formatQuantity(entry.quantity, entry.unit);
+  const [viewing, setViewing] = useState(false);
+  const imagePath = entry.item?.image_path ?? null;
 
   if (selection) {
     const selected = selection.selected.has(entry.id);
@@ -90,6 +113,7 @@ export function EntryRow({
             aria-label={t('shopping.select.toggle', { name: entry.name })}
             className={selectCircle}
           />
+          <EntryThumbnail entry={entry} />
           <EntryText entry={entry} quantity={quantity} checked={checked} />
         </label>
       </li>
@@ -104,6 +128,19 @@ export function EntryRow({
         aria-label={t('shopping.entry.check', { name: entry.name })}
         className={shoppingCheckbox}
       />
+      {imagePath ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setViewing(true)}
+            aria-label={t('files.show', { name: entry.name })}
+            className="ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <EntryThumbnail entry={entry} placeholder />
+          </button>
+          <ImageViewer path={viewing ? imagePath : null} name={entry.name} onClose={() => setViewing(false)} />
+        </>
+      ) : null}
       <button
         type="button"
         onClick={() => onEdit(entry)}

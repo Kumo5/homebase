@@ -5,6 +5,7 @@ import { de } from '@/shared/i18n/de';
 import { formatDateTime } from '@/shared/i18n/format';
 import { useData } from '@/shared/sync/DataProvider';
 import { indicatorView } from '@/shared/sync/indicator';
+import { usePendingCounts } from '@/shared/sync/pending';
 import { useSyncStatusStore } from '@/shared/sync/status';
 import { Button } from '@/shared/ui/button';
 
@@ -18,9 +19,10 @@ function tableLabel(table: string): string {
 export function SyncSection() {
   const { status, db, syncNow } = useData();
   const state = useSyncStatusStore(status);
-  const pending = useLiveQuery(() => db._outbox.count(), [db], 0);
+  const counts = usePendingCounts(db);
+  const pending = counts.rows;
   const conflicts = useLiveQuery(() => db._conflicts.orderBy('at').reverse().limit(20).toArray(), [db], []);
-  const view = indicatorView(state.phase, pending);
+  const view = indicatorView(state.phase, counts.total);
   const Icon = view.icon;
 
   return (
@@ -42,6 +44,13 @@ export function SyncSection() {
               ? t('settings.sync.pendingOne')
               : t('settings.sync.pendingMany', { count: pending })}
         </p>
+        {counts.files > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {counts.files === 1
+              ? t('settings.sync.filesOne')
+              : t('settings.sync.filesMany', { count: counts.files })}
+          </p>
+        ) : null}
         {state.lastErrorMessage && state.phase !== 'ok' ? (
           <p className="text-sm text-destructive">{state.lastErrorMessage}</p>
         ) : null}

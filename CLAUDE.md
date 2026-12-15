@@ -47,8 +47,19 @@ du eine neue Phase beginnst.
   Prioritätsfarben `--prio-*` (Kontrast geprüft, `DESIGN.md`). 146 Tests.
   Geschäftsnamen ohne automatische Großschreibung (Wunsch 2026-12-15, z. B. „dm“).
   **Jetzt: 1–2 Wochen Praxistest**, Handy-Checkliste beim Nutzer.
-- **Phase 3d:** Bilder (Supabase Storage, privater Bucket wie `DATENBANK.md` §6): Fotos für Artikel, eigene
-  Kategorie-Bilder. Eigenen Plan vorlegen.
+- Praxistest 3c vom Nutzer abgeschlossen (2026-12-15).
+- **Phase 3d (Bilder): fertig, noch nicht hochgeladen** (2026-12-15, Handy-Checkliste beim Nutzer offen).
+  Migration `0007_bilder` angewendet (Bucket `homebase-files` privat, 2 MB, WebP/JPEG/PNG; Spalten `image_path` an
+  `items`/`categories`; Rechte-Test jetzt **73/73 grün**; Advisors: nur Leaked Password, 14× Unused Index).
+  `LOCAL_DB_VERSION` = 4 (`_files`, `_file_deletes`). Code in `src/shared/files/`, Ablauf in `docs/SYNC.md` 7a.
+  Artikelfotos (Artikel verwalten + Eintrag bearbeiten), Vorschaubild 40 px nur mit Foto, Antippen vergrößert,
+  Kategorie-Bild statt Symbol, offline sofort sichtbar und später hochgeladen. Alte Bilder werden erst nach 7 Tagen
+  gelöscht, nach dem Datenabgleich und nur, wenn weder lokal noch auf dem Server eine Zeile darauf zeigt.
+  Akzeptierte Grenzen: HEIC in Firefox, Export ohne Bilder, seltene Dateileichen. 165 Tests.
+- **Danach (eigener kleiner Punkt):** Einkauf-Kachel **Variante B** (Listen direkt in der Kachel, max. 5, dann
+  „Alle Listen“, „Neue Liste“, roter Punkt bei dringenden Einträgen, keine Zahlen). Regel für alle Kacheln in `DESIGN.md`.
+- Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
+  notfalls Dev-Server neu starten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.
@@ -62,6 +73,11 @@ du eine neue Phase beginnst.
 - Phasenweise arbeiten. Vor jeder Phase einen Plan zeigen (Dateien, Pakete, DB-Änderungen, Auswirkungen).
   Nach jeder Phase: selbst testen, Doku aktualisieren, Git-Commit, Testanleitung geben, **auf OK warten**.
 - **Vorher fragen** bei: Pakete installieren, DB-Tabellen anlegen/ändern, zu GitHub hochladen, Dateien löschen.
+- **Feste Regel (2026-12-15):** Keine Pakete oder Werkzeuge installieren oder herunterladen, ohne vorher zu fragen –
+  auch nicht vorübergehend per `npx`, `npm exec`, `pnpm dlx` o. Ä. Nur Werkzeuge aus `node_modules` des Projekts nutzen
+  (`npx --no-install …`). Keine Formatierungswerkzeuge über ganze Dateien laufen lassen; Änderungen von Hand und
+  danach mit `git diff` prüfen, dass nur das Gewollte geändert ist. (Anlass: `npx prettier` wurde ungefragt geladen,
+  hat ItemManager.tsx umformatiert, Norton hat die Datei daraufhin unter Quarantäne gestellt.)
   **Jedes schreibende SQL** (auch Aufräumen von Testdaten) vorher im Chat zeigen, unberührte Tabellen nennen, auf OK warten.
 - Einfach vor clever. Funktionierende Module nicht ohne Grund umbauen. Unklar → nachfragen.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.

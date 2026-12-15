@@ -214,6 +214,43 @@ Auf Hintergrund-Sync des Browsers verlassen wir uns nicht.
 
 Technisch nutzen beide Stufen dieselbe Engine. `queued` zeigt nur deutlicher an, was noch nicht übertragen ist.
 
+## 7a. Bilder (seit Phase 3d, `src/shared/files/`)
+
+Bilder laufen **neben** den Datenzeilen her, nicht durch die Outbox. Die Zeile (z. B. `items.image_path`) wird ganz
+normal synchronisiert; die Datei hat eine eigene kleine Warteschlange.
+
+- **Lokale Tabellen** (seit `LOCAL_DB_VERSION` 4): `_files` (Pfad, Bilddaten, Typ, `upload` 1 = wartet auf
+  Hochladen, Fehlversuche) und `_file_deletes` (Pfad, fällig ab `due_at`).
+- **Neues Bild:** wird im Browser verkleinert (max. 800 px, WebP, in Safari JPEG), bekommt einen neuen Pfad
+  `<haushalt>/einkauf/<uuid>.<endung>`, landet sofort in `_files` (also sofort sichtbar, auch offline) und danach
+  wird `image_path` der Zeile gesetzt (Datei, Zeile und Vormerkung in **einer** Transaktion). Das alte Bild kommt in
+  `_file_deletes`, fällig nach **7 Tagen**: viel länger als jede Rückgängig-Meldung (sonner hält sie im Hintergrund
+  an) und lang genug, dass ein Gerät, das offline noch die alte Fassung der Zeile hat, vorher synchronisiert.
+- **Rückgängig:** alter Pfad zurück in die Zeile, seine Löschung wird gestrichen; das neue Bild wird sofort zum
+  Löschen vorgemerkt. War es noch nicht hochgeladen, wird es gar nicht erst hochgeladen. Ist das alte Bild schon
+  gelöscht, ändert Rückgängig nichts und meldet das (die Zeile zeigt nie auf eine fehlende Datei).
+- **Ablauf eines Laufs:** 1. Bilder hochladen, 2. Datenzeilen (`engine.sync()`), 3. Bilder löschen. So findet ein
+  anderes Gerät die Datei meist schon, wenn die Zeile ankommt, und der Server kennt beim Löschen den neuen Stand. Hochladen ohne Überschreiben; „gibt es schon“
+  zählt als Erfolg (Antwort ging verloren). Offline oder abgelaufene Anmeldung → Lauf stoppt ohne Fehlversuch;
+  andere Fehler → Wartezeit wie bei Zeilen (Abschnitt 6).
+- **Löschen:** fällige Einträge in `_file_deletes` werden nur ausgeführt, wenn
+  1. keine Bild-Zeile dieses Geräts mehr in der Outbox wartet (sonst wäre der Server-Stand veraltet),
+  2. **keine** lokale Zeile mehr auf den Pfad zeigt (z. B. zeigt nach einem Umbenennen der neue Artikel auf dasselbe Foto),
+  3. auf dem Server keine Zeile (auch keine gelöschte) mehr darauf zeigt (ein anderes Gerät hat das Bild zurückgebracht).
+  Sonst wird die Vormerkung gestrichen und die Datei bleibt. Erst dann Server und lokale Kopie weg.
+- **Anzeigen:** fehlt ein Bild auf dem Gerät, wird es beim ersten Anzeigen geladen und in `_files` behalten
+  (offline weiter sichtbar). Fehlt es auch auf dem Server (Zeile kam vor der Datei), neuer Versuch nach 60 s.
+- **Anzeige „wartet“:** Sync-Symbol zählt Zeilen + wartende Bilder; Einstellungen → Synchronisation zeigt
+  „x Bilder warten auf das Hochladen“. Beim Abmelden zählen wartende Bilder mit (Warnung, Abschnitt 8).
+- **Bekannte Grenzen (akzeptiert):** HEIC-Fotos kann Firefox nicht öffnen (Meldung erscheint), der JSON-Export
+  enthält keine Bilder, und in seltenen Fällen bleibt eine Datei auf dem Server liegen, die keine Zeile mehr nutzt
+  (z. B. die App wird vor Ablauf der 7 Tage nie wieder geöffnet, oder eine gelöschte Zeile zeigt noch darauf).
+  Bleibt ein Gerät länger als 7 Tage offline und bringt dann eine alte Fassung mit dem gelöschten Bild zurück,
+  zeigt der Artikel kein Bild (Ersatzsymbol), bis jemand ein neues wählt.
+  Weitere Dateileichen (bewusst hingenommen): Nach einem Umbenennen zeigt der alte, zusammengeführte Artikel weiter
+  auf das Foto; bekommt der neue Artikel später ein anderes Foto, bleibt das alte auf dem Server. Und solange eine
+  Bild-Zeile wegen eines bleibenden Fehlers in der Outbox hängt, löscht dieses Gerät keine Bilder.
+
 ## 8. Abmelden
 
 Vor dem Abmelden prüft die App die Outbox. Ist sie leer, wird die lokale Datenbank dieses Kontos gelöscht.

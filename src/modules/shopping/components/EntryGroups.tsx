@@ -1,4 +1,4 @@
-import { categoryIcon } from '@/shared/catalog/icons';
+import { CategoryAvatar } from '@/shared/catalog/CategoryAvatar';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import type { EntryGroup, EntryView } from '../data/grouping';
@@ -12,11 +12,16 @@ type Handlers = {
 };
 
 /** Kategorie-Überschrift: kleines Symbol in der Akzentfarbe, Name gedämpft (docs/DESIGN.md, Typografie) */
-export function GroupTitle({ name, icon }: { name: string; icon: string | null }) {
-  const Icon = categoryIcon(icon);
+export function GroupTitle({
+  name,
+  category,
+}: {
+  name: string;
+  category: { icon?: string | null; image_path?: string | null } | null;
+}) {
   return (
     <h3 className="flex items-center gap-2 px-1 pb-2 text-sm font-semibold text-muted-foreground">
-      <Icon aria-hidden className="size-4 text-mod-shopping" strokeWidth={2} />
+      <CategoryAvatar category={category} />
       {name}
     </h3>
   );
@@ -28,7 +33,7 @@ export function EntryGroups({ groups, ...handlers }: { groups: EntryGroup[] } & 
     <div className="flex flex-col gap-5">
       {groups.map((group) => (
         <section key={group.key} aria-label={group.category?.name ?? t('catalog.category.none')}>
-          <GroupTitle name={group.category?.name ?? t('catalog.category.none')} icon={group.category?.icon ?? null} />
+          <GroupTitle name={group.category?.name ?? t('catalog.category.none')} category={group.category} />
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {group.entries.map((entry) => (
               <EntryRow key={entry.id} entry={entry} {...handlers} />
