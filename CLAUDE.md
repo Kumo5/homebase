@@ -36,8 +36,8 @@ du eine neue Phase beginnst.
   beim Anlegen (Artikel und Kategorien), Reihenfolge per Drag & Drop (eine für den Haushalt). 125 Tests.
   Testdaten am 2026-12-14 auf Wunsch per SQL aufgeräumt (nur `deleted_at`, wiederherstellbar): 1 Liste „Einkauf“, 12 Kategorien.
   Bekannte Grenze (akzeptiert): Kategorie/Favorit, die ein Offline-Gerät am alten Artikel während eines Umzugs ändert, gehen verloren.
-- **Phase 3c (Geschäfte, Prioritäten, Artikel, Startseite, Export): fertig, wartet auf Nutzer-OK** (2026-12-14).
-  Migration `0006_einkauf_prioritaeten` angewendet (Probelauf 56/56 grün, Advisors unverändert), `LOCAL_DB_VERSION` = 3.
+- **Phase 3c (Geschäfte, Prioritäten, Artikel, Startseite, Export): abgeschlossen und hochgeladen** (2026-12-15).
+  Migration `0006_einkauf_prioritaeten` angewendet (Rechte-Test jetzt 59/59 grün, Advisors unverändert), `LOCAL_DB_VERSION` = 3.
   Enthalten: Verwaltung über `?ansicht=kategorien|geschaefte|prioritaeten|artikel` (`shopping/pages/ManageView.tsx`,
   gemeinsame Sortierliste `SortableManager`), Geschäft je Eintrag (Artikel merkt es sich), Filter-Chips
   (`data/filter.ts`, je Gerät in localStorage; Geschäft in Liste + Einkaufsmodus, Priorität nur im Einkaufsmodus),
@@ -45,7 +45,8 @@ du eine neue Phase beginnst.
   (`shared/catalog/manage.ts`, `data/items.ts`), Startseiten-Kachel über Manifest `dashboardTile`, JSON-Export
   (`shared/db/exportData.ts`), Sortiermodus in der Adresse (`modus=sortieren`), Warnung bei doppelten Namen,
   Prioritätsfarben `--prio-*` (Kontrast geprüft, `DESIGN.md`). 146 Tests.
-  **Nach dem OK:** hochladen (nur nach Rückfrage), dann **1–2 Wochen Praxistest**.
+  Geschäftsnamen ohne automatische Großschreibung (Wunsch 2026-12-15, z. B. „dm“).
+  **Jetzt: 1–2 Wochen Praxistest**, Handy-Checkliste beim Nutzer.
 - **Phase 3d:** Bilder (Supabase Storage, privater Bucket wie `DATENBANK.md` §6): Fotos für Artikel, eigene
   Kategorie-Bilder. Eigenen Plan vorlegen.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).

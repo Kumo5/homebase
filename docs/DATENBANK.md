@@ -233,7 +233,8 @@ unveränderlich, Menge > 0, keine Verweise in fremde Haushalte, Upsert und last 
 Seit `0005` (Prüfungen 43–48): Umzug bleibt bestehen gegen veraltete Offline-Fassungen und ältere App-Versionen, bewusstes Wiederbeleben mit bekanntem `merged_at` geht, kein Umzug auf sich selbst oder in einen fremden Haushalt.
 Seit `0006` (Prüfungen 49–56): Prioritäten anlegen und zuweisen, Geschäft am Artikel merken, nur feste Farben,
 kein echtes Löschen, fremder Nutzer sieht/legt keine Prioritäten an, kein Verweis auf Priorität oder Geschäft aus einem
-anderen Haushalt, ohne Anmeldung kein Lesen. Zusammen **56 Prüfungen** (Probelauf 2026-12-14 vor dem Anwenden: alle grün).
+anderen Haushalt, ohne Anmeldung kein Lesen, fremde Priorität nicht änderbar (57–59, ergänzt nach der Prüfung).
+Zusammen **59 Prüfungen** (Probelauf 2026-12-15: alle grün).
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.

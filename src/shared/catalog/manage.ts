@@ -1,6 +1,6 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
-import { capitalizeFirst, cleanName, nameKey } from './names';
+import { cleanName, nameKey } from './names';
 import { byPlaceThenName, reorderWithSlots, SORT_STEP } from './order';
 import type { HouseholdContext } from './repository';
 import type { ItemRow, StoreRow } from './tables';
@@ -41,9 +41,9 @@ export function cleanStoreName(name: string): string {
   return cleanName(name).slice(0, STORE_NAME_MAX);
 }
 
-/** Neues Geschäft kommt ans Ende */
+/** Neues Geschäft kommt ans Ende. Name bleibt so, wie getippt (Marken wie „dm“), keine Großschreibung. */
 export async function createStore(db: HomebaseDB, ctx: HouseholdContext, name: string, now = new Date()): Promise<StoreRow> {
-  const clean = capitalizeFirst(cleanStoreName(name));
+  const clean = cleanStoreName(name);
   if (!clean) throw new Error('Name des Geschäfts fehlt');
   const last = activeStores(await householdStores(db, ctx.householdId)).at(-1)?.sort_order ?? 0;
   return (await createRow(db, 'stores', { name: clean, sort_order: last + SORT_STEP }, ctx, now)) as StoreRow;

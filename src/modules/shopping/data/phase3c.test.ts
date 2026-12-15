@@ -198,7 +198,7 @@ describe('Geschäfte', () => {
     await ensureShoppingDefaults(db, ctx);
     const dm = await createStore(db, ctx, ' dm ');
     const markt = await createStore(db, ctx, 'Wochenmarkt');
-    expect([dm.name, markt.name]).toEqual(['Dm', 'Wochenmarkt']);
+    expect([dm.name, markt.name]).toEqual(['dm', 'Wochenmarkt']); // so, wie getippt (nur Leerzeichen weg)
     const seife = await added(db, 'Seife');
     await updateEntry(db, seife.entry.id, { store_id: dm.id });
     expect(((await db.rows('items').get(seife.item.id)) as ItemRow).default_store_id).toBe(dm.id);
@@ -221,7 +221,7 @@ describe('Geschäfte', () => {
     expect(((await db.rows('items').get(seife.item.id)) as ItemRow).default_store_id).toBe(dm.id);
 
     await reorderStores(db, HOUSEHOLD, [markt.id, dm.id]);
-    expect((await stores(db)).sort((a, b) => a.sort_order - b.sort_order).map((s) => s.name)).toEqual(['Wochenmarkt', 'Dm']);
+    expect((await stores(db)).sort((a, b) => a.sort_order - b.sort_order).map((s) => s.name)).toEqual(['Wochenmarkt', 'dm']);
   });
 
   it('doppelte Namen werden erkannt (groß/klein und Leerzeichen egal, gelöschte und der eigene zählen nicht)', () => {

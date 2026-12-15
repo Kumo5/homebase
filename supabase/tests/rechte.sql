@@ -383,13 +383,29 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  -- 57: B kann eine Priorität von A weder umbenennen noch löschen noch in den eigenen Haushalt ziehen
+  -- (die Zeile ist für B unsichtbar → das Update trifft 0 Zeilen; Ergebnis prüft A weiter unten)
+  update homebase.shopping_priorities
+    set name = 'übernommen', deleted_at = '2004-09-03', household_id = hb, updated_at = '2004-09-03'
+    where id = pa;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '57 B darf keine Priorität aus A''s Haushalt ändern');
+
   pb := gen_random_uuid();
   sb := gen_random_uuid();
   insert into homebase.shopping_priorities (id, household_id, name) values (pb, hb, 'Später');
   insert into homebase.stores (id, household_id, name) values (sb, hb, 'Laden B');
 
-  -- A: darf nicht auf Priorität oder Geschäft aus B's Haushalt verweisen
+  -- 58: B kann die eigene Priorität nicht in A's Haushalt verschieben (household_id bleibt fest, wie bei 32)
+  update homebase.shopping_priorities set household_id = ha, updated_at = '2004-09-03' where id = pb;
+  perform pg_temp.pruefe((select household_id from homebase.shopping_priorities where id = pb) = hb,
+    '58 eine Priorität wandert nie in einen anderen Haushalt');
+
+  -- A: Priorität ist unverändert (gegenprobe zu 57); darf nicht auf Priorität oder Geschäft aus B's Haushalt verweisen
   perform pg_temp.als(a);
+  perform pg_temp.pruefe((select name = 'Dringend' and deleted_at is null and household_id = ha
+      from homebase.shopping_priorities where id = pa),
+    '59 A''s Priorität ist nach dem Versuch von B unverändert');
   begin
     update homebase.shopping_list_entries set priority_id = pb, updated_at = '2004-09-02' where id = ea;
     raise exception 'FEHLER: 54 ein Eintrag darf nicht auf eine Priorität aus einem anderen Haushalt verweisen';
@@ -426,9 +442,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 56 Rechte-Tests bestanden.';
+  raise notice 'Alle 59 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 56 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 59 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
