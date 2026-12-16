@@ -73,7 +73,10 @@ du eine neue Phase beginnst.
   `LOCAL_DB_VERSION` = 5. Modul `src/modules/pantry/` (unter „Mehr“, `/vorrat`), Adressen `?ort=<id>|ohne`,
   `?filter=bald`, `?ansicht=lagerorte`, einmalig `?posten=<id>` (Kachel). Eingabezeile und Sortierliste liegen jetzt
   gemeinsam in `shared/catalog/AddItemBar.tsx` und `shared/ui/sortable-manager.tsx` (Texte/Farbe als Props).
-  „Stück“ wird überall als „ohne Einheit“ (null) gespeichert. 178 Tests. **Wartet auf Browser-Test und OK des Nutzers.**
+  „Stück“ wird überall als „ohne Einheit“ (null) gespeichert. 178 Tests. Browser-Test (360 px) und Prüfagent ok,
+  hochgeladen am 2026-12-16; Handy-Checkliste beim Nutzer offen.
+  **Wunsch für 4b (2026-12-16):** Im Bearbeiten-Blatt des Vorrats auch die Kategorie des Artikels setzen können
+  (neue Artikel aus dem Vorrat sind im Einkauf dann gleich richtig einsortiert).
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
