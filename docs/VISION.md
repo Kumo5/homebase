@@ -117,8 +117,8 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **2** ✅ | Veröffentlichung: GitHub-Repo `homebase`, Actions, Pages, Installation auf Handy und PC prüfen | App unter `https://kumo5.github.io/homebase/`, installiert und offline getestet auf PC, Android, iPad |
 | **3a** ✅ | Einkauf im Kern: Listen, Einträge (Menge, Einheit, Notiz, Schnelleingabe), Vorschläge, Favoriten, Kategorien (vorbelegt), Einkaufsmodus | Einkaufen funktioniert → Pause/OK (abgeschlossen 2026-12-13 nach Korrektur und Nutzertest) |
 | **3b** ✅ | Bedienung & Ordnung: Übersicht aller Listen (Blatt), mehrere Listen löschen, Einträge auswählen und gemeinsam entfernen, Kategorien verwalten (anlegen, umbenennen, ~50 Symbole, sortieren, löschen → „Sonstiges“), Artikel umbenennen (Umzug, offline-sicher), Großschreibung beim Anlegen, Reihenfolge per Drag & Drop (eine für den ganzen Haushalt) | abgeschlossen 2026-12-14 |
-| **3c** ✅ | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → **1–2 Wochen Praxistest** |
-| **3d** | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder | eigener Plan |
+| **3c** ✅ | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → Praxistest (abgeschlossen 2026-12-15) |
+| **3d** ✅ | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder, Vergrößern per eigenem Knopf; danach Einkauf-Kachel Variante B (Listen direkt auf der Startseite) | abgeschlossen 2026-12-16, **Phase 3 fertig** |
 | 4 | Vorrat | |
 | 5 | Aufgaben, Putzplan, Notizen | |
 | 6 | Kalender, Benachrichtigungsübersicht | |

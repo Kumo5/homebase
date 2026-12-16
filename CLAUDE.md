@@ -57,9 +57,12 @@ du eine neue Phase beginnst.
   gelöscht, nach dem Datenabgleich und nur, wenn weder lokal noch auf dem Server eine Zeile darauf zeigt.
   Akzeptierte Grenzen: HEIC in Firefox, Export ohne Bilder, seltene Dateileichen. 165 Tests.
   Vorschaubild ist überall ein eigener Knopf (`ImageZoomButton`): Vergrößern hakt nie ab.
-- **Einkauf-Kachel Variante B: fertig, noch nicht hochgeladen** (2026-12-15). Listen direkt in der Kachel (max. 5,
+- **Einkauf-Kachel Variante B: abgeschlossen und hochgeladen** (2026-12-15, Handy-Checkliste vom Nutzer bestätigt). Listen direkt in der Kachel (max. 5,
   `shopping/data/tile.ts`), roter Punkt bei dringenden Einträgen, keine Zahlen, „Alle Listen“ (nur bei mehr als 5) und
   „Neue Liste“ über die einmaligen Adressen `?listen=alle` / `?neu=liste`. Regel für alle Kacheln in `DESIGN.md`.
+- **✅ Phase 3 (Einkauf) abgeschlossen** (2026-12-16): Nutzer hat 3d und Kachel auf dem Handy bestätigt und den Einkauf
+  „erst mal fertig“ erklärt. Datei-Speicher am 2026-12-16 auf Wunsch per SQL geleert (6 Test-/Restdateien, Bucket leer).
+- **Nächste Phase: 4 (Vorrat)** – Plan wird vorgelegt, Start erst nach OK des Nutzers.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
