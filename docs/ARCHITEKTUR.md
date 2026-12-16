@@ -169,7 +169,12 @@ nicht ausgeblendet sind (Reihenfolge nach `order`), sonst den Leerzustand. Eine 
 und zeigt **nur, was alle im aktiven Haushalt sehen dürfen** (keine privaten Zeilen anderer zählen).
 Erste Kachel: `shopping/components/ShoppingTile.tsx` (Inhalt aus `shopping/data/tile.ts`). Eine Kachel darf auf
 einmalige Adressen ihres Moduls verlinken (Einkauf: `?listen=alle`, `?neu=liste`), die die Seite nach dem Öffnen
-ohne neuen Verlaufsschritt wieder entfernt.
+ohne neuen Verlaufsschritt wieder entfernt. Zweite Kachel: `pantry/components/PantryTile.tsx` (bis zu 5 Posten,
+die abgelaufen sind oder in höchstens 3 Tagen ablaufen; Link `/vorrat?posten=<id>` öffnet den Posten).
+
+**Gemeinsame Bausteine mehrerer Module (ab 4a):** `shared/catalog/AddItemBar.tsx` (Schnelleingabe mit Vorschlägen
+und Favoriten; Texte und Akzentfarbe als Props) und `shared/ui/sortable-manager.tsx` (Verwaltungsseite mit
+Reihenfolge per Griff). Einkauf und Vorrat benutzen beide; ein Modul importiert dafür nichts aus einem anderen.
 
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen
 Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,

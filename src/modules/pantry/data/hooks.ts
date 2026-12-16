@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { ItemRow } from '@/shared/catalog/tables';
+import type { HomebaseDB } from '@/shared/db/database';
+import { reportError } from '@/shared/errors/errors';
+import { useData } from '@/shared/sync/DataProvider';
+import { localToday } from './expiry';
+import { activeLocations, ensurePantryDefaults } from './repository';
+import type { LocationRow, StockRow } from './tables';
+import { needsStockRepair, repairMergedStock } from './views';
+
+/**
+ * Lesen für die Oberfläche (live: Dexie meldet jede Änderung, auch die vom Sync).
+ * Immer gefiltert nach dem aktiven Haushalt (docs/VISION.md, Abschnitt 1a).
+ */
+
+async function householdRows<T>(db: HomebaseDB, table: string, householdId: string): Promise<T[]> {
+  const rows = await db.rows(table).where('household_id').equals(householdId).toArray();
+  return rows as unknown as T[];
+}
+
+/** Lagerorte, nicht gelöschte, in ihrer Reihenfolge */
+export function useLocations(): LocationRow[] | undefined {
+  const { db, householdId } = useData();
+  return useLiveQuery(
+    async () => activeLocations(await householdRows<LocationRow>(db, 'storage_locations', householdId)),
+    [db, householdId],
+  );
+}
+
+/** Posten im Vorrat (nicht aufgebraucht) */
+export function useStock(): StockRow[] | undefined {
+  const { db, householdId } = useData();
+  return useLiveQuery(async () => {
+    const rows = await householdRows<StockRow>(db, 'pantry_stock', householdId);
+    return rows.filter((s) => !s.deleted_at);
+  }, [db, householdId]);
+}
+
+/** Bekannte Artikel des Haushalts (auch gelöschte/umgezogene: für Namen und Umzugsketten) */
+export function useCatalogItems(): ItemRow[] | undefined {
+  const { db, householdId } = useData();
+  return useLiveQuery(() => householdRows<ItemRow>(db, 'items', householdId), [db, householdId]);
+}
+
+/** Heutiges lokales Datum; springt nach Mitternacht weiter (Prüfung jede Minute und beim Zurückkehren zur App) */
+export function useToday(): string {
+  const [today, setToday] = useState(() => localToday());
+  useEffect(() => {
+    const update = () => setToday(localToday());
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+  return today;
+}
+
+/** Läuft je Datenbank und Haushalt nur einmal, auch wenn die Seite mehrfach geöffnet wird. */
+const setupRuns = new WeakMap<HomebaseDB, Map<string, Promise<void>>>();
+
+/**
+ * Erster Besuch: Kennt dieses Gerät noch keine Lagerorte, erst den Server fragen (ein anderes Gerät hat sie
+ * vielleicht schon angelegt), dann die Vorlagen anlegen. Offline geht es sofort lokal weiter.
+ */
+export function usePantrySetup(): boolean {
+  const { db, userId, householdId, syncNow } = useData();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let runs = setupRuns.get(db);
+    if (!runs) setupRuns.set(db, (runs = new Map()));
+    let run = runs.get(householdId);
+    if (!run) {
+      run = (async () => {
+        const known = await db.rows('storage_locations').where('household_id').equals(householdId).count();
+        if (known === 0 && navigator.onLine) await syncNow().catch(() => undefined);
+        await ensurePantryDefaults(db, { userId, householdId });
+      })();
+      runs.set(householdId, run);
+      const failed = run;
+      failed.catch(() => {
+        if (runs?.get(householdId) === failed) runs.delete(householdId);
+      });
+    }
+    run
+      .catch((error: unknown) => reportError(error, 'Vorrat vorbereiten'))
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, userId, householdId, syncNow]);
+
+  return ready;
+}
+
+/**
+ * Posten auf umbenannte Artikel umhängen, sobald dieses Gerät einen Umzug kennt (views.ts).
+ * Je Haushalt läuft höchstens eine Reparatur; kommt währenddessen Neues an, läuft sie danach noch einmal.
+ */
+export function useStockRepair(stock: readonly StockRow[] | undefined, items: readonly ItemRow[] | undefined) {
+  const { db, householdId } = useData();
+  useEffect(() => {
+    if (!stock || !items || !needsStockRepair(stock, items)) return;
+    void runRepair(db, householdId);
+  }, [db, householdId, stock, items]);
+}
+
+type RepairState = { running: boolean; again: boolean };
+const repairStates = new WeakMap<HomebaseDB, Map<string, RepairState>>();
+
+async function runRepair(db: HomebaseDB, householdId: string) {
+  let states = repairStates.get(db);
+  if (!states) repairStates.set(db, (states = new Map()));
+  const state = states.get(householdId) ?? { running: false, again: false };
+  states.set(householdId, state);
+  if (state.running) {
+    state.again = true;
+    return;
+  }
+  state.running = true;
+  try {
+    do {
+      state.again = false;
+      await repairMergedStock(db, householdId);
+    } while (state.again);
+  } catch (error) {
+    reportError(error, 'Vorrat nach Umbenennen umhängen');
+  } finally {
+    state.running = false;
+  }
+}

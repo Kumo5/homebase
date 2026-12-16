@@ -161,6 +161,11 @@ geht, gelten drei Regeln:
 Abgedeckt in `src/modules/shopping/data/rename.test.ts` (Offline anlegen/ändern mit altem Namen, Zusammenlegen,
 Kette, über Kreuz, ältere App-Version, Wiederbeleben).
 
+**Vorrat (ab 4a):** Posten folgen der Kette genauso (`pantry/data/views.ts`, `repairMergedStock`), werden aber nie
+zusammengelegt (jeder Kauf bleibt ein eigener Posten). Die Reparatur läuft, sobald die Vorrat-Seite oder die
+Startseiten-Kachel offen ist (`useStockRepair`). Akzeptierte Grenze: Wird der alte Name wieder eingetippt, bevor ein
+Gerät mit Vorrat-Daten den Umzug gesehen hat, lebt der alte Artikel wieder auf und seine Posten bleiben bei ihm.
+
 ### 4d. Priorität oder Geschäft gelöscht, während ein anderes Gerät sie zuweist (Phase 3c)
 Gelöscht wird nur weich (`deleted_at`), Einträge werden **nicht** umgeschrieben. Weist ein Offline-Gerät einem
 Eintrag eine Priorität zu, die inzwischen gelöscht ist, bleibt die Zuordnung gespeichert, die App zeigt den Eintrag

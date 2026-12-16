@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { CategoryAvatar } from '@/shared/catalog/CategoryAvatar';
 import type { CategoryRow } from '@/shared/catalog/tables';
 import { t } from '@/shared/i18n';
-import { SortableManager } from './SortableManager';
+import { SortableManager } from '@/shared/ui/sortable-manager';
 
 /**
  * Kategorien verwalten (Ansicht `?ansicht=kategorien`): Reihenfolge per Griff, antippen = bearbeiten,
@@ -33,6 +33,7 @@ export function CategoryManager({
   );
   return (
     <SortableManager
+      backLabel={t('shopping.categories.back')}
       title={t('shopping.categories.title')}
       hint={t('shopping.categories.hint')}
       newLabel={t('shopping.categories.new')}

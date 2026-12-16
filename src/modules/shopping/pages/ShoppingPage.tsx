@@ -30,7 +30,7 @@ import {
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
-import { AddItemBar } from '../components/AddItemBar';
+import { AddItemBar, type AddItemTexts } from '@/shared/catalog/AddItemBar';
 import { EntryEditSheet } from '../components/EntryEditSheet';
 import { CheckedEntries, EntryGroups } from '../components/EntryGroups';
 import { FilterBar, HiddenHint } from '../components/FilterBar';
@@ -75,6 +75,16 @@ import { isManageView, ManageView, UNDO_MS, type ManageViewName } from './Manage
 import { showImageToast } from '../components/imageToast';
 import { applyImageDraft } from '@/shared/files/store';
 import type { ImageDraft } from '@/shared/files/types';
+
+const ADD_TEXTS: AddItemTexts = {
+  label: 'shopping.add.label',
+  placeholder: 'shopping.add.placeholder',
+  submit: 'shopping.add.submit',
+  suggestions: 'shopping.suggestions',
+  newItem: 'shopping.add.new',
+  favorites: 'shopping.favorites',
+  favoriteAdd: 'shopping.favorites.add',
+};
 
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
@@ -605,7 +615,7 @@ export default function ShoppingPage() {
               </div>
             ) : (
               <div className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pt-2 pb-4 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
-                <AddItemBar items={items} openItemIds={openItemIds} onAdd={handleAdd} />
+                <AddItemBar items={items} openItemIds={openItemIds} texts={ADD_TEXTS} onAdd={handleAdd} />
               </div>
             )}
 

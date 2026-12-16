@@ -1,0 +1,59 @@
+import { z } from 'zod';
+import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
+
+/** Tabellen des Vorrats (Migration 0008_vorrat). Die Artikel kommen aus dem gemeinsamen Katalog (items). */
+
+const timestamp = z.string().min(1);
+const base = {
+  id: z.uuid(),
+  household_id: z.uuid(),
+  created_by: z.uuid(),
+  created_at: timestamp,
+  updated_at: timestamp,
+  deleted_at: timestamp.nullable(),
+  server_updated_at: timestamp,
+};
+
+export const LOCATION_NAME_MAX = 50;
+export const STOCK_NOTE_MAX = 200;
+
+/** Lagerorte (Kühlschrank, Gefrierschrank …), Reihenfolge frei sortierbar */
+export const locationSchema = z.looseObject({
+  ...base,
+  name: z.string().min(1).max(LOCATION_NAME_MAX),
+  sort_order: z.number().int(),
+  icon: z.string().max(40).nullable(),
+});
+
+/** Posten im Vorrat: ein Kauf = eine Zeile. „Aufgebraucht“ = deleted_at. */
+export const stockSchema = z.looseObject({
+  ...base,
+  item_id: z.uuid(),
+  /** leer = ohne Lagerort (auch wenn der Lagerort gelöscht wurde, zeigt die App „ohne Lagerort“) */
+  location_id: z.uuid().nullable(),
+  /** leer = „vorhanden“ ohne Menge */
+  quantity: z.number().positive().nullable(),
+  unit: z.string().min(1).max(20).nullable(),
+  /** Datum ohne Uhrzeit, „2026-12-20“ */
+  expires_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  note: z.string().max(STOCK_NOTE_MAX).nullable(),
+});
+
+export type LocationRow = z.infer<typeof locationSchema>;
+export type StockRow = z.infer<typeof stockSchema>;
+
+export const pantryTables: SyncTableConfig[] = [
+  {
+    name: 'storage_locations',
+    schema: locationSchema as z.ZodType<SyncRow>,
+    scope: 'household',
+    indexes: ['household_id'],
+  },
+  {
+    name: 'pantry_stock',
+    schema: stockSchema as z.ZodType<SyncRow>,
+    scope: 'household',
+    indexes: ['household_id', 'item_id'],
+    references: { item_id: 'items', location_id: 'storage_locations' },
+  },
+];

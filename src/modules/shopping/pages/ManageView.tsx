@@ -23,7 +23,7 @@ import { ItemDialog, type ItemEditInput } from '../components/ItemDialog';
 import { ItemManager } from '../components/ItemManager';
 import { PriorityDialog } from '../components/PriorityDialog';
 import { colorClasses, priorityIcon } from '../components/priorityStyle';
-import { SortableManager } from '../components/SortableManager';
+import { SortableManager } from '@/shared/ui/sortable-manager';
 import { StoreDialog } from '../components/StoreDialog';
 import { deleteCategory, restoreCategory } from '../data/categories';
 import { useCategories, useItems, usePriorityRows, useStores } from '../data/hooks';
@@ -175,6 +175,7 @@ function Stores({ stores, onBack }: { stores: StoreRow[]; onBack: () => void }) 
   return (
     <>
       <SortableManager
+        backLabel={t('shopping.categories.back')}
         title={t('shopping.stores.title')}
         hint={t('shopping.stores.hint')}
         newLabel={t('shopping.stores.new')}
@@ -253,6 +254,7 @@ function Priorities({ rows: allRows, onBack }: { rows: PriorityRow[]; onBack: ()
   return (
     <>
       <SortableManager
+        backLabel={t('shopping.categories.back')}
         title={t('shopping.priorities.title')}
         hint={t('shopping.priorities.hint', { normal: normalName })}
         newLabel={t('shopping.priorities.new')}

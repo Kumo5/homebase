@@ -1,0 +1,201 @@
+import { v5 } from 'uuid';
+import type { QuickInput } from '@/shared/catalog/quickInput';
+import { reorderWithSlots, SORT_STEP } from '@/shared/catalog/order';
+import { rememberItem, type HouseholdContext } from '@/shared/catalog/repository';
+import type { ItemRow } from '@/shared/catalog/tables';
+import type { HomebaseDB } from '@/shared/db/database';
+import { createRow, putRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
+import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
+import { t, type TextKey } from '@/shared/i18n';
+import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
+import { LOCATION_NAME_MAX, STOCK_NOTE_MAX, type LocationRow, type StockRow } from './tables';
+
+/**
+ * Datenzugriff des Vorrats (Phase 4a). Alles läuft lokal über das Basis-Repository (Outbox → Sync).
+ * Die Oberfläche ruft nur diese Funktionen auf, nie Dexie direkt zum Schreiben.
+ */
+
+// ------------------------------------------------------------------------------------------------ Lagerorte
+
+export type LocationPreset = { key: string; name: TextKey; icon: string };
+
+/** Vorlagen (Entscheidung mit dem Nutzer, 2026-12-16) */
+export const LOCATION_PRESETS: readonly LocationPreset[] = [
+  { key: 'kuehlschrank', name: 'pantry.location.preset.fridge', icon: 'fridge' },
+  { key: 'gefrierschrank', name: 'pantry.location.preset.freezer', icon: 'freezer' },
+  { key: 'vorratsschrank', name: 'pantry.location.preset.cupboard', icon: 'cupboard' },
+  { key: 'keller', name: 'pantry.location.preset.cellar', icon: 'cellar' },
+];
+
+/** Feste ID einer Lagerort-Vorlage (UUID v5 aus Haushalt + Schlüssel), wie bei den Kategorien */
+export function presetLocationId(householdId: string, key: string): string {
+  return v5(`${householdId.toLowerCase()}:location:${key}`, HOMEBASE_ID_NAMESPACE);
+}
+
+/**
+ * Erster Besuch im Vorrat: Lagerort-Vorlagen anlegen, nur wenn der Haushalt noch nie Lagerorte hatte
+ * (auch keine gelöschten). Feste IDs + sehr alte Änderungszeit: zwei Geräte erzeugen identische Zeilen,
+ * echte Änderungen gewinnen.
+ */
+export async function ensurePantryDefaults(db: HomebaseDB, ctx: HouseholdContext, now = new Date()): Promise<boolean> {
+  const existing = await db.rows('storage_locations').where('household_id').equals(ctx.householdId).count();
+  if (existing > 0) return false;
+  for (const [index, preset] of LOCATION_PRESETS.entries()) {
+    await putRow(db, 'storage_locations', {
+      id: presetLocationId(ctx.householdId, preset.key),
+      household_id: ctx.householdId,
+      name: t(preset.name),
+      sort_order: (index + 1) * SORT_STEP,
+      icon: preset.icon,
+      created_by: ctx.userId,
+      created_at: now.toISOString(),
+      updated_at: BOOTSTRAP_UPDATED_AT,
+      deleted_at: null,
+    });
+  }
+  return true;
+}
+
+async function householdLocations(db: HomebaseDB, householdId: string): Promise<LocationRow[]> {
+  return (await db.rows('storage_locations').where('household_id').equals(householdId).toArray()) as LocationRow[];
+}
+
+/** Nicht gelöschte Lagerorte in ihrer Reihenfolge */
+export function activeLocations(rows: readonly LocationRow[]): LocationRow[] {
+  return rows
+    .filter((l) => !l.deleted_at)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'de'));
+}
+
+export function cleanLocationName(name: string): string {
+  return name.replace(/\s+/g, ' ').trim().slice(0, LOCATION_NAME_MAX);
+}
+
+export async function createLocation(db: HomebaseDB, ctx: HouseholdContext, name: string, now = new Date()) {
+  const all = await householdLocations(db, ctx.householdId);
+  const sortOrder = all.reduce((max, l) => Math.max(max, l.sort_order), 0) + SORT_STEP;
+  return (await createRow(
+    db,
+    'storage_locations',
+    { name: cleanLocationName(name), sort_order: sortOrder, icon: null },
+    ctx,
+    now,
+  )) as LocationRow;
+}
+
+export function renameLocation(db: HomebaseDB, id: string, name: string, now = new Date()) {
+  return updateRow(db, 'storage_locations', id, { name: cleanLocationName(name) }, now);
+}
+
+/** Löschen: Posten bleiben unverändert und erscheinen unter „Ohne Lagerort“ (nichts wird umgeschrieben) */
+export function deleteLocation(db: HomebaseDB, id: string, now = new Date()) {
+  return softDeleteRow(db, 'storage_locations', id, now);
+}
+
+export function restoreLocation(db: HomebaseDB, id: string, now = new Date()) {
+  return restoreRow(db, 'storage_locations', id, now);
+}
+
+export async function reorderLocations(db: HomebaseDB, householdId: string, shownNewOrder: readonly string[], now = new Date()) {
+  const all = activeLocations(await householdLocations(db, householdId));
+  const byId = new Map(all.map((l) => [l.id, l]));
+  const ordered = reorderWithSlots(
+    all.map((l) => l.id),
+    shownNewOrder,
+  );
+  for (const [index, id] of ordered.entries()) {
+    const place = (index + 1) * SORT_STEP;
+    if (byId.get(id)?.sort_order !== place) await updateRow(db, 'storage_locations', id, { sort_order: place }, now);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ Posten
+
+/**
+ * Lagerort für einen neuen Posten, wenn keiner gewählt ist: der Ort des zuletzt angelegten Postens desselben
+ * Artikels (auch eines aufgebrauchten), sofern es diesen Ort noch gibt. Sonst ohne Lagerort.
+ */
+export async function lastLocationFor(db: HomebaseDB, householdId: string, itemId: string): Promise<string | null> {
+  const rows = (await db.rows('pantry_stock').where('item_id').equals(itemId).toArray()) as StockRow[];
+  const latest = rows
+    .filter((r) => r.household_id === householdId && r.location_id)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (!latest?.location_id) return null;
+  const location = (await db.rows('storage_locations').get(latest.location_id)) as LocationRow | undefined;
+  return location && !location.deleted_at ? location.id : null;
+}
+
+export type AddStockResult = { stock: StockRow; item: ItemRow };
+
+/**
+ * Posten anlegen (Schnelleingabe „2 l Milch“ oder ein Vorschlag). Jeder Aufruf ist ein eigener Posten,
+ * auch wenn der Artikel schon im Vorrat liegt (Entscheidung „Posten statt Gesamtzahl“).
+ * `locationId`: gewählter Lagerort; `undefined` = automatisch (zuletzt benutzter Ort dieses Artikels).
+ */
+export async function addStock(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  input: QuickInput,
+  locationId?: string | null,
+  now = new Date(),
+): Promise<AddStockResult | null> {
+  if (!input.name.trim()) return null;
+  const item = await rememberItem(db, ctx, { name: input.name }, now);
+  const location = locationId === undefined ? await lastLocationFor(db, ctx.householdId, item.id) : locationId;
+  const stock = (await createRow(
+    db,
+    'pantry_stock',
+    {
+      item_id: item.id,
+      location_id: location,
+      quantity: input.quantity,
+      unit: input.unit,
+      expires_on: null,
+      note: null,
+    },
+    ctx,
+    now,
+  )) as StockRow;
+  return { stock, item };
+}
+
+export type StockPatch = Partial<Pick<StockRow, 'quantity' | 'unit' | 'location_id' | 'expires_on' | 'note'>>;
+
+export function updateStock(db: HomebaseDB, id: string, patch: StockPatch, now = new Date()) {
+  const clean: StockPatch = { ...patch };
+  if (clean.note !== undefined) clean.note = clean.note?.trim().slice(0, STOCK_NOTE_MAX) || null;
+  return updateRow(db, 'pantry_stock', id, clean, now);
+}
+
+/** „Aufgebraucht“: Posten löschen (Soft Delete, „Rückgängig“ über restoreStock) */
+export function markUsedUp(db: HomebaseDB, id: string, now = new Date()) {
+  return softDeleteRow(db, 'pantry_stock', id, now);
+}
+
+/** Einheiten, bei denen „−1“ keinen Sinn ergibt (500 g → 499 g) */
+const NO_STEP_UNITS = new Set(['g', 'ml']);
+
+/** Gibt es an der Zeile ein „−1“? Nur bei einer Menge von mindestens 1 in einer zählbaren Einheit. */
+export function canTakeOne(stock: Pick<StockRow, 'quantity' | 'unit'>): boolean {
+  return stock.quantity != null && stock.quantity >= 1 && !NO_STEP_UNITS.has(stock.unit ?? '');
+}
+
+export type TakeResult = { status: 'decreased' | 'usedUp'; previous: StockRow };
+
+/** „−1“: Menge um 1 senken; bei 1 (oder weniger) ist der Posten aufgebraucht */
+export async function takeOne(db: HomebaseDB, id: string, now = new Date()): Promise<TakeResult | null> {
+  const previous = (await db.rows('pantry_stock').get(id)) as StockRow | undefined;
+  if (!previous || previous.deleted_at || !canTakeOne(previous)) return null;
+  const rest = Math.round((previous.quantity! - 1) * 1000) / 1000;
+  if (rest <= 0) {
+    await markUsedUp(db, id, now);
+    return { status: 'usedUp', previous };
+  }
+  await updateRow(db, 'pantry_stock', id, { quantity: rest }, now);
+  return { status: 'decreased', previous };
+}
+
+/** „Rückgängig“ nach „−1“ oder „Aufgebraucht“: Menge und Zustand von vorher */
+export function restoreStock(db: HomebaseDB, previous: Pick<StockRow, 'id' | 'quantity'>, now = new Date()) {
+  return updateRow(db, 'pantry_stock', previous.id, { quantity: previous.quantity, deleted_at: null }, now);
+}

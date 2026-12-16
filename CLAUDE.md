@@ -62,7 +62,18 @@ du eine neue Phase beginnst.
   „Neue Liste“ über die einmaligen Adressen `?listen=alle` / `?neu=liste`. Regel für alle Kacheln in `DESIGN.md`.
 - **✅ Phase 3 (Einkauf) abgeschlossen** (2026-12-16): Nutzer hat 3d und Kachel auf dem Handy bestätigt und den Einkauf
   „erst mal fertig“ erklärt. Datei-Speicher am 2026-12-16 auf Wunsch per SQL geleert (6 Test-/Restdateien, Bucket leer).
-- **Nächste Phase: 4 (Vorrat)** – Plan wird vorgelegt, Start erst nach OK des Nutzers.
+- **Phase 4 (Vorrat): Plan bestätigt** (2026-12-16), aufgeteilt in **4a** (Lagerorte, Posten, Ablaufdatum, Kachel) und
+  **4b** (Mindestbestand → Einkaufsliste, Einbuchen nach dem Einkauf). Entscheidungen des Nutzers: Posten statt
+  Gesamtzahl; Lagerort-Vorlagen Kühlschrank, Gefrierschrank, Vorratsschrank, Keller; „bald ablaufend“ = 3 Tage;
+  Ziel-Liste je Artikel (vorbelegt: erste Liste); Einbuchen nur als Angebot beim Abschließen. **Wunsch:** g↔kg und
+  ml↔l werden umgerechnet (z. B. 500 g zählen gegen Mindestbestand 1 kg); andere Einheiten nicht. Vorrat ist gemeinsam
+  (keine `visibility`).
+- **Phase 4a (Vorrat: Lagerorte, Posten, Ablaufdatum, Kachel): umgesetzt** (2026-12-16, Commit lokal, noch nicht hochgeladen).
+  Migration `0008_vorrat` angewendet (Probelauf 85/85 grün; Advisors: nur Leaked Password, 20× Unused Index),
+  `LOCAL_DB_VERSION` = 5. Modul `src/modules/pantry/` (unter „Mehr“, `/vorrat`), Adressen `?ort=<id>|ohne`,
+  `?filter=bald`, `?ansicht=lagerorte`, einmalig `?posten=<id>` (Kachel). Eingabezeile und Sortierliste liegen jetzt
+  gemeinsam in `shared/catalog/AddItemBar.tsx` und `shared/ui/sortable-manager.tsx` (Texte/Farbe als Props).
+  „Stück“ wird überall als „ohne Einheit“ (null) gespeichert. 178 Tests. **Wartet auf Browser-Test und OK des Nutzers.**
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).

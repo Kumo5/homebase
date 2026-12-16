@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ArrowLeft, Pencil, Plus } from 'lucide-react';
-import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -19,11 +18,12 @@ export type ManagerRow = {
 };
 
 /**
- * Verwaltungsseite mit Reihenfolge per Griff (Kategorien, Geschäfte, Prioritäten): Zurück, Titel,
+ * Verwaltungsseite mit Reihenfolge per Griff (Kategorien, Geschäfte, Prioritäten, Lagerorte): Zurück, Titel,
  * „Neu …“, Hinweis, sortierbare Liste; antippen = bearbeiten.
  * Die neue Reihenfolge erscheint sofort (lokaler Zustand); sobald die gespeicherten Daten zurückkommen, gelten diese.
  */
 export function SortableManager({
+  backLabel,
   title,
   hint,
   newLabel,
@@ -34,6 +34,8 @@ export function SortableManager({
   onEdit,
   onReorder,
 }: {
+  /** Text des Zurück-Knopfs (jedes Modul nennt sein Ziel) */
+  backLabel: string;
   title: string;
   hint: string;
   newLabel: string;
@@ -63,7 +65,7 @@ export function SortableManager({
     <div className="max-w-2xl">
       <Button variant="ghost" className="-ml-3 mb-2 text-muted-foreground" onClick={onBack}>
         <ArrowLeft />
-        {t('shopping.categories.back')}
+        {backLabel}
       </Button>
       <PageHeader
         title={title}

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament und Einkauf (Phase 1b, erweitert um 0003, 0004, 0005, 0006 und 0007)
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003, 0004, 0005, 0006, 0007 und 0008)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -52,6 +52,10 @@ declare
   sb uuid;  -- Geschäft von B (0006)
   fa text;  -- Bildpfad von A (0007)
   fb text;  -- Bildpfad von B (0007)
+  oa uuid;  -- Lagerort von A (0008)
+  ob uuid;  -- Lagerort von B (0008)
+  va uuid;  -- Vorratsposten von A (0008)
+  vb uuid;  -- Vorratsposten von B (0008)
   n  int;
   t1 timestamptz;
 begin
@@ -508,6 +512,78 @@ begin
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1, '71 A darf das eigene Bild löschen');
 
+  -- ---------------------------------------------------------------- Vorrat (0008)
+  -- A (noch angemeldet): Lagerort und Posten im eigenen Haushalt
+  oa := gen_random_uuid();
+  va := gen_random_uuid();
+  insert into homebase.storage_locations (id, household_id, name, sort_order, icon) values (oa, ha, 'Kühlschrank', 10, 'fridge');
+  insert into homebase.pantry_stock (id, household_id, item_id, location_id, quantity, unit, expires_on)
+    values (va, ha, im, oa, 2, 'l', '2026-12-20');
+  perform pg_temp.pruefe((select created_by from homebase.pantry_stock where id = va) = a
+    and (select created_by from homebase.storage_locations where id = oa) = a,
+    '74 A legt einen Lagerort und einen Posten an, created_by setzt der Server');
+
+  begin
+    update homebase.pantry_stock set quantity = 0, updated_at = '2100-02-01' where id = va;
+    raise exception 'FEHLER: 75 eine Menge von 0 oder weniger muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update homebase.pantry_stock set expires_on = '1900-01-01', updated_at = '2100-02-02' where id = va;
+    raise exception 'FEHLER: 76 ein unsinniges Ablaufdatum muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    delete from homebase.pantry_stock where id = va;
+    raise exception 'FEHLER: 77 echtes Löschen eines Postens muss verboten sein (Aufgebraucht = deleted_at)';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- B: sieht nichts von A, darf nichts in A's Haushalt anlegen oder ändern
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(
+        not exists (select 1 from homebase.storage_locations where household_id = ha)
+    and not exists (select 1 from homebase.pantry_stock      where household_id = ha),
+    '78 B sieht keine Lagerorte und keinen Vorrat von A');
+
+  begin
+    insert into homebase.pantry_stock (id, household_id, item_id) values (gen_random_uuid(), ha, im);
+    raise exception 'FEHLER: 79 B darf keinen Posten in A''s Haushalt anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
+  update homebase.pantry_stock set quantity = 99, deleted_at = '2100-02-03', updated_at = '2100-02-03' where id = va;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '80 B kann A''s Posten weder ändern noch als aufgebraucht markieren');
+
+  begin
+    insert into homebase.pantry_stock (id, household_id, item_id) values (gen_random_uuid(), hb, im);
+    raise exception 'FEHLER: 81 ein Posten darf nicht auf einen Artikel aus einem anderen Haushalt verweisen';
+  exception when foreign_key_violation then null;
+  end;
+
+  -- B legt eigenen Lagerort und Posten an; der Posten wandert nie in A's Haushalt
+  ob := gen_random_uuid();
+  vb := gen_random_uuid();
+  insert into homebase.storage_locations (id, household_id, name) values (ob, hb, 'Keller B');
+  insert into homebase.pantry_stock (id, household_id, item_id, location_id, quantity, unit)
+    values (vb, hb, ib, ob, 1, 'Stück');
+  update homebase.pantry_stock set household_id = ha, updated_at = '2100-02-04' where id = vb;
+  perform pg_temp.pruefe((select household_id from homebase.pantry_stock where id = vb) = hb,
+    '82 ein Posten wandert nie in einen anderen Haushalt');
+
+  -- A: eigener Posten unverändert (Gegenprobe zu 80); darf nicht auf B's Lagerort verweisen
+  perform pg_temp.als(a);
+  perform pg_temp.pruefe((select quantity = 2 and deleted_at is null from homebase.pantry_stock where id = va),
+    '83 A''s Posten ist nach dem Versuch von B unverändert');
+  begin
+    update homebase.pantry_stock set location_id = ob, updated_at = '2100-02-05' where id = va;
+    raise exception 'FEHLER: 84 ein Posten darf nicht auf einen Lagerort aus einem anderen Haushalt verweisen';
+  exception when foreign_key_violation then null;
+  end;
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -527,6 +603,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.pantry_stock;
+    raise exception 'FEHLER: 85 Nicht angemeldete Besucher dürfen keinen Vorrat lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     select count(*) into n from storage.objects where bucket_id = 'homebase-files';
     perform pg_temp.pruefe(n = 0, '72 Nicht angemeldete Besucher dürfen keine Bilder sehen');
   exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
@@ -537,9 +618,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 73 Rechte-Tests bestanden.';
+  raise notice 'Alle 85 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 73 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 85 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

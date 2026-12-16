@@ -238,18 +238,21 @@ Seit `0007` (Prüfungen 60–73): Bild am Artikel/an der Kategorie nur mit einem
 festen Form (`<haushalt>/einkauf/<uuid>.webp|jpg|png`, falsche Form wird abgelehnt), Hochladen/Lesen/Löschen im
 Bucket nur im eigenen Haushalt, fremder Nutzer sieht und löscht keine Bilder, kein Überschreiben (keine
 Update-Policy), ohne Anmeldung keine Bilder (72), Bucket privat mit 2 MB und 3 Bildtypen (73).
-Zusammen **73 Prüfungen** (Probelauf 2026-12-15: alle grün).
+Seit `0008` (Prüfungen 74–85): Lagerort und Posten anlegen, Menge 0 und Datum vor 2000 werden abgelehnt, kein
+echtes Löschen, fremder Nutzer sieht/schreibt/ändert nichts im Vorrat, Fremdschlüssel auf fremde Artikel/Lagerorte
+scheitern, ein Posten wechselt nie den Haushalt, ohne Anmeldung kein Lesen (85).
+Zusammen **85 Prüfungen** (Probelauf 2026-12-16: alle grün).
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 3d, nach `0007_bilder`)
+### Advisors (Stand Phase 4a, nach `0008_vorrat`)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 14×; in 3c 17×) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 20×: 14 bisher + 6 vom Vorrat) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -304,11 +307,16 @@ Einträge hängt jedes Gerät selbst um (`repairMergedEntries`, `SYNC.md` 4c). R
 
 Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bund …), keine Tabelle.
 
-### Vorrat (Phase 4)
+### Vorrat (Phase 4, Migration `0008_vorrat`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `storage_locations` | `name`, `sort_order` (Kühlschrank, Vorratsschrank …) |
-| `pantry_stock` | `item_id`, `location_id`, `quantity`, `unit`, `expires_on date`, `min_quantity` → Unterschreitung legt Eintrag auf Einkaufsliste an |
+| `storage_locations` | `name`, `sort_order`, `icon`. Vorlagen (Kühlschrank, Gefrierschrank, Vorratsschrank, Keller) mit festen IDs aus der App (UUID v5 aus Haushalt + `:location:` + Schlüssel) |
+| `pantry_stock` | **Posten** (ein Kauf = eine Zeile): `item_id` (gemeinsame Tabelle `items`), `location_id` (leer = ohne Lagerort), `quantity` (leer = „vorhanden“, sonst > 0), `unit`, `expires_on date`, `note`. „Aufgebraucht“ = `deleted_at` |
+| `pantry_minimums` (erst 4b) | Mindestbestand je Artikel (eigene Tabelle, damit er sich nicht mit Änderungen am Artikel überschreibt): feste ID aus Haushalt + Artikel, Menge, Einheit, Ziel-Liste |
+
+Gemeinsam im Haushalt, keine `visibility`. Verweise über zusammengesetzte Fremdschlüssel im selben Haushalt.
+Mindestbestand (4b) rechnet g↔kg und ml↔l um, andere Einheiten zählen nur bei gleicher Einheit.
+Beim Umbenennen eines Artikels ziehen Posten (und Mindestbestand) mit um, wie Einkaufseinträge.
 
 ### Aufgaben und Putzplan (Phase 5)
 | Tabelle | Zusätzliche Spalten |
