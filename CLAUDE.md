@@ -77,7 +77,7 @@ du eine neue Phase beginnst.
   hochgeladen am 2026-12-16.
   **Wunsch für 4b (2026-12-16):** Im Bearbeiten-Blatt des Vorrats auch die Kategorie des Artikels setzen können
   (neue Artikel aus dem Vorrat sind im Einkauf dann gleich richtig einsortiert).
-- **Phase 4b (Mindestbestand, Nachkaufen, Einbuchen): fertig, Commit lokal, wartet auf OK** (2026-12-17), Empfehlungen A–D übernommen:
+- **Phase 4b (Mindestbestand, Nachkaufen, Einbuchen): hochgeladen** (2026-12-17, Handy-Checkliste beim Nutzer offen; Testartikel „Testreis“ entfernt er selbst), Empfehlungen A–D übernommen:
   A) auf die Liste nur beim Unterschreiten durch eigene Aktion (nicht durch Sync), B) ohne Menge, C) Posten ohne Menge
   = 1 Stück (zählt nicht bei g/kg/ml/l; neuer Mindestbestand übernimmt die Einheit der Posten), D) Einbuchen
   vorausgewählt nur für Artikel, die schon im Vorrat waren oder einen Mindestbestand haben. Doppelter Eintrag bei zwei
