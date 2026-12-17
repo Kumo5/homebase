@@ -199,3 +199,49 @@ export async function takeOne(db: HomebaseDB, id: string, now = new Date()): Pro
 export function restoreStock(db: HomebaseDB, previous: Pick<StockRow, 'id' | 'quantity'>, now = new Date()) {
   return updateRow(db, 'pantry_stock', previous.id, { quantity: previous.quantity, deleted_at: null }, now);
 }
+
+// ------------------------------------------------------------------------------------------------ Einbuchen (4b)
+
+export type Purchase = { itemId: string; quantity: number | null; unit: string | null; locationId: string | null };
+
+/**
+ * Gekauftes nach dem Einkauf in den Vorrat legen: je Artikel ein neuer Posten mit Menge und Einheit vom
+ * Einkaufseintrag. Der Artikel wird dabei nicht „benutzt“ (keine Änderung an Häufigkeit oder Vorschlägen).
+ * Rückgabe: IDs der neuen Posten (für „Rückgängig“).
+ */
+export async function bookPurchases(db: HomebaseDB, ctx: HouseholdContext, purchases: readonly Purchase[], now = new Date()): Promise<string[]> {
+  const ids: string[] = [];
+  for (const p of purchases) {
+    const row = (await createRow(
+      db,
+      'pantry_stock',
+      {
+        item_id: p.itemId,
+        location_id: p.locationId,
+        quantity: p.quantity,
+        unit: p.unit && p.unit !== 'Stück' ? p.unit : null,
+        expires_on: null,
+        note: null,
+      },
+      ctx,
+      now,
+    )) as StockRow;
+    ids.push(row.id);
+  }
+  return ids;
+}
+
+/** „Rückgängig“ nach dem Einbuchen */
+export async function unbookPurchases(db: HomebaseDB, stockIds: readonly string[], now = new Date()) {
+  for (const id of stockIds) await softDeleteRow(db, 'pantry_stock', id, now);
+}
+
+/**
+ * Vorauswahl beim Einbuchen (Entscheidung D): Artikel, die schon einmal im Vorrat waren (auch aufgebraucht)
+ * oder einen Mindestbestand haben.
+ */
+export async function knownPantryItemIds(db: HomebaseDB, householdId: string): Promise<Set<string>> {
+  const stock = (await db.rows('pantry_stock').where('household_id').equals(householdId).toArray()) as StockRow[];
+  const minimums = (await db.rows('pantry_minimums').where('household_id').equals(householdId).toArray()) as unknown as { item_id: string; deleted_at: string | null }[];
+  return new Set([...stock.map((s) => s.item_id), ...minimums.filter((m) => !m.deleted_at).map((m) => m.item_id)]);
+}

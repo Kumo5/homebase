@@ -10,7 +10,7 @@ describe('Modul-Registry', () => {
 });
 
 describe('Modul-Registry: Einkauf und Vorrat', () => {
-  it('Katalog vor den Modulen, alle Tabellen der Migrationen 0004, 0006 und 0008 angemeldet', () => {
+  it('Katalog vor den Modulen, alle Tabellen der Migrationen 0004, 0006, 0008 und 0009 angemeldet', () => {
     const names = syncTables.map((t) => t.name);
     expect(names.slice(3)).toEqual([
       'categories',
@@ -21,6 +21,7 @@ describe('Modul-Registry: Einkauf und Vorrat', () => {
       'shopping_list_entries',
       'storage_locations',
       'pantry_stock',
+      'pantry_minimums',
     ]);
   });
 });

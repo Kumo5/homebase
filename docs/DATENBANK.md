@@ -241,18 +241,20 @@ Update-Policy), ohne Anmeldung keine Bilder (72), Bucket privat mit 2 MB und 3 B
 Seit `0008` (Prüfungen 74–85): Lagerort und Posten anlegen, Menge 0 und Datum vor 2000 werden abgelehnt, kein
 echtes Löschen, fremder Nutzer sieht/schreibt/ändert nichts im Vorrat, Fremdschlüssel auf fremde Artikel/Lagerorte
 scheitern, ein Posten wechselt nie den Haushalt, ohne Anmeldung kein Lesen (85).
-Zusammen **85 Prüfungen** (Probelauf 2026-12-16: alle grün).
+Seit `0009` (Prüfungen 86–97): Mindestbestand anlegen, Menge 0 oder leer wird abgelehnt, kein echtes Löschen,
+fremder Nutzer sieht/schreibt/ändert nichts, Fremdschlüssel auf fremde Artikel/Listen scheitern, ohne Anmeldung kein Lesen (97).
+Zusammen **97 Prüfungen** (Probelauf 2026-12-17: alle grün).
 Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 4a, nach `0008_vorrat`)
+### Advisors (Stand Phase 4b, nach `0009_vorrat_mindestbestand`)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 20×: 14 bisher + 6 vom Vorrat) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 21×: 14 bisher + 6 vom Vorrat + Mindestbestand) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -307,12 +309,12 @@ Einträge hängt jedes Gerät selbst um (`repairMergedEntries`, `SYNC.md` 4c). R
 
 Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bund …), keine Tabelle.
 
-### Vorrat (Phase 4, Migration `0008_vorrat`)
+### Vorrat (Phase 4, Migrationen `0008_vorrat` und `0009_vorrat_mindestbestand`, **angewendet**)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `storage_locations` | `name`, `sort_order`, `icon`. Vorlagen (Kühlschrank, Gefrierschrank, Vorratsschrank, Keller) mit festen IDs aus der App (UUID v5 aus Haushalt + `:location:` + Schlüssel) |
 | `pantry_stock` | **Posten** (ein Kauf = eine Zeile): `item_id` (gemeinsame Tabelle `items`), `location_id` (leer = ohne Lagerort), `quantity` (leer = „vorhanden“, sonst > 0), `unit`, `expires_on date`, `note`. „Aufgebraucht“ = `deleted_at` |
-| `pantry_minimums` (erst 4b) | Mindestbestand je Artikel (eigene Tabelle, damit er sich nicht mit Änderungen am Artikel überschreibt): feste ID aus Haushalt + Artikel, Menge, Einheit, Ziel-Liste |
+| `pantry_minimums` (seit 4b) | Mindestbestand je Artikel (eigene Tabelle, damit er sich nicht mit Änderungen am Artikel überschreibt): `item_id`, `quantity` (> 0), `unit` (leer = Stück), `target_list_id` (leer oder gelöscht = erste Liste). **Feste ID** aus der App (UUID v5 aus Haushalt + `:minimum:` + Artikel-ID), deshalb bewusst **kein** `unique (household_id, item_id)`: Entfernen = `deleted_at`, erneutes Setzen belebt dieselbe Zeile. Verweist auf `shopping_lists` → wird nach dem Einkauf hochgeladen |
 
 Gemeinsam im Haushalt, keine `visibility`. Verweise über zusammengesetzte Fremdschlüssel im selben Haushalt.
 Mindestbestand (4b) rechnet g↔kg und ml↔l um, andere Einheiten zählen nur bei gleicher Einheit.

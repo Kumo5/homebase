@@ -23,6 +23,7 @@ export function ShoppingMode({
   onFinish,
   onExit,
   filters,
+  notice,
   hiddenOpen = 0,
   onResetFilter,
 }: {
@@ -34,6 +35,8 @@ export function ShoppingMode({
   onExit: () => void;
   /** Filter-Chips (Priorität, Geschäft) */
   filters?: ReactNode;
+  /** Hinweis oben (z. B. Angebot „in den Vorrat legen“) */
+  notice?: ReactNode;
   /** offene Einträge, die der Filter gerade ausblendet */
   hiddenOpen?: number;
   onResetFilter?: () => void;
@@ -61,6 +64,7 @@ export function ShoppingMode({
         </p>
       ) : null}
 
+      {notice}
       {filters}
       {onResetFilter ? <HiddenHint hidden={hiddenOpen} onReset={onResetFilter} /> : null}
 

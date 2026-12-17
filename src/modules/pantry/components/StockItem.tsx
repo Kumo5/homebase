@@ -1,4 +1,4 @@
-import { Minus } from 'lucide-react';
+import { Minus, ShoppingCart } from 'lucide-react';
 import { formatQuantity } from '@/shared/catalog/units';
 import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { t } from '@/shared/i18n';
@@ -17,11 +17,13 @@ export function StockItem({
   today,
   onEdit,
   onTakeOne,
+  onBuyAgain,
 }: {
   view: StockView;
   today: string;
   onEdit: (view: StockView) => void;
   onTakeOne: (view: StockView) => void;
+  onBuyAgain: (view: StockView) => void;
 }) {
   const amount = formatQuantity(view.quantity, view.unit);
   return (
@@ -54,6 +56,15 @@ export function StockItem({
           ) : null}
         </span>
         {amount ? <span className="shrink-0 text-[15px] font-medium tabular-nums">{amount}</span> : null}
+      </button>
+      <button
+        type="button"
+        onClick={() => onBuyAgain(view)}
+        aria-label={t('pantry.stock.buyAgain', { name: view.name })}
+        title={t('pantry.buyAgain.short')}
+        className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <ShoppingCart aria-hidden className="size-5" />
       </button>
       {canTakeOne(view) ? (
         <button

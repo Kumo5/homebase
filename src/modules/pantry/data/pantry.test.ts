@@ -6,6 +6,7 @@ import { catalogTables, type ItemRow } from '@/shared/catalog/tables';
 import { HomebaseDB } from '@/shared/db/database';
 import { buildExport } from '@/shared/db/exportData';
 import { checkUploadOrder } from '@/shared/sync/engine';
+import { shoppingTables } from '@/modules/shopping/data/tables';
 import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
 import { daysUntil, expiryState, localToday } from './expiry';
 import {
@@ -28,7 +29,8 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
 const OTHER_HOUSEHOLD = '33333333-3333-4333-8333-333333333333';
 const ctx = { userId: USER, householdId: HOUSEHOLD };
-const tables = [...catalogTables, ...pantryTables];
+// Mindestbestände verweisen auf Einkaufslisten (0009) → Einkauf muss vorher hochgeladen werden
+const tables = [...catalogTables, ...shoppingTables, ...pantryTables];
 
 let counter = 0;
 const openDbs: HomebaseDB[] = [];

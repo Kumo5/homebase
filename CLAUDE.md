@@ -68,15 +68,30 @@ du eine neue Phase beginnst.
   Ziel-Liste je Artikel (vorbelegt: erste Liste); Einbuchen nur als Angebot beim Abschließen. **Wunsch:** g↔kg und
   ml↔l werden umgerechnet (z. B. 500 g zählen gegen Mindestbestand 1 kg); andere Einheiten nicht. Vorrat ist gemeinsam
   (keine `visibility`).
-- **Phase 4a (Vorrat: Lagerorte, Posten, Ablaufdatum, Kachel): umgesetzt** (2026-12-16, Commit lokal, noch nicht hochgeladen).
+- **Phase 4a (Vorrat: Lagerorte, Posten, Ablaufdatum, Kachel): abgeschlossen** (2026-12-16 hochgeladen, Handy-Checkliste 2026-12-17 ok).
   Migration `0008_vorrat` angewendet (Probelauf 85/85 grün; Advisors: nur Leaked Password, 20× Unused Index),
   `LOCAL_DB_VERSION` = 5. Modul `src/modules/pantry/` (unter „Mehr“, `/vorrat`), Adressen `?ort=<id>|ohne`,
   `?filter=bald`, `?ansicht=lagerorte`, einmalig `?posten=<id>` (Kachel). Eingabezeile und Sortierliste liegen jetzt
   gemeinsam in `shared/catalog/AddItemBar.tsx` und `shared/ui/sortable-manager.tsx` (Texte/Farbe als Props).
   „Stück“ wird überall als „ohne Einheit“ (null) gespeichert. 178 Tests. Browser-Test (360 px) und Prüfagent ok,
-  hochgeladen am 2026-12-16; Handy-Checkliste beim Nutzer offen.
+  hochgeladen am 2026-12-16.
   **Wunsch für 4b (2026-12-16):** Im Bearbeiten-Blatt des Vorrats auch die Kategorie des Artikels setzen können
   (neue Artikel aus dem Vorrat sind im Einkauf dann gleich richtig einsortiert).
+- **Phase 4b (Mindestbestand, Nachkaufen, Einbuchen): fertig, Commit lokal, wartet auf OK** (2026-12-17), Empfehlungen A–D übernommen:
+  A) auf die Liste nur beim Unterschreiten durch eigene Aktion (nicht durch Sync), B) ohne Menge, C) Posten ohne Menge
+  = 1 Stück (zählt nicht bei g/kg/ml/l; neuer Mindestbestand übernimmt die Einheit der Posten), D) Einbuchen
+  vorausgewählt nur für Artikel, die schon im Vorrat waren oder einen Mindestbestand haben. Doppelter Eintrag bei zwei
+  Offline-Geräten ist akzeptiert. Dazu: Kategorie im Bearbeiten-Blatt, Knopf „Nachkaufen“ je Posten mit Listenauswahl
+  (vorbelegt: Ziel-Liste des Mindestbestands, sonst zuletzt benutzte Liste). Migration `0009_vorrat_mindestbestand`
+  angewendet (Probelauf 97/97 grün; Advisors: nur Leaked Password, 21× Unused Index), `LOCAL_DB_VERSION` = 6.
+  Neu: `shopping/api.ts` (Listen, `putOnList`, `effectiveList`, `lastUsedListId`) und `pantry/api.ts` (`RestockSheet`),
+  `pantry/data/minimums.ts` (Umrechnung, Unterschreiten → Liste, Umzug beim Umbenennen), Filter `?filter=nachkaufen`.
+  **Wunsch 2026-12-17:** Gelöschte Ziel-Liste → erste Liste, das Blatt zeigt es an. Alle Listen gelöscht → neue erste Liste.
+  196 Tests. Browser-Test (360 px) und Prüfagent ok (Hinweise eingearbeitet).
+- **Phase 4c (Ordnung im Vorrat, Wunsch 2026-12-17):** Auswahlmodus (mehrere Posten aufbrauchen, Lagerort ändern,
+  nachkaufen mit Listenauswahl, jeweils mit Rückgängig), Sortierung umschaltbar (Lagerort / Ablaufdatum / Kategorie),
+  Suche im Vorrat, Teilmengen abziehen (z. B. 200 g von 1 kg).
+- Vorgemerkt für später (Vorrat): „Geöffnet am“ mit Warnung, Inventur-Modus pro Lagerort.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.
 - `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).

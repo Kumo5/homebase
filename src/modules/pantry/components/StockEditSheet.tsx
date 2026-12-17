@@ -1,17 +1,36 @@
 import { useId, useState, type FormEvent } from 'react';
 import { PackageCheck } from 'lucide-react';
+import type { CategoryRow } from '@/shared/catalog/tables';
 import { UNITS } from '@/shared/catalog/units';
+import type { ShoppingListRow } from '@/modules/shopping/api';
+import { effectiveList } from '@/modules/shopping/api';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
+import { amountText, suggestedUnit, type MinimumInput } from '../data/minimums';
 import type { StockPatch } from '../data/repository';
-import { STOCK_NOTE_MAX, type LocationRow } from '../data/tables';
+import { STOCK_NOTE_MAX, type LocationRow, type MinimumRow, type StockRow } from '../data/tables';
 import type { StockView } from '../data/views';
+import { initialMinimumDraft, MinimumFields, minimumFromDraft, selectClass, targetListMissing } from './MinimumFields';
 
-const selectClass =
-  'h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+/** Was das Blatt außer dem Posten noch braucht (alles schon gefiltert nach aktivem Haushalt) */
+export type SheetData = {
+  locations: readonly LocationRow[];
+  categories: readonly CategoryRow[];
+  lists: readonly ShoppingListRow[];
+  minimums: readonly MinimumRow[];
+  stock: readonly StockRow[];
+};
+
+/** Änderungen am Artikel, die das Blatt mitbringt (nur was sich wirklich geändert hat) */
+export type ItemChanges = {
+  /** fehlt = Kategorie unverändert; null = ohne Kategorie */
+  categoryId?: string | null;
+  /** fehlt = Mindestbestand unverändert */
+  minimum?: { kind: 'set'; input: MinimumInput } | { kind: 'remove' };
+};
 
 /** „1,5“ → 1.5; leer → null; ungültig → undefined */
 export function parseStockQuantity(text: string): number | null | undefined {
@@ -27,15 +46,15 @@ export function parseStockQuantity(text: string): number | null | undefined {
  */
 export function StockEditSheet({
   view,
-  locations,
+  data,
   onClose,
   onSave,
   onUseUp,
 }: {
   view: StockView | null;
-  locations: readonly LocationRow[];
+  data: SheetData;
   onClose: () => void;
-  onSave: (view: StockView, patch: StockPatch) => Promise<void>;
+  onSave: (view: StockView, patch: StockPatch, changes: ItemChanges) => Promise<void>;
   onUseUp: (view: StockView) => void;
 }) {
   return (
@@ -49,7 +68,7 @@ export function StockEditSheet({
         }}
         className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto sm:rounded-b-none"
       >
-        {view ? <EditForm key={view.id} view={view} locations={locations} onSave={onSave} onUseUp={onUseUp} /> : null}
+        {view ? <EditForm key={view.id} view={view} data={data} onSave={onSave} onUseUp={onUseUp} /> : null}
       </SheetContent>
     </Sheet>
   );
@@ -57,16 +76,29 @@ export function StockEditSheet({
 
 function EditForm({
   view,
-  locations,
+  data,
   onSave,
   onUseUp,
 }: {
   view: StockView;
-  locations: readonly LocationRow[];
-  onSave: (view: StockView, patch: StockPatch) => Promise<void>;
+  data: SheetData;
+  onSave: (view: StockView, patch: StockPatch, changes: ItemChanges) => Promise<void>;
   onUseUp: (view: StockView) => void;
 }) {
+  const { locations, categories, lists, minimums, stock } = data;
   const id = useId();
+  // Kategorie gehört zum Artikel (gilt auch im Einkauf). Nur speichern, wenn die Auswahl sich ändert.
+  const [initialCategory] = useState(() =>
+    view.categoryId && categories.some((c) => c.id === view.categoryId) ? view.categoryId : '',
+  );
+  const [categoryId, setCategoryId] = useState(initialCategory);
+  // Mindestbestand gehört ebenfalls zum Artikel (alle Posten zusammen)
+  const [minimum] = useState(() => minimums.find((m) => m.item_id === view.itemId) ?? null);
+  const itemStock = stock.filter((s) => s.item_id === view.itemId);
+  const [initialDraft] = useState(() => initialMinimumDraft(minimum, lists, suggestedUnit(itemStock)));
+  const [draft, setDraft] = useState(initialDraft);
+  const [minError, setMinError] = useState<string | undefined>();
+  const missingList = targetListMissing(minimum, lists) ? (effectiveList(lists, null)?.name ?? null) : null;
   const [quantity, setQuantity] = useState(view.quantity == null ? '' : String(view.quantity).replace('.', ','));
   const [unit, setUnit] = useState(view.unit ?? '');
   // Nur einen noch vorhandenen Lagerort vorbelegen; sonst „Ohne Lagerort“ (passt zur Anzeige).
@@ -98,6 +130,25 @@ function EditForm({
       setDateError(t('pantry.stock.expires.invalid'));
       return;
     }
+    const changes: ItemChanges = {};
+    if (categoryId !== initialCategory) changes.categoryId = categoryId || null;
+    if (draft.enabled) {
+      const input = minimumFromDraft(draft);
+      if (!input) {
+        setMinError(t('pantry.stock.quantityInvalid'));
+        return;
+      }
+      // Speichern, wenn neu oder geändert; eine gelöschte Ziel-Liste wird dabei durch die angezeigte ersetzt
+      const changed =
+        !minimum ||
+        missingList !== null ||
+        draft.quantity !== initialDraft.quantity ||
+        draft.unit !== initialDraft.unit ||
+        draft.listId !== initialDraft.listId;
+      if (changed) changes.minimum = { kind: 'set', input };
+    } else if (minimum) {
+      changes.minimum = { kind: 'remove' };
+    }
     const patch: StockPatch = {
       quantity: parsed,
       // „Stück“ wird wie in der Schnelleingabe als „ohne Einheit“ gespeichert (eine Schreibweise für 4b)
@@ -108,7 +159,7 @@ function EditForm({
     };
     setBusy(true);
     try {
-      await onSave(view, patch);
+      await onSave(view, patch, changes);
     } finally {
       setBusy(false);
     }
@@ -206,6 +257,46 @@ function EditForm({
         maxLength={STOCK_NOTE_MAX}
         onChange={(e) => setNote(e.target.value)}
         autoComplete="off"
+      />
+
+      <h3 className="-mb-2 pt-1 text-sm font-semibold text-muted-foreground [overflow-wrap:anywhere]">
+        {t('pantry.stock.itemSection', { name: view.name })}
+      </h3>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-category`} className="text-[15px]">
+          {t('pantry.stock.category')}
+        </Label>
+        <select
+          id={`${id}-category`}
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+          aria-describedby={`${id}-category-hint`}
+          className={selectClass}
+        >
+          <option value="">{t('catalog.category.none')}</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-category-hint`} className="text-sm text-muted-foreground">
+          {t('pantry.stock.categoryHint')}
+        </p>
+      </div>
+
+      <MinimumFields
+        id={id}
+        draft={draft}
+        onChange={(next) => {
+          setDraft(next);
+          setMinError(undefined);
+        }}
+        lists={lists}
+        counted={minimum ? amountText(itemStock, minimum) : null}
+        missingListHint={missingList}
+        error={minError}
       />
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-between">

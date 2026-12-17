@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { ItemRow } from '@/shared/catalog/tables';
+import type { CategoryRow, ItemRow } from '@/shared/catalog/tables';
+import { ensureShoppingBasics } from '@/modules/shopping/api';
 import type { HomebaseDB } from '@/shared/db/database';
 import { reportError } from '@/shared/errors/errors';
 import { useData } from '@/shared/sync/DataProvider';
 import { localToday } from './expiry';
 import { activeLocations, ensurePantryDefaults } from './repository';
-import type { LocationRow, StockRow } from './tables';
+import { needsMinimumRepair, repairMergedMinimums } from './minimums';
+import type { LocationRow, MinimumRow, StockRow } from './tables';
 import { needsStockRepair, repairMergedStock } from './views';
 
 /**
@@ -34,6 +36,26 @@ export function useStock(): StockRow[] | undefined {
   return useLiveQuery(async () => {
     const rows = await householdRows<StockRow>(db, 'pantry_stock', householdId);
     return rows.filter((s) => !s.deleted_at);
+  }, [db, householdId]);
+}
+
+/** Mindestbestände (nicht entfernte) */
+export function useMinimums(): MinimumRow[] | undefined {
+  const { db, householdId } = useData();
+  return useLiveQuery(async () => {
+    const rows = await householdRows<MinimumRow>(db, 'pantry_minimums', householdId);
+    return rows.filter((m) => !m.deleted_at);
+  }, [db, householdId]);
+}
+
+/** Kategorien (gemeinsamer Katalog), nicht gelöschte, in ihrer Reihenfolge */
+export function useCategories(): CategoryRow[] | undefined {
+  const { db, householdId } = useData();
+  return useLiveQuery(async () => {
+    const rows = await householdRows<CategoryRow>(db, 'categories', householdId);
+    return rows
+      .filter((c) => !c.deleted_at)
+      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'de'));
   }, [db, householdId]);
 }
 
@@ -79,6 +101,8 @@ export function usePantrySetup(): boolean {
         const known = await db.rows('storage_locations').where('household_id').equals(householdId).count();
         if (known === 0 && navigator.onLine) await syncNow().catch(() => undefined);
         await ensurePantryDefaults(db, { userId, householdId });
+        // Kategorien und eine erste Liste braucht auch der Vorrat (Kategorie im Blatt, Ziel-Liste, „Nachkaufen“)
+        await ensureShoppingBasics(db, { userId, householdId });
       })();
       runs.set(householdId, run);
       const failed = run;
@@ -103,18 +127,23 @@ export function usePantrySetup(): boolean {
  * Posten auf umbenannte Artikel umhängen, sobald dieses Gerät einen Umzug kennt (views.ts).
  * Je Haushalt läuft höchstens eine Reparatur; kommt währenddessen Neues an, läuft sie danach noch einmal.
  */
-export function useStockRepair(stock: readonly StockRow[] | undefined, items: readonly ItemRow[] | undefined) {
-  const { db, householdId } = useData();
+export function useStockRepair(
+  stock: readonly StockRow[] | undefined,
+  items: readonly ItemRow[] | undefined,
+  minimums?: readonly MinimumRow[],
+) {
+  const { db, userId, householdId } = useData();
   useEffect(() => {
-    if (!stock || !items || !needsStockRepair(stock, items)) return;
-    void runRepair(db, householdId);
-  }, [db, householdId, stock, items]);
+    if (!stock || !items) return;
+    if (!needsStockRepair(stock, items) && !needsMinimumRepair(minimums ?? [], items)) return;
+    void runRepair(db, userId, householdId);
+  }, [db, userId, householdId, stock, items, minimums]);
 }
 
 type RepairState = { running: boolean; again: boolean };
 const repairStates = new WeakMap<HomebaseDB, Map<string, RepairState>>();
 
-async function runRepair(db: HomebaseDB, householdId: string) {
+async function runRepair(db: HomebaseDB, userId: string, householdId: string) {
   let states = repairStates.get(db);
   if (!states) repairStates.set(db, (states = new Map()));
   const state = states.get(householdId) ?? { running: false, again: false };
@@ -128,6 +157,7 @@ async function runRepair(db: HomebaseDB, householdId: string) {
     do {
       state.again = false;
       await repairMergedStock(db, householdId);
+      await repairMergedMinimums(db, { userId, householdId });
     } while (state.again);
   } catch (error) {
     reportError(error, 'Vorrat nach Umbenennen umhängen');

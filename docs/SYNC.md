@@ -166,6 +166,15 @@ zusammengelegt (jeder Kauf bleibt ein eigener Posten). Die Reparatur läuft, sob
 Startseiten-Kachel offen ist (`useStockRepair`). Akzeptierte Grenze: Wird der alte Name wieder eingetippt, bevor ein
 Gerät mit Vorrat-Daten den Umzug gesehen hat, lebt der alte Artikel wieder auf und seine Posten bleiben bei ihm.
 
+**Mindestbestand (ab 4b):** `repairMergedMinimums` (`pantry/data/minimums.ts`) überträgt ihn auf den neuen Artikel
+(neue Zeile mit dessen fester ID, alte bekommt `deleted_at`). Hat der neue Artikel schon einen, bleibt dieser.
+Bis die Reparatur gelaufen ist, zählen Posten am alten Artikel schon zum neuen (`stockOfItem`).
+
+**Mindestbestand → Einkaufsliste (ab 4b):** Nur eine **eigene Aktion** auf diesem Gerät (−1, Aufgebraucht, Menge
+geändert, Mindestbestand gesetzt) kann einen Artikel auf die Liste setzen (`withRestockCheck`: Zustand vorher/nachher).
+Der Abgleich mit anderen Geräten löst nie etwas aus. Steht der Artikel schon offen auf der Liste, passiert nichts.
+Bekannte Grenze (akzeptiert 2026-12-17): Unterschreiten zwei Geräte offline gleichzeitig, kann er doppelt auf der Liste stehen.
+
 ### 4d. Priorität oder Geschäft gelöscht, während ein anderes Gerät sie zuweist (Phase 3c)
 Gelöscht wird nur weich (`deleted_at`), Einträge werden **nicht** umgeschrieben. Weist ein Offline-Gerät einem
 Eintrag eine Priorität zu, die inzwischen gelöscht ist, bleibt die Zuordnung gespeichert, die App zeigt den Eintrag

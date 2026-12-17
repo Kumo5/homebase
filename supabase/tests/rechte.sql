@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003, 0004, 0005, 0006, 0007 und 0008)
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003, 0004, 0005, 0006, 0007, 0008 und 0009)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -56,6 +56,9 @@ declare
   ob uuid;  -- Lagerort von B (0008)
   va uuid;  -- Vorratsposten von A (0008)
   vb uuid;  -- Vorratsposten von B (0008)
+  ma uuid;  -- Mindestbestand von A (0009)
+  mb uuid;  -- Mindestbestand von B (0009)
+  lb uuid;  -- Einkaufsliste von B (0009)
   n  int;
   t1 timestamptz;
 begin
@@ -584,6 +587,71 @@ begin
   exception when foreign_key_violation then null;
   end;
 
+  -- ---------------------------------------------------------------- Mindestbestand (0009)
+  -- A (angemeldet): Mindestbestand mit Ziel-Liste im eigenen Haushalt
+  ma := gen_random_uuid();
+  insert into homebase.pantry_minimums (id, household_id, item_id, quantity, unit, target_list_id)
+    values (ma, ha, im, 1, 'l', la);
+  perform pg_temp.pruefe((select created_by from homebase.pantry_minimums where id = ma) = a,
+    '86 A legt einen Mindestbestand an, created_by setzt der Server');
+
+  begin
+    update homebase.pantry_minimums set quantity = 0, updated_at = '2100-03-01' where id = ma;
+    raise exception 'FEHLER: 87 ein Mindestbestand von 0 oder weniger muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into homebase.pantry_minimums (id, household_id, item_id, quantity) values (gen_random_uuid(), ha, im, null);
+    raise exception 'FEHLER: 88 ein Mindestbestand ohne Menge muss abgelehnt werden';
+  exception when not_null_violation then null;
+  end;
+
+  begin
+    delete from homebase.pantry_minimums where id = ma;
+    raise exception 'FEHLER: 89 echtes Löschen eines Mindestbestands muss verboten sein (Entfernen = deleted_at)';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- B: sieht nichts von A, darf nichts in A's Haushalt anlegen oder ändern
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.pantry_minimums where household_id = ha),
+    '90 B sieht keinen Mindestbestand von A');
+
+  begin
+    insert into homebase.pantry_minimums (id, household_id, item_id, quantity) values (gen_random_uuid(), ha, im, 2);
+    raise exception 'FEHLER: 91 B darf keinen Mindestbestand in A''s Haushalt anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
+  update homebase.pantry_minimums set quantity = 50, deleted_at = '2100-03-02', updated_at = '2100-03-02' where id = ma;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '92 B kann A''s Mindestbestand weder ändern noch entfernen');
+
+  -- B legt eigene Liste und eigenen Mindestbestand an; dieser wandert nie in A's Haushalt
+  lb := gen_random_uuid();
+  mb := gen_random_uuid();
+  insert into homebase.shopping_lists (id, household_id, name) values (lb, hb, 'Liste B');
+  insert into homebase.pantry_minimums (id, household_id, item_id, quantity, target_list_id) values (mb, hb, ib, 3, lb);
+  update homebase.pantry_minimums set household_id = ha, updated_at = '2100-03-03' where id = mb;
+  perform pg_temp.pruefe((select household_id from homebase.pantry_minimums where id = mb) = hb,
+    '93 ein Mindestbestand wandert nie in einen anderen Haushalt');
+
+  -- A: eigener Mindestbestand unverändert (Gegenprobe zu 92); keine Verweise in B's Haushalt
+  perform pg_temp.als(a);
+  perform pg_temp.pruefe((select quantity = 1 and deleted_at is null from homebase.pantry_minimums where id = ma),
+    '94 A''s Mindestbestand ist nach dem Versuch von B unverändert');
+  begin
+    update homebase.pantry_minimums set target_list_id = lb, updated_at = '2100-03-04' where id = ma;
+    raise exception 'FEHLER: 95 ein Mindestbestand darf nicht auf eine Liste aus einem anderen Haushalt zeigen';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into homebase.pantry_minimums (id, household_id, item_id, quantity) values (gen_random_uuid(), ha, ib, 1);
+    raise exception 'FEHLER: 96 ein Mindestbestand darf nicht auf einen Artikel aus einem anderen Haushalt zeigen';
+  exception when foreign_key_violation then null;
+  end;
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -608,6 +676,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.pantry_minimums;
+    raise exception 'FEHLER: 97 Nicht angemeldete Besucher dürfen keinen Mindestbestand lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     select count(*) into n from storage.objects where bucket_id = 'homebase-files';
     perform pg_temp.pruefe(n = 0, '72 Nicht angemeldete Besucher dürfen keine Bilder sehen');
   exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
@@ -618,9 +691,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 85 Rechte-Tests bestanden.';
+  raise notice 'Alle 97 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 85 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 97 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

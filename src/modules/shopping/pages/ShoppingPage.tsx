@@ -18,7 +18,10 @@ import type { QuickInput } from '@/shared/catalog/quickInput';
 import { reorderCategories, reorderItems } from '@/shared/catalog/repository';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useData } from '@/shared/sync/DataProvider';
+import { PANTRY_MODULE_ID, RestockSheet, type BoughtEntry } from '@/modules/pantry/api';
+import { RestockOffer } from '../components/RestockOffer';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -129,6 +132,12 @@ export default function ShoppingPage() {
   const [overview, setOverview] = useState<{ open: boolean; select: boolean }>({ open: false, select: false });
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Angebot „in den Vorrat legen“ nach dem Abschließen (Phase 4b); nur wenn der Vorrat nicht ausgeblendet ist
+  const { hidden: hiddenModules } = useHiddenModules();
+  const pantryVisible = !hiddenModules.has(PANTRY_MODULE_ID);
+  // Gehört zu einer Liste: Wechselt man die Liste, ist das Angebot nicht mehr zu sehen
+  const [restockOffer, setRestockOffer] = useState<{ listId: string; entries: BoughtEntry[] } | null>(null);
+  const [restocking, setRestocking] = useState<BoughtEntry[] | null>(null);
 
   const activeList = useMemo(() => {
     if (!lists?.length) return null;
@@ -339,12 +348,32 @@ export default function ShoppingPage() {
     if (!activeList) return;
     // Alles erledigt → zurück zur Liste, statt einen leeren Einkaufsmodus stehen zu lassen
     if (shopping && allGroups.length === 0) leave('modus');
+    // Was gekauft wurde, merken, bevor die Einträge verschwinden (für das Angebot „in den Vorrat legen“)
+    const before = new Map(views.map((v) => [v.id, v]));
     run(
       finishShopping(db, activeList.id, new Date(), new Set(filtered.visible.map((v) => v.id))).then((ids) => {
         if (!ids.length) return;
+        if (pantryVisible) {
+          const bought: BoughtEntry[] = [];
+          const seen = new Set<string>();
+          for (const id of ids) {
+            const v = before.get(id);
+            if (!v?.item || seen.has(v.item.id)) continue;
+            seen.add(v.item.id);
+            bought.push({ entryId: v.id, itemId: v.item.id, name: v.name, quantity: v.quantity, unit: v.unit });
+          }
+          setRestockOffer(bought.length ? { listId: activeList.id, entries: bought } : null);
+        }
         toast(ids.length === 1 ? t('shopping.finished.one') : t('shopping.finished.many', { count: ids.length }), {
           duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreEntries(db, ids), 'Rückgängig') },
+          action: {
+            label: t('common.undo'),
+            onClick: () => {
+              setRestockOffer(null);
+              setRestocking(null);
+              run(restoreEntries(db, ids), 'Rückgängig');
+            },
+          },
         });
       }),
       'Einkauf abschließen',
@@ -403,8 +432,21 @@ export default function ShoppingPage() {
 
   // ---- Darstellung ----
 
+  const restockNotice =
+    restockOffer && pantryVisible && restockOffer.listId === activeList?.id ? (
+      <RestockOffer
+        count={restockOffer.entries.length}
+        onChoose={() => {
+          setRestocking(restockOffer.entries);
+          setRestockOffer(null);
+        }}
+        onDismiss={() => setRestockOffer(null)}
+      />
+    ) : null;
+
   const dialogs = (
     <>
+      <RestockSheet entries={restocking} onClose={() => setRestocking(null)} />
       <EntryEditSheet
         entry={editing}
         categories={categories}
@@ -458,6 +500,7 @@ export default function ShoppingPage() {
           onFinish={handleFinish}
           onExit={() => leave('modus')}
           filters={<FilterBar filter={filter} onChange={setFilter} priorities={info.list} stores={stores} />}
+          notice={restockNotice}
           hiddenOpen={hiddenOpen}
           onResetFilter={resetFilter}
         />
@@ -575,6 +618,8 @@ export default function ShoppingPage() {
                 )
               }
             />
+
+            {restockNotice ? <div className="pb-4">{restockNotice}</div> : null}
 
             {selecting ? (
               <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 pt-2 pb-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">

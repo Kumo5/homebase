@@ -4,7 +4,7 @@ import { ChevronRight, Refrigerator } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { ModuleIcon } from '@/shared/ui/module-icon';
-import { useCatalogItems, useStock, useStockRepair, useToday } from '../data/hooks';
+import { useCatalogItems, useMinimums, useStock, useStockRepair, useToday } from '../data/hooks';
 import { expiringStock, toStockViews } from '../data/views';
 import { ExpiryBadge } from './pantryStyle';
 
@@ -22,7 +22,8 @@ export default function PantryTile() {
   const items = useCatalogItems();
   const today = useToday();
   // Die Startseite ist fast immer offen: Posten umbenannter Artikel auch dann umhängen, wenn der Vorrat zu ist
-  useStockRepair(stock, items);
+  const minimums = useMinimums();
+  useStockRepair(stock, items, minimums);
   const titleId = useId();
   const content = useMemo(() => expiringStock(toStockViews(stock ?? [], items ?? [], today), today), [stock, items, today]);
   if (!stock || !items) return <div className="h-32 rounded-2xl border border-border bg-card" aria-hidden />;

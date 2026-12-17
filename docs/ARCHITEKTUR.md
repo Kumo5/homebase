@@ -126,7 +126,9 @@ Tests liegen neben dem Code (`outbox.test.ts` neben `outbox.ts`), damit sie beim
 `data/tables.ts` (zod-Schemas + Sync-Anmeldung, statt eigener `schemas.ts`/`types.ts`: Typen werden direkt aus
 den Schemas abgeleitet), `data/repository.ts` (alle Schreibvorgänge), `data/hooks.ts` (Lesen mit `useLiveQuery`,
 immer nach aktivem Haushalt gefiltert), `data/grouping.ts` (Sortierung nach Kategorie), `components/`, `pages/`.
-Ein `api.ts` kommt erst, wenn ein anderes Modul (Vorrat, Phase 4) etwas vom Einkauf braucht.
+Seit Phase 4b gibt es `shopping/api.ts` (Listen lesen, `putOnList`, `effectiveList`, `lastUsedListId`,
+`ensureShoppingBasics`) für den Vorrat und `pantry/api.ts` (`RestockSheet` zum Einbuchen) für den Einkauf.
+Tests dürfen zum Aufbau ihrer Testdaten auch `data/` des anderen Moduls benutzen, der App-Code nie.
 Bekannte Artikel, Kategorien und Geschäfte liegen in `src/shared/catalog/` und werden in `src/app/modules.ts`
 **zwischen** Fundament und Modulen registriert (Upload-Reihenfolge: Eltern vor Kindern, geprüft von `checkUploadOrder`).
 

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 
-/** Tabellen des Vorrats (Migration 0008_vorrat). Die Artikel kommen aus dem gemeinsamen Katalog (items). */
+/**
+ * Tabellen des Vorrats (Migrationen 0008_vorrat, 0009_vorrat_mindestbestand). Die Artikel kommen aus dem
+ * gemeinsamen Katalog (items), die Ziel-Listen aus dem Einkauf (shopping_lists).
+ */
 
 const timestamp = z.string().min(1);
 const base = {
@@ -39,7 +42,19 @@ export const stockSchema = z.looseObject({
   note: z.string().max(STOCK_NOTE_MAX).nullable(),
 });
 
+/** Mindestbestand je Artikel (feste ID aus Haushalt + Artikel, siehe minimums.ts). Entfernen = deleted_at. */
+export const minimumSchema = z.looseObject({
+  ...base,
+  item_id: z.uuid(),
+  quantity: z.number().positive(),
+  /** leer = Stück / ohne Einheit */
+  unit: z.string().min(1).max(20).nullable(),
+  /** leer oder gelöscht = erste Liste */
+  target_list_id: z.uuid().nullable(),
+});
+
 export type LocationRow = z.infer<typeof locationSchema>;
+export type MinimumRow = z.infer<typeof minimumSchema>;
 export type StockRow = z.infer<typeof stockSchema>;
 
 export const pantryTables: SyncTableConfig[] = [
@@ -55,5 +70,13 @@ export const pantryTables: SyncTableConfig[] = [
     scope: 'household',
     indexes: ['household_id', 'item_id'],
     references: { item_id: 'items', location_id: 'storage_locations' },
+  },
+  {
+    name: 'pantry_minimums',
+    schema: minimumSchema as z.ZodType<SyncRow>,
+    scope: 'household',
+    indexes: ['household_id', 'item_id'],
+    // Ziel-Liste kommt aus dem Einkauf: Der ist in src/app/modules.ts vor dem Vorrat angemeldet
+    references: { item_id: 'items', target_list_id: 'shopping_lists' },
   },
 ];
