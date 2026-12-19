@@ -10,6 +10,10 @@ import { effectiveList, lastUsedListId, putOnList, renameCatalogItem } from '@/m
 import { repairMergedStock } from './views';
 import {
   addFallenBelow,
+  addStockWithRestockCheck,
+  minimumUnitFor,
+  mismatchedUnit,
+  readableAmount,
   buyAgainItems,
   belowSnapshot,
   countedAmount,
@@ -194,7 +198,7 @@ describe('Unterschreiten → Einkaufsliste', () => {
     expect((await entries(db)).find((e) => e.quantity === 10)).toBeTruthy();
 
     expect(missingAmount([{ quantity: 1.5, unit: null, deleted_at: null }], { quantity: 3, unit: null, deleted_at: null })).toEqual({ quantity: 2, unit: null });
-    expect(missingAmount([{ quantity: 200, unit: 'g', deleted_at: null }], { quantity: 1, unit: 'kg', deleted_at: null })).toBeNull();
+    expect(missingAmount([{ quantity: 200, unit: 'g', deleted_at: null }], { quantity: 1, unit: 'kg', deleted_at: null })).toEqual({ quantity: 800, unit: 'g' });
     expect(missingAmount([{ quantity: null, unit: null, deleted_at: null }], { quantity: 4, unit: 'Stück', deleted_at: null })).toEqual({ quantity: 3, unit: null });
     expect(missingAmount([], { quantity: 2, unit: 'Glas', deleted_at: null })).toEqual({ quantity: 2, unit: 'Glas' });
   });
@@ -349,5 +353,90 @@ describe('Einbuchen nach dem Einkauf', () => {
     expect(known.has(inPantry.id)).toBe(true);
     expect(known.has(withMin.id)).toBe(true);
     expect(known.has('unbekannt')).toBe(false);
+  });
+});
+
+describe('Korrektur 2026-12-20: Prüfung bei allen Auslösern, Menge für alle Einheiten, Mitwachsen', () => {
+  const save = (db: HomebaseDB, itemId: string, input: { quantity: number; unit: string | null }, minute: number) =>
+    withRestockCheck(db, ctx, [itemId], () => setMinimum(db, ctx, itemId, { ...input, targetListId: null }, at(minute)), at(minute));
+  const open = async (db: HomebaseDB) => (await entries(db)).filter((e) => !e.checked_at).map((e) => [e.quantity, e.unit]);
+
+  it('Mindestbestand setzen, wenn schon zu wenig da ist: „2 kg Mehl“ sofort auf die Liste', async () => {
+    const db = openDb();
+    const mehl = await add(db, '1 kg Mehl');
+    const { added } = await save(db, mehl.item.id, { quantity: 3, unit: 'kg' }, 1);
+    expect(added).toHaveLength(1);
+    expect(await open(db)).toEqual([[2, 'kg']]);
+  });
+
+  it('Mindestbestand ändern (z. B. Packung → kg) prüft neu, auch wenn vorher schon „zu wenig“ galt', async () => {
+    const db = openDb();
+    const mehl = await add(db, '2,5 kg Mehl');
+    await setMinimum(db, ctx, mehl.item.id, { quantity: 3, unit: 'Packung', targetListId: null }, at(1)); // ohne Prüfung
+    await save(db, mehl.item.id, { quantity: 3, unit: 'kg' }, 2);
+    expect(await open(db)).toEqual([[500, 'g']]);
+  });
+
+  it('Posten anlegen und Menge ändern lösen ebenfalls aus', async () => {
+    const db = openDb();
+    const first = await add(db, '3 kg Mehl');
+    await setMinimum(db, ctx, first.item.id, { quantity: 3, unit: 'kg', targetListId: null }, at(1));
+    // Menge ändern: 3 kg → 1 kg
+    await withRestockCheck(db, ctx, [first.item.id], () => updateStock(db, first.stock.id, { quantity: 1 }, at(2)), at(2));
+    expect(await open(db)).toEqual([[2, 'kg']]);
+    // Eintrag abgehakt; neuer Posten (noch immer zu wenig) → fehlende Menge wieder auf die Liste
+    const db2 = openDb();
+    const m = await add(db2, '1 Packung Nudeln');
+    await setMinimum(db2, ctx, m.item.id, { quantity: 4, unit: 'Packung', targetListId: null }, at(1));
+    await withRestockCheck(db2, ctx, [m.item.id], () => addStock(db2, ctx, parseQuickInput('1 Packung Nudeln'), undefined, at(2)), at(2));
+    expect(await open(db2)).toEqual([[2, 'Packung']]);
+  });
+
+  it('Mitwachsen: „500 g Mehl“ → nach weiteren 500 g „1 kg Mehl“; nie verringern, kein zweiter Eintrag', async () => {
+    const db = openDb();
+    const mehl = await add(db, '3 kg Mehl');
+    await setMinimum(db, ctx, mehl.item.id, { quantity: 3, unit: 'kg', targetListId: null }, at(1));
+    const use = (q: number, minute: number) =>
+      withRestockCheck(db, ctx, [mehl.item.id], () => updateStock(db, mehl.stock.id, { quantity: q }, at(minute)), at(minute));
+    await use(2.5, 2);
+    expect(await open(db)).toEqual([[500, 'g']]);
+    const { added } = await use(2, 3);
+    expect(added[0]).toMatchObject({ status: 'raised', quantity: 1, unit: 'kg' });
+    expect(await open(db)).toEqual([[1, 'kg']]);
+    await use(2.8, 4); // Nachgefüllt: fehlt weniger → Liste bleibt
+    expect(await open(db)).toEqual([[1, 'kg']]);
+  });
+
+  it('Nur Notiz geändert: kein neuer Eintrag, wenn der alte bewusst entfernt wurde', async () => {
+    const db = openDb();
+    const mehl = await add(db, '1 kg Mehl');
+    await save(db, mehl.item.id, { quantity: 3, unit: 'kg' }, 1);
+    for (const e of await entries(db)) await db.rows('shopping_list_entries').update(e.id, { deleted_at: at(2).toISOString() });
+    await withRestockCheck(db, ctx, [mehl.item.id], () => updateStock(db, mehl.stock.id, { note: 'Typ 405' }, at(3)), at(3));
+    expect(await open(db)).toEqual([]);
+  });
+});
+
+describe('Korrektur 2026-12-20: Eingabezeile, Anzeige, Einheiten-Hinweis', () => {
+  it('Posten über die Eingabezeile: fehlt danach noch etwas, kommt die fehlende Menge auf die Liste', async () => {
+    const db = openDb();
+    const first = await add(db, '3 kg Mehl');
+    await setMinimum(db, ctx, first.item.id, { quantity: 3, unit: 'kg', targetListId: null }, at(1));
+    await markUsedUp(db, first.stock.id, at(2)); // ohne Prüfung: Liste bleibt leer
+    const { added } = await addStockWithRestockCheck(db, ctx, parseQuickInput('1 kg Mehl'), undefined, at(3));
+    expect(added[0]).toMatchObject({ status: 'added', quantity: 2, unit: 'kg' });
+  });
+
+  it('knapp unter 1 kg: „1 kg“ statt „1000 g“', () => {
+    expect(readableAmount(0.9996, 'kg')).toEqual({ quantity: 1, unit: 'kg' });
+    expect(readableAmount(0.25, 'l')).toEqual({ quantity: 250, unit: 'ml' });
+    expect(readableAmount(1.5, 'kg')).toEqual({ quantity: 1.5, unit: 'kg' });
+  });
+
+  it('Einheiten-Hinweis: Packung vs. kg, Posten ohne Menge bei kg; g und kg passen', () => {
+    expect(mismatchedUnit('kg', [{ unit: 'Packung', hasQuantity: true }])).toEqual({ unit: 'Packung', hasQuantity: true });
+    expect(mismatchedUnit('kg', [{ unit: 'kg', hasQuantity: false }])).toEqual({ unit: 'kg', hasQuantity: false });
+    expect(mismatchedUnit('kg', [{ unit: 'g', hasQuantity: true }])).toBeUndefined();
+    expect(minimumUnitFor('g')).toBe('kg');
   });
 });

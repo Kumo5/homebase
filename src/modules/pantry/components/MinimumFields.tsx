@@ -1,11 +1,13 @@
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { UNITS } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
+import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
 import type { ShoppingListRow } from '@/modules/shopping/api';
 import { effectiveList } from '@/modules/shopping/api';
+import { minimumUnitFor, mismatchedUnit, type StockUnit } from '../data/minimums';
 import type { MinimumRow } from '../data/tables';
 
 // Gleiche Auswahlfelder wie überall in den Blättern (gemeinsamer Baustein)
@@ -48,6 +50,8 @@ export function MinimumFields({
   counted,
   missingListHint,
   error,
+  stockUnits = [],
+  isNew = false,
 }: {
   id: string;
   draft: MinimumDraft;
@@ -58,15 +62,29 @@ export function MinimumFields({
   /** Name der Liste, die statt der gelöschten gilt */
   missingListHint?: string | null;
   error?: string;
+  /** Einheiten der Posten dieses Artikels (null = ohne Einheit bzw. ohne Menge) */
+  stockUnits?: readonly StockUnit[];
+  /** Noch kein Mindestbestand gespeichert: beim Einschalten die Einheit der Posten übernehmen */
+  isNew?: boolean;
 }) {
   const unitOptions = UNITS.map((u) => u.value as string).filter((u) => u !== 'Stück');
   if (draft.unit && !unitOptions.includes(draft.unit)) unitOptions.push(draft.unit);
+  const mismatch = draft.enabled ? mismatchedUnit(draft.unit || null, stockUnits) : undefined;
+  const unitName = (u: string | null) => u || t('pantry.stock.unit.none');
 
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-3">
       <legend className="px-1 text-[15px] font-medium">{t('pantry.minimum.title')}</legend>
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <Checkbox checked={draft.enabled} onCheckedChange={(v) => onChange({ ...draft, enabled: v === true })} />
+        <Checkbox
+          checked={draft.enabled}
+          onCheckedChange={(v) => {
+            const enabled = v === true;
+            // Neu eingeschaltet: Einheit passend zum Posten (Wunsch 2026-12-20)
+            const unit = enabled && isNew && stockUnits.length ? (minimumUnitFor(stockUnits[0]?.unit ?? null) ?? '') : draft.unit;
+            onChange({ ...draft, enabled, unit });
+          }}
+        />
         <span>{t('pantry.minimum.enable')}</span>
       </label>
       {draft.enabled ? (
@@ -89,6 +107,7 @@ export function MinimumFields({
                 id={`${id}-min-unit`}
                 value={draft.unit}
                 onChange={(e) => onChange({ ...draft, unit: e.target.value })}
+                aria-describedby={mismatch !== undefined ? `${id}-min-mismatch` : undefined}
                 className={selectClass}
               >
                 <option value="">{t('pantry.stock.unit.none')}</option>
@@ -100,6 +119,25 @@ export function MinimumFields({
               </select>
             </div>
           </div>
+          {mismatch !== undefined ? (
+            <div id={`${id}-min-mismatch`} role="status" className="flex flex-col gap-2 rounded-lg border border-prio-orange p-3">
+              <p className="text-sm font-medium text-prio-orange">
+                {mismatch.hasQuantity
+                  ? t('pantry.minimum.mismatch', { stock: unitName(mismatch.unit), minimum: unitName(draft.unit || null) })
+                  : t('pantry.minimum.mismatchNoQuantity', { minimum: unitName(draft.unit || null) })}
+              </p>
+              {mismatch.hasQuantity ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 self-start"
+                  onClick={() => onChange({ ...draft, unit: minimumUnitFor(mismatch.unit) ?? '' })}
+                >
+                  {t('pantry.minimum.adopt', { unit: unitName(minimumUnitFor(mismatch.unit)) })}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-min-list`} className="text-[15px]">
               {t('pantry.minimum.list')}

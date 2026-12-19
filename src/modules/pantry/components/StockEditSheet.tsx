@@ -16,7 +16,8 @@ import { Label } from '@/shared/ui/label';
 import { cn } from '@/shared/lib/utils';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { addDays, localToday } from '../data/expiry';
-import { amountText, suggestedUnit, unitBase, type MinimumInput } from '../data/minimums';
+import { unitBase } from '@/shared/catalog/units';
+import { amountText, suggestedUnit, type MinimumInput } from '../data/minimums';
 import { LEFT_FRACTIONS, quantityWithLeft, restAfter, type StockPatch } from '../data/repository';
 import { STOCK_NOTE_MAX, type LocationRow, type MinimumRow, type StockRow } from '../data/tables';
 import type { StockView } from '../data/views';
@@ -381,6 +382,86 @@ function EditForm({
         canDecrease={Boolean(current)}
       />
 
+      {current != null && kind === 'measure' ? (
+        <div className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
+          <Label htmlFor={`${id}-take`} className="text-[15px]">
+            {t('pantry.stock.take')}
+          </Label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id={`${id}-take`}
+              inputMode="decimal"
+              value={takeQuantity}
+              placeholder={t('pantry.stock.takePlaceholder')}
+              onChange={(e) => {
+                setTakeQuantity(e.target.value);
+                setTakeError(undefined);
+              }}
+              onKeyDown={(e) => {
+                // Eingabetaste zieht ab, statt das ganze Blatt zu speichern
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  subtract();
+                }
+              }}
+              aria-invalid={takeError ? true : undefined}
+              aria-describedby={takeError ? `${id}-take-error` : `${id}-take-hint`}
+              autoComplete="off"
+              className={cn(selectClass, 'w-24 min-w-0 flex-1 bg-card')}
+            />
+            <select
+              value={takeUnit}
+              onChange={(e) => setTakeUnit(e.target.value)}
+              aria-label={t('pantry.stock.takeUnit')}
+              className={cn(selectClass, 'w-auto bg-card')}
+            >
+              {takeUnits.map((u) => (
+                <option key={u ?? ''} value={u ?? ''}>
+                  {u}
+                </option>
+              ))}
+            </select>
+            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} onClick={subtract}>
+              <Minus />
+              {t('pantry.stock.takeSubmit')}
+            </Button>
+          </div>
+          {takeError ? (
+            <p id={`${id}-take-error`} className="text-sm text-destructive">
+              {takeError}
+            </p>
+          ) : (
+            <p id={`${id}-take-hint`} className="text-sm text-muted-foreground">
+              {t('pantry.stock.takeHint')}
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {current != null && kind === 'count' ? (
+        <div role="group" aria-labelledby={`${id}-left`} className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
+          <p id={`${id}-left`} className="text-[15px] font-medium">
+            {t('pantry.stock.left')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {LEFT_FRACTIONS.map((f) => (
+              <Button
+                key={f}
+                type="button"
+                variant="outline"
+                className="h-11 min-w-14 bg-card text-lg"
+                disabled={busy || current == null || quantityWithLeft(current, f) >= current}
+                aria-label={t('pantry.stock.leftAria', { fraction: FRACTION_LABEL[f] })}
+                onClick={() => leaveFraction(f)}
+              >
+                {FRACTION_LABEL[f]}
+              </Button>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground">{t('pantry.stock.leftHint')}</p>
+        </div>
+      ) : null}
+
       <FormField
         id={`${id}-note`}
         label={t('pantry.stock.note')}
@@ -516,86 +597,6 @@ function EditForm({
         ) : null}
       </div>
 
-      {current != null && kind === 'measure' ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
-          <Label htmlFor={`${id}-take`} className="text-[15px]">
-            {t('pantry.stock.take')}
-          </Label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id={`${id}-take`}
-              inputMode="decimal"
-              value={takeQuantity}
-              placeholder={t('pantry.stock.takePlaceholder')}
-              onChange={(e) => {
-                setTakeQuantity(e.target.value);
-                setTakeError(undefined);
-              }}
-              onKeyDown={(e) => {
-                // Eingabetaste zieht ab, statt das ganze Blatt zu speichern
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  subtract();
-                }
-              }}
-              aria-invalid={takeError ? true : undefined}
-              aria-describedby={takeError ? `${id}-take-error` : `${id}-take-hint`}
-              autoComplete="off"
-              className={cn(selectClass, 'w-24 min-w-0 flex-1 bg-card')}
-            />
-            <select
-              value={takeUnit}
-              onChange={(e) => setTakeUnit(e.target.value)}
-              aria-label={t('pantry.stock.takeUnit')}
-              className={cn(selectClass, 'w-auto bg-card')}
-            >
-              {takeUnits.map((u) => (
-                <option key={u ?? ''} value={u ?? ''}>
-                  {u}
-                </option>
-              ))}
-            </select>
-            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} onClick={subtract}>
-              <Minus />
-              {t('pantry.stock.takeSubmit')}
-            </Button>
-          </div>
-          {takeError ? (
-            <p id={`${id}-take-error`} className="text-sm text-destructive">
-              {takeError}
-            </p>
-          ) : (
-            <p id={`${id}-take-hint`} className="text-sm text-muted-foreground">
-              {t('pantry.stock.takeHint')}
-            </p>
-          )}
-        </div>
-      ) : null}
-
-      {current != null && kind === 'count' ? (
-        <div role="group" aria-labelledby={`${id}-left`} className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
-          <p id={`${id}-left`} className="text-[15px] font-medium">
-            {t('pantry.stock.left')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {LEFT_FRACTIONS.map((f) => (
-              <Button
-                key={f}
-                type="button"
-                variant="outline"
-                className="h-11 min-w-14 bg-card text-lg"
-                disabled={busy || current == null || quantityWithLeft(current, f) >= current}
-                aria-label={t('pantry.stock.leftAria', { fraction: FRACTION_LABEL[f] })}
-                onClick={() => leaveFraction(f)}
-              >
-                {FRACTION_LABEL[f]}
-              </Button>
-            ))}
-          </div>
-          <p className="text-sm text-muted-foreground">{t('pantry.stock.leftHint')}</p>
-        </div>
-      ) : null}
-
       <MinimumFields
         id={id}
         draft={draft}
@@ -607,6 +608,11 @@ function EditForm({
         counted={minimum ? amountText(itemStock, minimum) : null}
         missingListHint={missingList}
         error={minError}
+        isNew={!minimum}
+        stockUnits={[
+          { unit: stockUnit, hasQuantity: current != null },
+          ...itemStock.filter((s) => s.id !== view.id && !s.deleted_at).map((s) => ({ unit: s.unit, hasQuantity: s.quantity != null })),
+        ]}
       />
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-between">

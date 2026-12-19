@@ -98,6 +98,7 @@ function MinimumForm({
         counted={amountText(stock, target.minimum)}
         missingListHint={missingList}
         error={error}
+        stockUnits={stock.filter((s) => !s.deleted_at).map((s) => ({ unit: s.unit, hasQuantity: s.quantity != null }))}
       />
       <Button type="submit" disabled={busy}>
         {t('pantry.stock.save')}

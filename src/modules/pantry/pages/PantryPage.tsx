@@ -54,12 +54,12 @@ import {
   suggestedRestockAmount,
   undoRestockAdditions,
   withRestockCheck,
+  addStockWithRestockCheck,
   type MinimumInput,
   type RestockAddition,
 } from '../data/minimums';
 import { usePantryPrefs } from '../data/prefs';
 import {
-  addStock,
   deleteLocation,
   markThrownAway,
   markUsedUp,
@@ -376,13 +376,14 @@ export default function PantryPage() {
 
   async function handleAdd(input: QuickInput) {
     try {
-      const result = await addStock(db, ctx, input, targetLocation);
+      const { result, added } = await addStockWithRestockCheck(db, ctx, input, targetLocation);
       if (!result) return;
       const place = locations?.find((l) => l.id === result.stock.location_id)?.name ?? t('pantry.location.none');
       toast(t('pantry.added', { name: result.item.name, location: place }), {
         duration: UNDO_MS,
         action: { label: t('pantry.added.details'), onClick: () => setEditingId(result.stock.id) },
       });
+      showAdded(added);
     } catch (error) {
       showError(error, 'Vorrat hinzufügen');
       throw error;

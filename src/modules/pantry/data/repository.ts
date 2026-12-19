@@ -11,7 +11,7 @@ import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import { t, type TextKey } from '@/shared/i18n';
 import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
 import { localToday, suggestedExpiry } from './expiry';
-import { unitBase } from './minimums';
+import { unitBase } from '@/shared/catalog/units';
 import { LOCATION_NAME_MAX, STOCK_NOTE_MAX, type LocationRow, type StockOutcome, type StockRow } from './tables';
 
 /**

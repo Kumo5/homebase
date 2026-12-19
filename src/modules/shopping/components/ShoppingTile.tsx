@@ -32,7 +32,7 @@ export default function ShoppingTile() {
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-2">
-      <Link to="/einkauf" className={cn(rowLink, 'group min-h-12 py-1')}>
+      <Link to="/einkauf?listen=alle" className={cn(rowLink, 'group min-h-12 py-1')}>
         <ModuleIcon icon={ShoppingBasket} accent="shopping" size="sm" />
         <span id={titleId} className="flex-1 font-semibold">
           {t('module.shopping')}

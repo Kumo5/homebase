@@ -3,7 +3,7 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { t } from '@/shared/i18n';
 import { itemId } from '@/shared/catalog/ids';
 import { nameKey } from '@/shared/catalog/names';
-import type { Unit } from '@/shared/catalog/units';
+import { compareAmounts, type Unit } from '@/shared/catalog/units';
 import { addToList, createList, ensureShoppingDefaults, removeEntry, updateEntry } from './data/repository';
 import type { ShoppingEntryRow, ShoppingListRow } from './data/tables';
 
@@ -80,13 +80,11 @@ export type PutOnListResult = {
   previous?: { quantity: number | null; unit: string | null };
 };
 
-const sameUnit = (a: string | null | undefined, b: string | null | undefined) =>
-  (a && a !== 'Stück' ? a : null) === (b && b !== 'Stück' ? b : null);
 
 /**
  * Artikel auf eine Liste setzen. Ohne `amount` ohne Menge (Entscheidung B, 2026-12-17; nimmt höchstens die übliche
  * Menge des Artikels). Mit `amount` (Phase 4c, fehlende Menge): neu mit dieser Menge; steht der Artikel schon offen
- * dort, wird seine Menge auf `amount` **erhöht, nie verringert** (nur bei gleicher Einheit oder ohne Menge).
+ * dort, wird seine Menge auf `amount` **erhöht, nie verringert** (bei umrechenbarer Einheit oder ohne Menge).
  * `onlyRaise`: nichts neu eintragen, nur eine offene Menge erhöhen. Nie doppelt. Gibt es die Liste nicht mehr,
  * nimmt er die erste Liste; gibt es gar keine, wird die erste angelegt.
  */
@@ -117,7 +115,8 @@ export async function putOnList(
   if (open) {
     const unchanged = { ...base, status: 'exists' as const, entryId: open.id, quantity: open.quantity, unit: open.unit };
     if (!amount) return unchanged;
-    const raise = open.quantity == null || (sameUnit(open.unit, amount.unit) && open.quantity < amount.quantity);
+    // g↔kg und ml↔l werden verglichen (500 g → 1 kg), andere Einheiten nur mit sich selbst
+    const raise = open.quantity == null || (compareAmounts({ quantity: open.quantity, unit: open.unit }, amount) ?? 0) < 0;
     if (!raise) return unchanged;
     const unit = amount.unit && amount.unit !== 'Stück' ? amount.unit : null;
     await updateEntry(db, open.id, { quantity: amount.quantity, unit }, now);

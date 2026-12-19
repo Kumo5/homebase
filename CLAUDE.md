@@ -112,6 +112,15 @@ du eine neue Phase beginnst.
   (Wiegen/Messen: „Davon verbraucht“; Zählen: −/+ und „noch übrig ¾ · ½ · ¼“), Weggeworfen + „Oft weggeworfen“
   (`?ansicht=weggeworfen`), Gesamtbild je Lagerort, Haltbarkeit je Artikel, „Im Vorrat seit“/„Eingefroren am“,
   Vorrat-Kachel mit Lagerorten. Testartikel „Test…“ über die App vergessen. 221 Tests, Browser-Test (360 px + PC).
+- **Korrektur 4d nach Handytest (2026-12-20, umgesetzt, noch nicht hochgeladen):** Nachkaufen prüft nach jeder eigenen
+  Änderung (Posten anlegen auch über die Eingabezeile, Menge, Verbrauch, Mindestbestand setzen/ändern), wenn sich dadurch
+  etwas am Unterschreiten ändert (neu darunter, andere fehlende Menge, anderer Mindestbestand); nur Notiz o. Ä. löst nichts aus.
+  **Ersetzt Entscheidung B:** fehlende Menge für alle Einheiten (unter 1 kg/1 l in g/ml, zählbare aufgerundet), wächst
+  auf der Liste mit (500 g → 1 kg, g↔kg verglichen über `compareAmounts` in `shared/catalog/units.ts`), nie verringern.
+  Ursache des Fehlers: Lag der Artikel vor der Aktion schon darunter (z. B. Mindestbestand in Packung, Posten in kg),
+  passierte nichts. Bewusst ohne Prüfung: Einbuchen nach dem Einkauf, nur Ziel-Liste ändern. Mindestbestand übernimmt
+  beim Einschalten die Einheit des Postens, Hinweis bei unpassenden Einheiten. Verbrauch steht direkt unter Menge |
+  Einheit. Einkauf-Kachel: Überschrift öffnet „Alle Listen“. 229 Tests, Browser-Test (360 px), Prüfagent ok.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

@@ -317,7 +317,8 @@ Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bu
 | `pantry_minimums` (seit 4b) | Mindestbestand je Artikel (eigene Tabelle, damit er sich nicht mit Änderungen am Artikel überschreibt): `item_id`, `quantity` (> 0), `unit` (leer = Stück), `target_list_id` (leer oder gelöscht = erste Liste). **Feste ID** aus der App (UUID v5 aus Haushalt + `:minimum:` + Artikel-ID), deshalb bewusst **kein** `unique (household_id, item_id)`: Entfernen = `deleted_at`, erneutes Setzen belebt dieselbe Zeile. Verweist auf `shopping_lists` → wird nach dem Einkauf hochgeladen |
 
 Gemeinsam im Haushalt, keine `visibility`. Verweise über zusammengesetzte Fremdschlüssel im selben Haushalt.
-Mindestbestand (4b) rechnet g↔kg und ml↔l um, andere Einheiten zählen nur bei gleicher Einheit.
+Mindestbestand (4b) rechnet g↔kg und ml↔l um, andere Einheiten zählen nur bei gleicher Einheit. Seit 2026-12-20 kommt
+nach jeder eigenen Änderung, die am Unterschreiten etwas ändert, die fehlende Menge (alle Einheiten) auf die Ziel-Liste.
 Beim Umbenennen eines Artikels ziehen Posten (und Mindestbestand) mit um, wie Einkaufseinträge.
 Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordner `vorrat`) und `image_taken_at`
 (nur mit Bild, 2000–2200); `pantry_stock.outcome` (`aufgebraucht`/`weggeworfen`, leer solange im Vorrat) und

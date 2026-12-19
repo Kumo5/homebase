@@ -47,3 +47,37 @@ export function formatQuantity(quantity: number | null | undefined, unit: string
   if (q && unit === 'Stück') return q;
   return [q, unit ? unitLabel(unit, quantity) : ''].filter(Boolean).join(' ');
 }
+
+/** Art einer Menge: Gewicht, Volumen, Stück oder eine andere Einheit (zählt nur mit sich selbst) */
+export type UnitDimension = 'mass' | 'volume' | 'count' | `unit:${string}`;
+
+/** Einheit → Art und Faktor zur Grundeinheit (g bzw. ml; Stück = 1). g↔kg und ml↔l lassen sich umrechnen. */
+export function unitBase(unit: string | null | undefined): { dim: UnitDimension; factor: number } {
+  switch (unit ?? '') {
+    case 'g':
+      return { dim: 'mass', factor: 1 };
+    case 'kg':
+      return { dim: 'mass', factor: 1000 };
+    case 'ml':
+      return { dim: 'volume', factor: 1 };
+    case 'l':
+      return { dim: 'volume', factor: 1000 };
+    case '':
+    case 'Stück':
+      return { dim: 'count', factor: 1 };
+    default:
+      return { dim: `unit:${unit}`, factor: 1 };
+  }
+}
+
+/** Ist a kleiner als b? (nur bei umrechenbaren Einheiten, sonst null) */
+export function compareAmounts(
+  a: { quantity: number; unit: string | null | undefined },
+  b: { quantity: number; unit: string | null | undefined },
+): number | null {
+  const x = unitBase(a.unit);
+  const y = unitBase(b.unit);
+  if (x.dim !== y.dim) return null;
+  const diff = a.quantity * x.factor - b.quantity * y.factor;
+  return Math.abs(diff) < 1e-9 ? 0 : diff;
+}

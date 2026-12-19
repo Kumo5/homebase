@@ -154,7 +154,7 @@ Jede Kachel zeigt **das Wichtigste direkt antippbar**, **keine Statistik**: also
 (max. 5, dann „Alle Listen“) statt „12 Einträge, 3 erledigt“. Zahlen nur, wenn sie eine Handlung auslösen;
 Dringendes als kleiner Punkt in der Warnfarbe statt als Zähler. Die Überschrift der Kachel öffnet das Modul.
 Erste Umsetzung: Einkauf-Kachel, Variante B (`shopping/components/ShoppingTile.tsx`): Überschrift-Zeile (öffnet
-Einkauf), darunter bis zu 5 Listen als eigene Zeilen (min. 44 px, Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
+seit 2026-12-20 die Übersicht „Alle Listen“, `?listen=alle`), darunter bis zu 5 Listen als eigene Zeilen (min. 44 px, Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
 „Alle Listen“ (nur bei mehr als 5) und „+ Neue Liste“. Die Kachel ist eine `section`, kein großer Link.
 Vorrat-Kachel (`pantry/components/PantryTile.tsx`, seit 4d wie die Einkauf-Kachel): bis zu 5 Lagerorte als Zeilen
 („Ohne Lagerort“ zuletzt, nur wenn dort etwas liegt), oranger Punkt `bg-prio-orange` + Screenreader-Text, wenn dort

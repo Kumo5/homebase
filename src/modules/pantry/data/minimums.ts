@@ -1,20 +1,25 @@
 import { v5 } from 'uuid';
+import { itemId as catalogItemId } from '@/shared/catalog/ids';
+import { nameKey } from '@/shared/catalog/names';
+import type { QuickInput } from '@/shared/catalog/quickInput';
 import { resolveMergedItem, type HouseholdContext } from '@/shared/catalog/repository';
 import type { ItemRow } from '@/shared/catalog/tables';
-import { formatQuantity } from '@/shared/catalog/units';
+import { formatQuantity, unitBase } from '@/shared/catalog/units';
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import { putOnList, undoPutOnList, type ListAmount, type PutOnListResult } from '@/modules/shopping/api';
+import { addStock } from './repository';
 import type { MinimumRow, StockRow } from './tables';
 
 /**
  * Mindestbestand (Phase 4b). Entscheidungen mit dem Nutzer (2026-12-16/17):
  * - g↔kg und ml↔l werden umgerechnet, andere Einheiten zählen nur bei gleicher Einheit.
  * - Posten ohne Menge zählen als 1 Stück (Entscheidung C); bei g/kg/ml/l zählen sie nicht mit.
- * - Auf die Liste kommt ein Artikel nur in dem Moment, in dem der Bestand durch eine eigene Aktion UNTER den
- *   Mindestbestand fällt (Entscheidung A). Der Abgleich mit anderen Geräten löst nichts aus.
- * - Menge (4c, 2026-12-19): bei zählbaren Einheiten die fehlende Menge (aufgerundet), bei g/kg/ml/l ohne Menge (B).
+ * - Geprüft wird nach jeder eigenen Aktion, die Vorrat oder Mindestbestand ändert (Anlegen, Menge, Verbrauch,
+ *   Mindestbestand setzen/ändern; Korrektur 2026-12-20). Der Abgleich mit anderen Geräten löst nichts aus.
+ * - Menge (2026-12-20, ersetzt B): immer die fehlende Menge in der Einheit des Mindestbestands, zählbare Einheiten
+ *   aufgerundet, unter 1 kg/1 l in g/ml.
  */
 
 /** Feste ID: zwei Geräte, die offline für denselben Artikel einen Mindestbestand setzen, treffen dieselbe Zeile */
@@ -24,27 +29,8 @@ export function minimumId(householdId: string, itemId: string): string {
 
 // ------------------------------------------------------------------------------------------------ Umrechnung
 
-/** Art einer Menge: Gewicht, Volumen, Stück oder eine andere Einheit (zählt nur mit sich selbst) */
-type Dimension = 'mass' | 'volume' | 'count' | `unit:${string}`;
-
-/** Einheit → Art und Faktor zur Grundeinheit (g bzw. ml; Stück = 1) */
-export function unitBase(unit: string | null | undefined): { dim: Dimension; factor: number } {
-  switch (unit ?? '') {
-    case 'g':
-      return { dim: 'mass', factor: 1 };
-    case 'kg':
-      return { dim: 'mass', factor: 1000 };
-    case 'ml':
-      return { dim: 'volume', factor: 1 };
-    case 'l':
-      return { dim: 'volume', factor: 1000 };
-    case '':
-    case 'Stück':
-      return { dim: 'count', factor: 1 };
-    default:
-      return { dim: `unit:${unit}`, factor: 1 };
-  }
-}
+// Umrechnung g↔kg, ml↔l liegt seit 4d-Korrektur im Katalog (die Einkaufsliste vergleicht damit Mengen)
+export { unitBase };
 
 /** Wie viel von den Posten zählt gegen den Mindestbestand, in der Einheit des Mindestbestands */
 export function countedAmount(stock: readonly Pick<StockRow, 'quantity' | 'unit' | 'deleted_at'>[], minimum: Pick<MinimumRow, 'unit'>): number {
@@ -83,10 +69,23 @@ export function amountText(stock: readonly Pick<StockRow, 'quantity' | 'unit' | 
  */
 export function suggestedUnit(stock: readonly Pick<StockRow, 'unit' | 'deleted_at' | 'created_at'>[]): string | null {
   const latest = [...stock].filter((s) => !s.deleted_at).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  const unit = latest?.unit ?? null;
+  return minimumUnitFor(latest?.unit ?? null);
+}
+
+/** Passende Einheit für einen Mindestbestand zu einer Posten-Einheit (g → kg, ml → l, Stück → ohne) */
+export function minimumUnitFor(unit: string | null): string | null {
   if (unit === 'g') return 'kg';
   if (unit === 'ml') return 'l';
   return unit === 'Stück' ? null : unit;
+}
+
+/** Einheit eines Postens für den Vergleich; ohne Menge zählt er nur als 1 Stück (Entscheidung C) */
+export type StockUnit = { unit: string | null; hasQuantity: boolean };
+
+/** Erster Posten, der nicht zum Mindestbestand passt (zählt dann nicht mit); undefined = alles passt */
+export function mismatchedUnit(minimumUnit: string | null, stockUnits: readonly StockUnit[]): StockUnit | undefined {
+  const dim = unitBase(minimumUnit).dim;
+  return stockUnits.find((s) => unitBase(s.hasQuantity ? s.unit : null).dim !== dim);
 }
 
 // ------------------------------------------------------------------------------------------------ Lesen/Schreiben
@@ -137,43 +136,63 @@ export function isCountable(unit: string | null | undefined): boolean {
   return dim !== 'mass' && dim !== 'volume';
 }
 
+/** Menge lesbar machen: 0,5 kg → 500 g, 0,25 l → 250 ml; g/ml auf ganze Zahlen aufrunden */
+export function readableAmount(quantity: number, unit: string | null): { quantity: number; unit: string | null } {
+  if ((unit === 'kg' || unit === 'l') && quantity < 1) {
+    const small = Math.ceil(quantity * 1000 - 1e-6);
+    // knapp unter 1 kg nicht als „1000 g“ zeigen
+    if (small < 1000) return { quantity: small, unit: unit === 'kg' ? 'g' : 'ml' };
+    return { quantity: 1, unit };
+  }
+  if (unit === 'g' || unit === 'ml') return { quantity: Math.ceil(quantity - 1e-6), unit };
+  return { quantity: Math.round(quantity * 1000) / 1000, unit };
+}
+
 /**
- * Fehlende Menge bis zum Mindestbestand (Wunsch des Nutzers, 2026-12-19): Mindestbestand − Vorrat in der Einheit des
- * Mindestbestands, aufgerundet (1,5 → 2). Nur bei zählbaren Einheiten; bei g/kg/ml/l null (dann ohne Menge).
+ * Fehlende Menge bis zum Mindestbestand (Wunsch des Nutzers, 2026-12-19/20): Mindestbestand − Vorrat in der Einheit
+ * des Mindestbestands. Zählbare Einheiten aufgerundet (1,5 → 2); g/kg/ml/l genau, unter 1 kg bzw. 1 l in g/ml.
  * Nichts fehlt → null.
  */
 export function missingAmount(
   stock: readonly Pick<StockRow, 'quantity' | 'unit' | 'deleted_at'>[],
   minimum: Pick<MinimumRow, 'quantity' | 'unit' | 'deleted_at'> | null | undefined,
 ): { quantity: number; unit: string | null } | null {
-  if (!minimum || minimum.deleted_at || !isCountable(minimum.unit)) return null;
+  if (!minimum || minimum.deleted_at) return null;
   const missing = minimum.quantity - countedAmount(stock, minimum);
-  if (missing <= 0) return null;
+  if (missing <= 1e-9) return null;
+  const unit = minimum.unit && minimum.unit !== 'Stück' ? minimum.unit : null;
   // kleine Rundungsreste (0,1 + 0,2) nicht zu einem ganzen Stück mehr machen
-  return { quantity: Math.ceil(missing - 1e-9), unit: minimum.unit && minimum.unit !== 'Stück' ? minimum.unit : null };
+  if (isCountable(unit)) return { quantity: Math.ceil(missing - 1e-9), unit };
+  return readableAmount(missing, unit);
 }
 
-/** Zustand eines Artikels vor einer Aktion */
-export type BelowState = { below: boolean; missing: number };
+/** Zustand eines Artikels vor einer Aktion: unter dem Mindestbestand? wie viel fehlt? welcher Mindestbestand? */
+export type BelowState = { below: boolean; missing: number; minimum: string };
+
+function belowState(stock: readonly StockRow[], minimum: MinimumRow | null): BelowState {
+  const below = isBelow(stock, minimum);
+  return {
+    below,
+    missing: below && minimum ? minimum.quantity - countedAmount(stock, minimum) : 0,
+    minimum: minimum ? `${minimum.quantity}|${minimum.unit ?? ''}` : '',
+  };
+}
 
 /** Zustand vor einer Aktion: Welche der Artikel liegen schon unter dem Mindestbestand, und wie viel fehlt? */
 export async function belowSnapshot(db: HomebaseDB, householdId: string, itemIds: Iterable<string>): Promise<Map<string, BelowState>> {
   const result = new Map<string, BelowState>();
   for (const itemId of new Set(itemIds)) {
-    const minimum = await minimumFor(db, householdId, itemId);
-    const stock = await stockOfItem(db, householdId, itemId);
-    result.set(itemId, { below: isBelow(stock, minimum), missing: missingAmount(stock, minimum)?.quantity ?? 0 });
+    result.set(itemId, belowState(await stockOfItem(db, householdId, itemId), await minimumFor(db, householdId, itemId)));
   }
   return result;
 }
 
 /**
- * Nach einer eigenen Aktion (Entscheidung A, 4b; Menge seit 4c):
- * - Artikel, die jetzt UNTER den Mindestbestand gefallen sind (vorher nicht), kommen auf ihre Ziel-Liste (gelöschte
- *   oder leere Ziel-Liste → erste Liste), bei zählbaren Einheiten mit der fehlenden Menge, sonst ohne Menge.
- * - Lag ein Artikel schon darunter und fehlt jetzt mehr, wird nur die Menge eines offenen Eintrags erhöht
- *   (kein neuer Eintrag, wenn er inzwischen gekauft oder entfernt wurde).
- * Steht der Artikel schon offen dort, wird die Menge höchstens erhöht, nie verringert; nie doppelt.
+ * Nach einer eigenen Aktion (Korrektur 2026-12-20): Liegt ein Artikel jetzt unter dem Mindestbestand und hat die Aktion
+ * daran etwas geändert (neu darunter, andere fehlende Menge oder anderer Mindestbestand), kommt er mit der fehlenden
+ * Menge auf seine Ziel-Liste (gelöschte oder leere Ziel-Liste → erste Liste). Steht er dort schon offen, wird die
+ * Menge höchstens erhöht (500 g → 1 kg), nie verringert; nie doppelt. Ändert die Aktion nichts am Bestand
+ * (z. B. nur die Notiz), passiert nichts: Wer den Eintrag bewusst entfernt hat, bekommt ihn so nicht zurück.
  * Rückgabe: was eingetragen oder erhöht wurde (für die Meldung mit „Rückgängig“).
  */
 export async function addFallenBelow(
@@ -187,14 +206,15 @@ export async function addFallenBelow(
     const minimum = await minimumFor(db, ctx.householdId, itemId);
     if (!minimum) continue;
     const stock = await stockOfItem(db, ctx.householdId, itemId);
-    if (!isBelow(stock, minimum)) continue;
+    const now_ = belowState(stock, minimum);
+    if (!now_.below) continue;
+    const changed = !was.below || was.minimum !== now_.minimum || Math.abs(was.missing - now_.missing) > 1e-9;
+    if (!changed) continue;
     const amount = missingAmount(stock, minimum);
-    const grew = was.below && amount !== null && amount.quantity > was.missing;
-    if (was.below && !grew) continue;
     const item = (await db.rows('items').get(itemId)) as ItemRow | undefined;
     // Vergessene Artikel nicht still wiederbeleben (passt zum Filter „Nachkaufen“, der sie ausblendet)
     if (!item || item.deleted_at) continue;
-    const result = await putOnList(db, ctx, item.name, minimum.target_list_id, now, { amount, onlyRaise: was.below });
+    const result = await putOnList(db, ctx, item.name, minimum.target_list_id, now, { amount });
     if (result && result.status !== 'exists') added.push({ ...result, itemName: item.name });
   }
   return added;
@@ -211,6 +231,28 @@ export async function withRestockCheck<T>(
   const before = await belowSnapshot(db, ctx.householdId, itemIds);
   const result = await action();
   const added = await addFallenBelow(db, ctx, before, now);
+  return { result, added };
+}
+
+/**
+ * Posten über die Eingabezeile anlegen und danach prüfen (Korrektur 2026-12-20). Die Artikel-ID steht vorher schon
+ * fest (aus dem Namen); bei einem umbenannten Artikel zählt der gültige.
+ */
+export async function addStockWithRestockCheck(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  input: QuickInput,
+  locationId?: string | null,
+  now = new Date(),
+) {
+  const guess = catalogItemId(ctx.householdId, nameKey(input.name));
+  const items = (await db.rows('items').where('household_id').equals(ctx.householdId).toArray()) as ItemRow[];
+  const resolved = resolveMergedItem(guess, new Map(items.map((i) => [i.id, i])));
+  const before = await belowSnapshot(db, ctx.householdId, [resolved]);
+  const result = await addStock(db, ctx, input, locationId, now);
+  if (!result) return { result, added: [] as RestockAddition[] };
+  const state = before.get(result.item.id) ?? (await belowSnapshot(db, ctx.householdId, [result.item.id])).get(result.item.id)!;
+  const added = await addFallenBelow(db, ctx, new Map([[result.item.id, state]]), now);
   return { result, added };
 }
 
