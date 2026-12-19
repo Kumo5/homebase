@@ -10,6 +10,7 @@ import { ModuleIcon } from '@/shared/ui/module-icon';
 import { PageHeader } from '@/shared/ui/page-header';
 import { AccountSection } from '../components/AccountSection';
 import { ExportSection } from '../components/ExportSection';
+import { HouseholdsSection } from '../components/HouseholdsSection';
 import { SyncSection } from '../components/SyncSection';
 
 const themeOptions: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -40,6 +41,10 @@ export default function SettingsPage() {
     <>
       <PageHeader title={t('module.settings')} />
       <div className="flex max-w-2xl flex-col gap-10">
+        <Section title={t('households.title')} hint={t('households.hint')}>
+          <HouseholdsSection />
+        </Section>
+
         <Section title={t('settings.appearance')} hint={t('settings.appearance.hint')}>
           <div role="radiogroup" aria-label={t('settings.appearance')} className="grid grid-cols-3 gap-2">
             {themeOptions.map(({ value, label, icon: Icon }) => {

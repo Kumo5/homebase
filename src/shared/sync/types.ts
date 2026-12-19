@@ -107,6 +107,7 @@ export type ConflictEntry = {
 };
 
 export type SyncStateEntry = {
+  /** Tabellenname, bei Haushalts-Tabellen `<tabelle>@<haushalt>` (seit Phase 7a) */
   table: string;
   /** größtes gesehenes server_updated_at */
   cursor: string | null;

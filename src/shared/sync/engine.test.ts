@@ -61,7 +61,10 @@ function device(
     db,
     transport,
     tables,
-    getHouseholdId: options.householdId ?? (() => HOUSEHOLD),
+    getHouseholdIds: () => {
+      const id = (options.householdId ?? (() => HOUSEHOLD))();
+      return id ? [id] : [];
+    },
     downloadPageSize: options.pageSize ?? 500,
   });
   return { db, engine, transport };

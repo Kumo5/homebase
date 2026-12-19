@@ -140,7 +140,7 @@ describe('Einkauf: Daten', () => {
       Object.fromEntries(tables.map((t) => [t.name, t.references ?? {}])),
     );
     const db = openDb();
-    const engine = createSyncEngine({ db, transport: server.transportFor(USER), tables, getHouseholdId: () => HOUSEHOLD });
+    const engine = createSyncEngine({ db, transport: server.transportFor(USER), tables, getHouseholdIds: () => [HOUSEHOLD] });
     server.offline = true;
     await ensureShoppingDefaults(db, ctx);
     const list = await createList(db, ctx, 'Drogerie');

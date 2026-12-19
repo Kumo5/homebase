@@ -25,8 +25,16 @@ export type SyncEngineOptions = {
   transport: SyncTransport;
   /** in Upload-Reihenfolge: households → household_members → profiles → Moduldaten */
   tables: readonly SyncTableConfig[];
-  /** aktueller Haushalt (für Tabellen mit scope 'household') */
-  getHouseholdId: () => string | null;
+  /**
+   * Alle Haushalte des Kontos (für Tabellen mit scope 'household'). Wird bei jedem Download neu gefragt,
+   * also nach dem Download der Mitgliedschaften: Ein neuer Haushalt wird im selben Lauf geladen (Phase 7a).
+   */
+  getHouseholdIds: () => string[] | Promise<string[]>;
+  /**
+   * Läuft am Ende eines vollständig erfolgreichen Laufs, noch innerhalb der Sperre (kein zweiter Tab dazwischen).
+   * Für das Aufräumen verlorener Haushalte (docs/SYNC.md 4e). Fehler hier machen den Lauf nicht kaputt.
+   */
+  afterSuccess?: () => Promise<void>;
   now?: () => number;
   uploadBatchSize?: number;
   downloadPageSize?: number;
@@ -84,7 +92,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     db,
     transport,
     tables,
-    getHouseholdId,
+    getHouseholdIds,
     now = () => Date.now(),
     uploadBatchSize = 200,
     downloadPageSize = 500,
@@ -273,7 +281,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   // ----------------------------------------------------------------------------------- Download
   /** Spielt Zeilen vom Server ein (Regeln: docs/SYNC.md, Abschnitt 4). Rückgabe: Anzahl Konflikte. */
-  async function applyServerRows(cfg: SyncTableConfig, serverRows: SyncRow[], cursor?: string | null) {
+  async function applyServerRows(
+    cfg: SyncTableConfig,
+    serverRows: SyncRow[],
+    state?: { key: string; cursor: string | null },
+  ) {
     let conflicts = 0;
     let applied = 0;
     const valid: SyncRow[] = [];
@@ -314,10 +326,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           }
         }
       }
-      if (cursor !== undefined) {
+      if (state) {
         await db._sync_state.put({
-          table: cfg.name,
-          cursor,
+          table: state.key,
+          cursor: state.cursor,
           last_success_at: new Date(now()).toISOString(),
         });
       }
@@ -339,11 +351,27 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
   }
 
-  async function downloadTable(cfg: SyncTableConfig, result: SyncRunResult): Promise<'ok' | 'abort'> {
-    const householdId = cfg.scope === 'household' ? getHouseholdId() : undefined;
-    if (cfg.scope === 'household' && !householdId) return 'ok';
+  /** Stand je Tabelle; bei Haushalts-Tabellen je Tabelle UND Haushalt (`items@<id>`), seit Phase 7a. */
+  function stateKey(cfg: SyncTableConfig, householdId?: string): string {
+    return householdId ? `${cfg.name}@${householdId}` : cfg.name;
+  }
 
-    const state = await db._sync_state.get(cfg.name);
+  async function downloadTable(cfg: SyncTableConfig, result: SyncRunResult): Promise<'ok' | 'abort'> {
+    if (cfg.scope !== 'household') return downloadScope(cfg, undefined, result);
+    for (const householdId of await getHouseholdIds()) {
+      const status = await downloadScope(cfg, householdId, result);
+      if (status === 'abort') return 'abort';
+    }
+    return 'ok';
+  }
+
+  async function downloadScope(
+    cfg: SyncTableConfig,
+    householdId: string | undefined,
+    result: SyncRunResult,
+  ): Promise<'ok' | 'abort'> {
+    const key = stateKey(cfg, householdId);
+    const state = await db._sync_state.get(key);
     let cursor = state?.cursor ?? null;
     const since = cursor ? minusMs(cursor, DOWNLOAD_OVERLAP_MS) : null;
     let after: { ts: string; id: string } | null = null;
@@ -360,7 +388,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           const ts = row.server_updated_at;
           if (ts && (!cursor || compareTs(ts, cursor) > 0)) cursor = ts;
         }
-        const { conflicts, applied } = await applyServerRows(cfg, page, cursor);
+        const { conflicts, applied } = await applyServerRows(cfg, page, { key, cursor });
         result.downloaded += applied;
         result.conflicts += conflicts;
         if (page.length < downloadPageSize) break;
@@ -396,6 +424,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
 
     result.ok = !result.errorKind && !failed;
+    if (result.ok && options.afterSuccess) {
+      await options.afterSuccess().catch((error: unknown) => console.error('[HOMEBASE · sync] Aufräumen', error));
+    }
     return result;
   }
 

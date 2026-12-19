@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { toast } from 'sonner';
 import { signOutThisDevice } from '@/shared/auth/auth';
 import { deleteDatabase, openDatabase, type HomebaseDB } from '@/shared/db/database';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
@@ -6,6 +8,16 @@ import { combineResults, createFileSync, type FileRunResult, type FileSync } fro
 import { createSupabaseFileTransport, createSupabaseReferenceCheck } from '@/shared/files/supabaseFiles';
 import { requestPersistentStorage } from '@/shared/pwa/persistStorage';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
+import {
+  activeHouseholdIds,
+  myHouseholds,
+  pickActive,
+  readActivePreference,
+  writeActivePreference,
+  type MyHousehold,
+} from '@/shared/household/households';
+import { personalHouseholdId } from '@/shared/household/ids';
+import { purgeLostHouseholds } from '@/shared/household/purge';
 import type { HouseholdRole } from '@/shared/household/tables';
 import { t } from '@/shared/i18n';
 import { getSupabase } from '@/shared/supabase/client';
@@ -21,8 +33,13 @@ export type DataContextValue = {
   db: HomebaseDB;
   userId: string;
   email: string | null;
+  /** aktiver Haushalt (alle Module zeigen nur ihn) */
   householdId: string;
   role: HouseholdRole;
+  /** alle Haushalte des Kontos, persönlicher zuerst (Phase 7a) */
+  households: MyHousehold[];
+  /** wechselt den aktiven Haushalt (je Gerät gemerkt) */
+  switchHousehold: (householdId: string) => void;
   /** alle Sync-Tabellen in Upload-Reihenfolge (z. B. für den JSON-Export) */
   tables: readonly SyncTableConfig[];
   status: SyncStatusStore;
@@ -35,6 +52,9 @@ export type DataContextValue = {
 };
 
 const DataContext = createContext<DataContextValue | null>(null);
+
+/** Alles, was nach dem Start feststeht; Haushalt und Rolle kommen live dazu. */
+type BaseValue = Omit<DataContextValue, 'householdId' | 'role' | 'households' | 'switchHousehold'>;
 
 /** Tabellen mit der Spalte image_path (Migrationen 0007, 0010). Nur diese prüft das Löschen von Bildern. */
 const IMAGE_TABLES = ['items', 'categories', 'storage_locations'];
@@ -68,20 +88,24 @@ export function DataProvider({
   tables: readonly SyncTableConfig[];
   children: ReactNode;
 }) {
-  const [value, setValue] = useState<DataContextValue | null>(null);
+  const [base, setBase] = useState<BaseValue | null>(null);
+  const [preferred, setPreferred] = useState<string | null>(() => readActivePreference(userId));
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let stopScheduler: (() => void) | undefined;
-    let householdId: string | null = null;
 
     const db = openDatabase(userId, tables);
     const engine = createSyncEngine({
       db,
       transport: createSupabaseTransport(getSupabase()),
       tables,
-      getHouseholdId: () => householdId,
+      getHouseholdIds: () => activeHouseholdIds(db, userId),
+      // Haushalt verloren (gelöscht, entfernt)? Dann seine Daten vom Gerät räumen (docs/SYNC.md 4e)
+      afterSuccess: async () => {
+        await purgeLostHouseholds(db, tables, userId);
+      },
     });
     const imageTables = IMAGE_TABLES.filter((name) => tables.some((t) => t.name === name));
     const files = createFileSync({
@@ -140,22 +164,19 @@ export function DataProvider({
         .pop();
       status.set({ lastSuccessAt: lastSuccess ?? null });
 
-      const current = await ensurePersonalHousehold({
+      await ensurePersonalHousehold({
         db,
         userId,
         email,
         pull: () => (navigator.onLine ? track(runAll({ manual: true })) : Promise.resolve()),
       });
       if (cancelled) return;
-      householdId = current.householdId;
       stopScheduler = startSyncScheduler({ sync: runAll }, (run) => void track(run));
 
-      setValue({
+      setBase({
         db,
         userId,
         email,
-        householdId: current.householdId,
-        role: current.role,
         tables,
         status,
         files,
@@ -180,9 +201,47 @@ export function DataProvider({
       cancelled = true;
       stopScheduler?.();
       db.close();
-      setValue(null);
+      setBase(null);
     };
   }, [userId, email, tables]);
+
+  const households = useLiveQuery(() => (base ? myHouseholds(base.db, userId) : undefined), [base, userId]);
+  const personalId = personalHouseholdId(userId);
+  const active = households ? pickActive(households, preferred) : null;
+
+  // Gewählter Haushalt ist weg (gelöscht oder entfernt): einmal Bescheid geben, zurück zum persönlichen
+  // (Nur für Haushalte, die in dieser Sitzung schon da waren: Ein gerade angelegter ist evtl. noch nicht geladen.)
+  const announced = useRef<string | null>(null);
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    for (const h of households ?? []) seen.current.add(h.id);
+    if (!households || !preferred || preferred === personalId) return;
+    if (households.some((h) => h.id === preferred)) return;
+    if (!seen.current.has(preferred) || announced.current === preferred) return;
+    announced.current = preferred;
+    writeActivePreference(userId, personalId);
+    setPreferred(personalId);
+    toast(t('households.lost'));
+  }, [households, preferred, personalId, userId]);
+
+  const switchHousehold = useCallback(
+    (householdId: string) => {
+      writeActivePreference(userId, householdId);
+      setPreferred(householdId);
+    },
+    [userId],
+  );
+
+  const value = useMemo<DataContextValue | null>(() => {
+    if (!base || !households) return null;
+    return {
+      ...base,
+      householdId: active?.id ?? personalId,
+      role: active?.role ?? 'owner',
+      households,
+      switchHousehold,
+    };
+  }, [base, households, active?.id, active?.role, personalId, switchHousehold]);
 
   if (failure) {
     return (

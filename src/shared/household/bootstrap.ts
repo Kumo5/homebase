@@ -8,22 +8,14 @@ import type { HouseholdRole } from './tables';
 
 export type CurrentHousehold = { householdId: string; role: HouseholdRole };
 
-/** Sucht die Mitgliedschaft dieses Nutzers in der lokalen Datenbank (bevorzugt den Standard-Haushalt). */
-export async function findCurrentHousehold(db: HomebaseDB, userId: string): Promise<CurrentHousehold | null> {
-  const memberships = (await db.rows('household_members').where('user_id').equals(userId).toArray()).filter(
-    (m) => !m.deleted_at,
-  );
-  if (!memberships.length) return null;
-  const profile = await db.rows('profiles').get(userId);
-  const preferred =
-    memberships.find((m) => m.household_id === profile?.default_household_id) ??
-    memberships.find((m) => m.household_id === personalHouseholdId(userId)) ??
-    memberships[0]!;
-  return { householdId: String(preferred.household_id), role: preferred.role as HouseholdRole };
+/** Hat dieses Gerät die eigene Eigentümer-Mitgliedschaft im persönlichen Haushalt? */
+async function hasPersonalMembership(db: HomebaseDB, userId: string): Promise<boolean> {
+  const own = await db.rows('household_members').get(personalMembershipId(userId));
+  return Boolean(own && !own.deleted_at);
 }
 
 /**
- * Erster Login (docs/DATENBANK.md, „Automatischer Haushalt beim ersten Login“):
+ * Stellt den persönlichen Haushalt sicher (docs/DATENBANK.md, „Automatischer Haushalt beim ersten Login“):
  * 1. lokal nachsehen, 2. falls online: erst vom Server holen (anderes Gerät war schneller),
  * 3. sonst Profil, Haushalt „Mein Haushalt“ und Eigentümer-Mitgliedschaft mit FESTEN IDs anlegen.
  * Die Startdaten bekommen eine sehr alte Änderungszeit: Echte Änderungen anderer Geräte gewinnen immer,
@@ -39,18 +31,19 @@ export async function ensurePersonalHousehold(options: {
 }): Promise<CurrentHousehold> {
   const { db, userId, email, pull, now = new Date() } = options;
 
-  const existing = await findCurrentHousehold(db, userId);
-  if (existing) return existing;
+  const householdId = personalHouseholdId(userId);
+  const personal: CurrentHousehold = { householdId, role: 'owner' };
+  // Gezielt nach dem PERSÖNLICHEN Haushalt suchen: Eine Mitgliedschaft in einem gemeinsamen Haushalt
+  // (z. B. bei Eingeladenen) ersetzt ihn nicht (Phase 7a).
+  if (await hasPersonalMembership(db, userId)) return personal;
 
   try {
     await pull();
   } catch {
     // offline: dann eben lokal anlegen
   }
-  const pulled = await findCurrentHousehold(db, userId);
-  if (pulled) return pulled;
+  if (await hasPersonalMembership(db, userId)) return personal;
 
-  const householdId = personalHouseholdId(userId);
   const createdAt = now.toISOString();
   const base = { created_at: createdAt, updated_at: BOOTSTRAP_UPDATED_AT };
 
@@ -83,5 +76,5 @@ export async function ensurePersonalHousehold(options: {
   if (!(await db.rows('household_members').get(membership.id))) await putRow(db, 'household_members', membership);
   if (!(await db.rows('profiles').get(userId))) await putRow(db, 'profiles', profile);
 
-  return { householdId, role: 'owner' };
+  return personal;
 }

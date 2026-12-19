@@ -465,7 +465,7 @@ function setup() {
   );
   const device = () => {
     const db = openDb();
-    const engine = createSyncEngine({ db, transport: server.transportFor(USER), tables, getHouseholdId: () => HOUSEHOLD });
+    const engine = createSyncEngine({ db, transport: server.transportFor(USER), tables, getHouseholdIds: () => [HOUSEHOLD] });
     const sync = async () => expect((await engine.sync()).ok).toBe(true);
     return { db, sync };
   };

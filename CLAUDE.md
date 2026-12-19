@@ -144,6 +144,16 @@ du eine neue Phase beginnst.
   (Standard 7), zurückziehbar. Neue Konten über Edge Function `homebase-join` (Service-Role-Key nur in Supabase),
   **ohne E-Mail-Bestätigung, E-Mail zweimal eingeben**, **Fehlversuche begrenzen** (gegen Durchprobieren).
   Registrierung bleibt gesperrt. Konten gelten für das ganze Projekt „meine-apps“.
+- **Phase 7a (mehrere Haushalte + Wechseln): umgesetzt, lokal committet** (2026-12-19, noch nicht hochgeladen, Handytest offen).
+  Migration `0011_haushalte` angewendet (Probelauf **131/131** grün; Advisors: nur Leaked Password, 17× Unused Index),
+  `LOCAL_DB_VERSION` bleibt 6. Einstellungen → Haushalte (anlegen, umbenennen, löschen, wechseln), Wechsler auf der
+  Startseite (Handy/Tablet) und in der Seitenleiste (PC, ab lg), erscheint erst ab 2 Haushalten. Sync lädt alle
+  Haushalte (Stand je Haushalt `<tabelle>@<id>`), Upload-Sperre für fremde Haushalte/Mitgliedschaften
+  (`uploadable`, SYNC.md 4e), Aufräumen verlorener Haushalte nur mit Nachweis und nach erfolgreichem Lauf.
+  Fix: Eingeladene ohne persönliche Mitgliedschaft bekommen trotzdem ihren persönlichen Haushalt (Test). 245 Tests.
+  **Für 7b vorgemerkt (Prüfagent):** Policy „household_members: anlegen“ zusätzlich auf
+  `household_id = personal_household_id()` beschränken (+ Rechte-Test); Gäste dürfen keine Vorlagen anlegen
+  (`ensureShoppingDefaults`/`ensurePantryDefaults`) und nichts schreiben; optional alte `_sync_state`-Schlüssel ohne `@` löschen.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

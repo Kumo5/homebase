@@ -94,7 +94,8 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ sync/                   Sync-Engine, Supabase-Transport, Auslöser, Status, DataProvider, Sync-Symbol
    │  ├─ supabase/               einziger Ort, an dem der Supabase-Client erzeugt wird
    │  ├─ auth/                   Login, Logout, Sitzung (AuthProvider), Seitenschutz (RequireAuth), Fehlermeldungen
-   │  ├─ household/              Fundament-Tabellen (zod), feste IDs, Haushalt beim ersten Login
+   │  ├─ household/              Fundament-Tabellen (zod), feste IDs, Haushalt beim ersten Login,
+   │  │                          mehrere Haushalte (Liste, Wechsler, Anlegen/Löschen per RPC, Aufräumen) seit 7a
    │  ├─ validation/             gemeinsame zod-Bausteine (Pflichtspalten, Geld, Datum)
    │  ├─ errors/                 zentrale Fehlerbehandlung, deutsche Meldungen
    │  ├─ i18n/                   de.ts + t()-Funktion, Zahl/Datum/Euro-Formatierung (de-DE)

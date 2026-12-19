@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react';
 import { Sprout } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { formatLongDate, partOfDay } from '@/shared/i18n/format';
+import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -23,6 +24,8 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader kicker={formatLongDate(now)} title={greeting} />
+      {/* Handy und Tablet: Wechsler hier; am PC steht er in der Seitenleiste */}
+      <HouseholdSwitcher className="mb-5 lg:hidden" />
       {tiles.length ? (
         <section aria-label={t('dashboard.tiles')} className="grid max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tiles.map((m) => {

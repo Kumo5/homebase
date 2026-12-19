@@ -141,14 +141,30 @@ Dafür nötige Policies (zusätzlich zur Vorlage):
 - `households` anlegen: `created_by = auth.uid()` **und** `id = uuid_generate_v5(<fester Namensraum>, auth.uid()::text || ':personal')`
   (Erweiterung `uuid-ossp` ist im Projekt vorhanden). So kann niemand die Haushalts-ID eines anderen
   Nutzers vorab belegen (beim Ändern schützt das ab Migration `0003`: `id` ist unveränderlich).
-  Weitere Haushalte anlegen ist vorerst nicht vorgesehen.
+  Weitere Haushalte entstehen seit `0011` nur über `homebase.create_household` (siehe unten).
 - `household_members` anlegen: nur für sich selbst (`user_id = auth.uid()`), nur Rolle `owner`, und nur
   in einem Haushalt, den man selbst angelegt hat (`homebase_private.is_household_creator(household_id)`).
   So kann sich niemand selbst in fremde Haushalte eintragen. Andere Mitglieder kommen erst in Phase 7
   über Einladungen dazu.
 - `profiles` anlegen/ändern: nur `id = auth.uid()`.
 
-### Später (Phase 7): `homebase.household_invitations`
+### Mehrere Haushalte (Phase 7a, **angewendet** mit `0011_haushalte`)
+Rechte ändern sich nur über geprüfte Funktionen (Arbeit in `homebase_private`, `security definer`; in `homebase`
+nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehler kommen als kurze Schlüssel
+(`not_owner`, `personal_household`, `invalid_id`, `invalid_name`, `id_taken`, `too_many_households`).
+- `create_household(p_id, p_name)`: legt Haushalt + Eigentümer-Mitgliedschaft in einem Schritt an. `p_id` kommt aus
+  dem Browser (wiederholbar ohne Doppelte), muss eine **UUID v4** sein (feste persönliche IDs sind v5). Höchstens
+  20 weitere Haushalte je Konto.
+- `rename_household(p_id, p_name)`: nur Eigentümer. Der persönliche Haushalt wird weiter über die Sync-Engine umbenannt.
+- `delete_household(p_id)`: nur Eigentümer, nie der persönliche (`is_personal_household`). Soft Delete von Haushalt und
+  allen Mitgliedschaften; `profiles.default_household_id` wird geleert. Inhalte bleiben auf dem Server, aber
+  unsichtbar (per SQL wiederherstellbar).
+- Regeln: `households` lesen nur als Mitglied (ohne Mitgliedschaft nur der eigene persönliche); direkt ändern nur
+  der eigene persönliche Haushalt als Eigentümer und nie `deleted_at` setzen. `household_members` direkt ändern
+  nur die eigene persönliche Eigentümer-Mitgliedschaft (erneutes Hochladen). Rechte-Test 131/131.
+- App: lädt Haushalte/Mitgliedschaften außer den persönlichen nie über den normalen Upload (`docs/SYNC.md` 4e).
+
+### Später (Phase 7b): `homebase.household_invitations`
 `household_id`, `email`, `role`, `token_hash`, `expires_at`, `accepted_at`, `invited_by`. Nur Eigentümer
 dürfen einladen. Annahme über eine Funktion, die den Nutzer als Mitglied einträgt.
 
@@ -248,13 +264,13 @@ Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht sch
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 4d, nach `0010_vorrat_extras`)
+### Advisors (Stand Phase 7a, nach `0011_haushalte`)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 19× nach 0010) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 17× nach 0011) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---

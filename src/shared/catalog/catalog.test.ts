@@ -158,7 +158,7 @@ describe('Katalog in der lokalen Datenbank', () => {
         db,
         transport: server.transportFor(USER),
         tables: catalogTables,
-        getHouseholdId: () => HOUSEHOLD,
+        getHouseholdIds: () => [HOUSEHOLD],
       }),
     }));
     for (const d of devices) {

@@ -215,7 +215,7 @@ function setup() {
   );
   const device = () => {
     const db = openDb();
-    const engine = createSyncEngine({ db, transport: server.transportFor(USER), tables, getHouseholdId: () => HOUSEHOLD });
+    const engine = createSyncEngine({ db, transport: server.transportFor(USER), tables, getHouseholdIds: () => [HOUSEHOLD] });
     /** wie in der App: abgleichen, danach Einträge reparieren, Reparatur wieder hochladen */
     const sync = async () => {
       expect((await engine.sync()).ok).toBe(true);

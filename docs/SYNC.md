@@ -194,6 +194,18 @@ einen Programmfehler), schickt die Engine sie **nie**: Sie holt die Server-Fassu
 Server die Zeile nicht, verschwindet nur der Eintrag. Offline bleibt er ohne Fehlversuch liegen. So hängt nie
 etwas dauerhaft in der Warteschlange. Tests: `engine.test.ts`, Block „nur über Funktionen (0011)“.
 
+**Mehrere Haushalte auf einem Gerät:** Die Engine lädt Haushalts-Tabellen für **alle** Haushalte mit aktiver eigener
+Mitgliedschaft (`getHouseholdIds`, nach dem Download der Mitgliedschaften gefragt: ein neuer Haushalt kommt im selben
+Lauf). Der Stand liegt je Tabelle und Haushalt (`_sync_state`: `items@<haushalt>`), damit ein später dazugekommener
+Haushalt vollständig geladen wird. Nach jedem **vollständig erfolgreichen** Lauf (noch in der Sync-Sperre, Option
+`afterSuccess`) räumt `purgeLostHouseholds` (`src/shared/household/purge.ts`) verlorene Haushalte vom Gerät:
+Zeilen, Outbox-Einträge, Stand und lokale Bilder. Nur mit Nachweis: Die eigene Mitgliedschaft liegt lokal als
+beendet vor und keine aktive im selben Haushalt. Fehlt sie bloß (halber Download), wird nichts gelöscht. Danach
+werden die Stände von `households`/`household_members` zurückgesetzt (erneuter Beitritt lädt alles neu). Die eigene
+beendete Mitgliedschaft bleibt als Merkzeichen, der persönliche Haushalt wird nie aufgeräumt. Der aktive Haushalt wird je
+Gerät gemerkt (localStorage); ist er weg, wechselt die App in den persönlichen. Tests:
+`src/shared/household/households.test.ts`.
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde

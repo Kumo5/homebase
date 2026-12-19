@@ -4,6 +4,7 @@ import { t } from '@/shared/i18n';
 import { buildNavigation } from '@/shared/modules/navigation';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
+import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
 import { BottomNavItem, SideNavItem, moreItem, toItem } from './NavItem';
 import { Logo } from './Logo';
@@ -41,6 +42,7 @@ export function AppShell() {
           <Logo className="size-9 shrink-0" />
           <span className="hidden text-[17px] font-bold tracking-[0.02em] lg:inline">{t('app.name')}</span>
         </div>
+        <HouseholdSwitcher className="hidden w-full lg:flex" />
         <nav aria-label={t('nav.main')} className="flex flex-1 flex-col gap-1">
           {sidebarItems.map((item) => (
             <div key={item.path}>
