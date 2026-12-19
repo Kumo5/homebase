@@ -88,10 +88,13 @@ du eine neue Phase beginnst.
   `pantry/data/minimums.ts` (Umrechnung, Unterschreiten → Liste, Umzug beim Umbenennen), Filter `?filter=nachkaufen`.
   **Wunsch 2026-12-17:** Gelöschte Ziel-Liste → erste Liste, das Blatt zeigt es an. Alle Listen gelöscht → neue erste Liste.
   196 Tests. Browser-Test (360 px) und Prüfagent ok (Hinweise eingearbeitet).
-- **Phase 4c: umgesetzt** (2026-12-19, noch nicht hochgeladen): alles aus dem Plan unten; „Abziehen“ rechnet im
+- **Phase 4c: umgesetzt und hochgeladen** (2026-12-19, Handy-Checkliste beim Nutzer offen): alles aus dem Plan unten; „Abziehen“ rechnet im
   Bearbeiten-Blatt nur das Mengenfeld um (gespeichert mit „Speichern“, 0 = aufgebraucht); Umbenennen läuft vor allen
   anderen Änderungen, damit Kategorie/Mindestbestand/Foto am gültigen Artikel landen. 206 Tests, Browser-Test (360 px
   und PC) und Prüfagent ok. Testdaten über die App entfernt.
+- **Wünsche für 4d (2026-12-19):** (1) Mehrzahl bei Einheiten im Einkauf und Vorrat („2 Dosen“, „3 Packungen“,
+  „2 Flaschen“ …). (2) Alle älteren Testartikel, die mit „Test“ anfangen (Testreis, Testjoghurt, „Testmehl mit einem
+  sehr langen Namen …“ usw.), über die App vergessen.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald
