@@ -5,7 +5,7 @@ import { formatQuantity } from '@/shared/catalog/units';
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
-import { putOnList, undoPutOnList, type PutOnListResult } from '@/modules/shopping/api';
+import { putOnList, undoPutOnList, type ListAmount, type PutOnListResult } from '@/modules/shopping/api';
 import type { MinimumRow, StockRow } from './tables';
 
 /**
@@ -13,7 +13,8 @@ import type { MinimumRow, StockRow } from './tables';
  * - g↔kg und ml↔l werden umgerechnet, andere Einheiten zählen nur bei gleicher Einheit.
  * - Posten ohne Menge zählen als 1 Stück (Entscheidung C); bei g/kg/ml/l zählen sie nicht mit.
  * - Auf die Liste kommt ein Artikel nur in dem Moment, in dem der Bestand durch eine eigene Aktion UNTER den
- *   Mindestbestand fällt (Entscheidung A), ohne Menge (B). Der Abgleich mit anderen Geräten löst nichts aus.
+ *   Mindestbestand fällt (Entscheidung A). Der Abgleich mit anderen Geräten löst nichts aus.
+ * - Menge (4c, 2026-12-19): bei zählbaren Einheiten die fehlende Menge (aufgerundet), bei g/kg/ml/l ohne Menge (B).
  */
 
 /** Feste ID: zwei Geräte, die offline für denselben Artikel einen Mindestbestand setzen, treffen dieselbe Zeile */
@@ -130,40 +131,71 @@ export function removeMinimum(db: HomebaseDB, householdId: string, itemId: strin
 
 export type RestockAddition = PutOnListResult & { itemName: string };
 
-/** Zustand vor einer Aktion: Welche der Artikel liegen schon unter dem Mindestbestand? */
-export async function belowSnapshot(db: HomebaseDB, householdId: string, itemIds: Iterable<string>): Promise<Map<string, boolean>> {
-  const result = new Map<string, boolean>();
+/** Zählbar = alles außer Gewicht und Volumen (Stück, Packung, Dose, auch eigene Einheiten) */
+export function isCountable(unit: string | null | undefined): boolean {
+  const dim = unitBase(unit).dim;
+  return dim !== 'mass' && dim !== 'volume';
+}
+
+/**
+ * Fehlende Menge bis zum Mindestbestand (Wunsch des Nutzers, 2026-12-19): Mindestbestand − Vorrat in der Einheit des
+ * Mindestbestands, aufgerundet (1,5 → 2). Nur bei zählbaren Einheiten; bei g/kg/ml/l null (dann ohne Menge).
+ * Nichts fehlt → null.
+ */
+export function missingAmount(
+  stock: readonly Pick<StockRow, 'quantity' | 'unit' | 'deleted_at'>[],
+  minimum: Pick<MinimumRow, 'quantity' | 'unit' | 'deleted_at'> | null | undefined,
+): { quantity: number; unit: string | null } | null {
+  if (!minimum || minimum.deleted_at || !isCountable(minimum.unit)) return null;
+  const missing = minimum.quantity - countedAmount(stock, minimum);
+  if (missing <= 0) return null;
+  // kleine Rundungsreste (0,1 + 0,2) nicht zu einem ganzen Stück mehr machen
+  return { quantity: Math.ceil(missing - 1e-9), unit: minimum.unit && minimum.unit !== 'Stück' ? minimum.unit : null };
+}
+
+/** Zustand eines Artikels vor einer Aktion */
+export type BelowState = { below: boolean; missing: number };
+
+/** Zustand vor einer Aktion: Welche der Artikel liegen schon unter dem Mindestbestand, und wie viel fehlt? */
+export async function belowSnapshot(db: HomebaseDB, householdId: string, itemIds: Iterable<string>): Promise<Map<string, BelowState>> {
+  const result = new Map<string, BelowState>();
   for (const itemId of new Set(itemIds)) {
     const minimum = await minimumFor(db, householdId, itemId);
     const stock = await stockOfItem(db, householdId, itemId);
-    result.set(itemId, isBelow(stock, minimum));
+    result.set(itemId, { below: isBelow(stock, minimum), missing: missingAmount(stock, minimum)?.quantity ?? 0 });
   }
   return result;
 }
 
 /**
- * Nach einer eigenen Aktion: Artikel, die jetzt UNTER den Mindestbestand gefallen sind (vorher nicht), kommen ohne
- * Menge auf ihre Ziel-Liste (gelöschte oder leere Ziel-Liste → erste Liste). Steht der Artikel dort schon offen,
- * passiert nichts. Rückgabe: was neu eingetragen wurde (für die Meldung mit „Rückgängig“).
+ * Nach einer eigenen Aktion (Entscheidung A, 4b; Menge seit 4c):
+ * - Artikel, die jetzt UNTER den Mindestbestand gefallen sind (vorher nicht), kommen auf ihre Ziel-Liste (gelöschte
+ *   oder leere Ziel-Liste → erste Liste), bei zählbaren Einheiten mit der fehlenden Menge, sonst ohne Menge.
+ * - Lag ein Artikel schon darunter und fehlt jetzt mehr, wird nur die Menge eines offenen Eintrags erhöht
+ *   (kein neuer Eintrag, wenn er inzwischen gekauft oder entfernt wurde).
+ * Steht der Artikel schon offen dort, wird die Menge höchstens erhöht, nie verringert; nie doppelt.
+ * Rückgabe: was eingetragen oder erhöht wurde (für die Meldung mit „Rückgängig“).
  */
 export async function addFallenBelow(
   db: HomebaseDB,
   ctx: HouseholdContext,
-  before: ReadonlyMap<string, boolean>,
+  before: ReadonlyMap<string, BelowState>,
   now = new Date(),
 ): Promise<RestockAddition[]> {
   const added: RestockAddition[] = [];
-  for (const [itemId, wasBelow] of before) {
-    if (wasBelow) continue;
+  for (const [itemId, was] of before) {
     const minimum = await minimumFor(db, ctx.householdId, itemId);
     if (!minimum) continue;
     const stock = await stockOfItem(db, ctx.householdId, itemId);
     if (!isBelow(stock, minimum)) continue;
+    const amount = missingAmount(stock, minimum);
+    const grew = was.below && amount !== null && amount.quantity > was.missing;
+    if (was.below && !grew) continue;
     const item = (await db.rows('items').get(itemId)) as ItemRow | undefined;
     // Vergessene Artikel nicht still wiederbeleben (passt zum Filter „Nachkaufen“, der sie ausblendet)
     if (!item || item.deleted_at) continue;
-    const result = await putOnList(db, ctx, item.name, minimum.target_list_id, now);
-    if (result?.status === 'added') added.push({ ...result, itemName: item.name });
+    const result = await putOnList(db, ctx, item.name, minimum.target_list_id, now, { amount, onlyRaise: was.below });
+    if (result && result.status !== 'exists') added.push({ ...result, itemName: item.name });
   }
   return added;
 }
@@ -182,9 +214,39 @@ export async function withRestockCheck<T>(
   return { result, added };
 }
 
-/** „Rückgängig“ für automatisch eingetragene Artikel */
+/** „Rückgängig“ für automatisch eingetragene oder erhöhte Artikel (in umgekehrter Reihenfolge) */
 export async function undoRestockAdditions(db: HomebaseDB, added: readonly RestockAddition[], now = new Date()) {
-  for (const a of added) await undoPutOnList(db, a.entryId, now);
+  for (const a of [...added].reverse()) await undoPutOnList(db, a, now);
+}
+
+/** Vorschlag für das Fenster „Nachkaufen“: fehlende Menge zum Mindestbestand (sonst nichts) */
+export async function suggestedRestockAmount(db: HomebaseDB, householdId: string, itemId: string) {
+  const minimum = await minimumFor(db, householdId, itemId);
+  return missingAmount(await stockOfItem(db, householdId, itemId), minimum);
+}
+
+/**
+ * „Nachkaufen“ (Knopf und Auswahlmodus) auf eine gewählte Liste. Ein Artikel: die Menge aus dem Fenster (null = ohne
+ * Menge). Mehrere: jeder mit seiner fehlenden Menge zum Mindestbestand (sonst ohne Menge). Steht ein Artikel schon
+ * offen dort, wird die Menge höchstens erhöht.
+ */
+export async function buyAgainItems(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  items: readonly { itemId: string; name: string }[],
+  listId: string | null,
+  amount: ListAmount | null,
+  now = new Date(),
+): Promise<{ changed: RestockAddition[]; unchanged: RestockAddition[] }> {
+  const changed: RestockAddition[] = [];
+  const unchanged: RestockAddition[] = [];
+  for (const item of items) {
+    const wanted = items.length === 1 ? amount : await suggestedRestockAmount(db, ctx.householdId, item.itemId);
+    const result = await putOnList(db, ctx, item.name, listId, now, { amount: wanted });
+    if (!result) continue;
+    (result.status === 'exists' ? unchanged : changed).push({ ...result, itemName: item.name });
+  }
+  return { changed, unchanged };
 }
 
 // ------------------------------------------------------------------------------------------------ Umbenennen

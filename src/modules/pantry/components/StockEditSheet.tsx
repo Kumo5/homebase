@@ -1,5 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
-import { PackageCheck } from 'lucide-react';
+import { Minus, PackageCheck } from 'lucide-react';
+import { ITEM_NAME_MAX } from '@/shared/catalog/names';
+import { ImagePicker } from '@/shared/files/ImagePicker';
+import type { ImageDraft } from '@/shared/files/types';
 import type { CategoryRow } from '@/shared/catalog/tables';
 import { UNITS } from '@/shared/catalog/units';
 import type { ShoppingListRow } from '@/modules/shopping/api';
@@ -9,8 +12,9 @@ import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
-import { amountText, suggestedUnit, type MinimumInput } from '../data/minimums';
-import type { StockPatch } from '../data/repository';
+import { amountText, suggestedUnit, unitBase, type MinimumInput } from '../data/minimums';
+import { restAfter, type StockPatch } from '../data/repository';
+import { nameKey } from '@/shared/catalog/names';
 import { STOCK_NOTE_MAX, type LocationRow, type MinimumRow, type StockRow } from '../data/tables';
 import type { StockView } from '../data/views';
 import { initialMinimumDraft, MinimumFields, minimumFromDraft, selectClass, targetListMissing } from './MinimumFields';
@@ -30,7 +34,21 @@ export type ItemChanges = {
   categoryId?: string | null;
   /** fehlt = Mindestbestand unverändert */
   minimum?: { kind: 'set'; input: MinimumInput } | { kind: 'remove' };
+  /** fehlt = Name unverändert; sonst der neue Name (Umbenennen = Umzug wie im Einkauf) */
+  name?: string;
+  /** Artikelfoto (gilt auch im Einkauf) */
+  image?: ImageDraft;
+  /** Menge 0 (z. B. nach „Abziehen“): Posten ist aufgebraucht, die übrigen Änderungen am Artikel gelten trotzdem */
+  usedUp?: boolean;
 };
+
+/** Einheiten, in denen man von einem Posten etwas abziehen kann: bei g/kg und ml/l beide, sonst nur die eigene */
+export function subtractUnits(unit: string | null): (string | null)[] {
+  const dim = unitBase(unit).dim;
+  if (dim === 'mass') return ['g', 'kg'];
+  if (dim === 'volume') return ['ml', 'l'];
+  return [unit];
+}
 
 /** „1,5“ → 1.5; leer → null; ungültig → undefined */
 export function parseStockQuantity(text: string): number | null | undefined {
@@ -112,6 +130,29 @@ function EditForm({
   const [error, setError] = useState<string | undefined>();
   const [dateError, setDateError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(view.name);
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
+  // Teilmenge abziehen: nur bei einem Posten mit Menge
+  const takeUnits = subtractUnits(view.unit);
+  const [takeQuantity, setTakeQuantity] = useState('');
+  const [takeUnit, setTakeUnit] = useState<string>(takeUnits[0] ?? '');
+  const [takeError, setTakeError] = useState<string | undefined>();
+
+  // „Abziehen“ rechnet nur das Mengenfeld um; gespeichert wird zusammen mit allem anderen (nichts geht verloren)
+  function subtract() {
+    const parsed = parseStockQuantity(takeQuantity);
+    const current = parseStockQuantity(quantity);
+    const rest =
+      parsed && current ? restAfter({ quantity: current, unit: unit && unit !== 'Stück' ? unit : null }, parsed, takeUnit || null) : null;
+    if (rest === null) {
+      setTakeError(t('pantry.stock.quantityInvalid'));
+      return;
+    }
+    setQuantity(String(rest).replace('.', ','));
+    setError(undefined);
+    setTakeQuantity('');
+  }
 
   // Eine Einheit, die nicht (mehr) in der Liste steht, trotzdem anzeigen statt still zu verlieren
   const unitOptions = UNITS.map((u) => u.value as string).filter((u) => u !== 'Stück');
@@ -119,7 +160,13 @@ function EditForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const parsed = parseStockQuantity(quantity);
+    if (!nameKey(name)) {
+      setNameError(t('validation.required'));
+      return;
+    }
+    // „0“ (z. B. nach „Abziehen“) = aufgebraucht
+    const usedUp = /^0+([.,]0*)?$/.test(quantity.trim());
+    const parsed = usedUp ? view.quantity : parseStockQuantity(quantity);
     if (parsed === undefined) {
       setError(t('pantry.stock.quantityInvalid'));
       return;
@@ -131,6 +178,9 @@ function EditForm({
       return;
     }
     const changes: ItemChanges = {};
+    if (name.trim() !== view.name) changes.name = name;
+    if (usedUp) changes.usedUp = true;
+    if (image.kind !== 'keep') changes.image = image;
     if (categoryId !== initialCategory) changes.categoryId = categoryId || null;
     if (draft.enabled) {
       const input = minimumFromDraft(draft);
@@ -200,6 +250,66 @@ function EditForm({
         </div>
       </div>
 
+      {view.quantity != null ? (
+        <div className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
+          <Label htmlFor={`${id}-take`} className="text-[15px]">
+            {t('pantry.stock.take')}
+          </Label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id={`${id}-take`}
+              inputMode="decimal"
+              value={takeQuantity}
+              placeholder={t('pantry.stock.takePlaceholder')}
+              onChange={(e) => {
+                setTakeQuantity(e.target.value);
+                setTakeError(undefined);
+              }}
+              onKeyDown={(e) => {
+                // Eingabetaste zieht ab, statt das ganze Blatt zu speichern
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  subtract();
+                }
+              }}
+              aria-invalid={takeError ? true : undefined}
+              aria-describedby={takeError ? `${id}-take-error` : `${id}-take-hint`}
+              autoComplete="off"
+              className={`${selectClass} w-24 min-w-0 flex-1 bg-card`}
+            />
+            {takeUnits.length > 1 ? (
+              <select
+                value={takeUnit}
+                onChange={(e) => setTakeUnit(e.target.value)}
+                aria-label={t('pantry.stock.takeUnit')}
+                className={`${selectClass} w-auto bg-card`}
+              >
+                {takeUnits.map((u) => (
+                  <option key={u ?? ''} value={u ?? ''}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+            ) : view.unit ? (
+              <span className="flex h-11 items-center px-1 text-[15px] text-muted-foreground">{view.unit}</span>
+            ) : null}
+            <Button type="button" variant="outline" className="h-11 bg-card" onClick={subtract}>
+              <Minus />
+              {t('pantry.stock.takeSubmit')}
+            </Button>
+          </div>
+          {takeError ? (
+            <p id={`${id}-take-error`} className="text-sm text-destructive">
+              {takeError}
+            </p>
+          ) : (
+            <p id={`${id}-take-hint`} className="text-sm text-muted-foreground">
+              {t('pantry.stock.takeHint')}
+            </p>
+          )}
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-location`} className="text-[15px]">
           {t('pantry.stock.location')}
@@ -262,6 +372,22 @@ function EditForm({
       <h3 className="-mb-2 pt-1 text-sm font-semibold text-muted-foreground [overflow-wrap:anywhere]">
         {t('pantry.stock.itemSection', { name: view.name })}
       </h3>
+
+      <FormField
+        id={`${id}-name`}
+        label={t('pantry.stock.name')}
+        hint={t('pantry.stock.nameHint')}
+        value={name}
+        maxLength={ITEM_NAME_MAX}
+        autoComplete="off"
+        error={nameError}
+        onChange={(e) => {
+          setName(e.target.value);
+          setNameError(undefined);
+        }}
+      />
+
+      <ImagePicker id={`${id}-image`} currentPath={view.imagePath} draft={image} onChange={setImage} />
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-category`} className="text-[15px]">

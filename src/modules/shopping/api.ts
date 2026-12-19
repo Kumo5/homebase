@@ -1,7 +1,10 @@
 import type { HouseholdContext } from '@/shared/catalog/repository';
 import type { HomebaseDB } from '@/shared/db/database';
 import { t } from '@/shared/i18n';
-import { addToList, createList, ensureShoppingDefaults, removeEntry } from './data/repository';
+import { itemId } from '@/shared/catalog/ids';
+import { nameKey } from '@/shared/catalog/names';
+import type { Unit } from '@/shared/catalog/units';
+import { addToList, createList, ensureShoppingDefaults, removeEntry, updateEntry } from './data/repository';
 import type { ShoppingEntryRow, ShoppingListRow } from './data/tables';
 
 /**
@@ -10,6 +13,8 @@ import type { ShoppingEntryRow, ShoppingListRow } from './data/tables';
  */
 
 export { useLists as useShoppingLists } from './data/hooks';
+/** Artikel umbenennen (Umzug) und Einkaufseinträge gleich mitnehmen; der Vorrat hängt seine Posten selbst um */
+export { renameItemEverywhere as renameCatalogItem } from './data/merge';
 export type { ShoppingListRow };
 
 /**
@@ -56,18 +61,34 @@ export async function lastUsedListId(db: HomebaseDB, householdId: string): Promi
   return latest?.list_id ?? lists[0]?.id ?? null;
 }
 
+/** Menge, die auf die Liste soll (z. B. fehlende Menge zum Mindestbestand); unit null = Stück/ohne Einheit */
+export type ListAmount = { quantity: number; unit: string | null };
+
 export type PutOnListResult = {
-  /** added = neu eingetragen, exists = stand dort schon offen (nichts geändert) */
-  status: 'added' | 'exists';
+  /**
+   * added = neu eingetragen; raised = stand schon offen dort, Menge wurde erhöht; exists = stand schon offen dort,
+   * nichts geändert (nie doppelt, Menge nie verringert)
+   */
+  status: 'added' | 'raised' | 'exists';
   entryId: string;
   listId: string;
   listName: string;
+  /** Menge, die jetzt auf der Liste steht (null = ohne Menge) */
+  quantity: number | null;
+  unit: string | null;
+  /** nur bei raised: vorherige Menge (für „Rückgängig“) */
+  previous?: { quantity: number | null; unit: string | null };
 };
 
+const sameUnit = (a: string | null | undefined, b: string | null | undefined) =>
+  (a && a !== 'Stück' ? a : null) === (b && b !== 'Stück' ? b : null);
+
 /**
- * Artikel auf eine Liste setzen, ohne Menge (Entscheidung B, 2026-12-17; nimmt höchstens die übliche Menge des
- * Artikels). Steht er dort schon offen, passiert nichts (nie doppelt). Gibt es die Liste nicht mehr, nimmt er die
- * erste Liste; gibt es gar keine, wird die erste angelegt.
+ * Artikel auf eine Liste setzen. Ohne `amount` ohne Menge (Entscheidung B, 2026-12-17; nimmt höchstens die übliche
+ * Menge des Artikels). Mit `amount` (Phase 4c, fehlende Menge): neu mit dieser Menge; steht der Artikel schon offen
+ * dort, wird seine Menge auf `amount` **erhöht, nie verringert** (nur bei gleicher Einheit oder ohne Menge).
+ * `onlyRaise`: nichts neu eintragen, nur eine offene Menge erhöhen. Nie doppelt. Gibt es die Liste nicht mehr,
+ * nimmt er die erste Liste; gibt es gar keine, wird die erste angelegt.
  */
 export async function putOnList(
   db: HomebaseDB,
@@ -75,20 +96,55 @@ export async function putOnList(
   itemName: string,
   wantedListId: string | null,
   now = new Date(),
+  options: { amount?: ListAmount | null; onlyRaise?: boolean } = {},
 ): Promise<PutOnListResult | null> {
   let list = effectiveList(await householdLists(db, ctx.householdId), wantedListId);
   if (!list) {
+    if (options.onlyRaise) return null;
     await ensureShoppingDefaults(db, ctx, now);
     list = effectiveList(await householdLists(db, ctx.householdId), wantedListId);
   }
   // Alle Listen gelöscht (die Vorlage legt nur beim allerersten Mal eine an): neue erste Liste, damit nichts verloren geht
   if (!list) list = await createList(db, ctx, t('shopping.defaultListName'), now);
-  const result = await addToList(db, ctx, list.id, { name: itemName, quantity: null, unit: null }, now);
+  const base = { listId: list.id, listName: list.name };
+  const amount = options.amount && options.amount.quantity > 0 ? options.amount : null;
+
+  // Offener Eintrag dieses Artikels auf der Liste? (gleiche Suche wie beim Eintippen)
+  const id = itemId(ctx.householdId, nameKey(itemName));
+  const open = ((await db.rows('shopping_list_entries').where('list_id').equals(list.id).toArray()) as ShoppingEntryRow[]).find(
+    (e) => !e.deleted_at && !e.checked_at && e.item_id === id,
+  );
+  if (open) {
+    const unchanged = { ...base, status: 'exists' as const, entryId: open.id, quantity: open.quantity, unit: open.unit };
+    if (!amount) return unchanged;
+    const raise = open.quantity == null || (sameUnit(open.unit, amount.unit) && open.quantity < amount.quantity);
+    if (!raise) return unchanged;
+    const unit = amount.unit && amount.unit !== 'Stück' ? amount.unit : null;
+    await updateEntry(db, open.id, { quantity: amount.quantity, unit }, now);
+    return {
+      ...base,
+      status: 'raised',
+      entryId: open.id,
+      quantity: amount.quantity,
+      unit,
+      previous: { quantity: open.quantity, unit: open.unit },
+    };
+  }
+  if (options.onlyRaise) return null;
+  const input = { name: itemName, quantity: amount?.quantity ?? null, unit: (amount?.unit && amount.unit !== 'Stück' ? amount.unit : null) as Unit | null };
+  const result = await addToList(db, ctx, list.id, input, now);
   if (result.status === 'empty') return null;
-  return { status: result.status === 'added' ? 'added' : 'exists', entryId: result.entry.id, listId: list.id, listName: list.name };
+  return {
+    ...base,
+    status: result.status === 'added' ? 'added' : 'exists',
+    entryId: result.entry.id,
+    quantity: result.entry.quantity,
+    unit: result.entry.unit,
+  };
 }
 
-/** „Rückgängig“ nach putOnList (nur für status 'added') */
-export function undoPutOnList(db: HomebaseDB, entryId: string, now = new Date()) {
-  return removeEntry(db, entryId, now);
+/** „Rückgängig“ nach putOnList: neu Eingetragenes entfernen, erhöhte Menge zurücksetzen, sonst nichts */
+export async function undoPutOnList(db: HomebaseDB, result: PutOnListResult, now = new Date()) {
+  if (result.status === 'added') await removeEntry(db, result.entryId, now);
+  if (result.status === 'raised' && result.previous) await updateEntry(db, result.entryId, result.previous, now);
 }

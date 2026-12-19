@@ -77,7 +77,7 @@ du eine neue Phase beginnst.
   hochgeladen am 2026-12-16.
   **Wunsch für 4b (2026-12-16):** Im Bearbeiten-Blatt des Vorrats auch die Kategorie des Artikels setzen können
   (neue Artikel aus dem Vorrat sind im Einkauf dann gleich richtig einsortiert).
-- **Phase 4b (Mindestbestand, Nachkaufen, Einbuchen): hochgeladen** (2026-12-17, Handy-Checkliste beim Nutzer offen; Testartikel „Testreis“ entfernt er selbst), Empfehlungen A–D übernommen:
+- **Phase 4b (Mindestbestand, Nachkaufen, Einbuchen): abgeschlossen** (2026-12-17 hochgeladen, Handy-Checkliste 2026-12-19 ok), Empfehlungen A–D übernommen:
   A) auf die Liste nur beim Unterschreiten durch eigene Aktion (nicht durch Sync), B) ohne Menge, C) Posten ohne Menge
   = 1 Stück (zählt nicht bei g/kg/ml/l; neuer Mindestbestand übernimmt die Einheit der Posten), D) Einbuchen
   vorausgewählt nur für Artikel, die schon im Vorrat waren oder einen Mindestbestand haben. Doppelter Eintrag bei zwei
@@ -88,9 +88,28 @@ du eine neue Phase beginnst.
   `pantry/data/minimums.ts` (Umrechnung, Unterschreiten → Liste, Umzug beim Umbenennen), Filter `?filter=nachkaufen`.
   **Wunsch 2026-12-17:** Gelöschte Ziel-Liste → erste Liste, das Blatt zeigt es an. Alle Listen gelöscht → neue erste Liste.
   196 Tests. Browser-Test (360 px) und Prüfagent ok (Hinweise eingearbeitet).
-- **Phase 4c (Ordnung im Vorrat, Wunsch 2026-12-17):** Auswahlmodus (mehrere Posten aufbrauchen, Lagerort ändern,
-  nachkaufen mit Listenauswahl, jeweils mit Rückgängig), Sortierung umschaltbar (Lagerort / Ablaufdatum / Kategorie),
-  Suche im Vorrat, Teilmengen abziehen (z. B. 200 g von 1 kg).
+- **Phase 4c: umgesetzt** (2026-12-19, noch nicht hochgeladen): alles aus dem Plan unten; „Abziehen“ rechnet im
+  Bearbeiten-Blatt nur das Mengenfeld um (gespeichert mit „Speichern“, 0 = aufgebraucht); Umbenennen läuft vor allen
+  anderen Änderungen, damit Kategorie/Mindestbestand/Foto am gültigen Artikel landen. 206 Tests, Browser-Test (360 px
+  und PC) und Prüfagent ok. Testdaten über die App entfernt.
+- **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
+  beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
+  **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald
+  ab“/„Nachkaufen“; Eintragen landet im gewählten Lagerort; `?ort=<id>|alle|ohne`), Suche, Sortierung (Ablaufdatum/Name/
+  Kategorie, je Gerät), Auswahlmodus (aufbrauchen, Lagerort ändern, nachkaufen; mit Rückgängig), Teilmengen abziehen
+  (mit g↔kg/ml↔l), Umbenennen (Umzug) und Artikelfoto im Bearbeiten-Blatt, **fehlende Menge beim Nachkaufen**:
+  - Fehlende Menge = Mindestbestand − Vorrat in der Einheit des Mindestbestands (Posten ohne Menge = 1 Stück),
+    aufgerundet (1,5 → 2). Nur für zählbare Einheiten (alles außer g, kg, ml, l, auch eigene Einheiten);
+    bei g/kg/ml/l weiter ohne Menge.
+  - Gilt beim automatischen Unterschreiten und beim Knopf „Nachkaufen“. Steht der Artikel schon offen auf der Liste,
+    wird seine Menge auf die fehlende Menge **erhöht, nie verringert**; kein zweiter Eintrag.
+  - Fenster „Nachkaufen“: fehlende Menge vorausgefüllt und änderbar; ohne Mindestbestand Feld leer und freiwillig.
+  - Akzeptierte Grenze: Von Hand auf der Liste verkleinerte Menge darf beim nächsten Unterschreiten wieder steigen.
+  - Beispiel: Mindestbestand 3 Packungen Milch, Vorrat 1 → „2 Packungen Milch“; noch eine verbraucht → „3 Packungen“.
+  **4d (Migration 0010, SQL vorher zeigen):** Gesamtbild je Lagerort mit Aufnahmezeitpunkt (`storage_locations.image_path`,
+  `image_taken_at`, Foto-Ordner `vorrat`), „Weggeworfen“ (`pantry_stock.outcome`, Liste „oft weggeworfen“, 90 Tage),
+  Haltbarkeit je Artikel (`items.shelf_life_days`, Vorschlag fürs Ablaufdatum), „Eingefroren am“ (`pantry_stock.stored_on`).
+  Später: Wischgesten (nach Praxistest), Erinnerungen bei Ablauf (Push, Phase 11).
 - Vorgemerkt für später (Vorrat): „Geöffnet am“ mit Warnung, Inventur-Modus pro Lagerort.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.

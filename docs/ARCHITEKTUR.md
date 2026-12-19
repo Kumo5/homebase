@@ -128,6 +128,15 @@ den Schemas abgeleitet), `data/repository.ts` (alle Schreibvorgänge), `data/hoo
 immer nach aktivem Haushalt gefiltert), `data/grouping.ts` (Sortierung nach Kategorie), `components/`, `pages/`.
 Seit Phase 4b gibt es `shopping/api.ts` (Listen lesen, `putOnList`, `effectiveList`, `lastUsedListId`,
 `ensureShoppingBasics`) für den Vorrat und `pantry/api.ts` (`RestockSheet` zum Einbuchen) für den Einkauf.
+Seit 4c zusätzlich `putOnList(…, { amount, onlyRaise })` / `undoPutOnList` (Menge setzen oder erhöhen, nie senken) und
+`renameCatalogItem` (Umbenennen als Umzug, Einkaufseinträge ziehen mit). `showImageToast` liegt jetzt in
+`shared/files/imageToast.ts`, weil Einkauf und Vorrat sie brauchen.
+
+**Vorrat ab 4c:** Jeder Lagerort ist wie eine Liste (`pantry/components/LocationPicker.tsx`: Knopf + Blatt „Alle
+Lagerorte“, Seitenleiste ab 1024 px). Adresse `?ort=<id>|alle|ohne`; ohne `ort` gilt der zuletzt gewählte Lagerort
+dieses Geräts (`pantry/data/prefs.ts`, localStorage je Haushalt, mit der Sortierung). Gruppieren/Sortieren/Suchen in
+`pantry/data/views.ts` (`groupStock` mit `sort: 'ablauf'|'name'|'kategorie'`, `summarizeLocations`). Auswahlmodus
+und Teilmengen: `moveStocks`, `markUsedUpMany`, `restAfter`/`takeAmount` in `pantry/data/repository.ts`.
 Tests dürfen zum Aufbau ihrer Testdaten auch `data/` des anderen Moduls benutzen, der App-Code nie.
 Bekannte Artikel, Kategorien und Geschäfte liegen in `src/shared/catalog/` und werden in `src/app/modules.ts`
 **zwischen** Fundament und Modulen registriert (Upload-Reihenfolge: Eltern vor Kindern, geprüft von `checkUploadOrder`).

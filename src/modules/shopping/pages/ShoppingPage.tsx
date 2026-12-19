@@ -75,7 +75,7 @@ import {
   type EntryPatch,
 } from '../data/repository';
 import { isManageView, ManageView, UNDO_MS, type ManageViewName } from './ManageView';
-import { showImageToast } from '../components/imageToast';
+import { showImageToast } from '@/shared/files/imageToast';
 import { applyImageDraft } from '@/shared/files/store';
 import type { ImageDraft } from '@/shared/files/types';
 

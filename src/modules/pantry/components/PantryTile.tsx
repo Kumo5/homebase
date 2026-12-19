@@ -57,7 +57,7 @@ export default function PantryTile() {
 
       {content.more ? (
         <div className="border-t border-border pt-1">
-          <Link to="/vorrat?filter=bald" className={cn(rowLink, 'text-sm font-semibold text-muted-foreground')}>
+          <Link to="/vorrat?ort=alle&filter=bald" className={cn(rowLink, 'text-sm font-semibold text-muted-foreground')}>
             {t('pantry.tile.all')}
           </Link>
         </div>

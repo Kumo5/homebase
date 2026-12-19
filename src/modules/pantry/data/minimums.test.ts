@@ -6,13 +6,16 @@ import { catalogTables, type ItemRow } from '@/shared/catalog/tables';
 import { HomebaseDB } from '@/shared/db/database';
 import { createList, deleteList } from '@/modules/shopping/data/repository';
 import { shoppingTables, type ShoppingEntryRow, type ShoppingListRow } from '@/modules/shopping/data/tables';
-import { effectiveList, lastUsedListId, putOnList } from '@/modules/shopping/api';
+import { effectiveList, lastUsedListId, putOnList, renameCatalogItem } from '@/modules/shopping/api';
+import { repairMergedStock } from './views';
 import {
   addFallenBelow,
+  buyAgainItems,
   belowSnapshot,
   countedAmount,
   isBelow,
   minimumFor,
+  missingAmount,
   minimumId,
   removeMinimum,
   repairMergedMinimums,
@@ -21,6 +24,7 @@ import {
   undoRestockAdditions,
   withRestockCheck,
 } from './minimums';
+import { restAfter } from './repository';
 import { addStock, bookPurchases, knownPantryItemIds, markUsedUp, takeOne, unbookPurchases, updateStock } from './repository';
 import { pantryTables, type MinimumRow, type StockRow } from './tables';
 import { belowMinimum } from './views';
@@ -145,15 +149,108 @@ describe('Unterschreiten → Einkaufsliste', () => {
     const first = await withRestockCheck(db, ctx, [item.id], () => takeOne(db, stock.id, at(3)), at(3));
     expect(first.added).toHaveLength(1);
     expect(first.added[0]!.listName).toBe('Einkauf');
-    expect((await entries(db))[0]!.quantity).toBeNull();
+    // fehlende Menge (4c): 2 − 1 = 1 Stück
+    expect((await entries(db))[0]).toMatchObject({ quantity: 1, unit: null });
 
-    // schon darunter: erneutes −1 trägt nichts mehr ein
+    // schon darunter, jetzt fehlt mehr: Menge des offenen Eintrags steigt, kein zweiter Eintrag
     const second = await withRestockCheck(db, ctx, [item.id], () => takeOne(db, stock.id, at(4)), at(4));
-    expect(second.added).toHaveLength(0);
+    expect(second.added.map((a) => a.status)).toEqual(['raised']);
     expect(await entries(db)).toHaveLength(1);
+    expect((await entries(db))[0]!.quantity).toBe(2);
 
-    await undoRestockAdditions(db, first.added, at(5));
+    // Rückgängig setzt die Menge zurück, dann entfernt es den Eintrag
+    await undoRestockAdditions(db, second.added, at(5));
+    expect((await entries(db))[0]!.quantity).toBe(1);
+    await undoRestockAdditions(db, first.added, at(6));
     expect(await entries(db)).toHaveLength(0);
+  });
+
+  it('Beispiel des Nutzers: 3 Packungen Milch, 1 da → 2 Packungen; noch eine weg → 3 Packungen', async () => {
+    const db = openDb();
+    const list = await createList(db, ctx, 'Einkauf', at(0));
+    const a = await add(db, '1 Packung Milch', 1);
+    const b = await add(db, '1 Packung Milch', 2);
+    // Mindestbestand setzen, während nur 2 da sind: 3 − 2 = 1
+    const set = await withRestockCheck(db, ctx, [a.item.id], () =>
+      setMinimum(db, ctx, a.item.id, { quantity: 3, unit: 'Packung', targetListId: list.id }, at(3)), at(3));
+    expect(set.added[0]).toMatchObject({ status: 'added', quantity: 1, unit: 'Packung' });
+    // eine verbraucht: 1 da → 2 Packungen
+    const used = await withRestockCheck(db, ctx, [a.item.id], () => markUsedUp(db, b.stock.id, at(4)), at(4));
+    expect(used.added[0]).toMatchObject({ status: 'raised', quantity: 2, unit: 'Packung' });
+    // noch eine verbraucht → 3 Packungen
+    await withRestockCheck(db, ctx, [a.item.id], () => markUsedUp(db, a.stock.id, at(5)), at(5));
+    expect(await entries(db)).toHaveLength(1);
+    expect((await entries(db))[0]).toMatchObject({ quantity: 3, unit: 'Packung' });
+  });
+
+  it('nie verringern: von Hand höhere Menge bleibt; Gewicht ohne Menge; krumm wird aufgerundet', async () => {
+    const db = openDb();
+    const list = await createList(db, ctx, 'Einkauf', at(0));
+    await putOnList(db, ctx, 'Eier', list.id, at(1), { amount: { quantity: 10, unit: null } });
+    const eggs = await add(db, '6 Eier', 2);
+    await setMinimum(db, ctx, eggs.item.id, { quantity: 6, unit: null, targetListId: list.id }, at(3));
+    const r = await withRestockCheck(db, ctx, [eggs.item.id], () => takeOne(db, eggs.stock.id, at(4)), at(4));
+    expect(r.added).toHaveLength(0);
+    expect((await entries(db)).find((e) => e.quantity === 10)).toBeTruthy();
+
+    expect(missingAmount([{ quantity: 1.5, unit: null, deleted_at: null }], { quantity: 3, unit: null, deleted_at: null })).toEqual({ quantity: 2, unit: null });
+    expect(missingAmount([{ quantity: 200, unit: 'g', deleted_at: null }], { quantity: 1, unit: 'kg', deleted_at: null })).toBeNull();
+    expect(missingAmount([{ quantity: null, unit: null, deleted_at: null }], { quantity: 4, unit: 'Stück', deleted_at: null })).toEqual({ quantity: 3, unit: null });
+    expect(missingAmount([], { quantity: 2, unit: 'Glas', deleted_at: null })).toEqual({ quantity: 2, unit: 'Glas' });
+  });
+
+  it('Rückgängig nach dem Erhöhen setzt die alte Menge zurück; Nachkaufen mehrerer Artikel mit fehlender Menge', async () => {
+    const db = openDb();
+    const list = await createList(db, ctx, 'Einkauf', at(0));
+    const milk = await add(db, '1 Packung Milch', 1);
+    const rice = await add(db, 'Reis', 2);
+    await setMinimum(db, ctx, milk.item.id, { quantity: 3, unit: 'Packung', targetListId: list.id }, at(3));
+    await putOnList(db, ctx, 'Milch', list.id, at(4), { amount: { quantity: 1, unit: 'Packung' } });
+    const { changed, unchanged } = await buyAgainItems(
+      db,
+      ctx,
+      [
+        { itemId: milk.item.id, name: 'Milch' },
+        { itemId: rice.item.id, name: 'Reis' },
+      ],
+      list.id,
+      null,
+      at(5),
+    );
+    expect(unchanged).toHaveLength(0);
+    expect(changed.map((c) => [c.itemName, c.status, c.quantity])).toEqual([
+      ['Milch', 'raised', 2],
+      ['Reis', 'added', null],
+    ]);
+    await undoRestockAdditions(db, changed, at(6));
+    const left = await entries(db);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({ quantity: 1, unit: 'Packung' });
+  });
+
+  it('Umbenennen aus dem Vorrat: Einkaufseintrag, Posten und Mindestbestand ziehen zum vorhandenen Artikel', async () => {
+    const db = openDb();
+    const list = await createList(db, ctx, 'Einkauf', at(0));
+    const a = await add(db, '2 Vollmilch', 1);
+    const b = await add(db, 'H-Milch', 2);
+    await setMinimum(db, ctx, a.item.id, { quantity: 2, unit: null, targetListId: list.id }, at(3));
+    await putOnList(db, ctx, 'Vollmilch', list.id, at(4));
+    const renamed = await renameCatalogItem(db, ctx, a.item.id, 'H-Milch', at(5));
+    expect(renamed.status).toBe('moved');
+    await repairMergedStock(db, HOUSEHOLD, at(6));
+    await repairMergedMinimums(db, ctx, at(6));
+    const stockRows = ((await db.rows('pantry_stock').toArray()) as StockRow[]).filter((r) => !r.deleted_at);
+    expect(stockRows.every((r) => r.item_id === b.item.id)).toBe(true);
+    expect(await minimumFor(db, HOUSEHOLD, b.item.id)).toMatchObject({ quantity: 2 });
+    expect((await entries(db)).map((e) => e.item_id)).toEqual([b.item.id]);
+  });
+
+  it('Rest nach Abziehen (Bearbeiten-Blatt)', () => {
+    expect(restAfter({ quantity: 1, unit: 'kg' }, 250, 'g')).toBe(0.75);
+    expect(restAfter({ quantity: 500, unit: 'ml' }, 1, 'l')).toBe(0);
+    expect(restAfter({ quantity: 3, unit: 'Dose' }, 1, 'Dose')).toBe(2);
+    expect(restAfter({ quantity: 3, unit: 'Dose' }, 1, 'g')).toBeNull();
+    expect(restAfter({ quantity: null, unit: null }, 1, null)).toBeNull();
   });
 
   it('Aufgebraucht und neue Menge lösen aus, über dem Mindestbestand nicht', async () => {
@@ -176,15 +273,16 @@ describe('Unterschreiten → Einkaufsliste', () => {
     expect(await addFallenBelow(db, ctx, before, at(2))).toHaveLength(1);
   });
 
-  it('steht schon offen auf der Liste → kein zweiter Eintrag', async () => {
+  it('steht schon offen ohne Menge → Menge wird gesetzt, kein zweiter Eintrag', async () => {
     const db = openDb();
     const list = await createList(db, ctx, 'Einkauf', at(0));
     const { stock, item } = await add(db, '1 Milch', 1);
     await putOnList(db, ctx, 'Milch', list.id, at(2));
     await setMinimum(db, ctx, item.id, { quantity: 1, unit: null, targetListId: list.id }, at(3));
     const r = await withRestockCheck(db, ctx, [item.id], () => markUsedUp(db, stock.id, at(4)), at(4));
-    expect(r.added).toHaveLength(0);
+    expect(r.added.map((a) => a.status)).toEqual(['raised']);
     expect(await entries(db)).toHaveLength(1);
+    expect((await entries(db))[0]!.quantity).toBe(1);
   });
 
   it('Filter „Nachkaufen“ zeigt auch Artikel ohne Posten', async () => {

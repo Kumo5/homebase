@@ -8,6 +8,7 @@ import { createRow, putRow, restoreRow, softDeleteRow, updateRow } from '@/share
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import { t, type TextKey } from '@/shared/i18n';
 import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
+import { unitBase } from './minimums';
 import { LOCATION_NAME_MAX, STOCK_NOTE_MAX, type LocationRow, type StockRow } from './tables';
 
 /**
@@ -180,7 +181,8 @@ export function canTakeOne(stock: Pick<StockRow, 'quantity' | 'unit'>): boolean 
   return stock.quantity != null && stock.quantity >= 1 && !NO_STEP_UNITS.has(stock.unit ?? '');
 }
 
-export type TakeResult = { status: 'decreased' | 'usedUp'; previous: StockRow };
+/** rest: was nach dem Abziehen übrig ist (in der Einheit des Postens; 0 bei „usedUp“) */
+export type TakeResult = { status: 'decreased' | 'usedUp'; previous: StockRow; rest?: number };
 
 /** „−1“: Menge um 1 senken; bei 1 (oder weniger) ist der Posten aufgebraucht */
 export async function takeOne(db: HomebaseDB, id: string, now = new Date()): Promise<TakeResult | null> {
@@ -198,6 +200,80 @@ export async function takeOne(db: HomebaseDB, id: string, now = new Date()): Pro
 /** „Rückgängig“ nach „−1“ oder „Aufgebraucht“: Menge und Zustand von vorher */
 export function restoreStock(db: HomebaseDB, previous: Pick<StockRow, 'id' | 'quantity'>, now = new Date()) {
   return updateRow(db, 'pantry_stock', previous.id, { quantity: previous.quantity, deleted_at: null }, now);
+}
+
+// ------------------------------------------------------------------------------------------------ Teilmengen, Auswahl (4c)
+
+/** Lässt sich von diesem Posten eine Menge in dieser Einheit abziehen? (gleiche Art: g↔kg, ml↔l, sonst gleiche Einheit) */
+export function canSubtract(stock: Pick<StockRow, 'quantity' | 'unit'>, unit: string | null): boolean {
+  return stock.quantity != null && unitBase(stock.unit).dim === unitBase(unit).dim;
+}
+
+/** Was nach dem Abziehen übrig bleibt, in der Einheit des Postens (auf 3 Stellen gerundet); null = passt nicht */
+export function restAfter(stock: Pick<StockRow, 'quantity' | 'unit'>, amount: number, unit: string | null): number | null {
+  if (!(amount > 0) || !canSubtract(stock, unit)) return null;
+  const inStockUnit = (amount * unitBase(unit).factor) / unitBase(stock.unit).factor;
+  return Math.max(0, Math.round((stock.quantity! - inStockUnit) * 1000) / 1000);
+}
+
+/**
+ * Teilmenge abziehen (z. B. 200 g von 1 kg → 0,8 kg). Umgerechnet wird in die Einheit des Postens. Bleibt nichts
+ * übrig, ist der Posten aufgebraucht. null = passt nicht (ohne Menge, andere Einheit, Menge ≤ 0).
+ */
+export async function takeAmount(
+  db: HomebaseDB,
+  id: string,
+  amount: number,
+  unit: string | null,
+  now = new Date(),
+): Promise<TakeResult | null> {
+  const previous = (await db.rows('pantry_stock').get(id)) as StockRow | undefined;
+  if (!previous || previous.deleted_at) return null;
+  const rest = restAfter(previous, amount, unit);
+  if (rest === null) return null;
+  if (rest <= 0) {
+    await markUsedUp(db, id, now);
+    return { status: 'usedUp', previous };
+  }
+  await updateRow(db, 'pantry_stock', id, { quantity: rest }, now);
+  return { status: 'decreased', previous, rest };
+}
+
+/** Auswahl: mehrere Posten aufbrauchen. Rückgabe: vorherige Zeilen (für „Rückgängig“ über restoreStocks) */
+export async function markUsedUpMany(db: HomebaseDB, ids: readonly string[], now = new Date()): Promise<StockRow[]> {
+  const previous: StockRow[] = [];
+  for (const id of ids) {
+    const row = (await db.rows('pantry_stock').get(id)) as StockRow | undefined;
+    if (!row || row.deleted_at) continue;
+    await markUsedUp(db, id, now);
+    previous.push(row);
+  }
+  return previous;
+}
+
+export async function restoreStocks(db: HomebaseDB, previous: readonly Pick<StockRow, 'id' | 'quantity'>[], now = new Date()) {
+  for (const p of previous) await restoreStock(db, p, now);
+}
+
+/** Auswahl: Lagerort mehrerer Posten ändern (null = ohne Lagerort). Rückgabe: vorherige Lagerorte */
+export async function moveStocks(
+  db: HomebaseDB,
+  ids: readonly string[],
+  locationId: string | null,
+  now = new Date(),
+): Promise<{ id: string; location_id: string | null }[]> {
+  const previous: { id: string; location_id: string | null }[] = [];
+  for (const id of ids) {
+    const row = (await db.rows('pantry_stock').get(id)) as StockRow | undefined;
+    if (!row || row.deleted_at || (row.location_id ?? null) === locationId) continue;
+    await updateRow(db, 'pantry_stock', id, { location_id: locationId }, now);
+    previous.push({ id, location_id: row.location_id ?? null });
+  }
+  return previous;
+}
+
+export async function restoreStockLocations(db: HomebaseDB, previous: readonly { id: string; location_id: string | null }[], now = new Date()) {
+  for (const p of previous) await updateRow(db, 'pantry_stock', p.id, { location_id: p.location_id }, now);
 }
 
 // ------------------------------------------------------------------------------------------------ Einbuchen (4b)

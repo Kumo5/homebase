@@ -28,7 +28,7 @@ import { StoreDialog } from '../components/StoreDialog';
 import { deleteCategory, restoreCategory } from '../data/categories';
 import { useCategories, useItems, usePriorityRows, useStores } from '../data/hooks';
 import { saveItemEdit } from '../data/items';
-import { showImageToast } from '../components/imageToast';
+import { showImageToast } from '@/shared/files/imageToast';
 import { applyImageDraft } from '@/shared/files/store';
 import {
   createPriority,

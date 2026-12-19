@@ -1,45 +1,86 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { AlarmClock, Check, MapPinOff, Refrigerator, ShoppingCart, Warehouse } from 'lucide-react';
-import { setItemCategory } from '@/shared/catalog/repository';
-import { effectiveList, lastUsedListId, putOnList, undoPutOnList, useShoppingLists } from '@/modules/shopping/api';
+import { AlarmClock, Ellipsis, ListChecks, PackageCheck, Refrigerator, Search, ShoppingCart, Warehouse, X } from 'lucide-react';
+import {
+  effectiveList,
+  lastUsedListId,
+  renameCatalogItem,
+  useShoppingLists,
+  type ListAmount,
+} from '@/modules/shopping/api';
 import { AddItemBar, type AddItemTexts } from '@/shared/catalog/AddItemBar';
 import { findDuplicateName } from '@/shared/catalog/manage';
 import type { QuickInput } from '@/shared/catalog/quickInput';
+import { setItemCategory } from '@/shared/catalog/repository';
 import { formatQuantity } from '@/shared/catalog/units';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
+import { showImageToast } from '@/shared/files/imageToast';
+import { applyImageDraft } from '@/shared/files/store';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
-import { SortableManager } from '@/shared/ui/sortable-manager';
+import { BuyAgainDialog, type BuyAgainRequest } from '../components/BuyAgainDialog';
 import { LocationDialog } from '../components/LocationDialog';
-import { locationIcon } from '../components/pantryStyle';
-import { BuyAgainDialog } from '../components/BuyAgainDialog';
+import {
+  allViews,
+  LocationOverviewSheet,
+  LocationPickerButton,
+  LocationSwitcher,
+  viewKey,
+  viewName,
+  type LocationView,
+} from '../components/LocationPicker';
 import { MinimumSheet, type MinimumTarget } from '../components/MinimumSheet';
+import { selectClass } from '../components/MinimumFields';
+import { MoveDialog } from '../components/MoveDialog';
 import { StockEditSheet, type ItemChanges, type SheetData } from '../components/StockEditSheet';
-import { StockItem } from '../components/StockItem';
+import { BelowSection, Chip, StockGroupSection } from '../components/StockGroups';
 import { useCatalogItems, useCategories, useLocations, useMinimums, usePantrySetup, useStock, useStockRepair, useToday } from '../data/hooks';
-import { minimumFor, removeMinimum, setMinimum, undoRestockAdditions, withRestockCheck, type MinimumInput, type RestockAddition } from '../data/minimums';
+import {
+  buyAgainItems,
+  minimumFor,
+  removeMinimum,
+  repairMergedMinimums,
+  setMinimum,
+  suggestedRestockAmount,
+  undoRestockAdditions,
+  withRestockCheck,
+  type MinimumInput,
+  type RestockAddition,
+} from '../data/minimums';
+import { usePantryPrefs } from '../data/prefs';
 import {
   addStock,
   createLocation,
-  deleteLocation,
-  renameLocation,
-  reorderLocations,
-  restoreLocation,
+  markUsedUp,
+  markUsedUpMany,
+  moveStocks,
   restoreStock,
+  restoreStockLocations,
+  restoreStocks,
   takeOne,
   updateStock,
-  markUsedUp,
   type StockPatch,
 } from '../data/repository';
-import type { LocationRow, StockRow } from '../data/tables';
-import { belowMinimum, groupStock, toStockViews, type BelowView, type StockView } from '../data/views';
+import type { StockRow } from '../data/tables';
+import {
+  belowMinimum,
+  groupStock,
+  repairMergedStock,
+  STOCK_SORTS,
+  summarizeLocations,
+  toStockViews,
+  type LocationSummary,
+  type StockSort,
+  type StockView,
+} from '../data/views';
+import { LocationsView } from './LocationsView';
 
 const UNDO_MS = 6000;
 /** Im Vorrat ist nichts „schon auf der Liste“: jeder Kauf ist ein eigener Posten */
@@ -56,6 +97,12 @@ const ADD_TEXTS: AddItemTexts = {
   favoriteAdd: 'pantry.favorites.add',
 };
 
+const SORT_LABEL = {
+  ablauf: 'pantry.sort.ablauf',
+  name: 'pantry.sort.name',
+  kategorie: 'pantry.sort.kategorie',
+} as const;
+
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
   reportError(error, context);
@@ -66,11 +113,28 @@ function run(task: Promise<unknown>, context: string) {
   task.catch((error: unknown) => showError(error, context));
 }
 
+/** „2 Packungen Milch“: Menge vor dem Namen, ohne Menge nur der Name */
+function withAmount(a: Pick<RestockAddition, 'quantity' | 'unit' | 'itemName'>): string {
+  return [formatQuantity(a.quantity, a.unit), a.itemName].filter(Boolean).join(' ');
+}
+
+/** Text für einen Artikel, der auf die Liste gekommen ist oder dessen Menge dort gestiegen ist */
+function additionText(added: readonly RestockAddition[]): string {
+  const first = added[0]!;
+  if (added.length > 1) return t('pantry.minimum.addedMany', { count: added.length });
+  return first.status === 'raised'
+    ? t('pantry.minimum.raised', { name: withAmount(first), list: first.listName })
+    : t('pantry.minimum.added', { name: withAmount(first), list: first.listName });
+}
+
 /**
- * Vorrat (Phase 4a). Ansichten über die Adresse:
- * - `ort=<id>` bzw. `ort=ohne`: nur dieser Lagerort; neue Posten landen dort
+ * Vorrat. Seit Phase 4c ist jeder Lagerort wie eine eigene Liste (Wunsch 2026-12-19). Ansichten über die Adresse:
+ * - `ort=<id>`: nur dieser Lagerort; was man einträgt, landet dort
+ * - `ort=alle`: alle Posten nach Lagerort; Neues landet, wo der Artikel zuletzt lag
+ * - `ort=ohne`: Posten ohne Lagerort (nur wählbar, wenn es welche gibt)
+ *   Ohne `ort`: der zuletzt gewählte Lagerort dieses Geräts, beim ersten Mal „Alle“.
  * - `filter=bald`: nur was abgelaufen ist oder in höchstens 3 Tagen abläuft
- * - `filter=nachkaufen`: alle Artikel unter Mindestbestand (auch ohne Posten)
+ * - `filter=nachkaufen` (nur „Alle“): alle Artikel unter Mindestbestand (auch ohne Posten)
  * - `ansicht=lagerorte`: Lagerorte verwalten (eigener Schritt im Verlauf)
  * - `posten=<id>` (von der Startseiten-Kachel): öffnet einmalig diesen Posten und verschwindet dann aus der Adresse
  */
@@ -86,27 +150,59 @@ export default function PantryPage() {
   const today = useToday();
   useStockRepair(stock, items, minimums);
   const [params, setParams] = useSearchParams();
+  const [prefs, setPrefs] = usePantryPrefs(householdId);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [buyAgain, setBuyAgain] = useState<{ names: string[]; listId: string; itemName: string } | null>(null);
+  const [buyAgain, setBuyAgain] = useState<BuyAgainRequest | null>(null);
   const [minimumTarget, setMinimumTarget] = useState<MinimumTarget | null>(null);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [newLocationOpen, setNewLocationOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const views = useMemo(() => toStockViews(stock ?? [], items ?? [], today), [stock, items, today]);
-  const locationParam = params.get('ort');
-  const filterLocation =
-    locationParam === 'ohne' ? 'none' : locations?.some((l) => l.id === locationParam) ? locationParam : null;
-  const expiring = params.get('filter') === 'bald';
-  const restockFilter = params.get('filter') === 'nachkaufen';
   // Posten mit dem gültigen Artikel (nach einem Umbenennen zählen sie schon vor der Reparatur zum neuen)
   const resolvedStock = useMemo(() => views.map((v) => ({ ...v, item_id: v.itemId })), [views]);
   const below = useMemo(() => belowMinimum(minimums ?? [], resolvedStock, items ?? []), [minimums, resolvedStock, items]);
+  const summaries = useMemo(() => {
+    const result = new Map<string, LocationSummary>();
+    let all: LocationSummary = { count: 0, attention: false };
+    for (const [key, value] of summarizeLocations(views, locations ?? [], today)) {
+      result.set(key ?? 'ohne', value);
+      all = { count: all.count + value.count, attention: all.attention || value.attention };
+    }
+    result.set('alle', all);
+    return result;
+  }, [views, locations, today]);
+  const hasLoose = summaries.has('ohne');
+
+  // Gewählte Ansicht: Adresse, sonst zuletzt gewählt (je Gerät), sonst „Alle“
+  const wanted = params.get('ort') ?? prefs.ort ?? 'alle';
+  const wantedLocation = locations?.find((l) => l.id === wanted);
+  const view: LocationView = wantedLocation
+    ? { kind: 'location', location: wantedLocation }
+    : wanted === 'ohne' && hasLoose
+      ? { kind: 'none' }
+      : { kind: 'all' };
+  const currentKey = viewKey(view);
+  const filterParam = params.get('filter');
+  const expiring = filterParam === 'bald';
+  const restockFilter = filterParam === 'nachkaufen' && view.kind === 'all';
+  const sort = prefs.sort;
+
   const groups = useMemo(
-    () => groupStock(views, locations ?? [], { location: filterLocation, expiring }, today),
-    [views, locations, filterLocation, expiring, today],
+    () =>
+      groupStock(
+        views,
+        locations ?? [],
+        { location: currentKey === 'alle' ? null : currentKey === 'ohne' ? 'none' : currentKey, expiring, query },
+        today,
+        { sort, categories: categories ?? [] },
+      ),
+    [views, locations, currentKey, expiring, query, today, sort, categories],
   );
-  const hasLoose = useMemo(() => {
-    const active = new Set((locations ?? []).map((l) => l.id));
-    return views.some((v) => !v.location_id || !active.has(v.location_id));
-  }, [views, locations]);
+  const shownIds = useMemo(() => groups.flatMap((g) => g.rows.map((r) => r.id)), [groups]);
   const editing = views.find((v) => v.id === editingId) ?? null;
 
   // Einmaliger Auftrag aus der Adresse (Startseiten-Kachel): Posten öffnen, ohne neuen Verlaufsschritt entfernen
@@ -126,7 +222,9 @@ export default function PantryPage() {
     );
   }, [stockLoaded, params, setParams]);
 
-  if (!ready || !locations || !stock || !items || !minimums || !categories || !lists) return <LoadingScreen label={t('pantry.preparing')} />;
+  if (!ready || !locations || !stock || !items || !minimums || !categories || !lists) {
+    return <LoadingScreen label={t('pantry.preparing')} />;
+  }
   const ctx = { userId, householdId };
 
   function updateParams(patch: Record<string, string | null>, push = false) {
@@ -155,32 +253,61 @@ export default function PantryPage() {
     );
   }
 
-  const targetLocation = filterLocation === 'none' ? null : filterLocation;
-  const targetName = targetLocation ? locations.find((l) => l.id === targetLocation)?.name : null;
+  // ---- Ansicht wechseln ----
 
-  async function handleAdd(input: QuickInput) {
+  function selectView(next: LocationView) {
+    const key = viewKey(next);
+    setPrefs({ ort: key });
+    // „Nachkaufen“ gibt es nur in „Alle“
+    updateParams({ ort: key, ...(next.kind !== 'all' && filterParam === 'nachkaufen' ? { filter: null } : {}) });
+    setOverviewOpen(false);
+    stopSelecting();
+  }
+
+  function openManage() {
+    setOverviewOpen(false);
+    updateParams({ ansicht: 'lagerorte' }, true);
+  }
+
+  async function handleNewLocation(name: string) {
     try {
-      const result = await addStock(db, { userId, householdId }, input, filterLocation === null ? undefined : targetLocation);
-      if (!result) return;
-      const place = locations?.find((l) => l.id === result.stock.location_id)?.name ?? t('pantry.location.none');
-      toast(t('pantry.added', { name: result.item.name, location: place }), {
-        duration: UNDO_MS,
-        action: { label: t('pantry.added.details'), onClick: () => setEditingId(result.stock.id) },
-      });
+      const created = await createLocation(db, ctx, name);
+      setNewLocationOpen(false);
+      selectView({ kind: 'location', location: created });
     } catch (error) {
-      showError(error, 'Vorrat hinzufügen');
-      throw error;
+      showError(error, 'Lagerort anlegen');
     }
   }
 
-  /** Meldung, wenn etwas unter den Mindestbestand gefallen und deshalb auf eine Liste gekommen ist */
+  // ---- Auswahl ----
+
+  function startSelecting() {
+    setSelected(new Set());
+    setSelecting(true);
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+
+  function toggleSelected(row: StockView) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(row.id)) next.delete(row.id);
+      else next.add(row.id);
+      return next;
+    });
+  }
+
+  // nur was gerade zu sehen ist (Suche oder Filter können Ausgewähltes ausblenden)
+  const selectedViews = views.filter((v) => selected.has(v.id) && shownIds.includes(v.id));
+
+  // ---- Meldungen ----
+
   function showAdded(added: readonly RestockAddition[]) {
     if (!added.length) return;
-    const text =
-      added.length === 1
-        ? t('pantry.minimum.added', { name: added[0]!.itemName, list: added[0]!.listName })
-        : t('pantry.minimum.addedMany', { count: added.length });
-    toast(text, {
+    toast(additionText(added), {
       duration: UNDO_MS,
       action: { label: t('common.undo'), onClick: () => run(undoRestockAdditions(db, added), 'Rückgängig') },
     });
@@ -193,14 +320,34 @@ export default function PantryPage() {
     });
   }
 
-  function handleTakeOne(view: StockView) {
+  // ---- Posten ----
+
+  // Ein Lagerort gewählt: Neues landet dort. „Alle“: wo der Artikel zuletzt lag (sonst ohne Lagerort).
+  const targetLocation = view.kind === 'location' ? view.location.id : view.kind === 'none' ? null : undefined;
+
+  async function handleAdd(input: QuickInput) {
+    try {
+      const result = await addStock(db, ctx, input, targetLocation);
+      if (!result) return;
+      const place = locations?.find((l) => l.id === result.stock.location_id)?.name ?? t('pantry.location.none');
+      toast(t('pantry.added', { name: result.item.name, location: place }), {
+        duration: UNDO_MS,
+        action: { label: t('pantry.added.details'), onClick: () => setEditingId(result.stock.id) },
+      });
+    } catch (error) {
+      showError(error, 'Vorrat hinzufügen');
+      throw error;
+    }
+  }
+
+  function handleTakeOne(row: StockView) {
     run(
-      withRestockCheck(db, ctx, [view.itemId], () => takeOne(db, view.id)).then(({ result, added }) => {
+      withRestockCheck(db, ctx, [row.itemId], () => takeOne(db, row.id)).then(({ result, added }) => {
         showAdded(added);
         if (!result) return;
-        if (result.status === 'usedUp') return showUsedUp(result.previous, view.name);
+        if (result.status === 'usedUp') return showUsedUp(result.previous, row.name);
         const rest = formatQuantity(Math.round((result.previous.quantity! - 1) * 1000) / 1000, result.previous.unit);
-        toast(t('pantry.taken', { name: view.name, amount: rest }), {
+        toast(t('pantry.taken', { name: row.name, amount: rest }), {
           duration: UNDO_MS,
           action: { label: t('common.undo'), onClick: () => run(restoreStock(db, result.previous), 'Rückgängig') },
         });
@@ -209,27 +356,48 @@ export default function PantryPage() {
     );
   }
 
-  function handleUseUp(view: StockView) {
+  function handleUseUp(row: StockView) {
     setEditingId(null);
     run(
-      withRestockCheck(db, ctx, [view.itemId], () => markUsedUp(db, view.id)).then(({ added }) => {
-        showUsedUp(view, view.name);
+      withRestockCheck(db, ctx, [row.itemId], () => markUsedUp(db, row.id)).then(({ added }) => {
+        showUsedUp(row, row.name);
         showAdded(added);
       }),
       'Vorrat aufbrauchen',
     );
   }
 
-  async function handleSave(view: StockView, patch: StockPatch, changes: ItemChanges) {
+  async function handleSave(row: StockView, patch: StockPatch, changes: ItemChanges) {
     try {
-      const { added } = await withRestockCheck(db, ctx, [view.itemId], async () => {
-        await updateStock(db, view.id, patch);
-        if (changes.categoryId !== undefined) await setItemCategory(db, view.itemId, changes.categoryId);
-        if (changes.minimum?.kind === 'set') await setMinimum(db, ctx, view.itemId, changes.minimum.input);
-        if (changes.minimum?.kind === 'remove') await removeMinimum(db, householdId, view.itemId);
+      // 1. Umbenennen = Umzug wie im Einkauf: Einkaufseinträge ziehen gleich mit, Posten und Mindestbestände hier.
+      //    Zuerst, damit alles Weitere am gültigen Artikel landet (gibt es den Namen schon, ist das der vorhandene).
+      let itemId = row.itemId;
+      let name = row.name;
+      if (changes.name) {
+        const renamed = await renameCatalogItem(db, ctx, row.itemId, changes.name);
+        itemId = renamed.item.id;
+        name = renamed.item.name;
+        if (renamed.status === 'moved') {
+          await repairMergedStock(db, householdId);
+          await repairMergedMinimums(db, ctx);
+        }
+      }
+      // 2. Posten und Artikel; eine ausdrücklich gewählte Kategorie / ein Mindestbestand gilt auch nach dem Umzug
+      const { added } = await withRestockCheck(db, ctx, [itemId], async () => {
+        if (changes.usedUp) await markUsedUp(db, row.id);
+        else await updateStock(db, row.id, patch);
+        if (changes.categoryId !== undefined) await setItemCategory(db, itemId, changes.categoryId);
+        if (changes.minimum?.kind === 'set') await setMinimum(db, ctx, itemId, changes.minimum.input);
+        if (changes.minimum?.kind === 'remove') await removeMinimum(db, householdId, itemId);
       });
+      // 3. Foto gehört zum Artikel (gilt auch im Einkauf)
+      const imageChange = changes.image
+        ? await applyImageDraft(db, { table: 'items', id: itemId, householdId, folder: 'einkauf' }, changes.image)
+        : null;
       setEditingId(null);
+      if (changes.usedUp) showUsedUp(row, name);
       showAdded(added);
+      showImageToast(db, imageChange, name, UNDO_MS);
     } catch (error) {
       showError(error, 'Vorrat speichern');
     }
@@ -248,132 +416,317 @@ export default function PantryPage() {
     }
   }
 
-  /** „Nachkaufen“: Liste vorbelegen mit der Ziel-Liste des Mindestbestands, sonst der zuletzt benutzten */
-  function openBuyAgain(itemId: string, name: string) {
+  // ---- Nachkaufen ----
+
+  /**
+   * Liste vorbelegen: Ziel-Liste des Mindestbestands (bei einem Artikel), sonst die zuletzt benutzte.
+   * Menge: die fehlende Menge zum Mindestbestand (Wunsch 2026-12-19), sonst leer in der Einheit der Posten.
+   */
+  function openBuyAgain(targets: { itemId: string; name: string }[], unit: string | null = null) {
+    const unique = [...new Map(targets.map((x) => [x.itemId, x])).values()];
+    if (!unique.length) return;
     run(
       (async () => {
-        const minimum = await minimumFor(db, householdId, itemId);
-        const wanted = minimum ? effectiveList(lists ?? [], minimum.target_list_id)?.id : null;
-        const listId = wanted ?? (await lastUsedListId(db, householdId)) ?? '';
-        setBuyAgain({ names: [name], listId, itemName: name });
+        const single = unique.length === 1 ? unique[0]! : null;
+        const minimum = single ? await minimumFor(db, householdId, single.itemId) : null;
+        const wantedList = minimum ? effectiveList(lists ?? [], minimum.target_list_id)?.id : null;
+        const listId = wantedList ?? (await lastUsedListId(db, householdId)) ?? '';
+        const amount = single ? await suggestedRestockAmount(db, householdId, single.itemId) : null;
+        setBuyAgain({ items: unique, listId, amount, unit: amount?.unit ?? minimum?.unit ?? unit });
       })(),
       'Nachkaufen vorbereiten',
     );
   }
 
-  async function confirmBuyAgain(listId: string) {
+  async function confirmBuyAgain(listId: string, amount: ListAmount | null) {
     if (!buyAgain) return;
     try {
-      const result = await putOnList(db, ctx, buyAgain.itemName, listId || null);
+      const { changed, unchanged } = await buyAgainItems(db, ctx, buyAgain.items, listId || null, amount);
       setBuyAgain(null);
-      if (!result) return;
-      if (result.status === 'exists') {
-        toast(t('pantry.buyAgain.exists', { name: buyAgain.itemName, list: result.listName }));
+      stopSelecting();
+      if (!changed.length) {
+        const same = unchanged[0];
+        if (same) {
+          toast(
+            unchanged.length > 1
+              ? t('pantry.buyAgain.existsMany', { count: unchanged.length, list: same.listName })
+              : t('pantry.buyAgain.exists', { name: withAmount(same), list: same.listName }),
+          );
+        }
         return;
       }
-      toast(t('pantry.minimum.added', { name: buyAgain.itemName, list: result.listName }), {
+      toast(changed.length > 1 ? t('pantry.buyAgain.many', { count: changed.length, list: changed[0]!.listName }) : additionText(changed), {
         duration: UNDO_MS,
-        action: { label: t('common.undo'), onClick: () => run(undoPutOnList(db, result.entryId), 'Rückgängig') },
+        action: { label: t('common.undo'), onClick: () => run(undoRestockAdditions(db, changed), 'Rückgängig') },
       });
     } catch (error) {
       showError(error, 'Nachkaufen');
     }
   }
 
+  // ---- Auswahl: Aktionen ----
+
+  function selectionUseUp() {
+    const rows = selectedViews;
+    if (!rows.length) return;
+    stopSelecting();
+    run(
+      withRestockCheck(
+        db,
+        ctx,
+        rows.map((r) => r.itemId),
+        () => markUsedUpMany(db, rows.map((r) => r.id)),
+      ).then(({ result: previous, added }) => {
+        toast(t('pantry.select.usedUp', { count: previous.length }), {
+          duration: UNDO_MS,
+          action: { label: t('common.undo'), onClick: () => run(restoreStocks(db, previous), 'Rückgängig') },
+        });
+        showAdded(added);
+      }),
+      'Auswahl aufbrauchen',
+    );
+  }
+
+  function selectionMove(locationId: string | null) {
+    const rows = selectedViews;
+    setMoveOpen(false);
+    stopSelecting();
+    run(
+      moveStocks(db, rows.map((r) => r.id), locationId).then((previous) => {
+        if (!previous.length) return;
+        const place = locations?.find((l) => l.id === locationId)?.name ?? t('pantry.location.none');
+        toast(t('pantry.select.moved', { count: previous.length, location: place }), {
+          duration: UNDO_MS,
+          action: { label: t('common.undo'), onClick: () => run(restoreStockLocations(db, previous), 'Rückgängig') },
+        });
+      }),
+      'Lagerort ändern',
+    );
+  }
+
+  // Im einzelnen Lagerort nicht genau diesen vorbelegen (sonst würde „Verschieben“ nichts tun)
+  const moveInitial =
+    view.kind === 'location' ? (locations.find((l) => l.id !== view.location.id)?.id ?? '') : (locations[0]?.id ?? '');
   const sheetData: SheetData = { locations, categories, lists, minimums, stock: resolvedStock };
-  // Leer = kein Posten. Die Filter bleiben trotzdem da, wenn etwas unter Mindestbestand liegt (Chip „Nachkaufen“).
   const empty = views.length === 0;
-  const showFilters = !empty || below.length > 0;
+  const isAll = view.kind === 'all';
+  const title = isAll ? t('module.pantry') : viewName(view);
+  const choices = allViews(locations, hasLoose);
+  const hasRows = groups.length > 0;
+  const searching = Boolean(query.trim());
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      {/* Wie im Einkauf: eigene Zeile über dem Titel, damit rechts oben Platz für das Sync-Symbol bleibt */}
-      <div className="flex">
-        <Button variant="outline" className="rounded-full" onClick={() => updateParams({ ansicht: 'lagerorte' }, true)}>
-          <Warehouse />
-          {t('pantry.locations.manage')}
-        </Button>
-      </div>
-      <PageHeader title={t('module.pantry')} />
+    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+      <aside className="pb-3 lg:sticky lg:top-6 lg:self-start lg:pt-2 lg:pb-0">
+        <LocationPickerButton view={view} onOpen={() => setOverviewOpen(true)} />
+        <LocationSwitcher views={choices} active={view} summaries={summaries} onSelect={selectView} onManage={openManage} />
+      </aside>
 
-      <div className="flex flex-col gap-2">
-        <AddItemBar items={items} openItemIds={NO_OPEN_ITEMS} texts={ADD_TEXTS} accent={ADD_ACCENT} onAdd={handleAdd} />
-        <p className="px-1 text-sm text-muted-foreground">
-          {filterLocation === null
-            ? t('pantry.add.auto')
-            : t('pantry.add.into', { location: targetName ?? t('pantry.location.none') })}
-        </p>
-      </div>
+      <div className="flex min-w-0 max-w-2xl flex-col gap-4">
+        <PageHeader
+          title={title}
+          actions={
+            selecting ? null : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" aria-label={t('pantry.menu')}>
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={!hasRows || restockFilter} onSelect={startSelecting}>
+                    <ListChecks />
+                    {t('pantry.select.start')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={openManage}>
+                    <Warehouse />
+                    {t('pantry.locations.manage')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          }
+        />
 
-      {showFilters ? (
-        <div className="flex flex-col gap-2">
-          <div role="group" aria-label={t('pantry.filter.label')} className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
-            <Chip active={expiring} onClick={() => updateParams({ filter: expiring ? null : 'bald' })}>
-              {expiring ? null : <AlarmClock aria-hidden className="size-4 text-prio-orange" />}
-              {t('pantry.filter.expiring')}
-            </Chip>
-            <Chip active={restockFilter} onClick={() => updateParams({ filter: restockFilter ? null : 'nachkaufen' })}>
-              {restockFilter ? null : <ShoppingCart aria-hidden className="size-4 text-mod-pantry" />}
-              {t('pantry.filter.restock')}
-            </Chip>
+        {selecting ? (
+          <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-border bg-background px-4 pt-2 pb-3 md:mx-0 md:rounded-2xl md:border md:px-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 basis-40 font-semibold" aria-live="polite">
+                {selectedViews.length ? t('pantry.select.count', { count: selectedViews.length }) : t('pantry.select.hint')}
+              </p>
+              <div className="ml-auto flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" onClick={() => setSelected(new Set(shownIds))}>
+                  {t('pantry.select.all')}
+                </Button>
+                <Button variant="outline" onClick={stopSelecting}>
+                  {t('pantry.select.done')}
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={!selectedViews.length} onClick={selectionUseUp}>
+                <PackageCheck />
+                {t('pantry.select.useUp')}
+              </Button>
+              <Button variant="outline" disabled={!selectedViews.length} onClick={() => setMoveOpen(true)}>
+                <Warehouse />
+                {t('pantry.select.move')}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!selectedViews.length}
+                onClick={() => openBuyAgain(selectedViews.map((r) => ({ itemId: r.itemId, name: r.name })))}
+              >
+                <ShoppingCart />
+                {t('pantry.select.buyAgain')}
+              </Button>
+            </div>
           </div>
-          {restockFilter || empty ? null : (
-            <div role="group" aria-label={t('pantry.filter.location')} className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
-              <Chip active={filterLocation === null} onClick={() => updateParams({ ort: null })}>
-                {t('pantry.filter.allLocations')}
-              </Chip>
-              {locations.map((l) => {
-                const Icon = locationIcon(l.icon);
-                const active = filterLocation === l.id;
-                return (
-                  <Chip key={l.id} active={active} onClick={() => updateParams({ ort: active ? null : l.id })}>
-                    {active ? null : <Icon aria-hidden className="size-4 text-mod-pantry" />}
-                    {l.name}
-                  </Chip>
-                );
-              })}
-              {hasLoose ? (
-                <Chip active={filterLocation === 'none'} onClick={() => updateParams({ ort: filterLocation === 'none' ? null : 'ohne' })}>
-                  {filterLocation === 'none' ? null : <MapPinOff aria-hidden className="size-4 text-muted-foreground" />}
-                  {t('pantry.location.none')}
+        ) : (
+          <div className="flex flex-col gap-2">
+            <AddItemBar items={items} openItemIds={NO_OPEN_ITEMS} texts={ADD_TEXTS} accent={ADD_ACCENT} onAdd={handleAdd} />
+            <p className="px-1 text-sm text-muted-foreground">
+              {isAll ? t('pantry.add.auto') : t('pantry.add.into', { location: viewName(view) })}
+            </p>
+          </div>
+        )}
+
+        {!empty || below.length ? (
+          <div className="flex flex-col gap-2">
+            {!empty && !restockFilter ? (
+              <div className="flex flex-wrap gap-2">
+                <div className="relative min-w-0 flex-1 basis-48">
+                  <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    aria-label={t('pantry.search.label')}
+                    placeholder={t('pantry.search.placeholder')}
+                    enterKeyHint="search"
+                    className={cn(selectClass, 'pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden')}
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      aria-label={t('pantry.search.clear')}
+                      className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      <X aria-hidden className="size-4" />
+                    </button>
+                  ) : null}
+                </div>
+                <select
+                  value={sort}
+                  onChange={(e) => setPrefs({ sort: e.target.value as StockSort })}
+                  aria-label={t('pantry.sort.label')}
+                  className={cn(selectClass, 'w-auto shrink-0')}
+                >
+                  {STOCK_SORTS.map((s) => (
+                    <option key={s} value={s}>
+                      {t(SORT_LABEL[s])}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            <div
+              role="group"
+              aria-label={t('pantry.filter.label')}
+              className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+            >
+              {!empty ? (
+                <Chip active={expiring} onClick={() => updateParams({ filter: expiring ? null : 'bald' })}>
+                  {expiring ? null : <AlarmClock aria-hidden className="size-4 text-prio-orange" />}
+                  {t('pantry.filter.expiring')}
+                </Chip>
+              ) : null}
+              {isAll ? (
+                <Chip
+                  active={restockFilter}
+                  onClick={() => {
+                    stopSelecting();
+                    updateParams({ filter: restockFilter ? null : 'nachkaufen' });
+                  }}
+                >
+                  {restockFilter ? null : <ShoppingCart aria-hidden className="size-4 text-mod-pantry" />}
+                  {t('pantry.filter.restock')}
                 </Chip>
               ) : null}
             </div>
-          )}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
 
-      {restockFilter ? (
-        <BelowSection
-          rows={below}
-          onEdit={(row) => setMinimumTarget({ itemId: row.itemId, name: row.name, minimum: row.minimum })}
-          onBuyAgain={(row) => openBuyAgain(row.itemId, row.name)}
-        />
-      ) : empty ? (
-        <EmptyState icon={Refrigerator} accent="pantry" title={t('pantry.empty.title')} text={t('pantry.empty.text')} />
-      ) : groups.length === 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
-          <p className="flex-1 basis-48 text-muted-foreground">
-            {expiring ? t('pantry.filter.nothingExpiring') : t('pantry.filter.nothing')}
-          </p>
-          <Button variant="ghost" className="-mr-2" onClick={() => updateParams({ ort: null, filter: null })}>
-            {t('pantry.filter.reset')}
-          </Button>
-        </div>
-      ) : (
-        groups.map((group) => (
-          <StockGroupSection
-            key={group.location?.id ?? 'ohne'}
-            location={group.location}
-            rows={group.rows}
-            today={today}
-            onEdit={(v) => setEditingId(v.id)}
-            onTakeOne={handleTakeOne}
-            onBuyAgain={(v) => openBuyAgain(v.itemId, v.name)}
+        {restockFilter ? (
+          <BelowSection
+            rows={below}
+            onEdit={(row) => setMinimumTarget({ itemId: row.itemId, name: row.name, minimum: row.minimum })}
+            onBuyAgain={(row) => openBuyAgain([{ itemId: row.itemId, name: row.name }], row.minimum.unit)}
           />
-        ))
-      )}
+        ) : empty ? (
+          <EmptyState icon={Refrigerator} accent="pantry" title={t('pantry.empty.title')} text={t('pantry.empty.text')} />
+        ) : !hasRows ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
+            <p className="flex-1 basis-48 text-muted-foreground">
+              {searching
+                ? t('pantry.search.nothing', { query: query.trim() })
+                : expiring
+                  ? t('pantry.filter.nothingExpiring')
+                  : t('pantry.view.empty', { location: title })}
+            </p>
+            {searching || expiring ? (
+              <Button
+                variant="ghost"
+                className="-mr-2"
+                onClick={() => {
+                  setQuery('');
+                  updateParams({ filter: null });
+                }}
+              >
+                {t('pantry.filter.reset')}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          groups.map((group) => (
+            <StockGroupSection
+              key={group.key}
+              group={group}
+              // Ein einzelner Lagerort steht schon oben als Titel; Überschriften nur bei „Alle“ oder nach Kategorie
+              hideHeading={!isAll && group.kind === 'location'}
+              locations={isAll && group.kind === 'category' ? locations : undefined}
+              today={today}
+              onEdit={(v) => setEditingId(v.id)}
+              onTakeOne={handleTakeOne}
+              onBuyAgain={(v) => openBuyAgain([{ itemId: v.itemId, name: v.name }], v.unit)}
+              selection={selecting ? { selected, onSelect: toggleSelected } : undefined}
+            />
+          ))
+        )}
+      </div>
 
+      <LocationOverviewSheet
+        open={overviewOpen}
+        views={choices}
+        active={view}
+        summaries={summaries}
+        onOpenChange={setOverviewOpen}
+        onSelect={selectView}
+        onNew={() => {
+          setOverviewOpen(false);
+          setNewLocationOpen(true);
+        }}
+        onManage={openManage}
+      />
+      <LocationDialog
+        open={newLocationOpen}
+        location={null}
+        isDuplicate={(name) => Boolean(findDuplicateName(locations, name))}
+        onOpenChange={(open) => !open && setNewLocationOpen(false)}
+        onSubmit={handleNewLocation}
+        onDelete={() => undefined}
+      />
       <StockEditSheet
         view={editing}
         data={sheetData}
@@ -384,184 +737,19 @@ export default function PantryPage() {
       <MinimumSheet
         target={minimumTarget}
         lists={lists}
-        stock={stock}
+        stock={resolvedStock}
         onClose={() => setMinimumTarget(null)}
         onSave={handleMinimumSave}
       />
       <BuyAgainDialog request={buyAgain} lists={lists} onClose={() => setBuyAgain(null)} onConfirm={confirmBuyAgain} />
+      <MoveDialog
+        open={moveOpen}
+        count={selectedViews.length}
+        locations={locations}
+        initial={moveInitial}
+        onClose={() => setMoveOpen(false)}
+        onConfirm={selectionMove}
+      />
     </div>
-  );
-}
-
-function StockGroupSection({
-  location,
-  rows,
-  today,
-  onEdit,
-  onTakeOne,
-  onBuyAgain,
-}: {
-  location: LocationRow | null;
-  rows: StockView[];
-  today: string;
-  onEdit: (view: StockView) => void;
-  onTakeOne: (view: StockView) => void;
-  onBuyAgain: (view: StockView) => void;
-}) {
-  const Icon = location ? locationIcon(location.icon) : MapPinOff;
-  const title = location?.name ?? t('pantry.location.none');
-  const headingId = `lagerort-${location?.id ?? 'ohne'}`;
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="flex items-center gap-2 px-1 text-sm font-semibold text-muted-foreground">
-        <Icon aria-hidden className="size-4 text-mod-pantry" />
-        {title}
-      </h2>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-        {rows.map((view) => (
-          <StockItem key={view.id} view={view} today={today} onEdit={onEdit} onTakeOne={onTakeOne} onBuyAgain={onBuyAgain} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Filter „Nachkaufen“: Artikel unter Mindestbestand, antippen = Mindestbestand bearbeiten */
-function BelowSection({
-  rows,
-  onEdit,
-  onBuyAgain,
-}: {
-  rows: BelowView[];
-  onEdit: (row: BelowView) => void;
-  onBuyAgain: (row: BelowView) => void;
-}) {
-  if (!rows.length) {
-    return (
-      <p className="rounded-xl bg-muted px-4 py-3 text-muted-foreground" role="status">
-        {t('pantry.filter.nothingBelow')}
-      </p>
-    );
-  }
-  return (
-    <section aria-labelledby="vorrat-nachkaufen" className="flex flex-col gap-2">
-      <h2 id="vorrat-nachkaufen" className="flex items-center gap-2 px-1 text-sm font-semibold text-muted-foreground">
-        <ShoppingCart aria-hidden className="size-4 text-mod-pantry" />
-        {t('pantry.filter.restockTitle')}
-      </h2>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-        {rows.map((row) => (
-          <li key={row.itemId} className="flex items-center">
-            <button
-              type="button"
-              onClick={() => onEdit(row)}
-              className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-3 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block break-words">
-                  {row.name}
-                  <span className="sr-only">, {t('pantry.minimum.editHint')}</span>
-                </span>
-                <span className="block text-sm text-muted-foreground">{t('pantry.minimum.counted', { have: row.have, need: row.need })}</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onBuyAgain(row)}
-              aria-label={t('pantry.stock.buyAgain', { name: row.name })}
-              className="mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              <ShoppingCart aria-hidden className="size-5" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-        active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
-      )}
-    >
-      {active ? <Check aria-hidden className="size-4" /> : null}
-      {children}
-    </button>
-  );
-}
-
-/** Lagerorte verwalten: anlegen, umbenennen, sortieren, löschen (Posten erscheinen dann unter „Ohne Lagerort“) */
-function LocationsView({ locations, onBack }: { locations: LocationRow[]; onBack: () => void }) {
-  const { db, userId, householdId } = useData();
-  const [dialog, setDialog] = useState<{ open: boolean; location: LocationRow | null }>({ open: false, location: null });
-  const rows = useMemo(
-    () =>
-      locations.map((l) => {
-        const Icon = locationIcon(l.icon);
-        return {
-          id: l.id,
-          name: l.name,
-          leading: <Icon aria-hidden className="size-5 shrink-0 text-mod-pantry" />,
-          editLabel: t('pantry.locations.edit', { name: l.name }),
-        };
-      }),
-    [locations],
-  );
-
-  async function submit(name: string) {
-    try {
-      if (dialog.location) await renameLocation(db, dialog.location.id, name);
-      else await createLocation(db, { userId, householdId }, name);
-      setDialog({ open: false, location: null });
-    } catch (error) {
-      showError(error, 'Lagerort speichern');
-    }
-  }
-
-  function remove() {
-    const location = dialog.location;
-    if (!location) return;
-    setDialog({ open: false, location: null });
-    run(
-      deleteLocation(db, location.id).then(() =>
-        toast(t('pantry.locations.deleted', { name: location.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreLocation(db, location.id), 'Rückgängig') },
-        }),
-      ),
-      'Lagerort löschen',
-    );
-  }
-
-  return (
-    <>
-      <SortableManager
-        backLabel={t('pantry.locations.back')}
-        title={t('pantry.locations.title')}
-        hint={t('pantry.locations.hint')}
-        newLabel={t('pantry.locations.new')}
-        empty={t('pantry.locations.empty')}
-        rows={rows}
-        onBack={onBack}
-        onNew={() => setDialog({ open: true, location: null })}
-        onEdit={(id) => setDialog({ open: true, location: locations.find((l) => l.id === id) ?? null })}
-        onReorder={(ids) => run(reorderLocations(db, householdId, ids), 'Reihenfolge speichern')}
-      />
-      <LocationDialog
-        open={dialog.open}
-        location={dialog.location}
-        isDuplicate={(name) => Boolean(findDuplicateName(locations, name, dialog.location?.id))}
-        onOpenChange={(open) => !open && setDialog({ open: false, location: null })}
-        onSubmit={submit}
-        onDelete={remove}
-      />
-    </>
   );
 }

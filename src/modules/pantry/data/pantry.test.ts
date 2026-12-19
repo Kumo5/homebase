@@ -16,14 +16,22 @@ import {
   deleteLocation,
   ensurePantryDefaults,
   markUsedUp,
+  markUsedUpMany,
+  moveStocks,
   presetLocationId,
   reorderLocations,
   restoreStock,
+  restoreStockLocations,
+  restoreStocks,
+  takeAmount,
   takeOne,
   updateStock,
 } from './repository';
 import { pantryTables, type LocationRow, type StockRow } from './tables';
-import { expiringStock, groupStock, repairMergedStock, toStockViews } from './views';
+import { expiringStock, groupStock, repairMergedStock, summarizeLocations, toStockViews } from './views';
+import { readPantryPrefs, writePantryPrefs } from './prefs';
+import { subtractUnits } from '../components/StockEditSheet';
+import type { CategoryRow } from '@/shared/catalog/tables';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
@@ -218,6 +226,107 @@ describe('Vorrat: Anzeige', () => {
     const tile = expiringStock(views, TODAY, 1);
     expect(tile.rows.map((r) => r.name)).toEqual(['Apfelsaft']);
     expect(tile.more).toBe(true);
+  });
+});
+
+describe('Vorrat 4c: Sortierung, Übersicht, Auswahl, Teilmengen', () => {
+  it('Sortierung nach Name und nach Kategorie (Kategorie-Reihenfolge, „Ohne Kategorie“ zuletzt)', async () => {
+    const db = openDb();
+    await ensurePantryDefaults(db, ctx, at(0));
+    const a = await add(db, 'Sahne', FRIDGE);
+    await add(db, 'Apfel', FRIDGE);
+    const c = await add(db, 'Milch', CELLAR);
+    await updateStock(db, a.stock.id, { expires_on: '2026-12-17' }, at(2));
+    const locs = (await locations(db)).filter((l) => !l.deleted_at).sort((x, y) => x.sort_order - y.sort_order);
+    const views = toStockViews(await stock(db), await items(db), TODAY).map((v) =>
+      v.id === a.stock.id ? { ...v, categoryId: 'k2' } : v.id === c.stock.id ? { ...v, categoryId: 'k1' } : v,
+    );
+    const all = { location: null, expiring: false };
+    expect(groupStock(views, locs, all, TODAY)[0]!.rows.map((r) => r.name)).toEqual(['Sahne', 'Apfel']);
+    expect(groupStock(views, locs, all, TODAY, { sort: 'name' })[0]!.rows.map((r) => r.name)).toEqual(['Apfel', 'Sahne']);
+    const cats = [
+      { id: 'k1', name: 'Milchprodukte' },
+      { id: 'k2', name: 'Kühlung' },
+    ] as CategoryRow[];
+    const byCat = groupStock(views, locs, all, TODAY, { sort: 'kategorie', categories: cats });
+    expect(byCat.map((g) => g.category?.name ?? 'ohne')).toEqual(['Milchprodukte', 'Kühlung', 'ohne']);
+    expect(byCat.every((g) => g.kind === 'category')).toBe(true);
+    // Lagerort-Filter gilt auch nach Kategorie
+    expect(groupStock(views, locs, { location: CELLAR, expiring: false }, TODAY, { sort: 'kategorie', categories: cats })).toHaveLength(1);
+  });
+
+  it('Übersicht der Lagerorte: Anzahl und „läuft bald ab“; gelöschter Ort zählt zu „ohne“', async () => {
+    const db = openDb();
+    await ensurePantryDefaults(db, ctx, at(0));
+    const a = await add(db, 'Milch', FRIDGE);
+    await add(db, 'Sahne', FRIDGE);
+    await add(db, 'Reis', null);
+    await updateStock(db, a.stock.id, { expires_on: '2026-12-18' }, at(2));
+    const locs = (await locations(db)).filter((l) => !l.deleted_at);
+    const summary = summarizeLocations(toStockViews(await stock(db), await items(db), TODAY), locs, TODAY);
+    expect(summary.get(FRIDGE)).toEqual({ count: 2, attention: true });
+    expect(summary.get(null)).toEqual({ count: 1, attention: false });
+    expect(summary.has(CELLAR)).toBe(false);
+  });
+
+  it('Auswahl: mehrere aufbrauchen und Lagerort ändern, jeweils mit Rückgängig', async () => {
+    const db = openDb();
+    await ensurePantryDefaults(db, ctx, at(0));
+    const a = await add(db, '2 Milch', FRIDGE);
+    const b = await add(db, 'Reis', null);
+    const moved = await moveStocks(db, [a.stock.id, b.stock.id], CELLAR, at(2));
+    expect(moved).toEqual([
+      { id: a.stock.id, location_id: FRIDGE },
+      { id: b.stock.id, location_id: null },
+    ]);
+    expect((await stock(db)).every((s) => s.location_id === CELLAR)).toBe(true);
+    await restoreStockLocations(db, moved, at(3));
+    expect((await db.rows('pantry_stock').get(a.stock.id))!.location_id).toBe(FRIDGE);
+
+    const used = await markUsedUpMany(db, [a.stock.id, b.stock.id], at(4));
+    expect(used).toHaveLength(2);
+    expect((await stock(db)).every((s) => s.deleted_at)).toBe(true);
+    await restoreStocks(db, used, at(5));
+    expect((await stock(db)).every((s) => !s.deleted_at)).toBe(true);
+    expect((await db.rows('pantry_stock').get(a.stock.id))!.quantity).toBe(2);
+  });
+
+  it('Teilmenge abziehen mit g↔kg; bei 0 aufgebraucht; andere Einheit oder ohne Menge geht nicht', async () => {
+    const db = openDb();
+    const rice = await add(db, '1 kg Reis', null);
+    const r1 = await takeAmount(db, rice.stock.id, 200, 'g', at(2));
+    expect(r1).toMatchObject({ status: 'decreased', rest: 0.8 });
+    expect((await db.rows('pantry_stock').get(rice.stock.id))!.quantity).toBe(0.8);
+    expect(await takeAmount(db, rice.stock.id, 1, 'Packung', at(3))).toBeNull();
+    expect(await takeAmount(db, rice.stock.id, 0, 'g', at(3))).toBeNull();
+    const r2 = await takeAmount(db, rice.stock.id, 1, 'kg', at(4));
+    expect(r2?.status).toBe('usedUp');
+    expect((await db.rows('pantry_stock').get(rice.stock.id))!.deleted_at).not.toBeNull();
+
+    const eggs = await add(db, '10 Eier', null);
+    expect((await takeAmount(db, eggs.stock.id, 4, null, at(5)))?.rest).toBe(6);
+    const salt = await add(db, 'Salz', null);
+    expect(await takeAmount(db, salt.stock.id, 1, null, at(6))).toBeNull();
+    expect(subtractUnits('kg')).toEqual(['g', 'kg']);
+    expect(subtractUnits('ml')).toEqual(['ml', 'l']);
+    expect(subtractUnits('Dose')).toEqual(['Dose']);
+  });
+
+  it('Einstellungen je Gerät und Haushalt: Lagerort und Sortierung, Unsinn → Standard', () => {
+    const store = new Map<string, string>();
+    const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const original = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: true });
+    try {
+      expect(readPantryPrefs(HOUSEHOLD)).toEqual({ ort: null, sort: 'ablauf' });
+      writePantryPrefs(HOUSEHOLD, { ort: FRIDGE, sort: 'name' });
+      expect(readPantryPrefs(HOUSEHOLD)).toEqual({ ort: FRIDGE, sort: 'name' });
+      expect(readPantryPrefs(OTHER_HOUSEHOLD)).toEqual({ ort: null, sort: 'ablauf' });
+      store.set(`homebase.pantry.${HOUSEHOLD}`, '{"sort":"quatsch","ort":5}');
+      expect(readPantryPrefs(HOUSEHOLD)).toEqual({ ort: null, sort: 'ablauf' });
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { value: original, configurable: true });
+    }
   });
 });
 

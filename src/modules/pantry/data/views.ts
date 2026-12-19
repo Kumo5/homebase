@@ -1,6 +1,6 @@
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import { searchKey } from '@/shared/catalog/names';
-import type { ItemRow } from '@/shared/catalog/tables';
+import type { CategoryRow, ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { updateRow } from '@/shared/db/repository';
 import { expiryState, needsAttention, type ExpiryState } from './expiry';
@@ -54,30 +54,98 @@ export type StockFilter = {
   query?: string;
 };
 
-export type StockGroup = { location: LocationRow | null; rows: StockView[] };
+/** Sortierung im Vorrat (je Gerät gemerkt, Phase 4c) */
+export type StockSort = 'ablauf' | 'name' | 'kategorie';
+export const STOCK_SORTS: readonly StockSort[] = ['ablauf', 'name', 'kategorie'];
+
+/** Nach Namen, bei gleichem Namen was früher abläuft zuerst */
+export function byNameThenExpiry(a: StockView, b: StockView): number {
+  return a.name.localeCompare(b.name, 'de') || byExpiryThenName(a, b);
+}
 
 /**
- * Posten nach Lagerort gruppieren, in der Reihenfolge der Lagerorte; „Ohne Lagerort“ (auch: Lagerort gelöscht)
- * kommt zuletzt. Leere Gruppen fallen weg.
+ * Eine Gruppe in der Anzeige: ein Lagerort (Sortierung Ablaufdatum/Name) oder eine Kategorie (Sortierung Kategorie).
+ * location/category null = „Ohne Lagerort“ bzw. „Ohne Kategorie“.
  */
-export function groupStock(views: readonly StockView[], locations: readonly LocationRow[], filter: StockFilter, today: string): StockGroup[] {
-  const active = new Map(locations.map((l) => [l.id, l]));
+export type StockGroup = {
+  key: string;
+  kind: 'location' | 'category';
+  location: LocationRow | null;
+  category: CategoryRow | null;
+  rows: StockView[];
+};
+
+/** Passt der Posten zum Filter? (Lagerort, „Läuft bald ab“, Suche) */
+export function matchesFilter(view: StockView, activeLocations: ReadonlySet<string>, filter: StockFilter, today: string): boolean {
+  const locationId = view.location_id && activeLocations.has(view.location_id) ? view.location_id : null;
+  if (filter.location === 'none' ? locationId !== null : filter.location && locationId !== filter.location) return false;
+  if (filter.expiring && !needsAttention(view.expires_on, today)) return false;
   const q = filter.query ? searchKey(filter.query) : '';
+  return !q || searchKey(view.name).includes(q);
+}
+
+/**
+ * Posten gruppieren. Standard: nach Lagerort in der Reihenfolge der Lagerorte, „Ohne Lagerort“ (auch: Lagerort
+ * gelöscht) zuletzt. Sortierung „Kategorie“: nach Kategorie in der Einkaufs-Reihenfolge, „Ohne Kategorie“ zuletzt.
+ * Leere Gruppen fallen weg.
+ */
+export function groupStock(
+  views: readonly StockView[],
+  locations: readonly LocationRow[],
+  filter: StockFilter,
+  today: string,
+  options: { sort?: StockSort; categories?: readonly CategoryRow[] } = {},
+): StockGroup[] {
+  const sort = options.sort ?? 'ablauf';
+  const compare = sort === 'ablauf' ? byExpiryThenName : byNameThenExpiry;
+  const active = new Map(locations.map((l) => [l.id, l]));
+  const activeIds = new Set(active.keys());
+  const shown = views.filter((v) => matchesFilter(v, activeIds, filter, today));
+
+  if (sort === 'kategorie') {
+    const categories = options.categories ?? [];
+    const known = new Set(categories.map((c) => c.id));
+    const groups = new Map<string | null, StockView[]>();
+    for (const view of shown) {
+      const key = view.categoryId && known.has(view.categoryId) ? view.categoryId : null;
+      groups.set(key, [...(groups.get(key) ?? []), view]);
+    }
+    const result: StockGroup[] = [];
+    for (const category of categories) {
+      const rows = groups.get(category.id);
+      if (rows?.length) result.push({ key: `k-${category.id}`, kind: 'category', location: null, category, rows: rows.sort(compare) });
+    }
+    const loose = groups.get(null);
+    if (loose?.length) result.push({ key: 'k-ohne', kind: 'category', location: null, category: null, rows: loose.sort(compare) });
+    return result;
+  }
+
   const groups = new Map<string | null, StockView[]>();
-  for (const view of views) {
+  for (const view of shown) {
     const locationId = view.location_id && active.has(view.location_id) ? view.location_id : null;
-    if (filter.location === 'none' ? locationId !== null : filter.location && locationId !== filter.location) continue;
-    if (filter.expiring && !needsAttention(view.expires_on, today)) continue;
-    if (q && !searchKey(view.name).includes(q)) continue;
     groups.set(locationId, [...(groups.get(locationId) ?? []), view]);
   }
   const result: StockGroup[] = [];
   for (const location of locations) {
     const rows = groups.get(location.id);
-    if (rows?.length) result.push({ location, rows: rows.sort(byExpiryThenName) });
+    if (rows?.length) result.push({ key: `o-${location.id}`, kind: 'location', location, category: null, rows: rows.sort(compare) });
   }
   const loose = groups.get(null);
-  if (loose?.length) result.push({ location: null, rows: loose.sort(byExpiryThenName) });
+  if (loose?.length) result.push({ key: 'o-ohne', kind: 'location', location: null, category: null, rows: loose.sort(compare) });
+  return result;
+}
+
+/** Übersicht der Lagerorte: Anzahl Posten und ob dort etwas bald abläuft (null = „Ohne Lagerort“) */
+export type LocationSummary = { count: number; attention: boolean };
+
+export function summarizeLocations(views: readonly StockView[], locations: readonly LocationRow[], today: string): Map<string | null, LocationSummary> {
+  const active = new Set(locations.map((l) => l.id));
+  const result = new Map<string | null, LocationSummary>();
+  for (const view of views) {
+    const key = view.location_id && active.has(view.location_id) ? view.location_id : null;
+    const prev = result.get(key) ?? { count: 0, attention: false };
+    result.set(key, { count: prev.count + 1, attention: prev.attention || needsAttention(view.expires_on, today) });
+  }
   return result;
 }
 
