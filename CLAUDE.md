@@ -121,6 +121,9 @@ du eine neue Phase beginnst.
   passierte nichts. Bewusst ohne Prüfung: Einbuchen nach dem Einkauf, nur Ziel-Liste ändern. Mindestbestand übernimmt
   beim Einschalten die Einheit des Postens, Hinweis bei unpassenden Einheiten. Verbrauch steht direkt unter Menge |
   Einheit. Einkauf-Kachel: Überschrift öffnet „Alle Listen“. 229 Tests, Browser-Test (360 px), Prüfagent ok.
+- **✅ Phase 4 (Vorrat) abgeschlossen** (2026-12-20): Nutzer hat die Korrektur auf dem Handy bestätigt und den Vorrat
+  „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
+  **Als Nächstes: Phase 5 (Aufgaben, Putzplan, Notizen) – Plan vorgelegt, wartet auf OK.**
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

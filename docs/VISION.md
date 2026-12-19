@@ -119,7 +119,7 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **3b** ✅ | Bedienung & Ordnung: Übersicht aller Listen (Blatt), mehrere Listen löschen, Einträge auswählen und gemeinsam entfernen, Kategorien verwalten (anlegen, umbenennen, ~50 Symbole, sortieren, löschen → „Sonstiges“), Artikel umbenennen (Umzug, offline-sicher), Großschreibung beim Anlegen, Reihenfolge per Drag & Drop (eine für den ganzen Haushalt) | abgeschlossen 2026-12-14 |
 | **3c** ✅ | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → Praxistest (abgeschlossen 2026-12-15) |
 | **3d** ✅ | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder, Vergrößern per eigenem Knopf; danach Einkauf-Kachel Variante B (Listen direkt auf der Startseite) | abgeschlossen 2026-12-16, **Phase 3 fertig** |
-| 4 | Vorrat | |
+| **4** ✅ | Vorrat: 4a Lagerorte, Posten, Ablaufdatum, Kachel · 4b Mindestbestand → Einkaufsliste, Einbuchen · 4c Lagerorte wie Listen, Suche, Sortierung, Auswahl, Teilmengen, fehlende Menge · 4d Mehrzahl, Bearbeiten-Blatt wie im Einkauf, Verbrauch, Weggeworfen, Gesamtbild, Haltbarkeit, Kachel mit Lagerorten · Korrektur Nachkaufen | abgeschlossen 2026-12-20, **Phase 4 fertig** |
 | 5 | Aufgaben, Putzplan, Notizen | |
 | 6 | Kalender, Benachrichtigungsübersicht | |
 | 7 | Haushaltsmitglieder, Einladungen, Haushalt wechseln, Konto löschen, optional Realtime | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a) |
