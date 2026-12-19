@@ -144,7 +144,7 @@ du eine neue Phase beginnst.
   (Standard 7), zurückziehbar. Neue Konten über Edge Function `homebase-join` (Service-Role-Key nur in Supabase),
   **ohne E-Mail-Bestätigung, E-Mail zweimal eingeben**, **Fehlversuche begrenzen** (gegen Durchprobieren).
   Registrierung bleibt gesperrt. Konten gelten für das ganze Projekt „meine-apps“.
-- **Phase 7a (mehrere Haushalte + Wechseln): umgesetzt, lokal committet** (2026-12-19, noch nicht hochgeladen, Handytest offen).
+- **Phase 7a (mehrere Haushalte + Wechseln): umgesetzt und hochgeladen** (2026-12-19, Handy-Checkliste beim Nutzer offen).
   Migration `0011_haushalte` angewendet (Probelauf **131/131** grün; Advisors: nur Leaked Password, 17× Unused Index),
   `LOCAL_DB_VERSION` bleibt 6. Einstellungen → Haushalte (anlegen, umbenennen, löschen, wechseln), Wechsler auf der
   Startseite (Handy/Tablet) und in der Seitenleiste (PC, ab lg), erscheint erst ab 2 Haushalten. Sync lädt alle
