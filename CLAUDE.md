@@ -105,14 +105,14 @@ du eine neue Phase beginnst.
 - **Korrektur 4c nach Handytest (2026-12-19):** „Abziehen“ speichert jetzt sofort (mit allen anderen Änderungen im
   Blatt) und zeigt „… abgezogen, noch …“ mit Rückgängig. Vorher wurde nur das Mengenfeld umgerechnet und das Feld
   geleert; ein zweiter Tipp zeigte dann „Bitte eine Zahl …“. Leerzeichen in Zahlen werden ignoriert.
-- **Phase 4d: umgesetzt und hochgeladen** (2026-12-19, Handy-Checkliste beim Nutzer offen; Grenzen akzeptiert: Rückgängig nach Verbrauch/„noch übrig“ nur für Menge+Status, Posten ohne Menge ohne −/Bruchteile). Korrektur 4c (`4855b80`) hochgeladen. Migration
+- **Phase 4d: umgesetzt und hochgeladen** (2026-12-19, Handy-Checkliste 2026-12-20 ok bis auf Nachkaufen → Korrektur; Grenzen akzeptiert: Rückgängig nach Verbrauch/„noch übrig“ nur für Menge+Status, Posten ohne Menge ohne −/Bruchteile). Korrektur 4c (`4855b80`) hochgeladen. Migration
   `0010_vorrat_extras` angewendet (Probelauf **106/106** grün; Advisors: nur Leaked Password, 19× Unused Index),
   `LOCAL_DB_VERSION` bleibt 6. Enthalten: Mehrzahl bei Einheiten (Einkauf + Vorrat), Bearbeiten-Blatt in der
   bestätigten Reihenfolge mit gemeinsamen Bausteinen (`shared/catalog/ItemFields.tsx`), Verbrauch in zwei Gruppen
   (Wiegen/Messen: „Davon verbraucht“; Zählen: −/+ und „noch übrig ¾ · ½ · ¼“), Weggeworfen + „Oft weggeworfen“
   (`?ansicht=weggeworfen`), Gesamtbild je Lagerort, Haltbarkeit je Artikel, „Im Vorrat seit“/„Eingefroren am“,
   Vorrat-Kachel mit Lagerorten. Testartikel „Test…“ über die App vergessen. 221 Tests, Browser-Test (360 px + PC).
-- **Korrektur 4d nach Handytest (2026-12-20, umgesetzt, noch nicht hochgeladen):** Nachkaufen prüft nach jeder eigenen
+- **Korrektur 4d nach Handytest (2026-12-20, hochgeladen, Handy-Checkliste beim Nutzer offen; Fälle ohne Auslöser vom Nutzer bestätigt):** Nachkaufen prüft nach jeder eigenen
   Änderung (Posten anlegen auch über die Eingabezeile, Menge, Verbrauch, Mindestbestand setzen/ändern), wenn sich dadurch
   etwas am Unterschreiten ändert (neu darunter, andere fehlende Menge, anderer Mindestbestand); nur Notiz o. Ä. löst nichts aus.
   **Ersetzt Entscheidung B:** fehlende Menge für alle Einheiten (unter 1 kg/1 l in g/ml, zählbare aufgerundet), wächst
