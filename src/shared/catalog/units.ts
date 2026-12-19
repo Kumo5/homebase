@@ -12,14 +12,14 @@ export const UNITS = [
   { value: 'kg', aliases: ['kg', 'kilo'] },
   { value: 'ml', aliases: ['ml'] },
   { value: 'l', aliases: ['l', 'liter'] },
-  { value: 'Packung', aliases: ['packung', 'packungen', 'pck', 'pkg', 'pack', 'päckchen'] },
-  { value: 'Dose', aliases: ['dose', 'dosen'] },
-  { value: 'Flasche', aliases: ['flasche', 'flaschen', 'fl'] },
-  { value: 'Glas', aliases: ['glas', 'gläser'] },
+  { value: 'Packung', plural: 'Packungen', aliases: ['packung', 'packungen', 'pck', 'pkg', 'pack', 'päckchen'] },
+  { value: 'Dose', plural: 'Dosen', aliases: ['dose', 'dosen'] },
+  { value: 'Flasche', plural: 'Flaschen', aliases: ['flasche', 'flaschen', 'fl'] },
+  { value: 'Glas', plural: 'Gläser', aliases: ['glas', 'gläser'] },
   { value: 'Becher', aliases: ['becher'] },
   { value: 'Beutel', aliases: ['beutel'] },
   { value: 'Bund', aliases: ['bund'] },
-  { value: 'Netz', aliases: ['netz'] },
+  { value: 'Netz', plural: 'Netze', aliases: ['netz', 'netze'] },
 ] as const;
 
 export type Unit = (typeof UNITS)[number]['value'];
@@ -33,9 +33,17 @@ export function unitFromText(text: string): Unit | null {
 
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 });
 
-/** Menge für die Anzeige: „2 kg“, „1,5 l“, „3“ (ohne Einheit), „Packung“ (ohne Menge) */
+/** Mehrzahl einer Einheit (Wunsch 2026-12-19). Becher, Beutel, Bund und Maße (g, kg, ml, l) bleiben gleich. */
+const PLURAL = new Map<string, string>(UNITS.flatMap((u) => ('plural' in u ? [[u.value, u.plural] as const] : [])));
+
+/** Einheit passend zur Menge: genau 1 (und ohne Menge) Einzahl, sonst Mehrzahl („0,5 Packungen“, „2 Dosen“) */
+export function unitLabel(unit: string, quantity: number | null | undefined): string {
+  return quantity != null && quantity !== 1 ? (PLURAL.get(unit) ?? unit) : unit;
+}
+
+/** Menge für die Anzeige: „2 kg“, „1,5 l“, „3 Dosen“, „3“ (ohne Einheit), „Packung“ (ohne Menge) */
 export function formatQuantity(quantity: number | null | undefined, unit: string | null | undefined): string {
   const q = quantity != null ? numberFormat.format(quantity) : '';
   if (q && unit === 'Stück') return q;
-  return [q, unit ?? ''].filter(Boolean).join(' ');
+  return [q, unit ? unitLabel(unit, quantity) : ''].filter(Boolean).join(' ');
 }

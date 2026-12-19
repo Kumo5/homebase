@@ -1,3 +1,4 @@
+import { selectClass } from '@/shared/catalog/ItemFields';
 import { UNITS } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -7,8 +8,8 @@ import type { ShoppingListRow } from '@/modules/shopping/api';
 import { effectiveList } from '@/modules/shopping/api';
 import type { MinimumRow } from '../data/tables';
 
-export const selectClass =
-  'h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+// Gleiche Auswahlfelder wie überall in den Blättern (gemeinsamer Baustein)
+export { selectClass };
 
 /** Formularzustand „Mindestbestand“ (Texte, wie getippt) */
 export type MinimumDraft = { enabled: boolean; quantity: string; unit: string; listId: string };

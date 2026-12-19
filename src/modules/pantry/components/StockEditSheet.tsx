@@ -1,20 +1,23 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Minus, PackageCheck } from 'lucide-react';
-import { ITEM_NAME_MAX } from '@/shared/catalog/names';
+import { CalendarCheck, Minus, PackageCheck, Trash2 } from 'lucide-react';
+import { CategoryField, QuantityUnitFields } from '@/shared/catalog/ItemFields';
+import { ITEM_NAME_MAX, nameKey } from '@/shared/catalog/names';
+import { SHELF_LIFE_MAX } from '@/shared/catalog/repository';
+import type { CategoryRow } from '@/shared/catalog/tables';
+import { formatQuantity } from '@/shared/catalog/units';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import type { ImageDraft } from '@/shared/files/types';
-import type { CategoryRow } from '@/shared/catalog/tables';
-import { formatQuantity, UNITS } from '@/shared/catalog/units';
 import type { ShoppingListRow } from '@/modules/shopping/api';
 import { effectiveList } from '@/modules/shopping/api';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
+import { cn } from '@/shared/lib/utils';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
+import { addDays, localToday } from '../data/expiry';
 import { amountText, suggestedUnit, unitBase, type MinimumInput } from '../data/minimums';
-import { restAfter, type StockPatch } from '../data/repository';
-import { nameKey } from '@/shared/catalog/names';
+import { LEFT_FRACTIONS, quantityWithLeft, restAfter, type StockPatch } from '../data/repository';
 import { STOCK_NOTE_MAX, type LocationRow, type MinimumRow, type StockRow } from '../data/tables';
 import type { StockView } from '../data/views';
 import { initialMinimumDraft, MinimumFields, minimumFromDraft, selectClass, targetListMissing } from './MinimumFields';
@@ -38,10 +41,15 @@ export type ItemChanges = {
   name?: string;
   /** Artikelfoto (gilt auch im Einkauf) */
   image?: ImageDraft;
+  /** fehlt = Haltbarkeit unverändert; null = unbekannt (gilt für den Artikel) */
+  shelfLifeDays?: number | null;
   /** Menge 0 (z. B. nach „Abziehen“): Posten ist aufgebraucht, die übrigen Änderungen am Artikel gelten trotzdem */
   usedUp?: boolean;
-  /** „Abziehen“ gedrückt: was abgezogen wurde und was übrig ist (für Meldung mit Rückgängig) */
-  taken?: { amount: string; rest: string };
+  /**
+   * „Abziehen“ oder „Noch übrig“ gedrückt (beides speichert sofort): was abgezogen wurde (fehlt bei „Noch übrig“)
+   * und was übrig ist, für die Meldung mit Rückgängig
+   */
+  taken?: { amount?: string; rest: string };
 };
 
 /**
@@ -70,6 +78,16 @@ export function subtractUnits(unit: string | null): (string | null)[] {
   return [unit];
 }
 
+/**
+ * Wie man bei dieser Einheit verbraucht (Plan 4d, vom Nutzer bestätigt):
+ * - 'measure' (g, kg, ml, l): „Davon verbraucht“ mit Umrechnung
+ * - 'count' (Stück/ohne, Packung, Dose, Flasche … und eigene Einheiten): Menge mit − und +, „Noch übrig: ¾ ½ ¼“
+ */
+export function usageKind(unit: string | null): 'measure' | 'count' {
+  const dim = unitBase(unit).dim;
+  return dim === 'mass' || dim === 'volume' ? 'measure' : 'count';
+}
+
 /** „1,5“ oder „1.5“ → 1.5; leer → null; ungültig → undefined. Leerzeichen (auch von Handytastaturen) zählen nicht. */
 export function parseStockQuantity(text: string): number | null | undefined {
   const trimmed = text.replace(/\s/g, '');
@@ -78,8 +96,32 @@ export function parseStockQuantity(text: string): number | null | undefined {
   return Number.isFinite(n) && n > 0 && n <= 100000 ? n : undefined;
 }
 
+/** „7“ → 7; leer → null; keine ganze Zahl von 1 bis 3650 → undefined */
+export function parseShelfLife(text: string): number | null | undefined {
+  const trimmed = text.replace(/\s/g, '');
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isInteger(n) && n >= 1 && n <= SHELF_LIFE_MAX ? n : undefined;
+}
+
+/** Menge fürs Eingabefeld: 2.5 → „2,5“ */
+function quantityText(n: number): string {
+  return String(Math.round(n * 1000) / 1000).replace('.', ',');
+}
+
+/** Ist der Lagerort ein Gefrierschrank? (Schneeflocken-Symbol, Entscheidung 2026-12-19) */
+export function isFreezer(location: Pick<LocationRow, 'icon'> | null | undefined): boolean {
+  return location?.icon === 'freezer';
+}
+
+const FRACTION_LABEL: Record<(typeof LEFT_FRACTIONS)[number], string> = { 0.75: '¾', 0.5: '½', 0.25: '¼' };
+
+const sectionHeading = 'pt-2 text-base font-semibold [overflow-wrap:anywhere]';
+
 /**
- * Blatt von unten: Menge, Einheit, Lagerort, Ablaufdatum, Notiz; „Aufgebraucht“.
+ * Blatt von unten, aufgebaut wie das Blatt im Einkauf (Wunsch 2026-12-19): oben was zum Artikel gehört
+ * (Name, Foto, Menge | Einheit, Notiz, Kategorie), darunter „Im Vorrat“ (Lagerort, Haltbar bis, Im Vorrat seit,
+ * Verbrauch, Mindestbestand). Unten Aufgebraucht und Weggeworfen | Speichern.
  * Wird mit `key={view.id}` neu erzeugt, damit die Felder immer zum Posten passen.
  */
 export function StockEditSheet({
@@ -88,12 +130,14 @@ export function StockEditSheet({
   onClose,
   onSave,
   onUseUp,
+  onThrowAway,
 }: {
   view: StockView | null;
   data: SheetData;
   onClose: () => void;
   onSave: (view: StockView, patch: StockPatch, changes: ItemChanges) => Promise<void>;
   onUseUp: (view: StockView) => void;
+  onThrowAway: (view: StockView) => void;
 }) {
   return (
     <Sheet open={view !== null} onOpenChange={(open) => !open && onClose()}>
@@ -106,7 +150,9 @@ export function StockEditSheet({
         }}
         className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto sm:rounded-b-none"
       >
-        {view ? <EditForm key={view.id} view={view} data={data} onSave={onSave} onUseUp={onUseUp} /> : null}
+        {view ? (
+          <EditForm key={view.id} view={view} data={data} onSave={onSave} onUseUp={onUseUp} onThrowAway={onThrowAway} />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
@@ -117,19 +163,30 @@ function EditForm({
   data,
   onSave,
   onUseUp,
+  onThrowAway,
 }: {
   view: StockView;
   data: SheetData;
   onSave: (view: StockView, patch: StockPatch, changes: ItemChanges) => Promise<void>;
   onUseUp: (view: StockView) => void;
+  onThrowAway: (view: StockView) => void;
 }) {
   const { locations, categories, lists, minimums, stock } = data;
   const id = useId();
-  // Kategorie gehört zum Artikel (gilt auch im Einkauf). Nur speichern, wenn die Auswahl sich ändert.
+  const [busy, setBusy] = useState(false);
+
+  // ---- Artikel (gilt auch im Einkauf) ----
+  const [name, setName] = useState(view.name);
+  const [nameError, setNameError] = useState<string | undefined>();
+  const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
+  // Nur speichern, wenn die Auswahl sich ändert
   const [initialCategory] = useState(() =>
     view.categoryId && categories.some((c) => c.id === view.categoryId) ? view.categoryId : '',
   );
   const [categoryId, setCategoryId] = useState(initialCategory);
+  const [initialShelfLife] = useState(() => (view.shelfLifeDays ? String(view.shelfLifeDays) : ''));
+  const [shelfLife, setShelfLife] = useState(initialShelfLife);
+  const [shelfError, setShelfError] = useState<string | undefined>();
   // Mindestbestand gehört ebenfalls zum Artikel (alle Posten zusammen)
   const [minimum] = useState(() => minimums.find((m) => m.item_id === view.itemId) ?? null);
   const itemStock = stock.filter((s) => s.item_id === view.itemId);
@@ -137,8 +194,12 @@ function EditForm({
   const [draft, setDraft] = useState(initialDraft);
   const [minError, setMinError] = useState<string | undefined>();
   const missingList = targetListMissing(minimum, lists) ? (effectiveList(lists, null)?.name ?? null) : null;
-  const [quantity, setQuantity] = useState(view.quantity == null ? '' : String(view.quantity).replace('.', ','));
+
+  // ---- Posten ----
+  const [quantity, setQuantity] = useState(view.quantity == null ? '' : quantityText(view.quantity));
   const [unit, setUnit] = useState(view.unit ?? '');
+  const [error, setError] = useState<string | undefined>();
+  const [note, setNote] = useState(view.note ?? '');
   // Nur einen noch vorhandenen Lagerort vorbelegen; sonst „Ohne Lagerort“ (passt zur Anzeige).
   // Gespeichert wird der Ort nur, wenn die Auswahl davon abweicht (ein gelöschter Ort wird nicht still überschrieben).
   const [initialLocation] = useState(() =>
@@ -146,39 +207,61 @@ function EditForm({
   );
   const [locationId, setLocationId] = useState(initialLocation);
   const [expiresOn, setExpiresOn] = useState(view.expires_on ?? '');
-  const [note, setNote] = useState(view.note ?? '');
-  const [error, setError] = useState<string | undefined>();
   const [dateError, setDateError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(view.name);
-  const [nameError, setNameError] = useState<string | undefined>();
-  const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
-  // Teilmenge abziehen: nur bei einem Posten mit Menge
-  const takeUnits = subtractUnits(view.unit);
+  const [storedOn, setStoredOn] = useState(view.storedOn);
+  const [storedError, setStoredError] = useState<string | undefined>();
+  // Verbrauch: hängt von der gerade gewählten Einheit ab
+  const stockUnit = unit && unit !== 'Stück' ? unit : null;
+  const kind = usageKind(stockUnit);
+  const current = parseStockQuantity(quantity);
+  const takeUnits = subtractUnits(stockUnit);
   const [takeQuantity, setTakeQuantity] = useState('');
-  const [takeUnit, setTakeUnit] = useState<string>(takeUnits[0] ?? '');
+  const [takeUnitChoice, setTakeUnit] = useState<string>(takeUnits[0] ?? '');
+  // Passt die gewählte Einheit nicht mehr (Einheit oben geändert), die erste passende nehmen
+  const takeUnit = takeUnits.includes(takeUnitChoice || null) ? takeUnitChoice : (takeUnits[0] ?? '');
   const [takeError, setTakeError] = useState<string | undefined>();
+  const freezer = isFreezer(locations.find((l) => l.id === locationId));
 
-  // „Abziehen“ rechnet nur das Mengenfeld um; gespeichert wird zusammen mit allem anderen (nichts geht verloren)
   // „Abziehen“ zieht sofort ab und speichert dabei alles andere im Blatt mit (nichts geht verloren)
   function subtract() {
     if (busy) return;
-    const stockUnit = unit && unit !== 'Stück' ? unit : null;
     const result = computeSubtraction(quantity, stockUnit, takeQuantity, takeUnit || null);
     if ('error' in result) {
       setTakeError(t(result.error === 'take' ? 'pantry.stock.takeInvalid' : 'pantry.stock.quantityInvalid'));
       return;
     }
-    const restText = String(result.rest).replace('.', ',');
-    void save(restText, {
+    void save(quantityText(result.rest), {
       amount: formatQuantity(parseStockQuantity(takeQuantity) ?? null, takeUnit || null),
       rest: formatQuantity(result.rest, stockUnit),
     });
   }
 
-  // Eine Einheit, die nicht (mehr) in der Liste steht, trotzdem anzeigen statt still zu verlieren
-  const unitOptions = UNITS.map((u) => u.value as string).filter((u) => u !== 'Stück');
-  if (unit && !unitOptions.includes(unit)) unitOptions.push(unit);
+  // „Noch übrig: ½“ gilt für ein angebrochenes Stück und speichert ebenfalls sofort
+  function leaveFraction(fraction: number) {
+    if (busy || current == null) return;
+    const rest = quantityWithLeft(current, fraction);
+    if (rest >= current) return;
+    void save(quantityText(rest), { rest: formatQuantity(rest, stockUnit) });
+  }
+
+  // − und + ändern nur das Feld daneben (gespeichert wird mit „Speichern“, 0 = aufgebraucht)
+  function step(delta: 1 | -1) {
+    const n = current ?? 0;
+    const next = Math.max(0, Math.round((n + delta) * 1000) / 1000);
+    setQuantity(quantityText(next));
+    setError(undefined);
+  }
+
+  function suggestDate() {
+    const days = parseShelfLife(shelfLife);
+    if (!days) {
+      setShelfError(t('pantry.stock.shelfLife.invalid'));
+      return;
+    }
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(storedOn) ? storedOn : localToday();
+    setExpiresOn(addDays(base, days));
+    setDateError(undefined);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -190,17 +273,27 @@ function EditForm({
       setNameError(t('validation.required'));
       return;
     }
-    // „0“ (z. B. nach „Abziehen“) = aufgebraucht
+    // „0“ (z. B. nach „Abziehen“ oder „−“) = aufgebraucht
     const usedUp = /^0+([.,]0*)?$/.test(quantity.trim());
     const parsed = usedUp ? view.quantity : parseStockQuantity(quantity);
     if (parsed === undefined) {
       setError(t('pantry.stock.quantityInvalid'));
       return;
     }
+    // Gleiche Grenzen wie die Datenbank (0008, 0010): sonst bliebe die Änderung beim Hochladen hängen
     const date = /^\d{4}-\d{2}-\d{2}$/.test(expiresOn) ? expiresOn : '';
-    // Gleiche Grenzen wie die Datenbank (0008_vorrat): sonst bliebe die Änderung beim Hochladen hängen
     if (date && (date < '2000-01-01' || date > '2199-12-31')) {
       setDateError(t('pantry.stock.expires.invalid'));
+      return;
+    }
+    const stored = /^\d{4}-\d{2}-\d{2}$/.test(storedOn) ? storedOn : '';
+    if (stored && (stored < '2000-01-01' || stored > '2199-12-31')) {
+      setStoredError(t('pantry.stock.expires.invalid'));
+      return;
+    }
+    const days = parseShelfLife(shelfLife);
+    if (days === undefined) {
+      setShelfError(t('pantry.stock.shelfLife.invalid'));
       return;
     }
     const changes: ItemChanges = {};
@@ -209,6 +302,7 @@ function EditForm({
     if (taken) changes.taken = taken;
     if (image.kind !== 'keep') changes.image = image;
     if (categoryId !== initialCategory) changes.categoryId = categoryId || null;
+    if (shelfLife.trim() !== initialShelfLife) changes.shelfLifeDays = days;
     if (draft.enabled) {
       const input = minimumFromDraft(draft);
       if (!input) {
@@ -229,10 +323,12 @@ function EditForm({
     const patch: StockPatch = {
       quantity: parsed,
       // „Stück“ wird wie in der Schnelleingabe als „ohne Einheit“ gespeichert (eine Schreibweise für 4b)
-      unit: unit && unit !== 'Stück' ? unit : null,
+      unit: stockUnit,
       expires_on: date || null,
       note: note.trim() || null,
       ...(locationId !== initialLocation ? { location_id: locationId || null } : {}),
+      // Ältere Posten haben kein Datum (es wird das Anlegedatum gezeigt): nur bei einer echten Änderung schreiben
+      ...(storedOn !== view.storedOn ? { stored_on: stored || null } : {}),
     };
     setBusy(true);
     try {
@@ -249,93 +345,62 @@ function EditForm({
         <SheetDescription>{t('pantry.stock.editTitle')}</SheetDescription>
       </SheetHeader>
 
-      <div className="grid grid-cols-2 gap-3">
-        <FormField
-          id={`${id}-quantity`}
-          label={t('pantry.stock.quantity')}
-          inputMode="decimal"
-          value={quantity}
-          onChange={(e) => {
-            setQuantity(e.target.value);
-            setError(undefined);
-          }}
-          error={error}
-          autoComplete="off"
-        />
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-unit`} className="text-[15px]">
-            {t('pantry.stock.unit')}
-          </Label>
-          <select id={`${id}-unit`} value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
-            <option value="">{t('pantry.stock.unit.none')}</option>
-            {unitOptions.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <FormField
+        id={`${id}-name`}
+        label={t('pantry.stock.name')}
+        hint={t('pantry.stock.nameHint')}
+        value={name}
+        maxLength={ITEM_NAME_MAX}
+        autoComplete="off"
+        error={nameError}
+        onChange={(e) => {
+          setName(e.target.value);
+          setNameError(undefined);
+        }}
+      />
 
-      {view.quantity != null ? (
-        <div className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
-          <Label htmlFor={`${id}-take`} className="text-[15px]">
-            {t('pantry.stock.take')}
-          </Label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id={`${id}-take`}
-              inputMode="decimal"
-              value={takeQuantity}
-              placeholder={t('pantry.stock.takePlaceholder')}
-              onChange={(e) => {
-                setTakeQuantity(e.target.value);
-                setTakeError(undefined);
-              }}
-              onKeyDown={(e) => {
-                // Eingabetaste zieht ab, statt das ganze Blatt zu speichern
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  subtract();
-                }
-              }}
-              aria-invalid={takeError ? true : undefined}
-              aria-describedby={takeError ? `${id}-take-error` : `${id}-take-hint`}
-              autoComplete="off"
-              className={`${selectClass} w-24 min-w-0 flex-1 bg-card`}
-            />
-            {takeUnits.length > 1 ? (
-              <select
-                value={takeUnit}
-                onChange={(e) => setTakeUnit(e.target.value)}
-                aria-label={t('pantry.stock.takeUnit')}
-                className={`${selectClass} w-auto bg-card`}
-              >
-                {takeUnits.map((u) => (
-                  <option key={u ?? ''} value={u ?? ''}>
-                    {u}
-                  </option>
-                ))}
-              </select>
-            ) : view.unit ? (
-              <span className="flex h-11 items-center px-1 text-[15px] text-muted-foreground">{view.unit}</span>
-            ) : null}
-            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} onClick={subtract}>
-              <Minus />
-              {t('pantry.stock.takeSubmit')}
-            </Button>
-          </div>
-          {takeError ? (
-            <p id={`${id}-take-error`} className="text-sm text-destructive">
-              {takeError}
-            </p>
-          ) : (
-            <p id={`${id}-take-hint`} className="text-sm text-muted-foreground">
-              {t('pantry.stock.takeHint')}
-            </p>
-          )}
-        </div>
-      ) : null}
+      <ImagePicker id={`${id}-image`} currentPath={view.imagePath} draft={image} onChange={setImage} />
+
+      <QuantityUnitFields
+        id={id}
+        quantity={quantity}
+        onQuantity={(value) => {
+          setQuantity(value);
+          setError(undefined);
+        }}
+        unit={unit}
+        onUnit={setUnit}
+        error={error}
+        withPiece={false}
+        labels={{
+          quantity: t('pantry.stock.quantity'),
+          unit: t('pantry.stock.unit'),
+          unitNone: t('pantry.stock.unit.none'),
+        }}
+        onStep={kind === 'count' ? step : undefined}
+        canDecrease={Boolean(current)}
+      />
+
+      <FormField
+        id={`${id}-note`}
+        label={t('pantry.stock.note')}
+        placeholder={t('pantry.stock.notePlaceholder')}
+        value={note}
+        maxLength={STOCK_NOTE_MAX}
+        onChange={(e) => setNote(e.target.value)}
+        autoComplete="off"
+      />
+
+      <CategoryField
+        id={id}
+        value={categoryId}
+        onChange={setCategoryId}
+        categories={categories}
+        label={t('pantry.stock.category')}
+        hint={t('pantry.stock.categoryHint')}
+      />
+
+      <h3 className={sectionHeading}>{t('pantry.stock.section')}</h3>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-location`} className="text-[15px]">
@@ -368,7 +433,7 @@ function EditForm({
             }}
             aria-invalid={dateError ? true : undefined}
             aria-describedby={dateError ? `${id}-expires-error` : `${id}-expires-hint`}
-            className={`${selectClass} min-w-0 flex-1`}
+            className={cn(selectClass, 'min-w-0 flex-1')}
           />
           {expiresOn ? (
             <Button type="button" variant="outline" className="h-11" onClick={() => setExpiresOn('')}>
@@ -384,60 +449,152 @@ function EditForm({
         <p id={`${id}-expires-hint`} className="text-sm text-muted-foreground">
           {t('pantry.stock.expires.hint')}
         </p>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <Label htmlFor={`${id}-shelf`} className="text-[15px] font-normal">
+            {t('pantry.stock.shelfLife.before')}
+          </Label>
+          <input
+            id={`${id}-shelf`}
+            inputMode="numeric"
+            value={shelfLife}
+            onChange={(e) => {
+              setShelfLife(e.target.value);
+              setShelfError(undefined);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                suggestDate();
+              }
+            }}
+            aria-invalid={shelfError ? true : undefined}
+            aria-describedby={`${id}-shelf-days ${shelfError ? `${id}-shelf-error` : `${id}-shelf-hint`}`}
+            autoComplete="off"
+            className={cn(selectClass, 'w-20 text-center tabular-nums')}
+          />
+          <span id={`${id}-shelf-days`} className="text-[15px]">
+            {t('pantry.stock.shelfLife.after')}
+          </span>
+          <Button type="button" variant="outline" className="h-11" disabled={!shelfLife.trim()} onClick={suggestDate}>
+            <CalendarCheck />
+            {t('pantry.stock.shelfLife.suggest')}
+          </Button>
+        </div>
+        {shelfError ? (
+          <p id={`${id}-shelf-error`} className="text-sm text-destructive">
+            {shelfError}
+          </p>
+        ) : (
+          <p id={`${id}-shelf-hint`} className="text-sm text-muted-foreground">
+            {t('pantry.stock.shelfLife.hint')}
+          </p>
+        )}
       </div>
-
-      <FormField
-        id={`${id}-note`}
-        label={t('pantry.stock.note')}
-        placeholder={t('pantry.stock.notePlaceholder')}
-        value={note}
-        maxLength={STOCK_NOTE_MAX}
-        onChange={(e) => setNote(e.target.value)}
-        autoComplete="off"
-      />
-
-      <h3 className="-mb-2 pt-1 text-sm font-semibold text-muted-foreground [overflow-wrap:anywhere]">
-        {t('pantry.stock.itemSection', { name: view.name })}
-      </h3>
-
-      <FormField
-        id={`${id}-name`}
-        label={t('pantry.stock.name')}
-        hint={t('pantry.stock.nameHint')}
-        value={name}
-        maxLength={ITEM_NAME_MAX}
-        autoComplete="off"
-        error={nameError}
-        onChange={(e) => {
-          setName(e.target.value);
-          setNameError(undefined);
-        }}
-      />
-
-      <ImagePicker id={`${id}-image`} currentPath={view.imagePath} draft={image} onChange={setImage} />
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-category`} className="text-[15px]">
-          {t('pantry.stock.category')}
+        <Label htmlFor={`${id}-stored`} className="text-[15px]">
+          {freezer ? t('pantry.stock.frozenOn') : t('pantry.stock.storedOn')}
         </Label>
-        <select
-          id={`${id}-category`}
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          aria-describedby={`${id}-category-hint`}
+        <input
+          id={`${id}-stored`}
+          type="date"
+          value={storedOn}
+          min="2000-01-01"
+          max="2199-12-31"
+          onChange={(e) => {
+            setStoredOn(e.target.value);
+            setStoredError(undefined);
+          }}
+          aria-invalid={storedError ? true : undefined}
+          aria-describedby={storedError ? `${id}-stored-error` : undefined}
           className={selectClass}
-        >
-          <option value="">{t('catalog.category.none')}</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <p id={`${id}-category-hint`} className="text-sm text-muted-foreground">
-          {t('pantry.stock.categoryHint')}
-        </p>
+        />
+        {storedError ? (
+          <p id={`${id}-stored-error`} className="text-sm text-destructive">
+            {storedError}
+          </p>
+        ) : null}
       </div>
+
+      {current != null && kind === 'measure' ? (
+        <div className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
+          <Label htmlFor={`${id}-take`} className="text-[15px]">
+            {t('pantry.stock.take')}
+          </Label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              id={`${id}-take`}
+              inputMode="decimal"
+              value={takeQuantity}
+              placeholder={t('pantry.stock.takePlaceholder')}
+              onChange={(e) => {
+                setTakeQuantity(e.target.value);
+                setTakeError(undefined);
+              }}
+              onKeyDown={(e) => {
+                // Eingabetaste zieht ab, statt das ganze Blatt zu speichern
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  subtract();
+                }
+              }}
+              aria-invalid={takeError ? true : undefined}
+              aria-describedby={takeError ? `${id}-take-error` : `${id}-take-hint`}
+              autoComplete="off"
+              className={cn(selectClass, 'w-24 min-w-0 flex-1 bg-card')}
+            />
+            <select
+              value={takeUnit}
+              onChange={(e) => setTakeUnit(e.target.value)}
+              aria-label={t('pantry.stock.takeUnit')}
+              className={cn(selectClass, 'w-auto bg-card')}
+            >
+              {takeUnits.map((u) => (
+                <option key={u ?? ''} value={u ?? ''}>
+                  {u}
+                </option>
+              ))}
+            </select>
+            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} onClick={subtract}>
+              <Minus />
+              {t('pantry.stock.takeSubmit')}
+            </Button>
+          </div>
+          {takeError ? (
+            <p id={`${id}-take-error`} className="text-sm text-destructive">
+              {takeError}
+            </p>
+          ) : (
+            <p id={`${id}-take-hint`} className="text-sm text-muted-foreground">
+              {t('pantry.stock.takeHint')}
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {current != null && kind === 'count' ? (
+        <div role="group" aria-labelledby={`${id}-left`} className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
+          <p id={`${id}-left`} className="text-[15px] font-medium">
+            {t('pantry.stock.left')}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {LEFT_FRACTIONS.map((f) => (
+              <Button
+                key={f}
+                type="button"
+                variant="outline"
+                className="h-11 min-w-14 bg-card text-lg"
+                disabled={busy || current == null || quantityWithLeft(current, f) >= current}
+                aria-label={t('pantry.stock.leftAria', { fraction: FRACTION_LABEL[f] })}
+                onClick={() => leaveFraction(f)}
+              >
+                {FRACTION_LABEL[f]}
+              </Button>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground">{t('pantry.stock.leftHint')}</p>
+        </div>
+      ) : null}
 
       <MinimumFields
         id={id}
@@ -453,10 +610,16 @@ function EditForm({
       />
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-between">
-        <Button type="button" variant="ghost" onClick={() => onUseUp(view)}>
-          <PackageCheck />
-          {t('pantry.stock.useUp')}
-        </Button>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <Button type="button" variant="ghost" onClick={() => onUseUp(view)}>
+            <PackageCheck />
+            {t('pantry.stock.useUp')}
+          </Button>
+          <Button type="button" variant="ghost" className="text-destructive" onClick={() => onThrowAway(view)}>
+            <Trash2 />
+            {t('pantry.stock.throwAway')}
+          </Button>
+        </div>
         <Button type="submit" disabled={busy}>
           {t('pantry.stock.save')}
         </Button>

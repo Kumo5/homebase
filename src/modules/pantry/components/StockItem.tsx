@@ -2,6 +2,7 @@ import { Minus, ShoppingCart } from 'lucide-react';
 import { formatQuantity } from '@/shared/catalog/units';
 import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { t } from '@/shared/i18n';
+import { formatShortDate } from '@/shared/i18n/format';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { cn } from '@/shared/lib/utils';
 import { canTakeOne } from '../data/repository';
@@ -23,6 +24,7 @@ export function StockItem({
   onBuyAgain,
   selection,
   showLocation,
+  frozen,
 }: {
   view: StockView;
   today: string;
@@ -33,6 +35,8 @@ export function StockItem({
   selection?: StockSelection;
   /** Lagerort zusätzlich anzeigen (wenn nach Kategorie gruppiert) */
   showLocation?: string | null;
+  /** Liegt im Gefrierschrank: „eingefroren 12.12.2026“ zeigen (4d) */
+  frozen?: boolean;
 }) {
   const amount = formatQuantity(view.quantity, view.unit);
   const edge = cn(
@@ -40,10 +44,13 @@ export function StockItem({
     view.state === 'expired' && 'border-l-prio-rot',
     view.state === 'soon' && 'border-l-prio-orange',
   );
+  const [y, m, d] = view.storedOn.split('-').map(Number);
+  const frozenText = frozen ? t('pantry.stock.frozenRow', { date: formatShortDate(new Date(y!, m! - 1, d!)) }) : null;
   const details =
-    view.expires_on || view.note || showLocation ? (
+    view.expires_on || view.note || showLocation || frozenText ? (
       <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
         {view.expires_on ? <ExpiryBadge expiresOn={view.expires_on} state={view.state} today={today} /> : null}
+        {frozenText ? <span className="whitespace-nowrap">{frozenText}</span> : null}
         {showLocation ? <span className="break-words">{showLocation}</span> : null}
         {view.note ? <span className="break-words">{view.note}</span> : null}
       </span>

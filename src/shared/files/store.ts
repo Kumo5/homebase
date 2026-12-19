@@ -9,8 +9,8 @@ import type { ImageDraft, PreparedImage } from './types';
  * Der Abgleich mit dem Server passiert in fileSync.ts.
  */
 
-/** Ordner der Bilder je Bereich. Die Datenbank erlaubt vorerst nur „einkauf“ (Migration 0007). */
-export type FileFolder = 'einkauf';
+/** Ordner der Bilder je Bereich. Die Datenbank erlaubt „einkauf“ (0007) und „vorrat“ (0010). */
+export type FileFolder = 'einkauf' | 'vorrat';
 
 /**
  * Wartezeit, bevor eine nicht mehr gebrauchte Datei auf dem Server gelöscht wird: 7 Tage.
@@ -58,7 +58,17 @@ export function pendingUploads(db: HomebaseDB): Promise<number> {
   return db._files.where('upload').equals(1).count();
 }
 
-export type ImageChange = { table: string; id: string; previous: string | null; current: string | null };
+/**
+ * `stampColumn`: Spalte, in der der Aufnahmezeitpunkt steht (z. B. image_taken_at am Lagerort). Sie wird mit dem
+ * Bild gesetzt bzw. geleert und bei „Rückgängig“ zurückgesetzt.
+ */
+export type ImageChange = {
+  table: string;
+  id: string;
+  previous: string | null;
+  current: string | null;
+  stamp?: { column: string; previous: string | null };
+};
 
 /**
  * Führt die Bild-Änderung eines Dialogs aus. Die Zeile muss im Haushalt `householdId` liegen.
@@ -67,7 +77,7 @@ export type ImageChange = { table: string; id: string; previous: string | null; 
  */
 export async function applyImageDraft(
   db: HomebaseDB,
-  target: { table: string; id: string; householdId: string; folder: FileFolder },
+  target: { table: string; id: string; householdId: string; folder: FileFolder; stampColumn?: string },
   draft: ImageDraft | undefined,
   now = new Date(),
 ): Promise<ImageChange | null> {
@@ -75,6 +85,9 @@ export async function applyImageDraft(
   const row = (await db.rows(target.table).get(target.id)) as (SyncRow & { image_path?: string | null }) | undefined;
   if (!row) return null;
   const previous = row.image_path ?? null;
+  const stamp = target.stampColumn
+    ? { column: target.stampColumn, previous: ((row as Record<string, unknown>)[target.stampColumn] as string | null | undefined) ?? null }
+    : undefined;
   if (draft.kind === 'remove' && !previous) return null;
 
   const current = draft.kind === 'new' ? newFilePath(target.householdId, target.folder, draft.image.ext) : null;
@@ -82,11 +95,13 @@ export async function applyImageDraft(
   await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(target.table)], async () => {
     // erst die Datei, dann die Zeile: so zeigt die Zeile nie auf ein Bild, das dieses Gerät nicht hat
     if (draft.kind === 'new' && current) await putNewFile(db, current, draft.image, now);
-    await updateRow(db, target.table, target.id, { image_path: current }, now);
+    const fields: Record<string, unknown> = { image_path: current };
+    if (stamp) fields[stamp.column] = current ? now.toISOString() : null;
+    await updateRow(db, target.table, target.id, fields, now);
     if (previous) await scheduleFileDelete(db, previous, now.getTime());
   });
   notifyLocalChange();
-  return { table: target.table, id: target.id, previous, current };
+  return { table: target.table, id: target.id, previous, current, ...(stamp ? { stamp } : {}) };
 }
 
 /**
@@ -100,7 +115,9 @@ export async function undoImageChange(db: HomebaseDB, change: ImageChange, now =
       const stillThere = (await db._file_deletes.get(change.previous)) ?? (await db._files.get(change.previous));
       if (!stillThere) throw new AppError('files.undoTooLate');
     }
-    await updateRow(db, change.table, change.id, { image_path: change.previous }, now);
+    const fields: Record<string, unknown> = { image_path: change.previous };
+    if (change.stamp) fields[change.stamp.column] = change.previous ? change.stamp.previous : null;
+    await updateRow(db, change.table, change.id, fields, now);
     if (change.previous) await cancelFileDelete(db, change.previous);
     if (change.current) await scheduleFileDelete(db, change.current, now.getTime(), 0);
   });

@@ -39,6 +39,15 @@ export function useStock(): StockRow[] | undefined {
   }, [db, householdId]);
 }
 
+/** Weggeworfene Posten (4d), für die Liste „Oft weggeworfen“; die Auswertung macht thrownAwayStats */
+export function useThrownAway(): StockRow[] | undefined {
+  const { db, householdId } = useData();
+  return useLiveQuery(async () => {
+    const rows = await householdRows<StockRow>(db, 'pantry_stock', householdId);
+    return rows.filter((s) => s.deleted_at && s.outcome === 'weggeworfen');
+  }, [db, householdId]);
+}
+
 /** Mindestbestände (nicht entfernte) */
 export function useMinimums(): MinimumRow[] | undefined {
   const { db, householdId } = useData();

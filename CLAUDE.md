@@ -105,6 +105,13 @@ du eine neue Phase beginnst.
 - **Korrektur 4c nach Handytest (2026-12-19):** „Abziehen“ speichert jetzt sofort (mit allen anderen Änderungen im
   Blatt) und zeigt „… abgezogen, noch …“ mit Rückgängig. Vorher wurde nur das Mengenfeld umgerechnet und das Feld
   geleert; ein zweiter Tipp zeigte dann „Bitte eine Zahl …“. Leerzeichen in Zahlen werden ignoriert.
+- **Phase 4d: umgesetzt, noch nicht hochgeladen** (2026-12-19). Korrektur 4c (`4855b80`) hochgeladen. Migration
+  `0010_vorrat_extras` angewendet (Probelauf **106/106** grün; Advisors: nur Leaked Password, 19× Unused Index),
+  `LOCAL_DB_VERSION` bleibt 6. Enthalten: Mehrzahl bei Einheiten (Einkauf + Vorrat), Bearbeiten-Blatt in der
+  bestätigten Reihenfolge mit gemeinsamen Bausteinen (`shared/catalog/ItemFields.tsx`), Verbrauch in zwei Gruppen
+  (Wiegen/Messen: „Davon verbraucht“; Zählen: −/+ und „noch übrig ¾ · ½ · ¼“), Weggeworfen + „Oft weggeworfen“
+  (`?ansicht=weggeworfen`), Gesamtbild je Lagerort, Haltbarkeit je Artikel, „Im Vorrat seit“/„Eingefroren am“,
+  Vorrat-Kachel mit Lagerorten. Testartikel „Test…“ über die App vergessen. 221 Tests, Browser-Test (360 px + PC).
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

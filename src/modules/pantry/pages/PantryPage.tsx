@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { AlarmClock, Ellipsis, ListChecks, PackageCheck, Refrigerator, Search, ShoppingCart, Warehouse, X } from 'lucide-react';
+import { AlarmClock, Ellipsis, ListChecks, PackageCheck, Pencil, Refrigerator, Search, ShoppingCart, Trash2, Warehouse, X } from 'lucide-react';
 import {
   effectiveList,
   lastUsedListId,
@@ -12,12 +12,15 @@ import {
 import { AddItemBar, type AddItemTexts } from '@/shared/catalog/AddItemBar';
 import { findDuplicateName } from '@/shared/catalog/manage';
 import type { QuickInput } from '@/shared/catalog/quickInput';
-import { setItemCategory } from '@/shared/catalog/repository';
+import { setItemCategory, setItemShelfLife } from '@/shared/catalog/repository';
 import { formatQuantity } from '@/shared/catalog/units';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { showImageToast } from '@/shared/files/imageToast';
+import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { applyImageDraft } from '@/shared/files/store';
+import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
+import { formatDateTime } from '@/shared/i18n/format';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
@@ -39,7 +42,7 @@ import {
 import { MinimumSheet, type MinimumTarget } from '../components/MinimumSheet';
 import { selectClass } from '../components/MinimumFields';
 import { MoveDialog } from '../components/MoveDialog';
-import { StockEditSheet, type ItemChanges, type SheetData } from '../components/StockEditSheet';
+import { isFreezer, StockEditSheet, type ItemChanges, type SheetData } from '../components/StockEditSheet';
 import { BelowSection, Chip, StockGroupSection } from '../components/StockGroups';
 import { useCatalogItems, useCategories, useLocations, useMinimums, usePantrySetup, useStock, useStockRepair, useToday } from '../data/hooks';
 import {
@@ -57,18 +60,21 @@ import {
 import { usePantryPrefs } from '../data/prefs';
 import {
   addStock,
-  createLocation,
+  deleteLocation,
+  markThrownAway,
   markUsedUp,
   markUsedUpMany,
   moveStocks,
+  restoreLocation,
   restoreStock,
   restoreStockLocations,
   restoreStocks,
+  saveLocation,
   takeOne,
   updateStock,
   type StockPatch,
 } from '../data/repository';
-import type { StockRow } from '../data/tables';
+import type { LocationRow, StockRow } from '../data/tables';
 import {
   belowMinimum,
   groupStock,
@@ -81,6 +87,7 @@ import {
   type StockView,
 } from '../data/views';
 import { LocationsView } from './LocationsView';
+import { WasteView } from './WasteView';
 
 const UNDO_MS = 6000;
 /** Im Vorrat ist nichts „schon auf der Liste“: jeder Kauf ist ein eigener Posten */
@@ -136,7 +143,9 @@ function additionText(added: readonly RestockAddition[]): string {
  * - `filter=bald`: nur was abgelaufen ist oder in höchstens 3 Tagen abläuft
  * - `filter=nachkaufen` (nur „Alle“): alle Artikel unter Mindestbestand (auch ohne Posten)
  * - `ansicht=lagerorte`: Lagerorte verwalten (eigener Schritt im Verlauf)
- * - `posten=<id>` (von der Startseiten-Kachel): öffnet einmalig diesen Posten und verschwindet dann aus der Adresse
+ * - `ansicht=weggeworfen`: „Oft weggeworfen“ der letzten 90 Tage (4d, eigener Schritt im Verlauf)
+ * - `lagerorte=alle` (von der Startseiten-Kachel, 4d): öffnet einmalig die Lagerort-Übersicht
+ * - `posten=<id>`: öffnet einmalig diesen Posten; beide einmaligen Aufträge verschwinden danach aus der Adresse
  */
 export default function PantryPage() {
   const ready = usePantrySetup();
@@ -155,7 +164,11 @@ export default function PantryPage() {
   const [buyAgain, setBuyAgain] = useState<BuyAgainRequest | null>(null);
   const [minimumTarget, setMinimumTarget] = useState<MinimumTarget | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const [newLocationOpen, setNewLocationOpen] = useState(false);
+  // Lagerort-Dialog: neu anlegen (location null) oder den gewählten bearbeiten (Name, Gesamtbild)
+  const [locationDialog, setLocationDialog] = useState<{ open: boolean; location: LocationRow | null }>({
+    open: false,
+    location: null,
+  });
   const [query, setQuery] = useState('');
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -205,17 +218,21 @@ export default function PantryPage() {
   const shownIds = useMemo(() => groups.flatMap((g) => g.rows.map((r) => r.id)), [groups]);
   const editing = views.find((v) => v.id === editingId) ?? null;
 
-  // Einmaliger Auftrag aus der Adresse (Startseiten-Kachel): Posten öffnen, ohne neuen Verlaufsschritt entfernen
+  // Einmalige Aufträge aus der Adresse (Startseiten-Kachel): Posten oder Lagerort-Übersicht öffnen, danach
+  // ohne neuen Verlaufsschritt aus der Adresse entfernen
   const stockLoaded = ready && stock !== undefined;
   useEffect(() => {
     if (!stockLoaded) return;
     const id = params.get('posten');
-    if (!id) return;
-    setEditingId(id);
+    const overview = params.get('lagerorte') === 'alle';
+    if (!id && !overview) return;
+    if (id) setEditingId(id);
+    if (overview) setOverviewOpen(true);
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         next.delete('posten');
+        next.delete('lagerorte');
         return next;
       },
       { replace: true },
@@ -239,6 +256,15 @@ export default function PantryPage() {
       },
       { replace: !push },
     );
+  }
+
+  function back(key: string) {
+    if (window.history.state?.idx > 0) window.history.back();
+    else updateParams({ [key]: null });
+  }
+
+  if (params.get('ansicht') === 'weggeworfen') {
+    return <WasteView items={items} onBack={() => back('ansicht')} />;
   }
 
   if (params.get('ansicht') === 'lagerorte') {
@@ -269,14 +295,37 @@ export default function PantryPage() {
     updateParams({ ansicht: 'lagerorte' }, true);
   }
 
-  async function handleNewLocation(name: string) {
+  function openWaste() {
+    updateParams({ ansicht: 'weggeworfen' }, true);
+  }
+
+  async function handleLocationSubmit(name: string, image: ImageDraft) {
+    const existing = locationDialog.location;
     try {
-      const created = await createLocation(db, ctx, name);
-      setNewLocationOpen(false);
-      selectView({ kind: 'location', location: created });
+      const { location, imageChange } = await saveLocation(db, ctx, existing, name, image);
+      setLocationDialog({ open: false, location: null });
+      if (!existing) selectView({ kind: 'location', location });
+      showImageToast(db, imageChange, location.name, UNDO_MS);
     } catch (error) {
-      showError(error, 'Lagerort anlegen');
+      showError(error, 'Lagerort speichern');
     }
+  }
+
+  // Den gerade gewählten Lagerort löschen (aus „Lagerort bearbeiten“): danach „Alle“ zeigen
+  function handleLocationDelete() {
+    const location = locationDialog.location;
+    if (!location) return;
+    setLocationDialog({ open: false, location: null });
+    selectView({ kind: 'all' });
+    run(
+      deleteLocation(db, location.id).then(() =>
+        toast(t('pantry.locations.deleted', { name: location.name }), {
+          duration: UNDO_MS,
+          action: { label: t('common.undo'), onClick: () => run(restoreLocation(db, location.id), 'Rückgängig') },
+        }),
+      ),
+      'Lagerort löschen',
+    );
   }
 
   // ---- Auswahl ----
@@ -313,8 +362,8 @@ export default function PantryPage() {
     });
   }
 
-  function showUsedUp(previous: Pick<StockRow, 'id' | 'quantity'>, name: string) {
-    toast(t('pantry.usedUp', { name }), {
+  function showUsedUp(previous: Pick<StockRow, 'id' | 'quantity'>, name: string, thrown = false) {
+    toast(thrown ? t('pantry.thrownAway', { name }) : t('pantry.usedUp', { name }), {
       duration: UNDO_MS,
       action: { label: t('common.undo'), onClick: () => run(restoreStock(db, previous), 'Rückgängig') },
     });
@@ -367,6 +416,17 @@ export default function PantryPage() {
     );
   }
 
+  function handleThrowAway(row: StockView) {
+    setEditingId(null);
+    run(
+      withRestockCheck(db, ctx, [row.itemId], () => markThrownAway(db, row.id)).then(({ added }) => {
+        showUsedUp(row, row.name, true);
+        showAdded(added);
+      }),
+      'Vorrat wegwerfen',
+    );
+  }
+
   async function handleSave(row: StockView, patch: StockPatch, changes: ItemChanges) {
     try {
       // 1. Umbenennen = Umzug wie im Einkauf: Einkaufseinträge ziehen gleich mit, Posten und Mindestbestände hier.
@@ -387,6 +447,7 @@ export default function PantryPage() {
         if (changes.usedUp) await markUsedUp(db, row.id);
         else await updateStock(db, row.id, patch);
         if (changes.categoryId !== undefined) await setItemCategory(db, itemId, changes.categoryId);
+        if (changes.shelfLifeDays !== undefined) await setItemShelfLife(db, itemId, changes.shelfLifeDays);
         if (changes.minimum?.kind === 'set') await setMinimum(db, ctx, itemId, changes.minimum.input);
         if (changes.minimum?.kind === 'remove') await removeMinimum(db, householdId, itemId);
       });
@@ -397,7 +458,8 @@ export default function PantryPage() {
       setEditingId(null);
       if (changes.usedUp) showUsedUp(row, name);
       else if (changes.taken) {
-        toast(t('pantry.stock.takenToast', { name, ...changes.taken }), {
+        const { amount, rest } = changes.taken;
+        toast(amount ? t('pantry.stock.takenToast', { name, amount, rest }) : t('pantry.stock.leftToast', { name, rest }), {
           duration: UNDO_MS,
           action: { label: t('common.undo'), onClick: () => run(restoreStock(db, row), 'Rückgängig') },
         });
@@ -472,7 +534,7 @@ export default function PantryPage() {
 
   // ---- Auswahl: Aktionen ----
 
-  function selectionUseUp() {
+  function selectionUseUp(thrown = false) {
     const rows = selectedViews;
     if (!rows.length) return;
     stopSelecting();
@@ -481,9 +543,9 @@ export default function PantryPage() {
         db,
         ctx,
         rows.map((r) => r.itemId),
-        () => markUsedUpMany(db, rows.map((r) => r.id)),
+        () => markUsedUpMany(db, rows.map((r) => r.id), new Date(), thrown ? 'weggeworfen' : 'aufgebraucht'),
       ).then(({ result: previous, added }) => {
-        toast(t('pantry.select.usedUp', { count: previous.length }), {
+        toast(t(thrown ? 'pantry.select.thrownAway' : 'pantry.select.usedUp', { count: previous.length }), {
           duration: UNDO_MS,
           action: { label: t('common.undo'), onClick: () => run(restoreStocks(db, previous), 'Rückgängig') },
         });
@@ -520,6 +582,8 @@ export default function PantryPage() {
   const choices = allViews(locations, hasLoose);
   const hasRows = groups.length > 0;
   const searching = Boolean(query.trim());
+  const freezerIds = new Set(locations.filter((l) => isFreezer(l)).map((l) => l.id));
+  const shownLocation = view.kind === 'location' ? view.location : null;
 
   return (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
@@ -544,9 +608,19 @@ export default function PantryPage() {
                     <ListChecks />
                     {t('pantry.select.start')}
                   </DropdownMenuItem>
+                  {shownLocation ? (
+                    <DropdownMenuItem onSelect={() => setLocationDialog({ open: true, location: shownLocation })}>
+                      <Pencil />
+                      {t('pantry.locations.editCurrent')}
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onSelect={openManage}>
                     <Warehouse />
                     {t('pantry.locations.manage')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={openWaste}>
+                    <Trash2 />
+                    {t('pantry.waste.open')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -570,9 +644,13 @@ export default function PantryPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={!selectedViews.length} onClick={selectionUseUp}>
+              <Button variant="outline" disabled={!selectedViews.length} onClick={() => selectionUseUp()}>
                 <PackageCheck />
                 {t('pantry.select.useUp')}
+              </Button>
+              <Button variant="outline" disabled={!selectedViews.length} onClick={() => selectionUseUp(true)}>
+                <Trash2 />
+                {t('pantry.select.throwAway')}
               </Button>
               <Button variant="outline" disabled={!selectedViews.length} onClick={() => setMoveOpen(true)}>
                 <Warehouse />
@@ -596,6 +674,17 @@ export default function PantryPage() {
             </p>
           </div>
         )}
+
+        {shownLocation?.image_path ? (
+          <div className="flex items-center gap-2 rounded-xl bg-muted/60 py-1 pr-3 pl-1">
+            <ImageZoomButton path={shownLocation.image_path} name={shownLocation.name} />
+            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+              {shownLocation.image_taken_at
+                ? t('pantry.locations.photoTaken', { date: formatDateTime(new Date(shownLocation.image_taken_at)) })
+                : t('pantry.locations.photo')}
+            </p>
+          </div>
+        ) : null}
 
         {!empty || below.length ? (
           <div className="flex flex-col gap-2">
@@ -702,6 +791,7 @@ export default function PantryPage() {
               // Ein einzelner Lagerort steht schon oben als Titel; Überschriften nur bei „Alle“ oder nach Kategorie
               hideHeading={!isAll && group.kind === 'location'}
               locations={isAll && group.kind === 'category' ? locations : undefined}
+              freezerIds={freezerIds}
               today={today}
               onEdit={(v) => setEditingId(v.id)}
               onTakeOne={handleTakeOne}
@@ -721,17 +811,17 @@ export default function PantryPage() {
         onSelect={selectView}
         onNew={() => {
           setOverviewOpen(false);
-          setNewLocationOpen(true);
+          setLocationDialog({ open: true, location: null });
         }}
         onManage={openManage}
       />
       <LocationDialog
-        open={newLocationOpen}
-        location={null}
-        isDuplicate={(name) => Boolean(findDuplicateName(locations, name))}
-        onOpenChange={(open) => !open && setNewLocationOpen(false)}
-        onSubmit={handleNewLocation}
-        onDelete={() => undefined}
+        open={locationDialog.open}
+        location={locationDialog.location}
+        isDuplicate={(name) => Boolean(findDuplicateName(locations, name, locationDialog.location?.id))}
+        onOpenChange={(open) => !open && setLocationDialog({ open: false, location: null })}
+        onSubmit={handleLocationSubmit}
+        onDelete={handleLocationDelete}
       />
       <StockEditSheet
         view={editing}
@@ -739,6 +829,7 @@ export default function PantryPage() {
         onClose={() => setEditingId(null)}
         onSave={handleSave}
         onUseUp={handleUseUp}
+        onThrowAway={handleThrowAway}
       />
       <MinimumSheet
         target={minimumTarget}

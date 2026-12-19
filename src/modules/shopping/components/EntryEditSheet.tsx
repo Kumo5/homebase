@@ -4,7 +4,7 @@ import type { ImageDraft } from '@/shared/files/types';
 import { Trash2 } from 'lucide-react';
 import type { CategoryRow, StoreRow } from '@/shared/catalog/tables';
 import { ITEM_NAME_MAX } from '@/shared/catalog/names';
-import { UNITS } from '@/shared/catalog/units';
+import { CategoryField, QuantityUnitFields, selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -19,9 +19,6 @@ import { effectivePriorityId } from '../data/priorities';
 import { shoppingCheckbox } from './EntryRow';
 import { colorClasses, priorityIcon } from './priorityStyle';
 import { cn } from '@/shared/lib/utils';
-
-const selectClass =
-  'h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
 
 /**
  * Blatt von unten: Menge, Einheit, Notiz, Kategorie, Favorit; „Von der Liste nehmen“.
@@ -108,10 +105,6 @@ function EditForm({
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
-  // Eine Einheit, die nicht (mehr) in der Liste steht, trotzdem anzeigen statt still zu verlieren
-  const unitOptions = UNITS.map((u) => u.value as string);
-  if (unit && !unitOptions.includes(unit)) unitOptions.push(unit);
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) {
@@ -164,33 +157,23 @@ function EditForm({
 
       <ImagePicker id={`${id}-image`} currentPath={entry.item?.image_path ?? null} draft={image} onChange={setImage} />
 
-      <div className="grid grid-cols-2 gap-3">
-        <FormField
-          id={`${id}-quantity`}
-          label={t('shopping.entry.quantity')}
-          inputMode="decimal"
-          value={quantity}
-          onChange={(e) => {
-            setQuantity(e.target.value);
-            setError(undefined);
-          }}
-          error={error}
-          autoComplete="off"
-        />
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-unit`} className="text-[15px]">
-            {t('shopping.entry.unit')}
-          </Label>
-          <select id={`${id}-unit`} value={unit} onChange={(e) => setUnit(e.target.value)} className={selectClass}>
-            <option value="">{t('shopping.entry.unit.none')}</option>
-            {unitOptions.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <QuantityUnitFields
+        id={id}
+        quantity={quantity}
+        onQuantity={(value) => {
+          setQuantity(value);
+          setError(undefined);
+        }}
+        unit={unit}
+        onUnit={setUnit}
+        error={error}
+        withPiece
+        labels={{
+          quantity: t('shopping.entry.quantity'),
+          unit: t('shopping.entry.unit'),
+          unitNone: t('shopping.entry.unit.none'),
+        }}
+      />
 
       {priorities.list.length ? (
         <fieldset className="flex flex-col gap-2">
@@ -230,28 +213,14 @@ function EditForm({
         autoComplete="off"
       />
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-category`} className="text-[15px]">
-          {t('shopping.entry.category')}
-        </Label>
-        <select
-          id={`${id}-category`}
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          aria-describedby={`${id}-category-hint`}
-          className={selectClass}
-        >
-          <option value="">{t('catalog.category.none')}</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <p id={`${id}-category-hint`} className="text-sm text-muted-foreground">
-          {t('shopping.entry.categoryHint')}
-        </p>
-      </div>
+      <CategoryField
+        id={id}
+        value={categoryId}
+        onChange={setCategoryId}
+        categories={categories}
+        label={t('shopping.entry.category')}
+        hint={t('shopping.entry.categoryHint')}
+      />
 
       {stores.length ? (
         <div className="flex flex-col gap-2">

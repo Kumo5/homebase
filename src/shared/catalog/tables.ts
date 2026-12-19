@@ -54,6 +54,8 @@ export const itemSchema = z.looseObject({
   default_store_id: z.uuid().nullable().optional(),
   // ab 0007: Foto des Artikels (Pfad im Bucket homebase-files); null = kein Foto
   image_path: z.string().max(200).nullable().optional(),
+  // ab 0010: ungefähre Haltbarkeit in Tagen (Vorrat schlägt damit das Ablaufdatum vor); null = unbekannt
+  shelf_life_days: z.number().int().min(1).max(3650).nullable().optional(),
 });
 
 export type CategoryRow = z.infer<typeof categorySchema>;

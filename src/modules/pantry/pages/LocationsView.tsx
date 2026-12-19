@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { findDuplicateName } from '@/shared/catalog/manage';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
+import { showImageToast } from '@/shared/files/imageToast';
+import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { SortableManager } from '@/shared/ui/sortable-manager';
 import { LocationDialog } from '../components/LocationDialog';
 import { locationIcon } from '../components/pantryStyle';
-import { createLocation, deleteLocation, renameLocation, reorderLocations, restoreLocation } from '../data/repository';
+import { deleteLocation, reorderLocations, restoreLocation, saveLocation } from '../data/repository';
 import type { LocationRow } from '../data/tables';
 
 const UNDO_MS = 6000;
@@ -39,11 +41,11 @@ export function LocationsView({ locations, onBack }: { locations: LocationRow[];
     [locations],
   );
 
-  async function submit(name: string) {
+  async function submit(name: string, image: ImageDraft) {
     try {
-      if (dialog.location) await renameLocation(db, dialog.location.id, name);
-      else await createLocation(db, { userId, householdId }, name);
+      const { location, imageChange } = await saveLocation(db, { userId, householdId }, dialog.location, name, image);
       setDialog({ open: false, location: null });
+      showImageToast(db, imageChange, location.name, UNDO_MS);
     } catch (error) {
       showError(error, 'Lagerort speichern');
     }

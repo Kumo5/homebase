@@ -36,8 +36,8 @@ export type DataContextValue = {
 
 const DataContext = createContext<DataContextValue | null>(null);
 
-/** Tabellen mit der Spalte image_path (Migration 0007). Nur diese prüft das Löschen von Bildern. */
-const IMAGE_TABLES = ['items', 'categories'];
+/** Tabellen mit der Spalte image_path (Migrationen 0007, 0010). Nur diese prüft das Löschen von Bildern. */
+const IMAGE_TABLES = ['items', 'categories', 'storage_locations'];
 
 
 /** Text für die letzte Fehlermeldung in den Sync-Details */

@@ -22,6 +22,22 @@ export function daysUntil(date: string, today: string): number {
   return Math.round((toUtc(date) - toUtc(today)) / 86_400_000);
 }
 
+/** `date` plus `days` Tage (beide als Kalendertag „JJJJ-MM-TT“) */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return localToday(new Date(y!, m! - 1, d! + days));
+}
+
+/** Kalendertag (lokal) eines Zeitstempels, z. B. created_at → „2026-12-19“ */
+export function localDateOf(timestamp: string): string {
+  return localToday(new Date(timestamp));
+}
+
+/** Vorschlag fürs Ablaufdatum: Tag der Aufnahme + Haltbarkeit; ohne Haltbarkeit null */
+export function suggestedExpiry(storedOn: string, shelfLifeDays: number | null | undefined): string | null {
+  return shelfLifeDays && shelfLifeDays > 0 ? addDays(storedOn, shelfLifeDays) : null;
+}
+
 /** abgelaufen (vor heute), bald (heute bis in 3 Tagen), ok; ohne Datum: null */
 export function expiryState(expiresOn: string | null | undefined, today: string): ExpiryState | null {
   if (!expiresOn) return null;

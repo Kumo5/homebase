@@ -248,13 +248,13 @@ Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht sch
 Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 4b, nach `0009_vorrat_mindestbestand`)
+### Advisors (Stand Phase 4d, nach `0010_vorrat_extras`)
 - Sicherheit: keine Befunde zur Datenbank.
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 21×: 14 bisher + 6 vom Vorrat + Mindestbestand) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 19× nach 0010) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -309,7 +309,7 @@ Einträge hängt jedes Gerät selbst um (`repairMergedEntries`, `SYNC.md` 4c). R
 
 Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bund …), keine Tabelle.
 
-### Vorrat (Phase 4, Migrationen `0008_vorrat` und `0009_vorrat_mindestbestand`, **angewendet**)
+### Vorrat (Phase 4, Migrationen `0008_vorrat`, `0009_vorrat_mindestbestand` und `0010_vorrat_extras`, **angewendet**)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `storage_locations` | `name`, `sort_order`, `icon`. Vorlagen (Kühlschrank, Gefrierschrank, Vorratsschrank, Keller) mit festen IDs aus der App (UUID v5 aus Haushalt + `:location:` + Schlüssel) |
@@ -319,6 +319,9 @@ Einheiten: feste Liste im Code (Stück, g, kg, ml, l, Packung, Dose, Flasche, Bu
 Gemeinsam im Haushalt, keine `visibility`. Verweise über zusammengesetzte Fremdschlüssel im selben Haushalt.
 Mindestbestand (4b) rechnet g↔kg und ml↔l um, andere Einheiten zählen nur bei gleicher Einheit.
 Beim Umbenennen eines Artikels ziehen Posten (und Mindestbestand) mit um, wie Einkaufseinträge.
+Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordner `vorrat`) und `image_taken_at`
+(nur mit Bild, 2000–2200); `pantry_stock.outcome` (`aufgebraucht`/`weggeworfen`, leer solange im Vorrat) und
+`stored_on date` („Im Vorrat seit“/„Eingefroren am“); `items.shelf_life_days` (1–3650, Vorschlag fürs Ablaufdatum).
 
 ### Aufgaben und Putzplan (Phase 5)
 | Tabelle | Zusätzliche Spalten |
@@ -368,9 +371,9 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 ## 6. Storage (seit Phase 3d, **angewendet** mit `0007_bilder`)
 
 - Ein privater Bucket `homebase-files`, Pfad: `<household_id>/<modul>/<datei-id>.<endung>`.
-  Heute nur `einkauf` (Artikelfotos, Kategorie-Bilder); weitere Ordner kommen mit ihrer Phase dazu.
+  Heute `einkauf` (Artikelfotos, Kategorie-Bilder) und seit 0010 `vorrat` (Gesamtbild je Lagerort).
 - Pfad-Prüfung: `homebase_private.storage_household(name)` liefert die Haushalts-ID nur, wenn der ganze Pfad die
-  feste Form hat (`<uuid>/einkauf/<uuid>.webp|jpg|png`), sonst `null` → kein Zugriff.
+  feste Form hat (`<uuid>/(einkauf|vorrat)/<uuid>.webp|jpg|png`), sonst `null` → kein Zugriff.
 - Policies auf `storage.objects` (alle `to authenticated`, nur Bucket `homebase-files`): **lesen** als Mitglied
   (`is_household_member`), **hochladen** und **löschen** mit Schreibrecht (`can_write`). **Kein Update**: eine Datei
   wird nie überschrieben; ein neues Bild bekommt eine neue Datei-ID.

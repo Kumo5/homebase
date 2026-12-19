@@ -156,9 +156,10 @@ Dringendes als kleiner Punkt in der Warnfarbe statt als Zähler. Die Überschrif
 Erste Umsetzung: Einkauf-Kachel, Variante B (`shopping/components/ShoppingTile.tsx`): Überschrift-Zeile (öffnet
 Einkauf), darunter bis zu 5 Listen als eigene Zeilen (min. 44 px, Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
 „Alle Listen“ (nur bei mehr als 5) und „+ Neue Liste“. Die Kachel ist eine `section`, kein großer Link.
-Vorrat-Kachel (`pantry/components/PantryTile.tsx`): bis zu 5 Posten, die abgelaufen sind (rot, `text-prio-rot`) oder
-in höchstens 3 Tagen ablaufen (orange, `text-prio-orange`), jeweils mit Text („läuft morgen ab“), nie nur Farbe.
-Sonst ein Satz „Nichts läuft in den nächsten 3 Tagen ab.“ Bei mehr als 5: „Alles, was bald abläuft“ (`?filter=bald`).
+Vorrat-Kachel (`pantry/components/PantryTile.tsx`, seit 4d wie die Einkauf-Kachel): bis zu 5 Lagerorte als Zeilen
+(„Ohne Lagerort“ zuletzt, nur wenn dort etwas liegt), oranger Punkt `bg-prio-orange` + Screenreader-Text, wenn dort
+etwas abgelaufen ist oder in höchstens 3 Tagen abläuft; „Alle Lagerorte“ nur bei mehr als 5. Die Überschrift öffnet
+die Lagerort-Übersicht (`?lagerorte=alle`).
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

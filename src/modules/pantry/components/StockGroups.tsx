@@ -13,6 +13,8 @@ type RowHandlers = {
   onTakeOne: (view: StockView) => void;
   onBuyAgain: (view: StockView) => void;
   selection?: StockSelection;
+  /** Lagerorte mit Schneeflocke: dort steht „eingefroren am …“ in der Zeile */
+  freezerIds?: ReadonlySet<string>;
 };
 
 /**
@@ -24,6 +26,7 @@ export function StockGroupSection({
   group,
   hideHeading,
   locations,
+  freezerIds,
   ...handlers
 }: RowHandlers & { group: StockGroup; hideHeading?: boolean; locations?: readonly LocationRow[] }) {
   const Icon = group.kind === 'category' ? Tag : group.location ? locationIcon(group.location.icon) : MapPinOff;
@@ -37,7 +40,13 @@ export function StockGroupSection({
   const list = (
     <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
       {group.rows.map((view) => (
-        <StockItem key={view.id} view={view} showLocation={locationName(view)} {...handlers} />
+        <StockItem
+          key={view.id}
+          view={view}
+          showLocation={locationName(view)}
+          frozen={Boolean(view.location_id && freezerIds?.has(view.location_id))}
+          {...handlers}
+        />
       ))}
     </ul>
   );

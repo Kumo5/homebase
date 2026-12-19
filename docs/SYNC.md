@@ -231,7 +231,7 @@ Technisch nutzen beide Stufen dieselbe Engine. `queued` zeigt nur deutlicher an,
 ## 7a. Bilder (seit Phase 3d, `src/shared/files/`)
 
 Bilder laufen **neben** den Datenzeilen her, nicht durch die Outbox. Die Zeile (z. B. `items.image_path`) wird ganz
-normal synchronisiert; die Datei hat eine eigene kleine Warteschlange.
+normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gibt es an `items`, `categories` und seit 4d an `storage_locations` (Gesamtbild, Ordner `vorrat`; dort wird `image_taken_at` im selben Schritt gesetzt bzw. geleert, Rückgängig stellt beides wieder her).
 
 - **Lokale Tabellen** (seit `LOCAL_DB_VERSION` 4): `_files` (Pfad, Bilddaten, Typ, `upload` 1 = wartet auf
   Hochladen, Fehlversuche) und `_file_deletes` (Pfad, fällig ab `due_at`).

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 
 /**
- * Tabellen des Vorrats (Migrationen 0008_vorrat, 0009_vorrat_mindestbestand). Die Artikel kommen aus dem
+ * Tabellen des Vorrats (Migrationen 0008_vorrat, 0009_vorrat_mindestbestand, 0010_vorrat_extras). Die Artikel kommen aus dem
  * gemeinsamen Katalog (items), die Ziel-Listen aus dem Einkauf (shopping_lists).
  */
 
@@ -19,6 +19,9 @@ const base = {
 
 export const LOCATION_NAME_MAX = 50;
 export const STOCK_NOTE_MAX = 200;
+/** Werte von pantry_stock.outcome (Migration 0010) */
+export const STOCK_OUTCOMES = ['aufgebraucht', 'weggeworfen'] as const;
+export type StockOutcome = (typeof STOCK_OUTCOMES)[number];
 
 /** Lagerorte (Kühlschrank, Gefrierschrank …), Reihenfolge frei sortierbar */
 export const locationSchema = z.looseObject({
@@ -26,6 +29,11 @@ export const locationSchema = z.looseObject({
   name: z.string().min(1).max(LOCATION_NAME_MAX),
   sort_order: z.number().int(),
   icon: z.string().max(40).nullable(),
+  // ab 0010 (ältere lokale Zeilen haben die Felder evtl. noch nicht → optional)
+  /** Gesamtbild des Lagerorts (Pfad im Bucket homebase-files, Ordner „vorrat“); null = kein Bild */
+  image_path: z.string().max(200).nullable().optional(),
+  /** Wann das Gesamtbild aufgenommen wurde (nur mit Bild) */
+  image_taken_at: timestamp.nullable().optional(),
 });
 
 /** Posten im Vorrat: ein Kauf = eine Zeile. „Aufgebraucht“ = deleted_at. */
@@ -40,6 +48,11 @@ export const stockSchema = z.looseObject({
   /** Datum ohne Uhrzeit, „2026-12-20“ */
   expires_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   note: z.string().max(STOCK_NOTE_MAX).nullable(),
+  // ab 0010 (optional wie oben)
+  /** Wie der Posten den Vorrat verlassen hat (zusammen mit deleted_at); null = noch da oder alte Zeile */
+  outcome: z.enum(STOCK_OUTCOMES).nullable().optional(),
+  /** Seit wann im Vorrat (im Gefrier-Lagerort: „Eingefroren am“); null = Anlegedatum gilt */
+  stored_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
 
 /** Mindestbestand je Artikel (feste ID aus Haushalt + Artikel, siehe minimums.ts). Entfernen = deleted_at. */

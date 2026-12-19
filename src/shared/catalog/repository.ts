@@ -159,6 +159,7 @@ export async function renameItem(
         merged_at: null,
         default_store_id: old.default_store_id ?? null,
         image_path: old.image_path ?? null,
+        shelf_life_days: old.shelf_life_days ?? null,
       },
       ctx,
       now,
@@ -182,6 +183,9 @@ export async function renameItem(
           : (old.default_store_id ?? null),
         // Foto: wie Kategorie und Geschäft (das Ziel behält sein eigenes, sonst kommt das vom alten Artikel)
         image_path: wasActive ? (target.image_path ?? old.image_path ?? null) : (old.image_path ?? null),
+        shelf_life_days: wasActive
+          ? (target.shelf_life_days ?? old.shelf_life_days ?? null)
+          : (old.shelf_life_days ?? null),
         use_count: target.use_count + old.use_count,
         last_used_at: lastUsed,
       },
@@ -318,4 +322,10 @@ export function setItemFavorite(db: HomebaseDB, id: string, favorite: boolean, n
 /** Kategorie eines Artikels merken (beim nächsten Mal landet er gleich richtig). */
 export function setItemCategory(db: HomebaseDB, id: string, categoryId: string | null, now = new Date()) {
   return updateRow(db, 'items', id, { category_id: categoryId }, now);
+}
+
+/** Haltbarkeit des Artikels in Tagen (1 bis 3650, Migration 0010); null = unbekannt */
+export const SHELF_LIFE_MAX = 3650;
+export function setItemShelfLife(db: HomebaseDB, id: string, days: number | null, now = new Date()) {
+  return updateRow(db, 'items', id, { shelf_life_days: days }, now);
 }

@@ -28,7 +28,7 @@ import {
   updateStock,
 } from './repository';
 import { pantryTables, type LocationRow, type StockRow } from './tables';
-import { expiringStock, groupStock, repairMergedStock, summarizeLocations, toStockViews } from './views';
+import { groupStock, repairMergedStock, summarizeLocations, toStockViews } from './views';
 import { readPantryPrefs, writePantryPrefs } from './prefs';
 import { computeSubtraction, subtractUnits } from '../components/StockEditSheet';
 import type { CategoryRow } from '@/shared/catalog/tables';
@@ -223,9 +223,6 @@ describe('Vorrat: Anzeige', () => {
     expect(groupStock(views, locs, { location: CELLAR, expiring: false }, TODAY)[0]!.rows[0]!.name).toBe('Apfelsaft');
     expect(groupStock(views, locs, { location: null, expiring: false, query: 'sah' }, TODAY)[0]!.rows).toHaveLength(1);
 
-    const tile = expiringStock(views, TODAY, 1);
-    expect(tile.rows.map((r) => r.name)).toEqual(['Apfelsaft']);
-    expect(tile.more).toBe(true);
   });
 });
 

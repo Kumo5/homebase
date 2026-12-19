@@ -3,7 +3,7 @@ import { searchKey } from '@/shared/catalog/names';
 import type { CategoryRow, ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { updateRow } from '@/shared/db/repository';
-import { expiryState, needsAttention, type ExpiryState } from './expiry';
+import { addDays, expiryState, localDateOf, needsAttention, type ExpiryState } from './expiry';
 import { amountText, isBelow } from './minimums';
 import type { LocationRow, MinimumRow, StockRow } from './tables';
 
@@ -15,6 +15,10 @@ export type StockView = StockRow & {
   /** gültiger Artikel (nach einem Umbenennen der neue, auch bevor der Posten umgehängt ist) */
   itemId: string;
   categoryId: string | null;
+  /** Seit wann im Vorrat: stored_on, bei älteren Posten der Tag des Anlegens */
+  storedOn: string;
+  /** Haltbarkeit des Artikels in Tagen (null = unbekannt) */
+  shelfLifeDays: number | null;
 };
 
 export function toStockViews(stock: readonly StockRow[], items: readonly ItemRow[], today: string): StockView[] {
@@ -31,6 +35,8 @@ export function toStockViews(stock: readonly StockRow[], items: readonly ItemRow
         name: item?.name ?? '?',
         imagePath: item?.image_path ?? null,
         state: expiryState(s.expires_on, today),
+        storedOn: s.stored_on ?? localDateOf(s.created_at),
+        shelfLifeDays: item?.shelf_life_days ?? null,
       };
     });
 }
@@ -149,10 +155,66 @@ export function summarizeLocations(views: readonly StockView[], locations: reado
   return result;
 }
 
-/** Startseite: bis zu `max` Posten, die abgelaufen sind oder bald ablaufen, frühestes Datum zuerst */
-export function expiringStock(views: readonly StockView[], today: string, max = 5): { rows: StockView[]; more: boolean } {
-  const all = views.filter((v) => needsAttention(v.expires_on, today)).sort(byExpiryThenName);
-  return { rows: all.slice(0, max), more: all.length > max };
+// ------------------------------------------------------------------------------------------------ Startseite (4d)
+
+/** Höchstens so viele Lagerorte zeigt die Kachel (wie die Einkauf-Kachel) */
+export const TILE_MAX_LOCATIONS = 5;
+
+export type TileLocation = { key: string; name: string; attention: boolean };
+
+/**
+ * Inhalt der Vorrat-Kachel (Wunsch 2026-12-19, wie die Einkauf-Kachel): die ersten Lagerorte in ihrer Reihenfolge,
+ * je Ort nur „läuft dort etwas bald ab ja/nein“. „Ohne Lagerort“ steht zuletzt und nur, wenn dort etwas liegt.
+ * `locations` kommt schon sortiert und ohne gelöschte (useLocations).
+ */
+export function tileLocations(
+  views: readonly StockView[],
+  locations: readonly LocationRow[],
+  today: string,
+  looseName: string,
+  max = TILE_MAX_LOCATIONS,
+): { locations: TileLocation[]; more: boolean } {
+  const summary = summarizeLocations(views, locations, today);
+  const all: TileLocation[] = locations.map((l) => ({ key: l.id, name: l.name, attention: Boolean(summary.get(l.id)?.attention) }));
+  const loose = summary.get(null);
+  if (loose) all.push({ key: 'ohne', name: looseName, attention: loose.attention });
+  return { locations: all.slice(0, max), more: all.length > max };
+}
+
+// ------------------------------------------------------------------------------------------------ Oft weggeworfen (4d)
+
+/** Zeitraum der Liste „Oft weggeworfen“ (Plan 4d) */
+export const THROWN_AWAY_DAYS = 90;
+
+export type ThrownAwayView = { itemId: string; name: string; count: number; last: string };
+
+/**
+ * Was in den letzten 90 Tagen weggeworfen wurde, je Artikel (nach einem Umbenennen beim gültigen Artikel):
+ * am häufigsten zuerst, bei Gleichstand das zuletzt Weggeworfene.
+ */
+export function thrownAwayStats(
+  rows: readonly StockRow[],
+  items: readonly ItemRow[],
+  today: string,
+  days = THROWN_AWAY_DAYS,
+): ThrownAwayView[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const since = addDays(today, -days);
+  const result = new Map<string, ThrownAwayView>();
+  for (const row of rows) {
+    if (row.outcome !== 'weggeworfen' || !row.deleted_at) continue;
+    const day = localDateOf(row.deleted_at);
+    if (day < since) continue;
+    const itemId = resolveMergedItem(row.item_id, byId);
+    const prev = result.get(itemId);
+    result.set(itemId, {
+      itemId,
+      name: byId.get(itemId)?.name ?? '?',
+      count: (prev?.count ?? 0) + 1,
+      last: prev && prev.last > day ? prev.last : day,
+    });
+  }
+  return [...result.values()].sort((a, b) => b.count - a.count || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, 'de'));
 }
 
 // ------------------------------------------------------------------------------------------------ Nachkaufen (4b)

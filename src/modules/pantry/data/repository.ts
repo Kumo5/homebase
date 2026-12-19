@@ -5,11 +5,14 @@ import { rememberItem, type HouseholdContext } from '@/shared/catalog/repository
 import type { ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, putRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
+import { applyImageDraft, type ImageChange } from '@/shared/files/store';
+import type { ImageDraft } from '@/shared/files/types';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import { t, type TextKey } from '@/shared/i18n';
 import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
+import { localToday, suggestedExpiry } from './expiry';
 import { unitBase } from './minimums';
-import { LOCATION_NAME_MAX, STOCK_NOTE_MAX, type LocationRow, type StockRow } from './tables';
+import { LOCATION_NAME_MAX, STOCK_NOTE_MAX, type LocationRow, type StockOutcome, type StockRow } from './tables';
 
 /**
  * Datenzugriff des Vorrats (Phase 4a). Alles läuft lokal über das Basis-Repository (Outbox → Sync).
@@ -88,6 +91,34 @@ export function renameLocation(db: HomebaseDB, id: string, name: string, now = n
   return updateRow(db, 'storage_locations', id, { name: cleanLocationName(name) }, now);
 }
 
+/**
+ * Lagerort aus dem Dialog speichern (neu oder umbenennen) und das Gesamtbild setzen (4d, Ordner „vorrat“,
+ * mit Aufnahmezeitpunkt). Rückgabe: der Lagerort und die Bild-Änderung (für „Rückgängig“).
+ */
+export async function saveLocation(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  existing: LocationRow | null,
+  name: string,
+  image: ImageDraft,
+  now = new Date(),
+): Promise<{ location: LocationRow; imageChange: ImageChange | null }> {
+  let location: LocationRow;
+  if (existing) {
+    await renameLocation(db, existing.id, name, now);
+    location = { ...existing, name: cleanLocationName(name) };
+  } else {
+    location = await createLocation(db, ctx, name, now);
+  }
+  const imageChange = await applyImageDraft(
+    db,
+    { table: 'storage_locations', id: location.id, householdId: ctx.householdId, folder: 'vorrat', stampColumn: 'image_taken_at' },
+    image,
+    now,
+  );
+  return { location, imageChange };
+}
+
 /** Löschen: Posten bleiben unverändert und erscheinen unter „Ohne Lagerort“ (nichts wird umgeschrieben) */
 export function deleteLocation(db: HomebaseDB, id: string, now = new Date()) {
   return softDeleteRow(db, 'storage_locations', id, now);
@@ -132,6 +163,7 @@ export type AddStockResult = { stock: StockRow; item: ItemRow };
  * Posten anlegen (Schnelleingabe „2 l Milch“ oder ein Vorschlag). Jeder Aufruf ist ein eigener Posten,
  * auch wenn der Artikel schon im Vorrat liegt (Entscheidung „Posten statt Gesamtzahl“).
  * `locationId`: gewählter Lagerort; `undefined` = automatisch (zuletzt benutzter Ort dieses Artikels).
+ * Seit 4d: „Im Vorrat seit“ = heute; hat der Artikel eine Haltbarkeit, wird das Ablaufdatum vorgeschlagen.
  */
 export async function addStock(
   db: HomebaseDB,
@@ -143,6 +175,7 @@ export async function addStock(
   if (!input.name.trim()) return null;
   const item = await rememberItem(db, ctx, { name: input.name }, now);
   const location = locationId === undefined ? await lastLocationFor(db, ctx.householdId, item.id) : locationId;
+  const today = localToday(now);
   const stock = (await createRow(
     db,
     'pantry_stock',
@@ -151,8 +184,10 @@ export async function addStock(
       location_id: location,
       quantity: input.quantity,
       unit: input.unit,
-      expires_on: null,
+      expires_on: suggestedExpiry(today, item.shelf_life_days),
       note: null,
+      outcome: null,
+      stored_on: today,
     },
     ctx,
     now,
@@ -160,7 +195,7 @@ export async function addStock(
   return { stock, item };
 }
 
-export type StockPatch = Partial<Pick<StockRow, 'quantity' | 'unit' | 'location_id' | 'expires_on' | 'note'>>;
+export type StockPatch = Partial<Pick<StockRow, 'quantity' | 'unit' | 'location_id' | 'expires_on' | 'note' | 'stored_on'>>;
 
 export function updateStock(db: HomebaseDB, id: string, patch: StockPatch, now = new Date()) {
   const clean: StockPatch = { ...patch };
@@ -168,9 +203,16 @@ export function updateStock(db: HomebaseDB, id: string, patch: StockPatch, now =
   return updateRow(db, 'pantry_stock', id, clean, now);
 }
 
-/** „Aufgebraucht“: Posten löschen (Soft Delete, „Rückgängig“ über restoreStock) */
-export function markUsedUp(db: HomebaseDB, id: string, now = new Date()) {
-  return softDeleteRow(db, 'pantry_stock', id, now);
+/**
+ * „Aufgebraucht“ oder „Weggeworfen“ (4d): Posten löschen (Soft Delete) und merken, wie er gegangen ist.
+ * „Rückgängig“ über restoreStock (leert beides wieder).
+ */
+export function markUsedUp(db: HomebaseDB, id: string, now = new Date(), outcome: StockOutcome = 'aufgebraucht') {
+  return updateRow(db, 'pantry_stock', id, { deleted_at: now.toISOString(), outcome }, now);
+}
+
+export function markThrownAway(db: HomebaseDB, id: string, now = new Date()) {
+  return markUsedUp(db, id, now, 'weggeworfen');
 }
 
 /** Einheiten, bei denen „−1“ keinen Sinn ergibt (500 g → 499 g) */
@@ -197,9 +239,9 @@ export async function takeOne(db: HomebaseDB, id: string, now = new Date()): Pro
   return { status: 'decreased', previous };
 }
 
-/** „Rückgängig“ nach „−1“ oder „Aufgebraucht“: Menge und Zustand von vorher */
+/** „Rückgängig“ nach „−1“, „Aufgebraucht“ oder „Weggeworfen“: Menge und Zustand von vorher */
 export function restoreStock(db: HomebaseDB, previous: Pick<StockRow, 'id' | 'quantity'>, now = new Date()) {
-  return updateRow(db, 'pantry_stock', previous.id, { quantity: previous.quantity, deleted_at: null }, now);
+  return updateRow(db, 'pantry_stock', previous.id, { quantity: previous.quantity, deleted_at: null, outcome: null }, now);
 }
 
 // ------------------------------------------------------------------------------------------------ Teilmengen, Auswahl (4c)
@@ -239,13 +281,18 @@ export async function takeAmount(
   return { status: 'decreased', previous, rest };
 }
 
-/** Auswahl: mehrere Posten aufbrauchen. Rückgabe: vorherige Zeilen (für „Rückgängig“ über restoreStocks) */
-export async function markUsedUpMany(db: HomebaseDB, ids: readonly string[], now = new Date()): Promise<StockRow[]> {
+/** Auswahl: mehrere Posten aufbrauchen oder wegwerfen. Rückgabe: vorherige Zeilen (für „Rückgängig“ über restoreStocks) */
+export async function markUsedUpMany(
+  db: HomebaseDB,
+  ids: readonly string[],
+  now = new Date(),
+  outcome: StockOutcome = 'aufgebraucht',
+): Promise<StockRow[]> {
   const previous: StockRow[] = [];
   for (const id of ids) {
     const row = (await db.rows('pantry_stock').get(id)) as StockRow | undefined;
     if (!row || row.deleted_at) continue;
-    await markUsedUp(db, id, now);
+    await markUsedUp(db, id, now, outcome);
     previous.push(row);
   }
   return previous;
@@ -276,6 +323,20 @@ export async function restoreStockLocations(db: HomebaseDB, previous: readonly {
   for (const p of previous) await updateRow(db, 'pantry_stock', p.id, { location_id: p.location_id }, now);
 }
 
+// ------------------------------------------------------------------------------------------------ Angebrochen (4d)
+
+/** Schnellknöpfe „Noch übrig“ (Wunsch 2026-12-19) */
+export const LEFT_FRACTIONS = [0.75, 0.5, 0.25] as const;
+
+/**
+ * „Angebrochen, noch übrig: ½“: Der Anteil gilt für EIN angebrochenes Stück, die übrigen bleiben ganz.
+ * 3 Packungen → 2,5; 1 Flasche → 0,5; 2,5 Packungen → 2,25 (das angebrochene Stück zählt nur einmal).
+ */
+export function quantityWithLeft(quantity: number, fraction: number): number {
+  const whole = Math.max(0, Math.ceil(quantity - 1e-9) - 1);
+  return Math.round((whole + fraction) * 1000) / 1000;
+}
+
 // ------------------------------------------------------------------------------------------------ Einbuchen (4b)
 
 export type Purchase = { itemId: string; quantity: number | null; unit: string | null; locationId: string | null };
@@ -287,7 +348,9 @@ export type Purchase = { itemId: string; quantity: number | null; unit: string |
  */
 export async function bookPurchases(db: HomebaseDB, ctx: HouseholdContext, purchases: readonly Purchase[], now = new Date()): Promise<string[]> {
   const ids: string[] = [];
+  const today = localToday(now);
   for (const p of purchases) {
+    const item = (await db.rows('items').get(p.itemId)) as ItemRow | undefined;
     const row = (await createRow(
       db,
       'pantry_stock',
@@ -296,8 +359,10 @@ export async function bookPurchases(db: HomebaseDB, ctx: HouseholdContext, purch
         location_id: p.locationId,
         quantity: p.quantity,
         unit: p.unit && p.unit !== 'Stück' ? p.unit : null,
-        expires_on: null,
+        expires_on: suggestedExpiry(today, item?.shelf_life_days),
         note: null,
+        outcome: null,
+        stored_on: today,
       },
       ctx,
       now,

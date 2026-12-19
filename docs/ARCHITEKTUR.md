@@ -137,6 +137,15 @@ Lagerorte“, Seitenleiste ab 1024 px). Adresse `?ort=<id>|alle|ohne`; ohne `ort
 dieses Geräts (`pantry/data/prefs.ts`, localStorage je Haushalt, mit der Sortierung). Gruppieren/Sortieren/Suchen in
 `pantry/data/views.ts` (`groupStock` mit `sort: 'ablauf'|'name'|'kategorie'`, `summarizeLocations`). Auswahlmodus
 und Teilmengen: `moveStocks`, `markUsedUpMany`, `restAfter`/`takeAmount` in `pantry/data/repository.ts`.
+**Vorrat ab 4d:** Das Bearbeiten-Blatt (`pantry/components/StockEditSheet.tsx`) nutzt dieselben Bausteine wie das
+Einkauf-Blatt (`shared/catalog/ItemFields.tsx`: `QuantityUnitFields` mit optionalem −/+, `CategoryField`).
+Verbrauch je nach Einheit (`usageKind`): g/kg/ml/l → „Davon verbraucht“ mit Umrechnung, alle anderen → −/+ und
+„Angebrochen, noch übrig ¾ · ½ · ¼“ (`quantityWithLeft`, gilt für ein Stück). Mehrzahl über `unitLabel` in
+`shared/catalog/units.ts`. Weggeworfen = `markThrownAway` (`outcome`), Liste „Oft weggeworfen“ über
+`?ansicht=weggeworfen` (`pages/WasteView.tsx`, `thrownAwayStats`, 90 Tage). Haltbarkeit je Artikel
+(`setItemShelfLife`) → `suggestedExpiry` in `addStock`/`bookPurchases`. Gesamtbild je Lagerort über
+`saveLocation` (Ordner `vorrat`, `applyImageDraft` mit `stampColumn: 'image_taken_at'`). Kachel: `tileLocations`,
+Überschrift öffnet die Übersicht über das einmalige `?lagerorte=alle`.
 Tests dürfen zum Aufbau ihrer Testdaten auch `data/` des anderen Moduls benutzen, der App-Code nie.
 Bekannte Artikel, Kategorien und Geschäfte liegen in `src/shared/catalog/` und werden in `src/app/modules.ts`
 **zwischen** Fundament und Modulen registriert (Upload-Reihenfolge: Eltern vor Kindern, geprüft von `checkUploadOrder`).
