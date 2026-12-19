@@ -652,6 +652,65 @@ begin
   exception when foreign_key_violation then null;
   end;
 
+  -- ---------------------------------------------------------------- Vorrat-Extras (0010)
+  -- A (angemeldet): Gesamtbild des Lagerorts im Ordner "vorrat" des eigenen Haushalts
+  fa := ha::text || '/vorrat/' || gen_random_uuid()::text || '.webp';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', fa);
+  update homebase.storage_locations set image_path = fa, image_taken_at = '2026-12-19 10:00+00', updated_at = '2100-04-01'
+    where id = oa;
+  perform pg_temp.pruefe((select image_path = fa and image_taken_at is not null from homebase.storage_locations where id = oa)
+    and exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fa),
+    '98 A lädt ein Gesamtbild in den Ordner "vorrat" hoch, der Lagerort merkt sich Pfad und Zeitpunkt');
+
+  begin
+    update homebase.storage_locations set image_path = hb::text || '/vorrat/' || gen_random_uuid()::text || '.webp',
+      updated_at = '2100-04-02' where id = oa;
+    raise exception 'FEHLER: 99 ein Lagerort-Bild darf nicht in den Ordner eines anderen Haushalts zeigen';
+  exception when check_violation then null;
+  end;
+
+  begin
+    update homebase.storage_locations set image_path = null, image_taken_at = '2026-12-19 10:00+00',
+      updated_at = '2100-04-03' where id = oa;
+    raise exception 'FEHLER: 100 ein Aufnahmezeitpunkt ohne Bild muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', ha::text || '/vorrat/' || gen_random_uuid()::text || '.gif');
+    raise exception 'FEHLER: 101 im Ordner "vorrat" gelten dieselben Dateitypen wie im Einkauf';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    update homebase.pantry_stock set outcome = 'verschenkt', updated_at = '2100-04-04' where id = va;
+    raise exception 'FEHLER: 102 outcome darf nur "aufgebraucht" oder "weggeworfen" sein';
+  exception when check_violation then null;
+  end;
+  update homebase.pantry_stock set outcome = 'weggeworfen', deleted_at = '2100-04-05', stored_on = '2026-12-01',
+    updated_at = '2100-04-05' where id = va;
+  perform pg_temp.pruefe((select outcome = 'weggeworfen' and stored_on = '2026-12-01' from homebase.pantry_stock where id = va),
+    '103 A markiert den eigenen Posten als weggeworfen und setzt "Im Vorrat seit"');
+
+  begin
+    update homebase.items set shelf_life_days = 0, updated_at = '2005-02-01' where id = im;
+    raise exception 'FEHLER: 104 eine Haltbarkeit von 0 Tagen (oder über 10 Jahren) muss abgelehnt werden';
+  exception when check_violation then null;
+  end;
+
+  -- B: sieht A's Gesamtbild nicht und darf nichts in A's Ordner "vorrat" ablegen
+  perform pg_temp.als(b);
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', ha::text || '/vorrat/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 105 B darf kein Gesamtbild in A''s Ordner "vorrat" hochladen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fa),
+    '106 B sieht A''s Gesamtbild nicht');
+  perform pg_temp.als(a);
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -691,9 +750,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 97 Rechte-Tests bestanden.';
+  raise notice 'Alle 106 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 97 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 106 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
