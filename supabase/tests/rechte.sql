@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003, 0004, 0005, 0006, 0007, 0008 und 0009)
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0011)
 -- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -61,6 +61,11 @@ declare
   lb uuid;  -- Einkaufsliste von B (0009)
   n  int;
   t1 timestamptz;
+  hx uuid;  -- weiterer Haushalt von A (0011)
+  hy uuid;  -- weiterer Haushalt von B (0011)
+  lx uuid;  -- Liste in A's weiterem Haushalt (0011)
+  msg text; -- Fehlerschlüssel einer Funktion (0011)
+  i  int;
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -711,6 +716,125 @@ begin
     '106 B sieht A''s Gesamtbild nicht');
   perform pg_temp.als(a);
 
+  -- ---------------------------------------------------------------- mehrere Haushalte (0011)
+  perform pg_temp.als(a);
+  hx := gen_random_uuid();
+  perform pg_temp.pruefe(homebase.create_household(hx, '  Familie  ') = hx,
+    '107 A legt per Funktion einen weiteren Haushalt an');
+  perform pg_temp.pruefe((select name from homebase.households where id = hx) = 'Familie'
+      and homebase_private.is_household_owner(hx) and homebase_private.can_write(hx),
+    '108 A ist Eigentümer des neuen Haushalts (Name ohne Leerzeichen am Rand)');
+  perform pg_temp.pruefe(homebase.create_household(hx, 'Familie') = hx
+      and (select count(*) from homebase.household_members where household_id = hx) = 1,
+    '109 ein wiederholter Aufruf legt nichts doppelt an');
+  perform pg_temp.pruefe((select count(*) from homebase.households where deleted_at is null) = 2,
+    '110 A sieht jetzt zwei Haushalte');
+
+  begin
+    perform homebase.create_household(hc, 'vorab belegt');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_id',
+    '111 eine feste ID (hier die des persönlichen Haushalts von C) wird abgelehnt');
+  begin
+    perform homebase.create_household(gen_random_uuid(), '   ');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_name', '112 ein leerer Name wird abgelehnt');
+
+  update homebase.household_members set role = 'guest', updated_at = '2100-01-01'
+   where household_id = hx and user_id = a;
+  perform pg_temp.pruefe(homebase_private.is_household_owner(hx),
+    '113 A kann die eigene Rolle nicht direkt ändern (Haushalt bleibt nie ohne Eigentümer)');
+  begin
+    insert into homebase.household_members (id, household_id, user_id, role) values (gen_random_uuid(), hx, b, 'member');
+    raise exception 'FEHLER: 114 A darf niemanden direkt in den weiteren Haushalt eintragen';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform homebase.rename_household(hx, ' Familie 2 ');
+  perform pg_temp.pruefe((select name from homebase.households where id = hx) = 'Familie 2',
+    '115 der Eigentümer kann den weiteren Haushalt über die Funktion umbenennen');
+  update homebase.households set name = 'direkt', updated_at = '2100-01-01' where id = hx;
+  update homebase.households set deleted_at = now(), updated_at = '2100-01-02' where id = hx;
+  perform pg_temp.pruefe((select name = 'Familie 2' and deleted_at is null from homebase.households where id = hx),
+    '116 einen weiteren Haushalt kann man nicht direkt umbenennen oder löschen (nur über die Funktionen)');
+  begin
+    update homebase.households set deleted_at = now(), updated_at = '2100-01-03' where id = ha;
+    raise exception 'FEHLER: 130 der persönliche Haushalt darf nicht direkt gelöscht werden';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform homebase.delete_household(ha);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'personal_household', '117 der persönliche Haushalt lässt sich nicht löschen');
+
+  lx := gen_random_uuid();
+  insert into homebase.shopping_lists (id, household_id, name) values (lx, hx, 'Familienliste');
+
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.households where id = hx)
+      and not exists (select 1 from homebase.shopping_lists where id = lx),
+    '118 B sieht A''s weiteren Haushalt und dessen Inhalte nicht');
+  begin
+    perform homebase.create_household(hx, 'gekapert');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'id_taken', '119 B kann die ID von A''s Haushalt nicht übernehmen');
+  begin
+    perform homebase.delete_household(hx);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '120 B kann A''s Haushalt nicht löschen');
+  begin
+    perform homebase.rename_household(hx, 'gekapert');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '131 B kann A''s Haushalt nicht umbenennen');
+  hy := gen_random_uuid();
+  perform homebase.create_household(hy, 'B weiterer');
+
+  perform pg_temp.als(a);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.households where id = hy),
+    '121 A sieht B''s weiteren Haushalt nicht');
+
+  update homebase.profiles set default_household_id = hx, updated_at = '2100-01-01' where id = a;
+  perform homebase.delete_household(hx);
+  perform pg_temp.pruefe(not homebase_private.is_household_member(hx) and not homebase_private.can_write(hx)
+      and not exists (select 1 from homebase.households where id = hx),
+    '122 nach dem Löschen hat niemand mehr Zugriff auf den Haushalt');
+  perform pg_temp.pruefe(exists (select 1 from homebase.household_members
+      where household_id = hx and user_id = a and deleted_at is not null),
+    '123 A sieht die eigene beendete Mitgliedschaft (daran räumt die App das Gerät auf)');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.shopping_lists where id = lx),
+    '124 Inhalte des gelöschten Haushalts sind unsichtbar');
+  begin
+    insert into homebase.shopping_lists (id, household_id, name) values (gen_random_uuid(), hx, 'nachträglich');
+    raise exception 'FEHLER: 125 in einen gelöschten Haushalt darf nichts mehr hochgeladen werden';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.pruefe((select default_household_id from homebase.profiles where id = a) is null,
+    '126 der Standard-Haushalt zeigt nicht mehr auf den gelöschten');
+  perform pg_temp.pruefe(homebase_private.is_household_owner(ha) and homebase_private.can_write(ha),
+    '127 der persönliche Haushalt bleibt unberührt');
+
+  for i in 1..20 loop
+    perform homebase.create_household(gen_random_uuid(), 'Haushalt ' || i);
+  end loop;
+  begin
+    perform homebase.create_household(gen_random_uuid(), 'einer zu viel');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'too_many_households', '128 mehr als 20 weitere Haushalte werden abgelehnt');
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -750,9 +874,15 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 106 Rechte-Tests bestanden.';
+  begin
+    perform homebase.create_household(gen_random_uuid(), 'anonym');
+    raise exception 'FEHLER: 129 Nicht angemeldete Besucher dürfen keine Haushalte anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
+  raise notice 'Alle 131 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 106 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 131 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

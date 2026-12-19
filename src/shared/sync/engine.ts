@@ -172,6 +172,14 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         else orphaned.push(e);
       });
       if (orphaned.length) await db._outbox.bulkDelete(orphaned.map((e) => [e.table, e.row_id] as [string, string]));
+      if (cfg.uploadable) {
+        const blocked = rows.filter((row) => !cfg.uploadable!(row));
+        if (blocked.length) {
+          const abort = await restoreBlocked(cfg, blocked, result);
+          if (abort) return 'abort';
+          rows.splice(0, rows.length, ...rows.filter((row) => cfg.uploadable!(row)));
+        }
+      }
       if (!rows.length) continue;
 
       try {
@@ -215,6 +223,52 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       }
     }
     return status;
+  }
+
+  /**
+   * Zeilen, die nicht hochgeladen werden dürfen (`uploadable`): nie senden. Stattdessen die Server-Fassung
+   * holen und lokal zurückschreiben (die lokale Änderung wird als verlorener Konflikt protokolliert),
+   * dann den Outbox-Eintrag entfernen. Kennt der Server die Zeile nicht (oder darf man sie nicht sehen),
+   * verschwindet nur der Outbox-Eintrag. Offline: Eintrag bleibt, der nächste Lauf versucht es erneut.
+   * Rückgabe true = Lauf abbrechen (offline oder Sitzung abgelaufen).
+   */
+  async function restoreBlocked(cfg: SyncTableConfig, blocked: SyncRow[], result: SyncRunResult): Promise<boolean> {
+    let serverRows: SyncRow[];
+    try {
+      serverRows = await transport.fetchRows(
+        cfg.name,
+        blocked.map((r) => r.id),
+      );
+    } catch (raw) {
+      const error = asTransportError(raw);
+      result.errorKind = worse(result.errorKind, error.kind);
+      result.error = error;
+      return error.kind === 'offline' || error.kind === 'auth';
+    }
+    const byId = new Map<string, SyncRow>();
+    for (const raw of serverRows) {
+      const parsed = cfg.schema.safeParse(raw);
+      if (parsed.success) byId.set(parsed.data.id, parsed.data);
+    }
+    await db.transaction('rw', db.rows(cfg.name), db._outbox, db._conflicts, async () => {
+      for (const local of blocked) {
+        const server = byId.get(local.id);
+        if (server) {
+          await db.rows(cfg.name).put(server);
+          result.conflicts++;
+          await db._conflicts.add({
+            table: cfg.name,
+            row_id: local.id,
+            detected: 'upload',
+            lost: local,
+            winner_updated_at: server.updated_at,
+            at: new Date(now()).toISOString(),
+          });
+        }
+        await db._outbox.delete([cfg.name, local.id]);
+      }
+    });
+    return false;
   }
 
   // ----------------------------------------------------------------------------------- Download

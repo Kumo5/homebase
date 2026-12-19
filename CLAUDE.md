@@ -133,7 +133,17 @@ du eine neue Phase beginnst.
   Kachel mit angehefteten; Migration `0012_notizen`). Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm`
   (noch zu fragen). Offene Fragen an den Nutzer: Aufteilung 5a/5b, Bereiche, Vorbelegung der Wiederholungsart,
   Markdown-Paket, untere Leiste. Nach Phase 7: Zuständigkeit gleich mit Mitgliedern auswählbar.
-- **Als Nächstes: Phase 7 (Haushaltsmitglieder) vorgezogen** – Plan vorgelegt (2026-12-20), wartet auf OK. Migrationsnummern von Phase 5 verschieben sich dadurch.
+- **Phase 7 (Haushaltsmitglieder): Plan bestätigt** (2026-12-20), vorgezogen vor Phase 5 (deren Migrationsnummern verschieben sich).
+  Reihenfolge: **7a** mehrere Haushalte + Wechseln (Migration `0011_haushalte`, Sync-Stand je Haushalt, alle Haushalte
+  offline, Daten verlorener Haushalte lokal löschen) → Handytest → **7b+7c** Einladungen + Rollen/Verwaltung
+  (`0012_einladungen`, `display_name` je Mitgliedschaft) → Test mit zweitem echten Konto → **7d** Realtime (nur
+  „anstoßen“, Daten weiter über die Sync-Engine; `0013_realtime`) → später **7e** Konto löschen (eigener Plan).
+  Entscheidungen: Rechte-Änderungen nur über geprüfte DB-Funktionen (online), persönlicher Haushalt privat (keine
+  Einladung, kein Austritt, nicht löschbar), immer mind. ein Eigentümer, Gast = nur lesen (UI blendet Bearbeiten aus).
+  Einladung per Link (`#/einladung?code=…`) oder Code (12 Zeichen, nur Hash in der DB), einmalig, gültig 1/7/30 Tage
+  (Standard 7), zurückziehbar. Neue Konten über Edge Function `homebase-join` (Service-Role-Key nur in Supabase),
+  **ohne E-Mail-Bestätigung, E-Mail zweimal eingeben**, **Fehlversuche begrenzen** (gegen Durchprobieren).
+  Registrierung bleibt gesperrt. Konten gelten für das ganze Projekt „meine-apps“.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { HomebaseDB } from '@/shared/db/database';
-import { createRow, softDeleteRow, updateRow } from '@/shared/db/repository';
+import { createRow, putRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
-import { personalHouseholdId } from '@/shared/household/ids';
-import { foundationTables } from '@/shared/household/tables';
+import { personalHouseholdId, personalMembershipId } from '@/shared/household/ids';
+import { foundationTables, isUploadableHousehold, isUploadableMembership } from '@/shared/household/tables';
 import { checkUploadOrder, createSyncEngine, toUploadPayload, type SyncEngine } from './engine';
 import { FakeServer } from './testing/fakeServer';
 import { TransportError, type SyncRow, type SyncTableConfig, type SyncTransport } from './types';
@@ -494,3 +494,130 @@ describe('Sync-Engine: Fremdschlüssel (Eltern vor Kindern)', () => {
   });
 });
 
+
+describe('Sync-Engine: Haushalte und Mitgliedschaften nur über Funktionen (0011)', () => {
+  const SHARED = '33333333-3333-4333-8333-333333333333';
+  const MEMBERSHIP = '44444444-4444-4444-8444-444444444444';
+  const OTHER_USER = '55555555-5555-4555-8555-555555555555';
+  const base = {
+    created_by: USER,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    deleted_at: null,
+    server_updated_at: '2026-01-01T00:00:00.000000+00:00',
+  };
+
+  /** Server mit einem weiteren (gemeinsamen) Haushalt, in dem USER Eigentümer ist; Gerät hat ihn schon geladen. */
+  async function setup() {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server, { tables: [...foundationTables] });
+    await ensurePersonalHousehold({ db: a.db, userId: USER, email: null, pull: () => a.engine.sync() });
+    await a.engine.sync();
+    server.table('households').set(SHARED, { id: SHARED, name: 'Familie', ...base });
+    server.table('household_members').set(MEMBERSHIP, {
+      id: MEMBERSHIP,
+      household_id: SHARED,
+      user_id: USER,
+      role: 'owner',
+      ...base,
+    });
+    await a.engine.sync();
+    expect(await a.db.rows('households').get(SHARED)).toBeTruthy();
+    expect(await a.db._outbox.count()).toBe(0);
+    return { server, a };
+  }
+
+  it('lokale Änderung an einem weiteren Haushalt wird nie hochgeladen, Server-Fassung kommt zurück', async () => {
+    const { server, a } = await setup();
+    const uploadsBefore = server.upsertLog.length;
+    await updateRow(a.db, 'households', SHARED, { name: 'Umbenannt' });
+    await softDeleteRow(a.db, 'households', SHARED);
+
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.upsertLog.slice(uploadsBefore)).not.toContain('households');
+    expect(await a.db._outbox.count()).toBe(0);
+    const local = await a.db.rows('households').get(SHARED);
+    expect(local?.name).toBe('Familie');
+    expect(local?.deleted_at).toBeNull();
+    expect(server.table('households').get(SHARED)?.name).toBe('Familie');
+    expect(await a.db._conflicts.where('at').above('').count()).toBeGreaterThan(0);
+  });
+
+  it('lokale Änderung an einer Mitgliedschaft (Rolle) wird nie hochgeladen, Server-Fassung kommt zurück', async () => {
+    const { server, a } = await setup();
+    const uploadsBefore = server.upsertLog.length;
+    await updateRow(a.db, 'household_members', MEMBERSHIP, { role: 'guest' });
+
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.upsertLog.slice(uploadsBefore)).not.toContain('household_members');
+    expect(await a.db._outbox.count()).toBe(0);
+    expect((await a.db.rows('household_members').get(MEMBERSHIP))?.role).toBe('owner');
+  });
+
+  it('lokal erfundene Mitgliedschaft (anderer Nutzer) wird nie gesendet und hängt nicht in der Warteschlange', async () => {
+    const { server, a } = await setup();
+    const uploadsBefore = server.upsertLog.length;
+    await putRow(a.db, 'household_members', {
+      id: '66666666-6666-4666-8666-666666666666',
+      household_id: SHARED,
+      user_id: OTHER_USER,
+      role: 'member',
+      created_by: USER,
+      created_at: base.created_at,
+      updated_at: '2026-02-01T00:00:00.000Z',
+      deleted_at: null,
+    });
+
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.upsertLog.slice(uploadsBefore)).toEqual([]);
+    expect(await a.db._outbox.count()).toBe(0);
+    expect(server.table('household_members').has('66666666-6666-4666-8666-666666666666')).toBe(false);
+  });
+
+  it('offline: gesperrte Zeile bleibt vorgemerkt, ohne Fehlversuch; online wird sie aufgeräumt', async () => {
+    const { server, a } = await setup();
+    await updateRow(a.db, 'households', SHARED, { name: 'Offline umbenannt' });
+    server.offline = true;
+    const offline = await a.engine.sync();
+    expect(offline.ok).toBe(false);
+    const entry = await a.db._outbox.get(['households', SHARED]);
+    expect(entry?.attempts).toBe(0);
+
+    server.offline = false;
+    const online = await a.engine.sync();
+    expect(online.ok).toBe(true);
+    expect(await a.db._outbox.count()).toBe(0);
+    expect((await a.db.rows('households').get(SHARED))?.name).toBe('Familie');
+  });
+
+  it('persönlicher Haushalt und eigene Eigentümer-Mitgliedschaft gehen weiter über den normalen Upload', async () => {
+    const { server, a } = await setup();
+    await updateRow(a.db, 'households', personalHouseholdId(USER), { name: 'Zuhause' });
+    const run = await a.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(server.table('households').get(personalHouseholdId(USER))?.name).toBe('Zuhause');
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+
+  it('Regeln: nur persönliche, nicht gelöschte Zeilen sind hochladbar', () => {
+    const personal = { id: personalHouseholdId(USER), created_by: USER, updated_at: base.updated_at, deleted_at: null };
+    expect(isUploadableHousehold(personal)).toBe(true);
+    expect(isUploadableHousehold({ ...personal, deleted_at: base.updated_at })).toBe(false);
+    expect(isUploadableHousehold({ ...personal, id: SHARED })).toBe(false);
+    const own = {
+      id: personalMembershipId(USER),
+      household_id: personalHouseholdId(USER),
+      user_id: USER,
+      role: 'owner',
+      updated_at: base.updated_at,
+      deleted_at: null,
+    };
+    expect(isUploadableMembership(own)).toBe(true);
+    expect(isUploadableMembership({ ...own, role: 'guest' })).toBe(false);
+    expect(isUploadableMembership({ ...own, household_id: SHARED })).toBe(false);
+    expect(isUploadableMembership({ ...own, id: MEMBERSHIP })).toBe(false);
+  });
+});

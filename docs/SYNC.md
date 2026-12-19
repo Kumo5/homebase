@@ -184,6 +184,16 @@ Zeile weiter existiert. Abgedeckt in `src/modules/shopping/data/phase3c.test.ts`
 
 Der Filter (Priorität/Geschäft) wird **nur auf dem Gerät** gemerkt (`localStorage`, je Haushalt) und nicht synchronisiert.
 
+### 4e. Haushalte und Mitgliedschaften: nur herunterladen (Phase 7a, Migration 0011)
+Rechte ändern sich nur über geprüfte Datenbank-Funktionen (`homebase.create_household`, `rename_household`,
+`delete_household`, ab 0012 Einladungen/Rollen). Über den normalen Upload gehen nur der **persönliche Haushalt**
+und die **eigene Eigentümer-Mitgliedschaft** darin (Erststart, auch offline). Dafür hat eine Tabelle die Angabe
+`uploadable` (`src/shared/household/tables.ts`). Liegt trotzdem eine andere Zeile in der Outbox (z. B. durch
+einen Programmfehler), schickt die Engine sie **nie**: Sie holt die Server-Fassung, schreibt sie lokal zurück
+(die lokale Änderung landet als verlorener Konflikt im Protokoll) und entfernt den Outbox-Eintrag. Kennt der
+Server die Zeile nicht, verschwindet nur der Eintrag. Offline bleibt er ohne Fehlversuch liegen. So hängt nie
+etwas dauerhaft in der Warteschlange. Tests: `engine.test.ts`, Block „nur über Funktionen (0011)“.
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde

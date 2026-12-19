@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
+import { personalHouseholdId, personalMembershipId } from './ids';
 
 /**
  * Fundament-Tabellen (docs/DATENBANK.md, Abschnitt 3). Die Reihenfolge ist die Upload-Reihenfolge:
@@ -49,13 +50,38 @@ export type HouseholdRow = z.infer<typeof householdSchema>;
 export type HouseholdMemberRow = z.infer<typeof householdMemberSchema>;
 export type ProfileRow = z.infer<typeof profileSchema>;
 
+/**
+ * Nur der persönliche Haushalt und die eigene Eigentümer-Mitgliedschaft darin gehen über den normalen
+ * Upload (Erststart, auch offline). Alles andere an Haushalten und Mitgliedschaften ändert die App nur über
+ * die geprüften Datenbank-Funktionen (0011, z. B. homebase.create_household); die Sync-Engine lädt es nur herunter.
+ */
+export function isUploadableHousehold(row: SyncRow): boolean {
+  return typeof row.created_by === 'string' && row.id === personalHouseholdId(row.created_by) && !row.deleted_at;
+}
+
+export function isUploadableMembership(row: SyncRow): boolean {
+  return (
+    typeof row.user_id === 'string' &&
+    row.id === personalMembershipId(row.user_id) &&
+    row.household_id === personalHouseholdId(row.user_id) &&
+    row.role === 'owner' &&
+    !row.deleted_at
+  );
+}
+
 export const foundationTables: SyncTableConfig[] = [
-  { name: 'households', schema: householdSchema as z.ZodType<SyncRow>, scope: 'user' },
+  {
+    name: 'households',
+    schema: householdSchema as z.ZodType<SyncRow>,
+    scope: 'user',
+    uploadable: isUploadableHousehold,
+  },
   {
     name: 'household_members',
     schema: householdMemberSchema as z.ZodType<SyncRow>,
     scope: 'user',
     indexes: ['household_id', 'user_id'],
+    uploadable: isUploadableMembership,
   },
   { name: 'profiles', schema: profileSchema as z.ZodType<SyncRow>, scope: 'user' },
 ];

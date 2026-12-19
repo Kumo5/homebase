@@ -29,6 +29,13 @@ export type SyncTableConfig = {
   references?: Record<string, string>;
   /** zusätzliche lokale Indizes, z. B. ['household_id'] */
   indexes?: string[];
+  /**
+   * Darf diese Zeile über den normalen Upload zum Server? Fehlt die Angabe: ja.
+   * Für Zeilen, die der Server nur über geprüfte Funktionen ändern lässt (z. B. Mitgliedschaften in
+   * gemeinsamen Haushalten, 0011): Die Engine schickt sie nie, entfernt sie aus der Outbox und holt die
+   * Server-Fassung zurück (docs/SYNC.md, Abschnitt 4e). So bleibt nichts dauerhaft in der Warteschlange hängen.
+   */
+  uploadable?: (row: SyncRow) => boolean;
   /** Offline-Stufe (docs/SYNC.md, Abschnitt 7). Technisch gleich, nur die Anzeige unterscheidet sich. */
   offline?: 'full' | 'queued';
 };
