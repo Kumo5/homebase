@@ -123,7 +123,17 @@ du eine neue Phase beginnst.
   Einheit. Einkauf-Kachel: Überschrift öffnet „Alle Listen“. 229 Tests, Browser-Test (360 px), Prüfagent ok.
 - **✅ Phase 4 (Vorrat) abgeschlossen** (2026-12-20): Nutzer hat die Korrektur auf dem Handy bestätigt und den Vorrat
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
-  **Als Nächstes: Phase 5 (Aufgaben, Putzplan, Notizen) – Plan vorgelegt, wartet auf OK.**
+- **Phase 5 (Aufgaben, Putzplan, Notizen): Plan vorbereitet, zurückgestellt** (2026-12-20, Wunsch: erst Phase 7).
+  Vorschlag: **5a** Aufgaben + Putzplan (Bereiche `task_areas` als Vorlage Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen,
+  `tasks` mit Fälligkeit, Uhrzeit, Wiederholung als RRULE-Teilmenge in `shared/recurrence/`, Art „fester Rhythmus“ oder
+  „ab Erledigung“ (Putzplan), zuständig, `visibility` „Nur für mich“; `task_completions` als Historie, Sichtbarkeit über
+  die Aufgabe geprüft; Ansichten Heute/Demnächst/Alle/Erledigt + Putzplan nach Bereichen; Schnelleingabe, Suche, Auswahl;
+  Kachel max. 5 heute fällige, roter Punkt bei Überfälligem; „Aufgaben“ in die untere Leiste; Migration `0011_aufgaben`,
+  `LOCAL_DB_VERSION` 7). **5b** Notizen (`notes`: Titel, Markdown, Tags, angeheftet, `visibility`; Abhak-Listen;
+  Kachel mit angehefteten; Migration `0012_notizen`). Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm`
+  (noch zu fragen). Offene Fragen an den Nutzer: Aufteilung 5a/5b, Bereiche, Vorbelegung der Wiederholungsart,
+  Markdown-Paket, untere Leiste. Nach Phase 7: Zuständigkeit gleich mit Mitgliedern auswählbar.
+- **Als Nächstes: Phase 7 (Haushaltsmitglieder) vorgezogen** – Plan vorgelegt (2026-12-20), wartet auf OK. Migrationsnummern von Phase 5 verschieben sich dadurch.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald
