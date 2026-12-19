@@ -396,6 +396,12 @@ export default function PantryPage() {
         : null;
       setEditingId(null);
       if (changes.usedUp) showUsedUp(row, name);
+      else if (changes.taken) {
+        toast(t('pantry.stock.takenToast', { name, ...changes.taken }), {
+          duration: UNDO_MS,
+          action: { label: t('common.undo'), onClick: () => run(restoreStock(db, row), 'Rückgängig') },
+        });
+      }
       showAdded(added);
       showImageToast(db, imageChange, name, UNDO_MS);
     } catch (error) {

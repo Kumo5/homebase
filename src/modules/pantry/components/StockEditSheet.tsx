@@ -4,7 +4,7 @@ import { ITEM_NAME_MAX } from '@/shared/catalog/names';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import type { ImageDraft } from '@/shared/files/types';
 import type { CategoryRow } from '@/shared/catalog/tables';
-import { UNITS } from '@/shared/catalog/units';
+import { formatQuantity, UNITS } from '@/shared/catalog/units';
 import type { ShoppingListRow } from '@/modules/shopping/api';
 import { effectiveList } from '@/modules/shopping/api';
 import { t } from '@/shared/i18n';
@@ -40,7 +40,27 @@ export type ItemChanges = {
   image?: ImageDraft;
   /** Menge 0 (z. B. nach „Abziehen“): Posten ist aufgebraucht, die übrigen Änderungen am Artikel gelten trotzdem */
   usedUp?: boolean;
+  /** „Abziehen“ gedrückt: was abgezogen wurde und was übrig ist (für Meldung mit Rückgängig) */
+  taken?: { amount: string; rest: string };
 };
+
+/**
+ * „Davon verbraucht“: Rest nach dem Abziehen aus den Texten des Blatts. Komma und Punkt gehen beide; umgerechnet
+ * wird g↔kg und ml↔l. Fehler: ungültige Zahl oder unpassende Einheit.
+ */
+export function computeSubtraction(
+  quantityText: string,
+  unit: string | null,
+  takeText: string,
+  takeUnit: string | null,
+): { rest: number } | { error: 'take' | 'quantity' } {
+  const take = parseStockQuantity(takeText);
+  if (take == null) return { error: 'take' };
+  const current = parseStockQuantity(quantityText);
+  if (current == null) return { error: 'quantity' };
+  const rest = restAfter({ quantity: current, unit }, take, takeUnit);
+  return rest === null ? { error: 'take' } : { rest };
+}
 
 /** Einheiten, in denen man von einem Posten etwas abziehen kann: bei g/kg und ml/l beide, sonst nur die eigene */
 export function subtractUnits(unit: string | null): (string | null)[] {
@@ -50,9 +70,9 @@ export function subtractUnits(unit: string | null): (string | null)[] {
   return [unit];
 }
 
-/** „1,5“ → 1.5; leer → null; ungültig → undefined */
+/** „1,5“ oder „1.5“ → 1.5; leer → null; ungültig → undefined. Leerzeichen (auch von Handytastaturen) zählen nicht. */
 export function parseStockQuantity(text: string): number | null | undefined {
-  const trimmed = text.trim();
+  const trimmed = text.replace(/\s/g, '');
   if (!trimmed) return null;
   const n = Number(trimmed.replace(',', '.'));
   return Number.isFinite(n) && n > 0 && n <= 100000 ? n : undefined;
@@ -140,18 +160,20 @@ function EditForm({
   const [takeError, setTakeError] = useState<string | undefined>();
 
   // „Abziehen“ rechnet nur das Mengenfeld um; gespeichert wird zusammen mit allem anderen (nichts geht verloren)
+  // „Abziehen“ zieht sofort ab und speichert dabei alles andere im Blatt mit (nichts geht verloren)
   function subtract() {
-    const parsed = parseStockQuantity(takeQuantity);
-    const current = parseStockQuantity(quantity);
-    const rest =
-      parsed && current ? restAfter({ quantity: current, unit: unit && unit !== 'Stück' ? unit : null }, parsed, takeUnit || null) : null;
-    if (rest === null) {
-      setTakeError(t('pantry.stock.quantityInvalid'));
+    if (busy) return;
+    const stockUnit = unit && unit !== 'Stück' ? unit : null;
+    const result = computeSubtraction(quantity, stockUnit, takeQuantity, takeUnit || null);
+    if ('error' in result) {
+      setTakeError(t(result.error === 'take' ? 'pantry.stock.takeInvalid' : 'pantry.stock.quantityInvalid'));
       return;
     }
-    setQuantity(String(rest).replace('.', ','));
-    setError(undefined);
-    setTakeQuantity('');
+    const restText = String(result.rest).replace('.', ',');
+    void save(restText, {
+      amount: formatQuantity(parseStockQuantity(takeQuantity) ?? null, takeUnit || null),
+      rest: formatQuantity(result.rest, stockUnit),
+    });
   }
 
   // Eine Einheit, die nicht (mehr) in der Liste steht, trotzdem anzeigen statt still zu verlieren
@@ -160,6 +182,10 @@ function EditForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    await save(quantity);
+  }
+
+  async function save(quantity: string, taken?: ItemChanges['taken']) {
     if (!nameKey(name)) {
       setNameError(t('validation.required'));
       return;
@@ -180,6 +206,7 @@ function EditForm({
     const changes: ItemChanges = {};
     if (name.trim() !== view.name) changes.name = name;
     if (usedUp) changes.usedUp = true;
+    if (taken) changes.taken = taken;
     if (image.kind !== 'keep') changes.image = image;
     if (categoryId !== initialCategory) changes.categoryId = categoryId || null;
     if (draft.enabled) {
@@ -293,7 +320,7 @@ function EditForm({
             ) : view.unit ? (
               <span className="flex h-11 items-center px-1 text-[15px] text-muted-foreground">{view.unit}</span>
             ) : null}
-            <Button type="button" variant="outline" className="h-11 bg-card" onClick={subtract}>
+            <Button type="button" variant="outline" className="h-11 bg-card" disabled={busy} onClick={subtract}>
               <Minus />
               {t('pantry.stock.takeSubmit')}
             </Button>

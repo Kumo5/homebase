@@ -95,6 +95,16 @@ du eine neue Phase beginnst.
 - **Wünsche für 4d (2026-12-19):** (1) Mehrzahl bei Einheiten im Einkauf und Vorrat („2 Dosen“, „3 Packungen“,
   „2 Flaschen“ …). (2) Alle älteren Testartikel, die mit „Test“ anfangen (Testreis, Testjoghurt, „Testmehl mit einem
   sehr langen Namen …“ usw.), über die App vergessen.
+  (3) Vorrat-Kachel wie die Einkauf-Kachel: Lagerorte direkt in der Kachel (max. 5, danach „Alle Lagerorte“),
+  Tipp öffnet den Lagerort, oranger Punkt bei bald Ablaufendem, Tipp auf „Vorrat“ öffnet die Lagerort-Übersicht.
+  (4) Bearbeiten-Blatt im Vorrat wie im Einkauf aufbauen (gleiche Bausteine/Reihenfolge, Name oben, danach
+  vorratsspezifische Felder). Reihenfolge vom Nutzer bestätigt: Name, Foto, Menge|Einheit, Notiz, Kategorie, dann
+  „Im Vorrat“: Lagerort, Haltbar bis (+ „Hält ca. … Tage“), Eingefroren am/Im Vorrat seit, Davon verbraucht,
+  Mindestbestand; unten Aufgebraucht, Weggeworfen | Speichern. Kachel: Liste bald ablaufender Posten fällt weg.
+  (5) „Davon verbraucht“ je nach Einheit (Gruppen im 4d-Plan).
+- **Korrektur 4c nach Handytest (2026-12-19):** „Abziehen“ speichert jetzt sofort (mit allen anderen Änderungen im
+  Blatt) und zeigt „… abgezogen, noch …“ mit Rückgängig. Vorher wurde nur das Mengenfeld umgerechnet und das Feld
+  geleert; ein zweiter Tipp zeigte dann „Bitte eine Zahl …“. Leerzeichen in Zahlen werden ignoriert.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

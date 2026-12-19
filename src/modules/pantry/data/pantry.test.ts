@@ -30,7 +30,7 @@ import {
 import { pantryTables, type LocationRow, type StockRow } from './tables';
 import { expiringStock, groupStock, repairMergedStock, summarizeLocations, toStockViews } from './views';
 import { readPantryPrefs, writePantryPrefs } from './prefs';
-import { subtractUnits } from '../components/StockEditSheet';
+import { computeSubtraction, subtractUnits } from '../components/StockEditSheet';
 import type { CategoryRow } from '@/shared/catalog/tables';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -310,6 +310,19 @@ describe('Vorrat 4c: Sortierung, Übersicht, Auswahl, Teilmengen', () => {
     expect(subtractUnits('kg')).toEqual(['g', 'kg']);
     expect(subtractUnits('ml')).toEqual(['ml', 'l']);
     expect(subtractUnits('Dose')).toEqual(['Dose']);
+
+    // Fehler vom Handy (2026-12-19): 1 kg Mehl, 250 g / 500 g / 0,5 kg / 0.5 kg; Komma, Punkt und Leerzeichen
+    expect(computeSubtraction('1', 'kg', '250', 'g')).toEqual({ rest: 0.75 });
+    expect(computeSubtraction('1', 'kg', '500', 'g')).toEqual({ rest: 0.5 });
+    expect(computeSubtraction('1', 'kg', '0,5', 'kg')).toEqual({ rest: 0.5 });
+    expect(computeSubtraction('1', 'kg', '0.5', 'kg')).toEqual({ rest: 0.5 });
+    expect(computeSubtraction('1', 'kg', ' 250 ', 'g')).toEqual({ rest: 0.75 });
+    expect(computeSubtraction('0,75', 'kg', '250', 'g')).toEqual({ rest: 0.5 });
+    expect(computeSubtraction('1', 'kg', '2', 'kg')).toEqual({ rest: 0 });
+    expect(computeSubtraction('1', 'kg', '', 'g')).toEqual({ error: 'take' });
+    expect(computeSubtraction('1', 'kg', 'abc', 'g')).toEqual({ error: 'take' });
+    expect(computeSubtraction('1', 'kg', '1', 'Dose')).toEqual({ error: 'take' });
+    expect(computeSubtraction('', 'kg', '250', 'g')).toEqual({ error: 'quantity' });
   });
 
   it('Einstellungen je Gerät und Haushalt: Lagerort und Sortierung, Unsinn → Standard', () => {
