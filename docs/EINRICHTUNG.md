@@ -235,3 +235,30 @@ ihre Daten dauerhaft zu behalten (Firefox fragt eventuell nach → erlauben).
   ⚠️ **Auf dem iPhone unbedingt so installieren.** Safari kann gespeicherte Daten von Webseiten, die nicht
   installiert sind, nach einigen Wochen ohne Nutzung löschen. Die Daten liegen zwar zusätzlich in Supabase,
   aber noch nicht übertragene Änderungen wären weg. Die App zeigt auf dem iPhone einen entsprechenden Hinweis.
+
+## 5a. Für Eingeladene: beitreten und installieren
+Diesen Abschnitt kannst du Familienmitgliedern so weitergeben.
+
+1. **Link im richtigen Browser öffnen.** Tipp den Einladungslink lange an → „Kopieren“ und füge ihn in die
+   Adresszeile ein:
+   - **Android:** in **Chrome**.
+   - **iPhone/iPad:** in **Safari**.
+
+   Nicht im Fenster öffnen, das WhatsApp, Signal oder eine Mail-App selbst anzeigt: Dort lässt sich HOMEBASE
+   nicht installieren, und die Anmeldung landet nicht in der App.
+2. **Konto anlegen** („Neues Konto anlegen“): Name, E-Mail zweimal, Passwort (mindestens 10 Zeichen). Wer schon
+   ein Konto hat, tippt auf „Ich habe schon ein Konto“ und meldet sich an. Danach bist du direkt im Haushalt.
+   Ohne Link geht es auch: anmelden → Einstellungen → Mitglieder → „Einladungscode eingeben“.
+3. **Installieren** (im selben Browser, angemeldet):
+   - **Android (Chrome):** Menü ⋮ → **App installieren** (oder „Zum Startbildschirm hinzufügen“).
+   - **iPhone/iPad (Safari):** Teilen-Symbol (Quadrat mit Pfeil) → **Zum Home-Bildschirm**.
+     ⚠️ Auf dem iPhone unbedingt installieren, sonst kann Safari die Daten nach einigen Wochen löschen.
+4. **Ab jetzt** HOMEBASE über das neue Symbol auf dem Startbildschirm öffnen. Bei der ersten Öffnung
+   einmal anmelden.
+
+Hinweise:
+- Ein Einladungslink gilt nur einmal und nur bis zum angezeigten Datum. Abgelaufen oder schon benutzt → um eine
+  neue Einladung bitten.
+- Auf dem iPhone fragt die installierte App noch einmal nach der Anmeldung. Das ist normal: Sie hat eigene
+  Anmeldedaten, getrennt von Safari.
+- Als **Gast** kann man alles ansehen, aber nichts ändern.

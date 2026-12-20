@@ -40,6 +40,11 @@ export function inviteLink(code: string, base = `${window.location.origin}${impo
   return `${base}#/einladung?code=${formatInviteCode(code)}`;
 }
 
+/** Text zum Teilen: Einladung, Link und Hinweis, den Link im Browser statt in WhatsApp zu öffnen (Wunsch 2026-12-20) */
+export function shareMessage(householdName: string, code: string, link: string): string {
+  return `${t('invite.shareText', { name: householdName, code })}\n${link}\n\n${t('invite.shareHint')}`;
+}
+
 /* ---------- Code zwischen Einladungs-Link, Anmelden und Beitreten merken (nur dieser Tab) ---------- */
 
 const PENDING_KEY = 'homebase:pending-invite';

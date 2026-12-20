@@ -154,7 +154,7 @@ du eine neue Phase beginnst.
   **Für 7b vorgemerkt (Prüfagent):** Policy „household_members: anlegen“ zusätzlich auf
   `household_id = personal_household_id()` beschränken (+ Rechte-Test); Gäste dürfen keine Vorlagen anlegen
   (`ensureShoppingDefaults`/`ensurePantryDefaults`) und nichts schreiben; optional alte `_sync_state`-Schlüssel ohne `@` löschen.
-- **Phase 7b+7c (Einladungen, Rollen, Verwaltung): umgesetzt, noch nicht hochgeladen** (2026-12-20).
+- **Phase 7b+7c (Einladungen, Rollen, Verwaltung): abgeschlossen** (2026-12-20 hochgeladen `37410a1`, Test mit zweitem Konto ok).
   Migration `0012_einladungen` angewendet (Probelauf **166/166** grün; Advisors: Leaked Password, INFO „RLS ohne Policy“ auf
   `homebase_private.invitation_attempts` = gewollt kein Zugriff, 22× Unused Index). Policy-Lücke aus 7a geschlossen.
   Serverfunktion **`homebase-join`** veröffentlicht (`verify_jwt` aus, nur erlaubte Herkunft, IP aus `cf-connecting-ip`,
@@ -164,7 +164,9 @@ du eine neue Phase beginnst.
   `shared/household/invitations.ts`. Nach dem Beitritt `resetFoundationCursors` (sonst kommt ein älterer Haushalt nie an).
   Gast: `canWrite` im DataProvider, Bearbeiten ausgeblendet, `putRow` wirft `AppError('guest.readOnly')` (Bild-Transaktionen
   enthalten deshalb `household_members`), keine Vorlagen. 257 Tests, Browser-Test angemeldet (360 px + PC) und Prüfagent.
-  **Nächster Schritt:** hochladen (nach Rückfrage), dann Test mit einem zweiten echten Konto → 7d Realtime.
+  Danach (Wunsch 2026-12-20): Teilen-Text enthält Hinweis „Link in Chrome/Safari öffnen, nicht in WhatsApp“, am PC ohne
+  Teilen-Menü Knopf „Einladungstext kopieren“; Installationsanleitung für Eingeladene in `EINRICHTUNG.md` 5a.
+  **Seit 2026-12-20 gibt es echte Mitglieder** (zwei eingeladene Personen in einem echten gemeinsamen Haushalt) → Regel unten.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald
@@ -206,6 +208,12 @@ du eine neue Phase beginnst.
   hat ItemManager.tsx umformatiert, Norton hat die Datei daraufhin unter Quarantäne gestellt.)
   **Jedes schreibende SQL** (auch Aufräumen von Testdaten) vorher im Chat zeigen, unberührte Tabellen nennen, auf OK warten.
 - Einfach vor clever. Funktionierende Module nicht ohne Grund umbauen. Unklar → nachfragen.
+- **Feste Regel (2026-12-20): Echte Daten nie anfassen.** Seit 7b gibt es echte Mitglieder: zwei eingeladene Personen
+  in einem echten gemeinsamen Haushalt. Diesen Haushalt, seine Mitglieder, ihre Konten und alle Daten darin
+  unverändert lassen (nicht darin testen, nichts umbenennen, keine Rollen ändern, kein schreibendes SQL, kein
+  „Aufräumen“). Getestet wird nur in eigenen Test-Haushalten (Name z. B. „Probe …“/„Test …“) und mit Testkonten.
+  Aufgeräumt wird nur, was eindeutig von Claude oder dem Nutzer zum Testen angelegt wurde. Im Zweifel, ob etwas
+  echt ist: **vorher fragen**.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 
 ## Festgelegte Entscheidungen (Phase 0)

@@ -11,6 +11,7 @@ import {
   formatInviteCode,
   inviteErrorMessage,
   inviteLink,
+  shareMessage,
   type CreatedInvitation,
   type InviteDays,
 } from '@/shared/household/invitations';
@@ -171,10 +172,10 @@ function InviteResult({ invitation, householdName }: { invitation: CreatedInvita
 
   async function share() {
     try {
+      // Link im Text statt als eigene Adresse: So steht der Browser-Hinweis in jeder App sicher dahinter
       await navigator.share({
         title: t('invite.shareTitle'),
-        text: t('invite.shareText', { name: householdName, code }),
-        url: link,
+        text: shareMessage(householdName, code, link),
       });
     } catch {
       // abgebrochen: nichts zu tun
@@ -221,7 +222,13 @@ function InviteResult({ invitation, householdName }: { invitation: CreatedInvita
             <Share2 />
             {t('invite.share')}
           </Button>
-        ) : null}
+        ) : (
+          // ohne Teilen-Menü (z. B. Firefox am PC): denselben Text samt Browser-Hinweis kopieren
+          <Button onClick={() => void copy(shareMessage(householdName, code, link))}>
+            <Copy />
+            {t('invite.copyText')}
+          </Button>
+        )}
         <Button variant="outline" onClick={() => void copy(link)}>
           <Copy />
           {t('invite.copyLink')}

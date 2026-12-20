@@ -13,6 +13,7 @@ import {
   formatInviteCode,
   inviteErrorMessage,
   inviteLink,
+  shareMessage,
   isInviteCodeShape,
   normalizeInviteCode,
   openInvitations,
@@ -81,6 +82,13 @@ describe('Einladungscodes', () => {
     expect(inviteLink('abcdefghjk23', 'https://kumo5.github.io/homebase/')).toBe(
       'https://kumo5.github.io/homebase/#/einladung?code=ABCD-EFGH-JK23',
     );
+  });
+
+  it('Teilen-Text enthält Link und Browser-Hinweis', () => {
+    const text = shareMessage('Familie', 'ABCD-EFGH-JK23', 'https://kumo5.github.io/homebase/#/einladung?code=ABCD-EFGH-JK23');
+    expect(text).toContain('„Familie“');
+    expect(text).toContain('\nhttps://kumo5.github.io/homebase/#/einladung?code=ABCD-EFGH-JK23\n');
+    expect(text).toMatch(/Chrome \(Android\) oder Safari \(iPhone\), nicht in WhatsApp/);
   });
 
   it('Code wird bis nach dem Anmelden gemerkt, ungültige Werte zählen nicht', () => {
