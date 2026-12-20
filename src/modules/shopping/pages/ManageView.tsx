@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import {
   createStore,
   deleteStore,
@@ -23,6 +22,7 @@ import { ItemDialog, type ItemEditInput } from '../components/ItemDialog';
 import { ItemManager } from '../components/ItemManager';
 import { PriorityDialog } from '../components/PriorityDialog';
 import { colorClasses, priorityIcon } from '../components/priorityStyle';
+import { notify } from '@/shared/ui/notify';
 import { SortableManager } from '@/shared/ui/sortable-manager';
 import { StoreDialog } from '../components/StoreDialog';
 import { deleteCategory, restoreCategory } from '../data/categories';
@@ -42,7 +42,6 @@ import {
 } from '../data/priorities';
 import type { PriorityRow } from '../data/tables';
 
-export const UNDO_MS = 6000;
 
 /** Verwaltungsansichten des Einkaufs (Parameter `ansicht`) */
 export const MANAGE_VIEWS = ['kategorien', 'geschaefte', 'prioritaeten', 'artikel'] as const;
@@ -54,7 +53,7 @@ export function isManageView(value: string | null): value is ManageViewName {
 
 function showError(error: unknown, context: string) {
   reportError(error, context);
-  toast.error(toUserMessage(error));
+  notify.error(toUserMessage(error));
 }
 
 function run(task: Promise<unknown>, context: string) {
@@ -94,7 +93,7 @@ function Categories({ categories, onBack }: { categories: CategoryRow[]; onBack:
         : null;
       setDialog({ open: false, category: null });
       // Rückgängig nur bei bestehenden Kategorien (bei einer neuen ist „Bild entfernen“ im Dialog dasselbe)
-      if (dialog.category) showImageToast(db, change, fields.name.trim() || dialog.category.name, UNDO_MS);
+      if (dialog.category) showImageToast(db, change, fields.name.trim() || dialog.category.name);
     } catch (error) {
       showError(error, 'Kategorie speichern');
     }
@@ -106,10 +105,7 @@ function Categories({ categories, onBack }: { categories: CategoryRow[]; onBack:
     setDialog({ open: false, category: null });
     run(
       deleteCategory(db, householdId, category.id).then((deleted) =>
-        toast(t('shopping.categories.deleted', { name: category.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreCategory(db, deleted), 'Rückgängig') },
-        }),
+        notify.undo(t('shopping.categories.deleted', { name: category.name }), () => run(restoreCategory(db, deleted), 'Rückgängig')),
       ),
       'Kategorie löschen',
     );
@@ -163,10 +159,7 @@ function Stores({ stores, onBack }: { stores: StoreRow[]; onBack: () => void }) 
     setDialog({ open: false, store: null });
     run(
       deleteStore(db, store.id).then(() =>
-        toast(t('shopping.stores.deleted', { name: store.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreStore(db, store.id), 'Rückgängig') },
-        }),
+        notify.undo(t('shopping.stores.deleted', { name: store.name }), () => run(restoreStore(db, store.id), 'Rückgängig')),
       ),
       'Geschäft löschen',
     );
@@ -242,10 +235,7 @@ function Priorities({ rows: allRows, onBack }: { rows: PriorityRow[]; onBack: ()
     setDialog({ open: false, priority: null });
     run(
       deletePriority(db, householdId, priority.id).then(() =>
-        toast(t('shopping.priorities.deleted', { name: priority.name, normal: normalName }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restorePriority(db, priority.id), 'Rückgängig') },
-        }),
+        notify.undo(t('shopping.priorities.deleted', { name: priority.name, normal: normalName }), () => run(restorePriority(db, priority.id), 'Rückgängig')),
       ),
       'Priorität löschen',
     );
@@ -298,11 +288,11 @@ function Items({
     try {
       const { image, ...fields } = input;
       const result = await saveItemEdit(db, { userId, householdId }, item.id, fields);
-      if (result?.status === 'moved') toast(t('shopping.entry.renamed', { from: item.name, to: result.item.name }));
+      if (result?.status === 'moved') notify.info(t('shopping.entry.renamed', { from: item.name, to: result.item.name }));
       const target = result?.item ?? item;
       const change = await applyImageDraft(db, { table: 'items', id: target.id, householdId, folder: 'einkauf' }, image);
       setEditing(null);
-      showImageToast(db, change, target.name, UNDO_MS);
+      showImageToast(db, change, target.name);
     } catch (error) {
       showError(error, 'Artikel speichern');
     }
@@ -316,15 +306,12 @@ function Items({
         db,
         list.map((i) => i.id),
       ).then((forgotten) =>
-        toast(
+        notify.undo(
           list.length === 1
             ? t('shopping.items.forgotten.one', { name: list[0]!.name })
             : t('shopping.items.forgotten.many', { count: list.length }),
-          {
-            description: t('shopping.items.forgetHint'),
-            duration: UNDO_MS,
-            action: { label: t('common.undo'), onClick: () => run(restoreItems(db, forgotten), 'Rückgängig') },
-          },
+          () => run(restoreItems(db, forgotten), 'Rückgängig'),
+          t('shopping.items.forgetHint'),
         ),
       ),
       'Artikel vergessen',

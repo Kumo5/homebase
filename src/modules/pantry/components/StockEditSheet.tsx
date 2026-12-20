@@ -4,7 +4,6 @@ import { CategoryField, QuantityUnitFields } from '@/shared/catalog/ItemFields';
 import { ITEM_NAME_MAX, nameKey } from '@/shared/catalog/names';
 import { SHELF_LIFE_MAX } from '@/shared/catalog/repository';
 import type { CategoryRow } from '@/shared/catalog/tables';
-import { formatQuantity } from '@/shared/catalog/units';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import type { ImageDraft } from '@/shared/files/types';
 import type { ShoppingListRow } from '@/modules/shopping/api';
@@ -46,12 +45,7 @@ export type ItemChanges = {
   shelfLifeDays?: number | null;
   /** Menge 0 (z. B. nach „Abziehen“): Posten ist aufgebraucht, die übrigen Änderungen am Artikel gelten trotzdem */
   usedUp?: boolean;
-  /**
-   * „Abziehen“ oder „Noch übrig“ gedrückt (beides speichert sofort): was abgezogen wurde (fehlt bei „Noch übrig“)
-   * und was übrig ist, für die Meldung mit Rückgängig
-   */
-  taken?: { amount?: string; rest: string };
-};
+  };
 
 /**
  * „Davon verbraucht“: Rest nach dem Abziehen aus den Texten des Blatts. Komma und Punkt gehen beide; umgerechnet
@@ -231,10 +225,7 @@ function EditForm({
       setTakeError(t(result.error === 'take' ? 'pantry.stock.takeInvalid' : 'pantry.stock.quantityInvalid'));
       return;
     }
-    void save(quantityText(result.rest), {
-      amount: formatQuantity(parseStockQuantity(takeQuantity) ?? null, takeUnit || null),
-      rest: formatQuantity(result.rest, stockUnit),
-    });
+    void save(quantityText(result.rest));
   }
 
   // „Noch übrig: ½“ gilt für ein angebrochenes Stück und speichert ebenfalls sofort
@@ -242,7 +233,7 @@ function EditForm({
     if (busy || current == null) return;
     const rest = quantityWithLeft(current, fraction);
     if (rest >= current) return;
-    void save(quantityText(rest), { rest: formatQuantity(rest, stockUnit) });
+    void save(quantityText(rest));
   }
 
   // − und + ändern nur das Feld daneben (gespeichert wird mit „Speichern“, 0 = aufgebraucht)
@@ -269,7 +260,7 @@ function EditForm({
     await save(quantity);
   }
 
-  async function save(quantity: string, taken?: ItemChanges['taken']) {
+  async function save(quantity: string) {
     if (!nameKey(name)) {
       setNameError(t('validation.required'));
       return;
@@ -300,7 +291,6 @@ function EditForm({
     const changes: ItemChanges = {};
     if (name.trim() !== view.name) changes.name = name;
     if (usedUp) changes.usedUp = true;
-    if (taken) changes.taken = taken;
     if (image.kind !== 'keep') changes.image = image;
     if (categoryId !== initialCategory) changes.categoryId = categoryId || null;
     if (shelfLife.trim() !== initialShelfLife) changes.shelfLifeDays = days;

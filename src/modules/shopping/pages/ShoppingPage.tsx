@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { toast } from 'sonner';
 import {
   ArrowUpDown,
   Ellipsis,
@@ -34,6 +33,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
+import { notify } from '@/shared/ui/notify';
 import { AddItemBar, type AddItemTexts } from '@/shared/catalog/AddItemBar';
 import { EntryEditSheet } from '../components/EntryEditSheet';
 import { CheckedEntries, EntryGroups } from '../components/EntryGroups';
@@ -68,14 +68,13 @@ import {
   removeEntry,
   renameList,
   restoreEntries,
-  restoreEntriesPriority,
   restoreList,
   restoreLists,
   setChecked,
   setEntriesPriority,
   type EntryPatch,
 } from '../data/repository';
-import { isManageView, ManageView, UNDO_MS, type ManageViewName } from './ManageView';
+import { isManageView, ManageView, type ManageViewName } from './ManageView';
 import { showImageToast } from '@/shared/files/imageToast';
 import { applyImageDraft } from '@/shared/files/store';
 import type { ImageDraft } from '@/shared/files/types';
@@ -93,7 +92,7 @@ const ADD_TEXTS: AddItemTexts = {
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
   reportError(error, context);
-  toast.error(toUserMessage(error));
+  notify.error(toUserMessage(error));
 }
 
 function run(task: Promise<unknown>, context: string) {
@@ -122,7 +121,7 @@ export default function ShoppingPage() {
   // Gäste sehen alles, ändern nichts (Phase 7b); putRow sperrt zusätzlich
   const readOnly = !canWrite;
   const householdName = households.find((h) => h.id === householdId)?.name ?? '';
-  const blocked = () => toast(t('guest.readOnly'));
+  const blocked = () => notify.important(t('guest.readOnly'));
   const lists = useLists();
   const entries = useEntries();
   const items = useItems();
@@ -257,7 +256,7 @@ export default function ShoppingPage() {
       if (result.status === 'exists') {
         const name = result.item.name;
         const priority = info.byId.get(result.entry.priority_id ?? '')?.name ?? '';
-        toast(
+        notify.info(
           result.quantityChanged && result.priorityChanged
             ? t('shopping.add.alreadyBoth', { name, priority })
             : result.priorityChanged
@@ -285,12 +284,12 @@ export default function ShoppingPage() {
         { ...entry, isFavorite: Boolean(entry.item?.is_favorite) },
         { patch, favorite, name },
       );
-      if (result?.status === 'moved') toast(t('shopping.entry.renamed', { from: entry.name, to: result.item.name }));
+      if (result?.status === 'moved') notify.info(t('shopping.entry.renamed', { from: entry.name, to: result.item.name }));
       // Foto gehört zum Artikel; nach einem Umzug zum neuen Artikel
       const itemId = result?.item.id ?? entry.item_id;
       const change = await applyImageDraft(db, { table: 'items', id: itemId, householdId, folder: 'einkauf' }, image);
       setEditing(null);
-      showImageToast(db, change, result?.item.name ?? entry.name, UNDO_MS);
+      showImageToast(db, change, result?.item.name ?? entry.name);
     } catch (error) {
       showError(error, 'Eintrag speichern');
     }
@@ -300,10 +299,7 @@ export default function ShoppingPage() {
     setEditing(null);
     run(
       removeEntry(db, entry.id).then(() =>
-        toast(t('shopping.entry.removed', { name: entry.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreEntries(db, [entry.id]), 'Rückgängig') },
-        }),
+        notify.undo(t('shopping.entry.removed', { name: entry.name }), () => run(restoreEntries(db, [entry.id]), 'Rückgängig')),
       ),
       'Eintrag entfernen',
     );
@@ -326,28 +322,21 @@ export default function ShoppingPage() {
     stopSelecting();
     run(
       removeEntries(db, ids).then(() =>
-        toast(ids.length === 1 ? t('shopping.select.removed.one') : t('shopping.select.removed.many', { count: ids.length }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreEntries(db, ids), 'Rückgängig') },
-        }),
+        notify.undo(
+          ids.length === 1 ? t('shopping.select.removed.one') : t('shopping.select.removed.many', { count: ids.length }),
+          () => run(restoreEntries(db, ids), 'Rückgängig'),
+        ),
       ),
       'Einträge entfernen',
     );
   }
 
-  function handlePrioritySelected(priorityId: string, name: string) {
+  function handlePrioritySelected(priorityId: string) {
     const ids = selectedIds;
     if (!ids.length) return;
     stopSelecting();
-    run(
-      setEntriesPriority(db, ids, storedPriorityId(priorityId, householdId)).then((before) =>
-        toast(ids.length === 1 ? t('shopping.select.prioritySetOne', { name }) : t('shopping.select.prioritySet', { name, count: ids.length }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreEntriesPriority(db, before), 'Rückgängig') },
-        }),
-      ),
-      'Priorität setzen',
-    );
+    // selbstverständlich (man sieht die Priorität sofort): keine Meldung
+    run(setEntriesPriority(db, ids, storedPriorityId(priorityId, householdId)), 'Priorität setzen');
   }
 
   function handleFinish() {
@@ -370,16 +359,10 @@ export default function ShoppingPage() {
           }
           setRestockOffer(bought.length ? { listId: activeList.id, entries: bought } : null);
         }
-        toast(ids.length === 1 ? t('shopping.finished.one') : t('shopping.finished.many', { count: ids.length }), {
-          duration: UNDO_MS,
-          action: {
-            label: t('common.undo'),
-            onClick: () => {
-              setRestockOffer(null);
-              setRestocking(null);
-              run(restoreEntries(db, ids), 'Rückgängig');
-            },
-          },
+        notify.undo(ids.length === 1 ? t('shopping.finished.one') : t('shopping.finished.many', { count: ids.length }), () => {
+          setRestockOffer(null);
+          setRestocking(null);
+          run(restoreEntries(db, ids), 'Rückgängig');
         });
       }),
       'Einkauf abschließen',
@@ -408,13 +391,9 @@ export default function ShoppingPage() {
     run(
       deleteList(db, list.id).then(() => {
         updateParams({ liste: null });
-        toast(t('shopping.list.deleted', { name: list.name }), {
-          duration: UNDO_MS,
-          action: {
-            label: t('common.undo'),
-            onClick: () => run(restoreList(db, list.id).then(() => updateParams({ liste: list.id })), 'Rückgängig'),
-          },
-        });
+        notify.undo(t('shopping.list.deleted', { name: list.name }), () =>
+          run(restoreList(db, list.id).then(() => updateParams({ liste: list.id })), 'Rückgängig'),
+        );
       }),
       'Liste löschen',
     );
@@ -427,10 +406,10 @@ export default function ShoppingPage() {
     run(
       deleteLists(db, ids).then(() => {
         if (activeList && ids.includes(activeList.id)) updateParams({ liste: null });
-        toast(ids.length === 1 ? t('shopping.list.deleted', { name: names[0] ?? '' }) : t('shopping.lists.deletedMany', { count: ids.length }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreLists(db, ids), 'Rückgängig') },
-        });
+        notify.undo(
+          ids.length === 1 ? t('shopping.list.deleted', { name: names[0] ?? '' }) : t('shopping.lists.deletedMany', { count: ids.length }),
+          () => run(restoreLists(db, ids), 'Rückgängig'),
+        );
       }),
       'Listen löschen',
     );
@@ -654,7 +633,7 @@ export default function ShoppingPage() {
                       {info.list.map((p) => {
                         const Icon = priorityIcon(p.icon);
                         return (
-                          <DropdownMenuItem key={p.id} onSelect={() => handlePrioritySelected(p.id, p.name)}>
+                          <DropdownMenuItem key={p.id} onSelect={() => handlePrioritySelected(p.id)}>
                             <Icon className={colorClasses(p.color).text} />
                             {p.name}
                           </DropdownMenuItem>

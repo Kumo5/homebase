@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Pencil, Plus } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import { createHousehold, deleteHousehold, householdErrorMessage, renameHousehold } from '@/shared/household/actions';
 import { HouseholdDialog } from '@/shared/household/HouseholdDialog';
 import type { MyHousehold } from '@/shared/household/households';
@@ -26,7 +26,6 @@ export function HouseholdsSection() {
       if (current) {
         await renameHousehold(db, current, name);
         void syncNow();
-        toast(t('households.renamed'));
       } else {
         await createHousehold(newId, name);
         await syncNow();
@@ -34,14 +33,14 @@ export function HouseholdsSection() {
         const arrived = await db.rows('households').get(newId);
         if (arrived && !arrived.deleted_at) {
           switchHousehold(newId);
-          toast(t('households.created', { name: name.trim() }));
+          notify.info(t('households.created', { name: name.trim() }));
         } else {
-          toast(t('households.createdLater', { name: name.trim() }));
+          notify.info(t('households.createdLater', { name: name.trim() }));
         }
       }
       setDialog({ open: false, household: null });
     } catch (error) {
-      toast.error(householdErrorMessage(error));
+      notify.error(householdErrorMessage(error));
     }
   }
 
@@ -54,9 +53,9 @@ export function HouseholdsSection() {
       const personal = households.find((h) => h.personal);
       if (household.id === householdId && personal) switchHousehold(personal.id);
       await syncNow();
-      toast(t('households.deleted', { name: household.name }));
+      notify.info(t('households.deleted', { name: household.name }));
     } catch (error) {
-      toast.error(householdErrorMessage(error));
+      notify.error(householdErrorMessage(error));
     } finally {
       setToDelete(null);
     }
@@ -89,7 +88,7 @@ export function HouseholdsSection() {
                   aria-label={t('households.switchToLabel', { name: h.name })}
                   onClick={() => {
                     switchHousehold(h.id);
-                    toast(t('households.switched', { name: h.name }));
+                    notify.info(t('households.switched', { name: h.name }));
                   }}
                 >
                   {t('households.switchTo')}

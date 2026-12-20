@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ellipsis, KeyRound, LogOut, Pencil, UserPlus, UserMinus } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import { householdMembers, type HouseholdMember } from '@/shared/household/households';
 import {
   MEMBER_NAME_MAX,
@@ -86,9 +86,9 @@ export function MembersSection() {
     try {
       await setMemberRole(member.id, next);
       await syncNow();
-      toast(t('members.roleChanged', { name: member.name ?? t('members.unnamed'), role: t(`households.role.${next}`) }));
+      notify.info(t('members.roleChanged', { name: member.name ?? t('members.unnamed'), role: t(`households.role.${next}`) }));
     } catch (error) {
-      toast.error(inviteErrorMessage(error));
+      notify.error(inviteErrorMessage(error));
     }
   }
 
@@ -98,9 +98,9 @@ export function MembersSection() {
     try {
       await removeMember(member.id);
       await syncNow();
-      toast(t('members.removed', { name: member.name ?? t('members.unnamed') }));
+      notify.info(t('members.removed', { name: member.name ?? t('members.unnamed') }));
     } catch (error) {
-      toast.error(inviteErrorMessage(error));
+      notify.error(inviteErrorMessage(error));
     } finally {
       setToRemove(null);
     }
@@ -115,9 +115,9 @@ export function MembersSection() {
       const personal = households.find((h) => h.personal);
       if (personal) switchHousehold(personal.id);
       await syncNow();
-      toast(t('members.left', { name: current.name }));
+      notify.info(t('members.left', { name: current.name }));
     } catch (error) {
-      toast.error(inviteErrorMessage(error));
+      notify.error(inviteErrorMessage(error));
     } finally {
       setLeaveOpen(false);
     }
@@ -126,9 +126,9 @@ export function MembersSection() {
   async function revoke(invitation: OpenInvitation) {
     try {
       await revokeInvitation(invitation.id);
-      toast(t('invite.revoked'));
+      notify.info(t('invite.revoked'));
     } catch (error) {
-      toast.error(inviteErrorMessage(error));
+      notify.error(inviteErrorMessage(error));
     } finally {
       refreshInvitations();
     }
@@ -245,7 +245,6 @@ export function MembersSection() {
         onSubmit={async (name) => {
           await setDisplayName(householdId, name);
           await syncNow();
-          toast(t('members.nameSaved'));
           setNameOpen(false);
         }}
       />

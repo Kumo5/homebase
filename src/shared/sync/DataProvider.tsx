@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import { signOutThisDevice } from '@/shared/auth/auth';
 import { deleteDatabase, openDatabase, type HomebaseDB } from '@/shared/db/database';
 import { AppError, reportError, toUserMessage } from '@/shared/errors/errors';
@@ -246,7 +246,7 @@ export function DataProvider({
     announced.current = preferred;
     writeActivePreference(userId, personalId);
     setPreferred(personalId);
-    toast(t('households.lost'));
+    notify.important(t('households.lost'));
   }, [households, preferred, personalId, userId]);
 
   // Sicherheitsnetz: Versucht eine Stelle ohne eigene Fehleranzeige als Gast zu speichern, trotzdem Bescheid geben
@@ -254,7 +254,7 @@ export function DataProvider({
     const onRejection = (event: PromiseRejectionEvent) => {
       if (event.reason instanceof AppError && event.reason.textKey === 'guest.readOnly') {
         event.preventDefault();
-        toast(t('guest.readOnly'));
+        notify.important(t('guest.readOnly'));
       }
     };
     window.addEventListener('unhandledrejection', onRejection);

@@ -1,18 +1,17 @@
 import { useEffect, useId, useState } from 'react';
-import { toast } from 'sonner';
 import { formatQuantity } from '@/shared/catalog/units';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { notify } from '@/shared/ui/notify';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { useLocations, usePantrySetup } from '../data/hooks';
-import { bookPurchases, knownPantryItemIds, lastLocationFor, unbookPurchases } from '../data/repository';
+import { bookPurchases, knownPantryItemIds, lastLocationFor } from '../data/repository';
 import type { LocationRow } from '../data/tables';
 import { selectClass } from './MinimumFields';
 
-const UNDO_MS = 6000;
 
 /** Ein gekaufter Eintrag, wie der Einkauf ihn übergibt */
 export type BoughtEntry = { entryId: string; itemId: string; name: string; quantity: number | null; unit: string | null };
@@ -71,26 +70,16 @@ function RestockForm({ entries, onDone }: { entries: readonly BoughtEntry[]; onD
     if (!chosen.length) return;
     setBusy(true);
     try {
-      const ids = await bookPurchases(
+      // Die Posten sind danach im Vorrat zu sehen: keine Meldung
+      await bookPurchases(
         db,
         { userId, householdId },
         chosen.map((r) => ({ itemId: r.itemId, quantity: r.quantity, unit: r.unit, locationId: r.locationId || null })),
       );
       onDone();
-      toast(ids.length === 1 ? t('pantry.restock.doneOne', { name: chosen[0]!.name }) : t('pantry.restock.doneMany', { count: ids.length }), {
-        duration: UNDO_MS,
-        action: {
-          label: t('common.undo'),
-          onClick: () =>
-            unbookPurchases(db, ids).catch((error: unknown) => {
-              reportError(error, 'Einbuchen rückgängig');
-              toast.error(toUserMessage(error));
-            }),
-        },
-      });
     } catch (error) {
       reportError(error, 'Einbuchen');
-      toast.error(toUserMessage(error));
+      notify.error(toUserMessage(error));
     } finally {
       setBusy(false);
     }

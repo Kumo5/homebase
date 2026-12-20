@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { notify, UPDATE_TOAST_ID } from '@/shared/ui/notify';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { t } from '@/shared/i18n';
 import { reportError } from '@/shared/errors/errors';
 
-const UPDATE_TOAST_ID = 'pwa-update';
 /** Wie oft nach einer neuen Version gesucht wird, solange die App offen ist */
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
 
@@ -40,7 +40,7 @@ export function UpdatePrompt() {
 
   useEffect(() => {
     if (!offlineReady) return;
-    toast(t('pwa.offlineReady'));
+    notify.info(t('pwa.offlineReady'));
     setOfflineReady(false);
   }, [offlineReady, setOfflineReady]);
 

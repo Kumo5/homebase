@@ -1,6 +1,6 @@
 import { ChevronsUpDown, House, Settings2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
@@ -47,7 +47,7 @@ export function HouseholdSwitcher({ className }: { className?: string }) {
             const next = households.find((h) => h.id === id);
             switchHousehold(id);
             navigate('/');
-            if (next) toast(t('households.switched', { name: next.name }));
+            if (next) notify.info(t('households.switched', { name: next.name }));
           }}
         >
           {households.map((h) => (

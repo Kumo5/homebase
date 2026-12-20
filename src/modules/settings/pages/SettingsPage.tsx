@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Bell, BellMinus, BellOff, Monitor, Moon, Sun } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
@@ -8,6 +8,7 @@ import { useData } from '@/shared/sync/DataProvider';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import type { ThemePreference } from '@/shared/theme/theme';
 import { ModuleIcon } from '@/shared/ui/module-icon';
+import { type NoticeLevel, useNoticeLevel } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { AccountSection } from '../components/AccountSection';
 import { ExportSection } from '../components/ExportSection';
@@ -20,6 +21,51 @@ const themeOptions: { value: ThemePreference; label: string; icon: typeof Sun }[
   { value: 'light', label: t('settings.theme.light'), icon: Sun },
   { value: 'dark', label: t('settings.theme.dark'), icon: Moon },
 ];
+
+const noticeOptions: { value: NoticeLevel; label: string; icon: typeof Bell }[] = [
+  { value: 'all', label: t('settings.notices.all'), icon: Bell },
+  { value: 'fewer', label: t('settings.notices.fewer'), icon: BellMinus },
+  { value: 'none', label: t('settings.notices.none'), icon: BellOff },
+];
+
+/** Drei gleich große Wahlknöpfe (Darstellung, Hinweise) */
+function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string; icon: typeof Sun }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-2">
+      {options.map(({ value: v, label: text, icon: Icon }) => {
+        const active = value === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(v)}
+            className={cn(
+              'flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-[15px] font-medium transition-colors',
+              active
+                ? 'border-primary bg-primary/10 text-foreground'
+                : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
+            )}
+          >
+            <Icon className={cn('size-5', active && 'text-primary')} aria-hidden />
+            {text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -35,6 +81,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 export default function SettingsPage() {
   const { preference, setPreference } = useTheme();
+  const { level: noticeLevel, setLevel: setNoticeLevel } = useNoticeLevel();
   const modules = useModules();
   const { hidden, setHidden } = useHiddenModules();
   const hideable = modules.filter((m) => m.hideable);
@@ -54,29 +101,12 @@ export default function SettingsPage() {
         </Section>
 
         <Section title={t('settings.appearance')} hint={t('settings.appearance.hint')}>
-          <div role="radiogroup" aria-label={t('settings.appearance')} className="grid grid-cols-3 gap-2">
-            {themeOptions.map(({ value, label, icon: Icon }) => {
-              const active = preference === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setPreference(value)}
-                  className={cn(
-                    'flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-[15px] font-medium transition-colors',
-                    active
-                      ? 'border-primary bg-primary/10 text-foreground'
-                      : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                >
-                  <Icon className={cn('size-5', active && 'text-primary')} aria-hidden />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <Choice label={t('settings.appearance')} options={themeOptions} value={preference} onChange={setPreference} />
+        </Section>
+
+        <Section title={t('settings.notices')} hint={t('settings.notices.hint')}>
+          <Choice label={t('settings.notices')} options={noticeOptions} value={noticeLevel} onChange={setNoticeLevel} />
+          <p className="text-[15px] text-muted-foreground">{t(`settings.notices.text.${noticeLevel}`)}</p>
         </Section>
 
         <Section title={t('settings.modules')} hint={t('settings.modules.hint')}>

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { toast } from 'sonner';
 import { AlarmClock, Ellipsis, ListChecks, PackageCheck, Pencil, Refrigerator, Search, ShoppingCart, Trash2, Warehouse, X } from 'lucide-react';
 import {
   effectiveList,
@@ -26,6 +25,7 @@ import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { notify } from '@/shared/ui/notify';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -68,7 +68,6 @@ import {
   moveStocks,
   restoreLocation,
   restoreStock,
-  restoreStockLocations,
   restoreStocks,
   saveLocation,
   takeOne,
@@ -90,7 +89,6 @@ import {
 import { LocationsView } from './LocationsView';
 import { WasteView } from './WasteView';
 
-const UNDO_MS = 6000;
 /** Im Vorrat ist nichts „schon auf der Liste“: jeder Kauf ist ein eigener Posten */
 const NO_OPEN_ITEMS: ReadonlySet<string> = new Set();
 const ADD_ACCENT = { text: 'text-mod-pantry', fill: 'fill-mod-pantry' };
@@ -114,7 +112,7 @@ const SORT_LABEL = {
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
   reportError(error, context);
-  toast.error(toUserMessage(error));
+  notify.error(toUserMessage(error));
 }
 
 function run(task: Promise<unknown>, context: string) {
@@ -154,7 +152,7 @@ export default function PantryPage() {
   // Gäste sehen alles, ändern nichts (Phase 7b); putRow sperrt zusätzlich
   const readOnly = !canWrite;
   const householdName = households.find((h) => h.id === householdId)?.name ?? '';
-  const blocked = () => toast(t('guest.readOnly'));
+  const blocked = () => notify.important(t('guest.readOnly'));
   const locations = useLocations();
   const stock = useStock();
   const items = useCatalogItems();
@@ -310,7 +308,7 @@ export default function PantryPage() {
       const { location, imageChange } = await saveLocation(db, ctx, existing, name, image);
       setLocationDialog({ open: false, location: null });
       if (!existing) selectView({ kind: 'location', location });
-      showImageToast(db, imageChange, location.name, UNDO_MS);
+      showImageToast(db, imageChange, location.name);
     } catch (error) {
       showError(error, 'Lagerort speichern');
     }
@@ -324,10 +322,7 @@ export default function PantryPage() {
     selectView({ kind: 'all' });
     run(
       deleteLocation(db, location.id).then(() =>
-        toast(t('pantry.locations.deleted', { name: location.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreLocation(db, location.id), 'Rückgängig') },
-        }),
+        notify.undo(t('pantry.locations.deleted', { name: location.name }), () => run(restoreLocation(db, location.id), 'Rückgängig')),
       ),
       'Lagerort löschen',
     );
@@ -361,17 +356,11 @@ export default function PantryPage() {
 
   function showAdded(added: readonly RestockAddition[]) {
     if (!added.length) return;
-    toast(additionText(added), {
-      duration: UNDO_MS,
-      action: { label: t('common.undo'), onClick: () => run(undoRestockAdditions(db, added), 'Rückgängig') },
-    });
+    notify.undo(additionText(added), () => run(undoRestockAdditions(db, added), 'Rückgängig'));
   }
 
   function showUsedUp(previous: Pick<StockRow, 'id' | 'quantity'>, name: string, thrown = false) {
-    toast(thrown ? t('pantry.thrownAway', { name }) : t('pantry.usedUp', { name }), {
-      duration: UNDO_MS,
-      action: { label: t('common.undo'), onClick: () => run(restoreStock(db, previous), 'Rückgängig') },
-    });
+    notify.undo(thrown ? t('pantry.thrownAway', { name }) : t('pantry.usedUp', { name }), () => run(restoreStock(db, previous), 'Rückgängig'));
   }
 
   // ---- Posten ----
@@ -382,12 +371,8 @@ export default function PantryPage() {
   async function handleAdd(input: QuickInput) {
     try {
       const { result, added } = await addStockWithRestockCheck(db, ctx, input, targetLocation);
+      // Der neue Posten ist sofort zu sehen: keine Meldung (nur automatisches Nachkaufen meldet sich)
       if (!result) return;
-      const place = locations?.find((l) => l.id === result.stock.location_id)?.name ?? t('pantry.location.none');
-      toast(t('pantry.added', { name: result.item.name, location: place }), {
-        duration: UNDO_MS,
-        action: { label: t('pantry.added.details'), onClick: () => setEditingId(result.stock.id) },
-      });
       showAdded(added);
     } catch (error) {
       showError(error, 'Vorrat hinzufügen');
@@ -400,12 +385,8 @@ export default function PantryPage() {
       withRestockCheck(db, ctx, [row.itemId], () => takeOne(db, row.id)).then(({ result, added }) => {
         showAdded(added);
         if (!result) return;
-        if (result.status === 'usedUp') return showUsedUp(result.previous, row.name);
-        const rest = formatQuantity(Math.round((result.previous.quantity! - 1) * 1000) / 1000, result.previous.unit);
-        toast(t('pantry.taken', { name: row.name, amount: rest }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreStock(db, result.previous), 'Rückgängig') },
-        });
+        // Weniger geworden sieht man sofort; nur „aufgebraucht“ meldet sich mit Rückgängig
+        if (result.status === 'usedUp') showUsedUp(result.previous, row.name);
       }),
       'Vorrat verbrauchen',
     );
@@ -463,15 +444,8 @@ export default function PantryPage() {
         : null;
       setEditingId(null);
       if (changes.usedUp) showUsedUp(row, name);
-      else if (changes.taken) {
-        const { amount, rest } = changes.taken;
-        toast(amount ? t('pantry.stock.takenToast', { name, amount, rest }) : t('pantry.stock.leftToast', { name, rest }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreStock(db, row), 'Rückgängig') },
-        });
-      }
       showAdded(added);
-      showImageToast(db, imageChange, name, UNDO_MS);
+      showImageToast(db, imageChange, name);
     } catch (error) {
       showError(error, 'Vorrat speichern');
     }
@@ -521,18 +495,14 @@ export default function PantryPage() {
       if (!changed.length) {
         const same = unchanged[0];
         if (same) {
-          toast(
+          notify.info(
             unchanged.length > 1
               ? t('pantry.buyAgain.existsMany', { count: unchanged.length, list: same.listName })
               : t('pantry.buyAgain.exists', { name: withAmount(same), list: same.listName }),
           );
         }
-        return;
       }
-      toast(changed.length > 1 ? t('pantry.buyAgain.many', { count: changed.length, list: changed[0]!.listName }) : additionText(changed), {
-        duration: UNDO_MS,
-        action: { label: t('common.undo'), onClick: () => run(undoRestockAdditions(db, changed), 'Rückgängig') },
-      });
+      // Erfolg (selbst gewählt): keine Meldung, der Eintrag steht danach auf der Liste
     } catch (error) {
       showError(error, 'Nachkaufen');
     }
@@ -551,10 +521,7 @@ export default function PantryPage() {
         rows.map((r) => r.itemId),
         () => markUsedUpMany(db, rows.map((r) => r.id), new Date(), thrown ? 'weggeworfen' : 'aufgebraucht'),
       ).then(({ result: previous, added }) => {
-        toast(t(thrown ? 'pantry.select.thrownAway' : 'pantry.select.usedUp', { count: previous.length }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreStocks(db, previous), 'Rückgängig') },
-        });
+        notify.undo(t(thrown ? 'pantry.select.thrownAway' : 'pantry.select.usedUp', { count: previous.length }), () => run(restoreStocks(db, previous), 'Rückgängig'));
         showAdded(added);
       }),
       'Auswahl aufbrauchen',
@@ -566,14 +533,7 @@ export default function PantryPage() {
     setMoveOpen(false);
     stopSelecting();
     run(
-      moveStocks(db, rows.map((r) => r.id), locationId).then((previous) => {
-        if (!previous.length) return;
-        const place = locations?.find((l) => l.id === locationId)?.name ?? t('pantry.location.none');
-        toast(t('pantry.select.moved', { count: previous.length, location: place }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreStockLocations(db, previous), 'Rückgängig') },
-        });
-      }),
+      moveStocks(db, rows.map((r) => r.id), locationId),
       'Lagerort ändern',
     );
   }

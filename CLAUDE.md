@@ -176,6 +176,10 @@ du eine neue Phase beginnst.
   Neue Haushalts-Tabellen brauchen die beiden Trigger `realtime_insert`/`realtime_update` (DATENBANK.md). 268 Tests.
   Toter Kanal wird nach dem nächsten Sync-Lauf neu geöffnet. Grenzen in SYNC.md 9.
   Browser-Test nur im Test-Haushalt „Probe 7d“ (danach über die App gelöscht).
+- **Weniger Meldungen (2026-12-20, Wunsch des Nutzers; noch nicht hochgeladen):** alle Meldungen über
+  `shared/ui/notify.ts` (Regel in `DESIGN.md` „Meldungen“), Rückgängig nur bei Löschen/Entfernen/Aufbrauchen/
+  automatischem Nachkaufen (4 s), selbstverständliche Aktionen ohne Meldung, Einstellungen → Hinweise
+  „Alle / Weniger / Keine“ je Gerät (`homebase.notices`). 274 Tests.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

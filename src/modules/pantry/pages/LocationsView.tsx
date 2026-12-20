@@ -1,22 +1,21 @@
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import { findDuplicateName } from '@/shared/catalog/manage';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { showImageToast } from '@/shared/files/imageToast';
 import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
+import { notify } from '@/shared/ui/notify';
 import { SortableManager } from '@/shared/ui/sortable-manager';
 import { LocationDialog } from '../components/LocationDialog';
 import { locationIcon } from '../components/pantryStyle';
 import { deleteLocation, reorderLocations, restoreLocation, saveLocation } from '../data/repository';
 import type { LocationRow } from '../data/tables';
 
-const UNDO_MS = 6000;
 
 function showError(error: unknown, context: string) {
   reportError(error, context);
-  toast.error(toUserMessage(error));
+  notify.error(toUserMessage(error));
 }
 
 function run(task: Promise<unknown>, context: string) {
@@ -45,7 +44,7 @@ export function LocationsView({ locations, onBack }: { locations: LocationRow[];
     try {
       const { location, imageChange } = await saveLocation(db, { userId, householdId }, dialog.location, name, image);
       setDialog({ open: false, location: null });
-      showImageToast(db, imageChange, location.name, UNDO_MS);
+      showImageToast(db, imageChange, location.name);
     } catch (error) {
       showError(error, 'Lagerort speichern');
     }
@@ -57,10 +56,7 @@ export function LocationsView({ locations, onBack }: { locations: LocationRow[];
     setDialog({ open: false, location: null });
     run(
       deleteLocation(db, location.id).then(() =>
-        toast(t('pantry.locations.deleted', { name: location.name }), {
-          duration: UNDO_MS,
-          action: { label: t('common.undo'), onClick: () => run(restoreLocation(db, location.id), 'Rückgängig') },
-        }),
+        notify.undo(t('pantry.locations.deleted', { name: location.name }), () => run(restoreLocation(db, location.id), 'Rückgängig')),
       ),
       'Lagerort löschen',
     );

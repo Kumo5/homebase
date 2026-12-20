@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import {
   MEMBER_NAME_MAX,
   acceptInvitation,
@@ -50,7 +50,7 @@ export default function JoinHouseholdPage() {
             : 'join.joined'
           : 'join.later';
       if (arrived && !arrived.deleted_at) switchHousehold(result.householdId);
-      toast(t(message, { name: result.householdName }));
+      notify.info(t(message, { name: result.householdName }));
       navigate('/', { replace: true });
     } catch (error) {
       setErrors({ form: inviteErrorMessage(error) });

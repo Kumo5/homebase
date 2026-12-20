@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Copy, Share2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import {
   DEFAULT_INVITE_DAYS,
@@ -72,7 +72,7 @@ function InviteFlow({
       setCreated(await createInvitation(householdId, role, days, label));
       onCreated();
     } catch (error) {
-      toast.error(inviteErrorMessage(error));
+      notify.error(inviteErrorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -158,9 +158,9 @@ function InviteFlow({
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(t('invite.copied'));
+    notify.info(t('invite.copied'));
   } catch {
-    toast.error(t('invite.copyFailed'));
+    notify.error(t('invite.copyFailed'));
   }
 }
 

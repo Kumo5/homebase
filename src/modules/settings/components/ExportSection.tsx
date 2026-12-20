@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { notify } from '@/shared/ui/notify';
 import { Download } from 'lucide-react';
 import { buildExport, downloadJson, exportFileName } from '@/shared/db/exportData';
 import { reportError } from '@/shared/errors/errors';
@@ -19,10 +19,10 @@ export function ExportSection() {
       const file = await buildExport(db, tables, householdId, userId, now);
       const name = exportFileName(now);
       downloadJson(name, file);
-      toast(t('settings.export.done', { file: name }));
+      notify.info(t('settings.export.done', { file: name }));
     } catch (error) {
       reportError(error, 'Export');
-      toast.error(t('settings.export.failed'));
+      notify.error(t('settings.export.failed'));
     } finally {
       setBusy(false);
     }
