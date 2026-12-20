@@ -180,6 +180,17 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
   ein Eigentümer; der persönliche Haushalt bleibt privat. Die eigene feste Mitgliedschafts-ID darf nur im
   persönlichen Haushalt angelegt werden (Lücke aus 0003 geschlossen).
 
+### Realtime-Signale (Phase 7d, **angewendet** mit `0013_realtime`)
+- Statement-Trigger `realtime_insert`/`realtime_update` (Übergangstabelle) auf `households`, `household_members`,
+  `categories`, `stores`, `items`, `shopping_lists`, `shopping_list_entries`, `shopping_priorities`,
+  `storage_locations`, `pantry_stock`, `pantry_minimums`: je Befehl und Haushalt eine Nachricht über
+  `homebase_private.send_household_signal` → `realtime.send` (privater Broadcast-Kanal `homebase:household:<id>`,
+  Inhalt nur Tabelle + session_id). Fehler beim Senden fängt `realtime.send` ab; Speichern klappt immer.
+- Regel „homebase: Mitglieder empfangen Signale ihres Haushalts“ auf `realtime.messages` (nur SELECT, nur
+  `authenticated`, nur Kanäle `homebase:household:<uuid>` über `homebase_private.can_listen`). Keine INSERT-Regel:
+  Clients können nichts senden. Andere Apps im Projekt sind unberührt. Keine Tabelle in der Publikation.
+- Neue Haushalts-Tabellen bekommen dieselben zwei Trigger (eigene Migration); private Zeilen senden kein Signal.
+
 ---
 
 ## 4. Berechtigungsmodell
@@ -272,18 +283,22 @@ scheitern, ein Posten wechselt nie den Haushalt, ohne Anmeldung kein Lesen (85).
 Seit `0009` (Prüfungen 86–97): Mindestbestand anlegen, Menge 0 oder leer wird abgelehnt, kein echtes Löschen,
 fremder Nutzer sieht/schreibt/ändert nichts, Fremdschlüssel auf fremde Artikel/Listen scheitern, ohne Anmeldung kein Lesen (97).
 Seit `0011`/`0012` (bis 166): mehrere Haushalte, Einladungen, Rollen, Gast kann nicht schreiben, Fehlversuche.
-Zusammen **166 Prüfungen** (Probelauf 2026-12-20: alle grün).
+Seit `0013` (167–179): je Befehl und Haushalt genau ein Signal ohne Zeilendaten, auch für Ändern/Löschen und
+Mitglieder; nur Mitglieder dürfen den Kanal hören, entfernte und fremde nicht; Clients können nicht senden; ohne
+Anmeldung nichts. (Die Sende-Funktion wird im Test durch einen Mitschreiber ersetzt, weil die Tagesablagen von
+`realtime.messages` erst der Realtime-Dienst anlegt; das echte Ankommen prüft der Browser-Test.)
+Zusammen **179 Prüfungen** (Probelauf 2026-12-20: alle grün).
 Noch zu ergänzen: „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 7b, nach `0012_einladungen`)
+### Advisors (Stand Phase 7d, nach `0013_realtime`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 22× nach 0012) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 18× nach 0013) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---

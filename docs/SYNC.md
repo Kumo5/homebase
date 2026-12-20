@@ -301,16 +301,35 @@ Vor dem Abmelden prüft die App die Outbox. Ist sie leer, wird die lokale Datenb
 Ist sie nicht leer, warnt die App: „Es gibt X nicht übertragene Änderungen.“ Dann kann man zuerst
 synchronisieren oder trotzdem abmelden.
 
-## 9. Später: Realtime (Phase 7, optional)
+## 9. Realtime als Anstoß (Phase 7d, umgesetzt mit `0013_realtime`)
 
-Supabase Realtime meldet nur „in Tabelle X hat sich etwas geändert“. Die App startet dann einen normalen
-Sync-Lauf. Es gibt also keinen zweiten Datenweg, nur einen zusätzlichen Auslöser.
+Realtime ist **kein zweiter Datenweg**, nur ein zusätzlicher Auslöser für den normalen Sync-Lauf.
 
-**Vormerkung für Phase 7 (mehrere Haushalte):** Tabellen mit `scope: 'household'` werden heute nur für den
-**aktiven** Haushalt geladen (`getHouseholdId()`), und der Download-Stand gilt je Tabelle. Sobald ein Konto in einem
-eigenen und einem gemeinsamen Haushalt ist, muss der Abgleich alle Haushalte abdecken (Download-Stand je Tabelle
-und Haushalt). Wird eine Zeile für jemanden unsichtbar (z. B. auf „privat“ gestellt), erfährt dessen Gerät das nicht
-von selbst. Beides wird in Phase 7 gelöst, siehe `VISION.md` Abschnitt 1a.
+- **Server:** Nach jedem INSERT/UPDATE-Befehl auf einer Haushalts-Tabelle (`households`, `household_members`,
+  Einkauf, Vorrat) sendet ein Trigger je betroffenem Haushalt **eine** Broadcast-Nachricht auf den privaten Kanal
+  `homebase:household:<id>`, Event `changed`, Inhalt nur `{t: Tabelle, s: session_id des Absenders}` (+ zufällige
+  Nachrichten-ID). Keine Zeilendaten. Hören dürfen nur aktive Mitglieder (Regel auf `realtime.messages` über
+  `homebase_private.can_listen`), senden darf kein Client.
+- **App** (`src/shared/sync/realtime.ts`, eingebunden im `DataProvider`):
+  - ein Kanal je Haushalt aus den eigenen aktiven Mitgliedschaften; nach jedem Sync-Lauf abgeglichen
+    (beigetreten → Kanal auf, entfernt/gelöscht → Kanal zu);
+  - Signal → nach ca. **1 s** (gebündelt) ein normaler Sync-Lauf; läuft gerade einer, hängt die Engine einen an;
+  - eigenes Echo (`s` = eigene `session_id` aus dem Zugangs-Token) wird übersprungen. Andere Geräte desselben
+    Kontos haben eine andere Sitzung und werden angestoßen. Mehrere Tabs im selben Browser teilen eine Sitzung
+    und stoßen sich gegenseitig **nicht** an (dort hilft der 60-s-Takt bzw. das Sichtbarwerden);
+  - App im Hintergrund → alle Kanäle zu; wieder sichtbar → Kanäle auf (und der Scheduler synct ohnehin).
+- **Ohne Realtime** (Verbindung weg, Dienst gestört) bleibt alles wie vorher: Sync beim Öffnen, bei `online`,
+  2 s nach eigenen Änderungen und alle 60 s.
+- Ein Upload per Upsert kann zwei Signale auslösen (INSERT- und UPDATE-Trigger); die App bündelt sie.
+- **Toter Kanal** (vom Server geschlossen, z. B. abgelaufenes Token nach dem Ruhezustand): wird beim nächsten
+  Abgleich nach einem Sync-Lauf neu geöffnet.
+- **Akzeptierte Grenzen:** (1) Ein entferntes Mitglied hört mit einem manipulierten Programm noch bis zum nächsten
+  Kanal-Beitritt bzw. zur Token-Erneuerung (ca. 1 Stunde) mit; es sieht dabei nur Tabellenname, Zeitpunkt und
+  session_id, keine Inhalte. (2) Mitglieder sehen die session_id der anderen (kein Zugangsschlüssel, nur eine
+  Geräte-Kennung). (3) Ein neuer Beitritt erreicht ein zweites Gerät desselben Kontos erst über den 60-s-Takt
+  (dessen Kanal zum neuen Haushalt ist noch nicht offen).
+- **Spätere Tabellen mit `visibility = 'private'`:** private Zeilen dürfen kein Signal an den Haushalt senden
+  (sonst sähe man, *wann* jemand etwas Privates ändert). Regelt die jeweilige Migration.
 
 ## 10. Automatische Tests (Phase 1)
 

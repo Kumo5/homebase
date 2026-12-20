@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0012)
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0013)
 -- Spielt die Testnutzer A, B und C durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -80,6 +80,7 @@ declare
   code3 text;
   k     text;   -- Schlüssel für Fehlversuche (IP-Hash, 0012)
   res   jsonb;  -- Ergebnis einer Funktion (0012)
+  hr    uuid;   -- Haushalt für die Realtime-Prüfungen (0013)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1137,6 +1138,100 @@ begin
   end loop;
   perform pg_temp.pruefe(msg = 'too_many_invitations', '162 höchstens 20 offene Einladungen je Haushalt');
 
+  -- ---------------------------------------------------------------- Realtime-Signale (0013)
+  -- Die Tagesablagen von realtime.messages legt der Realtime-Dienst an (nicht änderbar von hier). Deshalb
+  -- ersetzt der Test die Sende-Funktion in dieser (zurückgenommenen) Transaktion durch einen Mitschreiber
+  -- und prüft so, WAS die Trigger senden. Dass es ankommt, prüft der Browser-Test.
+  execute 'reset role';
+  create temp table signale (topic text, payload jsonb) on commit drop;
+  grant all on signale to authenticated, service_role;
+  create or replace function homebase_private.send_household_signal(p_household_id uuid, p_table text)
+  returns void language plpgsql security definer set search_path = '' as $f$
+  begin
+    insert into pg_temp.signale values ('homebase:household:' || p_household_id::text,
+      jsonb_build_object('t', p_table, 's', auth.jwt() ->> 'session_id'));
+  end $f$;
+
+  -- C legt einen eigenen Haushalt hr an (A ist an der Grenze von 20); B ist dort nie Mitglied,
+  -- C wurde aus hs entfernt (160).
+  perform pg_temp.als(c);
+  hr := gen_random_uuid();
+  perform homebase.create_household(hr, 'Realtime-Test');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where topic = 'homebase:household:' || hr
+                           and payload ->> 't' = 'households') >= 1
+      and (select count(*) from signale where topic = 'homebase:household:' || hr
+                           and payload ->> 't' = 'household_members') >= 1,
+    '167a neuer Haushalt sendet Signale für Haushalt und Mitgliedschaft');
+
+  -- Ein Befehl mit drei Zeilen ergibt genau EIN Signal, mit Tabellenname und Sitzung, ohne Zeilendaten
+  delete from signale;
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', c, 'role', 'authenticated', 'session_id', '11111111-2222-4333-8444-555555555555')::text, true);
+  perform set_config('role', 'authenticated', true);
+  insert into homebase.shopping_lists (id, household_id, name)
+    values (gen_random_uuid(), hr, 'RT 1'), (gen_random_uuid(), hr, 'RT 2'), (gen_random_uuid(), hr, 'RT 3');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1
+      and (select topic = 'homebase:household:' || hr and payload ->> 't' = 'shopping_lists' from signale),
+    '167 drei neue Listen in einem Befehl ergeben genau ein Signal');
+  perform pg_temp.pruefe((select payload = jsonb_build_object('t', 'shopping_lists',
+                                   's', '11111111-2222-4333-8444-555555555555') from signale),
+    '168 Signal enthält nur Tabelle und Sitzung (keine Zeilendaten)');
+
+  -- Ändern (auch Soft Delete) sendet ebenfalls; ein Befehl über zwei Haushalte ergibt zwei Signale
+  delete from signale;
+  perform pg_temp.als(c);
+  update homebase.shopping_lists set deleted_at = now(), updated_at = '2100-05-01' where household_id = hr;
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'shopping_lists') = 1,
+    '169 Ändern und Löschen (deleted_at) senden ebenfalls genau ein Signal');
+  delete from signale;
+  update homebase.shopping_lists set updated_at = '2100-05-03' where household_id in (hr, hs);
+  perform pg_temp.pruefe((select count(*) from signale) = 2 and (select count(distinct topic) from signale) = 2,
+    '170 ein Befehl über zwei Haushalte: je Haushalt ein Signal, jedes nur an seinen Haushalt');
+
+  -- Mitglieder ändern sendet ebenfalls (eigener Name in hs)
+  delete from signale;
+  perform pg_temp.als(a);
+  perform homebase.set_display_name(hs, 'Anna RT');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where topic = 'homebase:household:' || hs
+                           and payload ->> 't' = 'household_members') = 1,
+    '171 eine Änderung an den Mitgliedern sendet ein Signal an den Haushalt');
+
+  -- Empfangen: Regel auf realtime.messages, nur aktive Mitglieder, nur „homebase:household:<uuid>“
+  perform pg_temp.pruefe(exists (select 1 from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+        and cmd = 'SELECT' and roles = '{authenticated}' and qual like '%can_listen%')
+      and not exists (select 1 from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+        and policyname like 'homebase%' and cmd <> 'SELECT'),
+    '172 nur eine Leseregel für angemeldete Nutzer, keine Regel zum Senden');
+  perform pg_temp.als(c);
+  perform pg_temp.pruefe(homebase_private.can_listen('homebase:household:' || hr),
+    '173 Mitglied C darf den Kanal seines Haushalts hören');
+  perform pg_temp.pruefe(not homebase_private.can_listen('homebase:household:' || hs),
+    '174 entferntes Mitglied C hört den Kanal nicht mehr');
+  perform pg_temp.pruefe(not homebase_private.can_listen('homebase:household:kein-uuid')
+      and not homebase_private.can_listen('household:' || hr)
+      and not homebase_private.can_listen(null)
+      and not homebase_private.can_listen('homebase:household:' || upper(hr::text)),
+    '175 unsinnige oder fremde Kanalnamen werden abgelehnt');
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not homebase_private.can_listen('homebase:household:' || hr),
+    '176 fremdes Konto B darf C''s Kanal nicht hören');
+  begin
+    insert into realtime.messages (topic, extension, payload, event, private)
+      values ('homebase:household:' || hr, 'broadcast', '{"t":"items"}', 'changed', true);
+    raise exception 'FEHLER: 177 Clients dürfen keine Signale selbst senden';
+  exception when insufficient_privilege or check_violation then null;  -- RLS oder (noch) keine Tagesablage
+  end;
+  begin
+    perform homebase_private.send_household_signal(hr, 'items');
+    raise exception 'FEHLER: 178 Clients dürfen die Sende-Funktion nicht aufrufen';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -1198,9 +1293,15 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 166 Rechte-Tests bestanden.';
+  begin
+    perform homebase_private.can_listen('homebase:household:' || hr);
+    raise exception 'FEHLER: 179 Nicht angemeldete Besucher dürfen die Kanal-Prüfung nicht aufrufen (empfangen nichts)';
+  exception when insufficient_privilege then null;
+  end;
+
+  raise notice 'Alle 179 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 166 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 179 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

@@ -32,7 +32,9 @@ lokalen Datenbank (Dexie). Die Sync-Engine gleicht im Hintergrund ab. Ergebnis: 
 bedienbar, auch im Flugmodus. Supabase ist die Sicherung und die Verbindung zu den anderen Geräten.
 
 Einzige Ausnahmen, die direkt mit Supabase sprechen: Login/Logout (`shared/auth`) und
-Datei-Up-/Download (`shared/files`, seit Phase 3d für Bilder, siehe `SYNC.md` 7a).
+Datei-Up-/Download (`shared/files`, seit Phase 3d für Bilder, siehe `SYNC.md` 7a). Seit Phase 7d hört
+`shared/sync/realtime.ts` auf Realtime-Signale je Haushalt; die lösen nur einen normalen Sync-Lauf aus
+(keine Daten über Realtime, `SYNC.md` 9).
 
 ---
 

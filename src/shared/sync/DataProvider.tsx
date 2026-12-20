@@ -24,6 +24,7 @@ import { getSupabase } from '@/shared/supabase/client';
 import { Button } from '@/shared/ui/button';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { createSyncEngine } from './engine';
+import { createRealtimeSignals, createSupabaseSignalAdapter, type RealtimeSignals } from './realtime';
 import { startSyncScheduler } from './scheduler';
 import { createSyncStatusStore, phaseFromResult, type SyncStatusStore } from './status';
 import { createSupabaseTransport } from './supabaseTransport';
@@ -97,6 +98,8 @@ export function DataProvider({
   useEffect(() => {
     let cancelled = false;
     let stopScheduler: (() => void) | undefined;
+    let signals: RealtimeSignals | undefined;
+    let stopVisibility: (() => void) | undefined;
 
     const db = openDatabase(userId, tables);
     const engine = createSyncEngine({
@@ -145,6 +148,8 @@ export function DataProvider({
             lastSuccessAt: result.ok ? new Date().toISOString() : status.get().lastSuccessAt,
             lastErrorMessage: result.error ? describe(result.error) : null,
           });
+          // Mitgliedschaften können sich mit jedem Lauf ändern (beigetreten, entfernt): Kanäle anpassen
+          if (!cancelled && document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
           if (result.error) reportError(result.error, 'Sync');
           return result;
         })
@@ -175,6 +180,20 @@ export function DataProvider({
       if (cancelled) return;
       stopScheduler = startSyncScheduler({ sync: runAll }, (run) => void track(run));
 
+      // Realtime: Änderungen anderer stoßen sofort einen Sync an (docs/SYNC.md 9). Nur solange sichtbar.
+      signals = createRealtimeSignals({
+        adapter: createSupabaseSignalAdapter(getSupabase()),
+        getHouseholdIds: () => activeHouseholdIds(db, userId),
+        onSignal: () => void track(runAll()),
+      });
+      const onVisibility = () => {
+        if (document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
+        else signals?.pause();
+      };
+      document.addEventListener('visibilitychange', onVisibility);
+      stopVisibility = () => document.removeEventListener('visibilitychange', onVisibility);
+      onVisibility();
+
       setBase({
         db,
         userId,
@@ -185,6 +204,8 @@ export function DataProvider({
         syncNow: () => track(runAll({ manual: true })),
         logout: async () => {
           stopScheduler?.();
+          stopVisibility?.();
+          signals?.stop();
           // Erst abmelden (die Oberfläche wechselt zur Anmeldeseite und gibt die Datenbank frei),
           // dann die lokalen Daten dieses Kontos löschen.
           const signedOut = await signOutThisDevice();
@@ -202,6 +223,8 @@ export function DataProvider({
     return () => {
       cancelled = true;
       stopScheduler?.();
+      stopVisibility?.();
+      signals?.stop();
       db.close();
       setBase(null);
     };
