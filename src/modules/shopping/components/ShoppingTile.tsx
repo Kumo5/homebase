@@ -19,7 +19,7 @@ const rowLink =
  * Alles im Einkauf ist im Haushalt gemeinsam: die Kachel zeigt nichts, was andere Mitglieder nicht ohnehin sehen.
  */
 export default function ShoppingTile() {
-  const { householdId } = useData();
+  const { householdId, canWrite } = useData();
   const lists = useLists();
   const entries = useEntries();
   const priorityRows = usePriorityRows();
@@ -60,17 +60,21 @@ export default function ShoppingTile() {
         <p className="border-t border-border px-3 pt-3 pb-2 text-sm text-muted-foreground">{t('shopping.tile.noLists')}</p>
       )}
 
-      <div className="flex flex-wrap items-center gap-1 border-t border-border pt-1">
-        {content.more ? (
-          <Link to="/einkauf?listen=alle" className={cn(rowLink, 'text-sm font-semibold text-muted-foreground')}>
-            {t('shopping.tile.all')}
-          </Link>
-        ) : null}
-        <Link to="/einkauf?neu=liste" className={cn(rowLink, 'ml-auto text-sm font-semibold')}>
-          <Plus aria-hidden className="size-4 text-mod-shopping" />
-          {t('shopping.tile.new')}
-        </Link>
-      </div>
+      {content.more || canWrite ? (
+        <div className="flex flex-wrap items-center gap-1 border-t border-border pt-1">
+          {content.more ? (
+            <Link to="/einkauf?listen=alle" className={cn(rowLink, 'text-sm font-semibold text-muted-foreground')}>
+              {t('shopping.tile.all')}
+            </Link>
+          ) : null}
+          {canWrite ? (
+            <Link to="/einkauf?neu=liste" className={cn(rowLink, 'ml-auto text-sm font-semibold')}>
+              <Plus aria-hidden className="size-4 text-mod-shopping" />
+              {t('shopping.tile.new')}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

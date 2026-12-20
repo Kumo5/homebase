@@ -1,3 +1,4 @@
+import { AppError } from '@/shared/errors/errors';
 import type { HomebaseDB } from './database';
 import type { SyncRow } from '@/shared/sync/types';
 import { compareTs } from '@/shared/sync/time';
@@ -37,8 +38,24 @@ export function nextUpdatedAt(previous: string | undefined, now: Date = new Date
   return compareTs(now.toISOString(), previous) > 0 ? now.toISOString() : new Date(prevMs + 1).toISOString();
 }
 
+/** Fundament-Tabellen: eigene Regeln (persönlicher Haushalt beim Erststart), nicht von der Gast-Sperre betroffen */
+const FOUNDATION = new Set(['households', 'household_members', 'profiles']);
+
+/**
+ * Gast-Sperre (Phase 7b): Gäste dürfen in einem Haushalt nur lesen. Der Server lehnt ihre Änderungen ohnehin ab;
+ * hier fällt es sofort auf, statt dass Änderungen im Gerät hängen bleiben. Die Meldung zeigt jede Fehleranzeige.
+ */
+export async function isGuestIn(db: HomebaseDB, householdId: string): Promise<boolean> {
+  if (!db.userId) return false;
+  const memberships = await db.rows('household_members').where('household_id').equals(householdId).toArray();
+  return memberships.some((m) => m.user_id === db.userId && !m.deleted_at && m.role === 'guest');
+}
+
 /** Speichert eine Zeile genau so (updated_at muss gesetzt sein) und merkt sie zum Hochladen vor. */
 export async function putRow(db: HomebaseDB, table: string, row: SyncRow): Promise<SyncRow> {
+  if (!FOUNDATION.has(table) && typeof row.household_id === 'string' && (await isGuestIn(db, row.household_id))) {
+    throw new AppError('guest.readOnly');
+  }
   await db.transaction('rw', db.rows(table), db._outbox, async () => {
     await db.rows(table).put(row);
     await db._outbox.put({ table, row_id: row.id, updated_at: row.updated_at, attempts: 0, next_attempt_at: 0 });

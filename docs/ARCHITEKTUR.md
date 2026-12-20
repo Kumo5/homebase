@@ -82,7 +82,7 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ App.tsx                 Provider, HashRouter, Routen (aus der Modul-Registry erzeugt)
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
    │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), Logo
-   │  ├─ pages/                  „Mehr“-Übersicht, 404
+   │  ├─ pages/                  „Mehr“-Übersicht, 404, Einladung (`/einladung`, öffentlich), Beitreten (`/haushalt-beitreten`)
    │  ├─ auth/                   Seite Anmelden/Registrieren
    │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
    ├─ shared/
@@ -95,7 +95,8 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    │  ├─ supabase/               einziger Ort, an dem der Supabase-Client erzeugt wird
    │  ├─ auth/                   Login, Logout, Sitzung (AuthProvider), Seitenschutz (RequireAuth), Fehlermeldungen
    │  ├─ household/              Fundament-Tabellen (zod), feste IDs, Haushalt beim ersten Login,
-   │  │                          mehrere Haushalte (Liste, Wechsler, Anlegen/Löschen per RPC, Aufräumen) seit 7a
+   │  │                          mehrere Haushalte (Liste, Wechsler, Anlegen/Löschen per RPC, Aufräumen) seit 7a,
+   │  │                          Einladungen, Rollen, Mitglieder (invitations.ts) seit 7b
    │  ├─ validation/             gemeinsame zod-Bausteine (Pflichtspalten, Geld, Datum)
    │  ├─ errors/                 zentrale Fehlerbehandlung, deutsche Meldungen
    │  ├─ i18n/                   de.ts + t()-Funktion, Zahl/Datum/Euro-Formatierung (de-DE)

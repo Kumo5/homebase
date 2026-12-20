@@ -70,6 +70,11 @@ export type ImageChange = {
   stamp?: { column: string; previous: string | null };
 };
 
+/** putRow prüft in household_members die Gast-Sperre (Phase 7b): die Tabelle gehört mit in die Transaktion */
+function memberTable(db: HomebaseDB) {
+  return db.tables.some((table) => table.name === 'household_members') ? [db.rows('household_members')] : [];
+}
+
 /**
  * Führt die Bild-Änderung eines Dialogs aus. Die Zeile muss im Haushalt `householdId` liegen.
  * Ein ersetztes oder entferntes Bild wird erst nach einer Wartezeit gelöscht (siehe undoImageChange).
@@ -92,7 +97,7 @@ export async function applyImageDraft(
 
   const current = draft.kind === 'new' ? newFilePath(target.householdId, target.folder, draft.image.ext) : null;
   // alles oder nichts: Datei, Zeile (mit Outbox) und vorgemerkte Löschung in einer Transaktion
-  await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(target.table)], async () => {
+  await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(target.table), ...memberTable(db)], async () => {
     // erst die Datei, dann die Zeile: so zeigt die Zeile nie auf ein Bild, das dieses Gerät nicht hat
     if (draft.kind === 'new' && current) await putNewFile(db, current, draft.image, now);
     const fields: Record<string, unknown> = { image_path: current };
@@ -110,7 +115,7 @@ export async function applyImageDraft(
  * eine Datei zeigen, die es nicht mehr gibt.
  */
 export async function undoImageChange(db: HomebaseDB, change: ImageChange, now = new Date()) {
-  await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(change.table)], async () => {
+  await db.transaction('rw', [db._files, db._file_deletes, db._outbox, db.rows(change.table), ...memberTable(db)], async () => {
     if (change.previous) {
       const stillThere = (await db._file_deletes.get(change.previous)) ?? (await db._files.get(change.previous));
       if (!stillThere) throw new AppError('files.undoTooLate');

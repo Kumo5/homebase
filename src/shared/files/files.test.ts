@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { rememberItem, renameItem } from '@/shared/catalog/repository';
 import { catalogTables, type ItemRow } from '@/shared/catalog/tables';
 import { HomebaseDB } from '@/shared/db/database';
+import { foundationTables } from '@/shared/household/tables';
 import { fitSize } from './resizeImage';
 import { TransportError, type SyncRunResult } from '@/shared/sync/types';
 import { combineResults, createFileSync, DOWNLOAD_RETRY_MS } from './fileSync';
@@ -16,7 +17,9 @@ const ctx = { userId: USER, householdId: HOUSEHOLD };
 let counter = 0;
 const openDbs: HomebaseDB[] = [];
 function openDb() {
-  const db = new HomebaseDB(`files-test-${++counter}`, catalogTables);
+  // wie im echten Betrieb: Fundament-Tabellen dabei und das Konto bekannt (Gast-Sperre in putRow, Phase 7b)
+  const db = new HomebaseDB(`files-test-${++counter}`, [...foundationTables, ...catalogTables]);
+  db.userId = USER;
   openDbs.push(db);
   return db;
 }
@@ -135,6 +138,29 @@ describe('Bild setzen und hochladen', () => {
     expect(await pendingUploads(db)).toBe(0);
     // lokale Kopie bleibt zum Anzeigen erhalten
     expect((await db._files.get(path))?.upload).toBe(0);
+  });
+
+  it('als Gast wird weder Bild noch Zeile gespeichert (Phase 7b)', async () => {
+    const { db, date } = setup();
+    const item = await milk(db, date());
+    await db._outbox.clear();
+    await db.rows('household_members').put({
+      id: '99999999-9999-4999-8999-999999999999',
+      household_id: HOUSEHOLD,
+      user_id: USER,
+      role: 'guest',
+      created_by: USER,
+      created_at: date().toISOString(),
+      updated_at: date().toISOString(),
+      deleted_at: null,
+      server_updated_at: date().toISOString(),
+    });
+    await expect(
+      applyImageDraft(db, { table: 'items', id: item.id, householdId: HOUSEHOLD, folder: 'einkauf' }, { kind: 'new', image: image(1) }),
+    ).rejects.toThrow('guest.readOnly');
+    expect(((await db.rows('items').get(item.id)) as ItemRow).image_path ?? null).toBeNull();
+    expect(await pendingUploads(db)).toBe(0);
+    expect(await db._outbox.count()).toBe(0);
   });
 
   it('offline: nichts geht verloren, der nächste Lauf lädt hoch', async () => {

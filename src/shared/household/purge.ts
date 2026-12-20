@@ -71,3 +71,12 @@ export async function purgeLostHouseholds(
   );
   return lostIds;
 }
+
+/**
+ * Nach dem Beitritt zu einem Haushalt (Phase 7b): Haushalt und Mitgliedschaften der anderen sind älter als der
+ * gespeicherte Stand und kämen sonst nie an. Also diese beiden Fundament-Tabellen einmal komplett neu laden
+ * (wenige Zeilen). Inhalte laden ohnehin vollständig, weil ihr Stand je Haushalt gilt.
+ */
+export async function resetFoundationCursors(db: HomebaseDB): Promise<void> {
+  await db._sync_state.bulkDelete(['households', 'household_members']);
+}

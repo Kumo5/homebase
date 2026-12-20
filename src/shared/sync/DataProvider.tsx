@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
 import { signOutThisDevice } from '@/shared/auth/auth';
 import { deleteDatabase, openDatabase, type HomebaseDB } from '@/shared/db/database';
-import { reportError, toUserMessage } from '@/shared/errors/errors';
+import { AppError, reportError, toUserMessage } from '@/shared/errors/errors';
 import { combineResults, createFileSync, type FileRunResult, type FileSync } from '@/shared/files/fileSync';
 import { createSupabaseFileTransport, createSupabaseReferenceCheck } from '@/shared/files/supabaseFiles';
 import { requestPersistentStorage } from '@/shared/pwa/persistStorage';
@@ -36,6 +36,8 @@ export type DataContextValue = {
   /** aktiver Haushalt (alle Module zeigen nur ihn) */
   householdId: string;
   role: HouseholdRole;
+  /** false für Gäste: nur ansehen (Phase 7b). Die Oberfläche blendet Bearbeiten aus, putRow sperrt zusätzlich. */
+  canWrite: boolean;
   /** alle Haushalte des Kontos, persönlicher zuerst (Phase 7a) */
   households: MyHousehold[];
   /** wechselt den aktiven Haushalt (je Gerät gemerkt) */
@@ -54,7 +56,7 @@ export type DataContextValue = {
 const DataContext = createContext<DataContextValue | null>(null);
 
 /** Alles, was nach dem Start feststeht; Haushalt und Rolle kommen live dazu. */
-type BaseValue = Omit<DataContextValue, 'householdId' | 'role' | 'households' | 'switchHousehold'>;
+type BaseValue = Omit<DataContextValue, 'householdId' | 'role' | 'canWrite' | 'households' | 'switchHousehold'>;
 
 /** Tabellen mit der Spalte image_path (Migrationen 0007, 0010). Nur diese prüft das Löschen von Bildern. */
 const IMAGE_TABLES = ['items', 'categories', 'storage_locations'];
@@ -224,6 +226,18 @@ export function DataProvider({
     toast(t('households.lost'));
   }, [households, preferred, personalId, userId]);
 
+  // Sicherheitsnetz: Versucht eine Stelle ohne eigene Fehleranzeige als Gast zu speichern, trotzdem Bescheid geben
+  useEffect(() => {
+    const onRejection = (event: PromiseRejectionEvent) => {
+      if (event.reason instanceof AppError && event.reason.textKey === 'guest.readOnly') {
+        event.preventDefault();
+        toast(t('guest.readOnly'));
+      }
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+  }, []);
+
   const switchHousehold = useCallback(
     (householdId: string) => {
       writeActivePreference(userId, householdId);
@@ -238,6 +252,7 @@ export function DataProvider({
       ...base,
       householdId: active?.id ?? personalId,
       role: active?.role ?? 'owner',
+      canWrite: (active?.role ?? 'owner') !== 'guest',
       households,
       switchHousehold,
     };

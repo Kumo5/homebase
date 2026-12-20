@@ -79,3 +79,48 @@ export async function refreshSession(): Promise<void> {
     // bewusst still: der nächste Sync-Lauf zeigt den Zustand weiter an
   }
 }
+
+export type JoinSignupInput = {
+  code: string;
+  email: string;
+  emailRepeat: string;
+  password: string;
+  displayName: string;
+};
+
+/**
+ * Neues Konto über eine Einladung (Phase 7b). Die offene Registrierung bleibt gesperrt; die Serverfunktion
+ * homebase-join prüft den Code, legt das Konto an und trägt es als Mitglied ein. Danach normal anmelden.
+ * Fehler: Error mit `code` = Schlüssel der Serverfunktion (z. B. 'email_taken', 'too_many_attempts', 'offline').
+ */
+export async function signUpWithInvitation(input: JoinSignupInput): Promise<{ householdName: string | null }> {
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+  let result;
+  try {
+    result = await getSupabase().functions.invoke<{ ok?: boolean; household_name?: string | null; error?: string }>(
+      'homebase-join',
+      {
+        body: {
+          code: input.code,
+          email: input.email,
+          email_repeat: input.emailRepeat,
+          password: input.password,
+          display_name: input.displayName,
+        },
+      },
+    );
+  } catch {
+    throw fail('offline');
+  }
+  if (result.error) {
+    const context = (result.error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      const body = (await context.json().catch(() => null)) as { error?: unknown } | null;
+      if (body && typeof body.error === 'string') throw fail(body.error);
+      throw fail('server_error');
+    }
+    throw fail('offline');
+  }
+  if (!result.data?.ok) throw fail(result.data?.error ?? 'server_error');
+  return { householdName: result.data.household_name ?? null };
+}

@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0011)
--- Spielt zwei Testnutzer A und B durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0012)
+-- Spielt die Testnutzer A, B und C durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -13,7 +13,9 @@ values
   ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-000000000001', 'authenticated', 'authenticated',
    'test-a@homebase.invalid', '{}', '{}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', 'bbbbbbbb-0000-4000-8000-000000000002', 'authenticated', 'authenticated',
-   'test-b@homebase.invalid', '{}', '{}', now(), now());
+   'test-b@homebase.invalid', '{}', '{}', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', 'cccccccc-0000-4000-8000-000000000003', 'authenticated', 'authenticated',
+   'test-c@homebase.invalid', '{}', '{}', now(), now());
 
 -- Hilfsfunktion nur für diesen Test (verschwindet mit dem rollback): als Nutzer X auftreten
 create function pg_temp.als(uid uuid) returns void language plpgsql as $$
@@ -29,7 +31,7 @@ begin
   end if;
 end $$;
 
-grant execute on function pg_temp.als(uuid), pg_temp.pruefe(boolean, text) to authenticated, anon;
+grant execute on function pg_temp.als(uuid), pg_temp.pruefe(boolean, text) to authenticated, anon, service_role;
 
 do $$
 declare
@@ -66,6 +68,18 @@ declare
   lx uuid;  -- Liste in A's weiterem Haushalt (0011)
   msg text; -- Fehlerschlüssel einer Funktion (0011)
   i  int;
+  c     uuid := 'cccccccc-0000-4000-8000-000000000003';  -- Testnutzer C: neues Konto über homebase-join (0012)
+  hs    uuid;   -- gemeinsamer Haushalt von A (0012)
+  ls    uuid;   -- Liste darin (0012)
+  hz    uuid;   -- weiterer Haushalt von C (0012)
+  ma2   uuid;   -- A's Mitgliedschaft in hs (0012)
+  mbx   uuid;   -- B's Mitgliedschaft in hs (0012)
+  mcx   uuid;   -- C's Mitgliedschaft in hs (0012)
+  code1 text;   -- Einladungscodes (0012)
+  code2 text;
+  code3 text;
+  k     text;   -- Schlüssel für Fehlversuche (IP-Hash, 0012)
+  res   jsonb;  -- Ergebnis einer Funktion (0012)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -835,6 +849,294 @@ begin
   end;
   perform pg_temp.pruefe(msg = 'too_many_households', '128 mehr als 20 weitere Haushalte werden abgelehnt');
 
+  -- ---------------------------------------------------------------- Einladungen, Rollen, Verwaltung (0012)
+  perform pg_temp.als(a);
+  -- A ist nach 128 genau an der Grenze von 20 weiteren Haushalten: einen davon wieder löschen
+  perform homebase.delete_household((select id from homebase.households where name = 'Haushalt 20' and deleted_at is null));
+  hs := gen_random_uuid();
+  perform homebase.create_household(hs, 'Familie Test');
+  ls := gen_random_uuid();
+  insert into homebase.shopping_lists (id, household_id, name) values (ls, hs, 'Gemeinsame Liste');
+  select id into ma2 from homebase.household_members where household_id = hs and user_id = a;
+
+  res := homebase.create_invitation(hs, 'member', 7, ' für B ');
+  code1 := res ->> 'code';
+  perform pg_temp.pruefe(code1 ~ '^[A-HJ-NP-Z2-9]{12}$'
+      and (select label = 'für B' and role = 'member' and used_at is null
+             and expires_at between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour'
+           from homebase.household_invitations where id = (res ->> 'id')::uuid),
+    '132 der Eigentümer legt eine Einladung an (12 Zeichen, 7 Tage gültig)');
+  begin
+    perform code_hash from homebase.household_invitations;
+    raise exception 'FEHLER: 133 der Hash des Codes darf für niemanden lesbar sein';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform homebase.create_invitation(hs, 'member', 3, null);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_days', '134 nur 1, 7 oder 30 Tage Gültigkeit');
+  begin
+    perform homebase.create_invitation(hs, 'owner', 7, null);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_role', '135 niemand kann direkt als Eigentümer eingeladen werden');
+  begin
+    perform homebase.create_invitation(ha, 'member', 7, null);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'personal_household', '136 in den persönlichen Haushalt kann niemand eingeladen werden');
+
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations),
+    '137 B sieht A''s Einladungen nicht');
+  begin
+    insert into homebase.household_invitations (household_id, role, code_hash, created_by, expires_at)
+      values (hs, 'member', sha256('X'::bytea), b, now() + interval '1 day');
+    raise exception 'FEHLER: 138 Einladungen dürfen nicht direkt angelegt werden';
+  exception when insufficient_privilege then null;
+  end;
+  res := homebase.accept_invitation('ABCDEFGHJKMN', 'Bea');
+  perform pg_temp.pruefe(res ->> 'error' = 'invalid_code' and not homebase_private.is_household_member(hs),
+    '139 ein falscher Code wird abgelehnt');
+
+  res := homebase.accept_invitation(lower(substr(code1, 1, 4) || '-' || substr(code1, 5, 4) || ' ' || substr(code1, 9)), '  Bea ');
+  perform pg_temp.pruefe((res ->> 'household_id')::uuid = hs and res ->> 'household_name' = 'Familie Test'
+      and (res ->> 'already_member')::boolean = false
+      and homebase_private.can_write(hs) and not homebase_private.is_household_owner(hs)
+      and (select display_name from homebase.household_members where household_id = hs and user_id = b) = 'Bea',
+    '140 B nimmt die Einladung an (Kleinschreibung und Trennzeichen egal) und ist Mitglied mit Anzeigenamen');
+  insert into homebase.shopping_lists (id, household_id, name) values (gen_random_uuid(), hs, 'Von B');
+  perform pg_temp.pruefe(exists (select 1 from homebase.households where id = hs)
+      and exists (select 1 from homebase.shopping_lists where id = ls),
+    '141 B sieht den gemeinsamen Haushalt samt Inhalten und kann als Mitglied eintragen');
+  perform pg_temp.pruefe(exists (select 1 from homebase.household_members where id = ma2)
+      and not exists (select 1 from homebase.households where id = ha)
+      and not exists (select 1 from homebase.profiles where id = a),
+    '142 B sieht A''s Mitgliedschaft, aber weder A''s persönlichen Haushalt noch A''s Profil');
+  res := homebase.accept_invitation(code1, 'Bea');
+  perform pg_temp.pruefe((res ->> 'already_member')::boolean
+      and (select count(*) from homebase.household_members where household_id = hs and user_id = b) = 1,
+    '143 derselbe Link ein zweites Mal: nichts doppelt');
+  select id into mbx from homebase.household_members where household_id = hs and user_id = b;
+
+  begin
+    perform homebase.create_invitation(hs, 'member', 7, null);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '145a ein Mitglied kann niemanden einladen');
+  begin
+    perform homebase.set_member_role(mbx, 'owner');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '145b ein Mitglied kann sich nicht selbst befördern');
+  begin
+    perform homebase.remove_member(ma2);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '145c ein Mitglied kann niemanden entfernen');
+  begin
+    perform homebase.revoke_invitation((select id from homebase.household_invitations limit 1));
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '145d ein Mitglied kann keine Einladung zurückziehen');
+  update homebase.household_members set role = 'owner', updated_at = '2100-01-01' where id = mbx;
+  perform pg_temp.pruefe(not homebase_private.is_household_owner(hs), '145e ein Mitglied kann seine Rolle nicht direkt ändern');
+
+  perform pg_temp.als(a);
+  perform pg_temp.pruefe((select used_by = b and used_at is not null from homebase.household_invitations
+                           where id = (select id from homebase.household_invitations where label = 'für B')),
+    '144 A sieht, dass B die Einladung benutzt hat');
+  perform homebase.set_member_role(mbx, 'guest');
+
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(homebase_private.is_household_member(hs) and not homebase_private.can_write(hs)
+      and exists (select 1 from homebase.shopping_lists where id = ls),
+    '146a als Gast sieht B weiterhin alles');
+  begin
+    insert into homebase.shopping_lists (id, household_id, name) values (gen_random_uuid(), hs, 'Gast');
+    raise exception 'FEHLER: 146b ein Gast darf nichts eintragen';
+  exception when insufficient_privilege then null;
+  end;
+  update homebase.shopping_lists set name = 'vom Gast', updated_at = '2100-01-01' where id = ls;
+  perform pg_temp.pruefe((select name from homebase.shopping_lists where id = ls) = 'Gemeinsame Liste',
+    '146c ein Gast kann nichts ändern');
+  perform homebase.set_display_name(hs, ' Bea M. ');
+  perform pg_temp.pruefe((select display_name from homebase.household_members where id = mbx) = 'Bea M.',
+    '148a jeder kann seinen eigenen Anzeigenamen ändern');
+  begin
+    perform homebase.set_display_name(hs, repeat('x', 51));
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_name', '148b Anzeigename höchstens 50 Zeichen');
+
+  perform pg_temp.als(a);
+  begin
+    perform homebase.set_member_role(ma2, 'member');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'last_owner', '147a der letzte Eigentümer kann sich nicht herabstufen');
+  begin
+    perform homebase.leave_household(hs);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'last_owner', '147b der letzte Eigentümer kann nicht austreten, solange andere da sind');
+  begin
+    perform homebase.remove_member(ma2);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'is_self', '147c sich selbst entfernt man nicht, man tritt aus');
+  begin
+    perform homebase.leave_household(ha);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'personal_household', '147d aus dem persönlichen Haushalt tritt man nicht aus');
+
+  perform pg_temp.als(b);
+  perform homebase.leave_household(hs);
+  perform pg_temp.pruefe(not homebase_private.is_household_member(hs)
+      and not exists (select 1 from homebase.households where id = hs)
+      and not exists (select 1 from homebase.shopping_lists where id = ls)
+      and exists (select 1 from homebase.household_members where id = mbx and deleted_at is not null),
+    '149 nach dem Austreten sieht B nichts mehr außer der eigenen beendeten Mitgliedschaft');
+  res := homebase.accept_invitation(code1, 'Bea');
+  perform pg_temp.pruefe(res ->> 'error' = 'invitation_used' and not homebase_private.is_household_member(hs),
+    '150 mit dem alten Code kommt B nicht wieder hinein');
+
+  perform pg_temp.als(a);
+  res := homebase.create_invitation(hs, 'guest', 1, null);
+  code2 := res ->> 'code';
+  perform homebase.revoke_invitation((res ->> 'id')::uuid);
+  perform pg_temp.als(b);
+  res := homebase.accept_invitation(code2, 'Bea');
+  perform pg_temp.pruefe(res ->> 'error' = 'invalid_code', '151 eine zurückgezogene Einladung gilt nicht mehr');
+
+  perform pg_temp.als(a);
+  res := homebase.create_invitation(hs, 'member', 1, null);
+  code2 := res ->> 'code';
+  execute 'reset role';
+  update homebase.household_invitations set expires_at = now() - interval '1 minute' where id = (res ->> 'id')::uuid;
+  perform pg_temp.als(b);
+  res := homebase.accept_invitation(code2, 'Bea');
+  perform pg_temp.pruefe(res ->> 'error' = 'invitation_expired', '152 eine abgelaufene Einladung gilt nicht mehr');
+
+  -- Fehlversuche: B hat schon einen (139), vier weitere, danach gilt auch ein richtiger Code nicht
+  perform pg_temp.als(a);
+  code3 := homebase.create_invitation(hs, 'member', 7, null) ->> 'code';
+  perform pg_temp.als(b);
+  for i in 1..4 loop
+    perform homebase.accept_invitation('ZZZZZZZZZZZ' || i, 'Bea');
+  end loop;
+  res := homebase.accept_invitation(code3, 'Bea');
+  perform pg_temp.pruefe(res ->> 'error' = 'too_many_attempts' and not homebase_private.is_household_member(hs),
+    '153 nach 5 Fehlversuchen in 15 Minuten ist erst einmal Schluss');
+  begin
+    perform 1 from homebase_private.invitation_attempts;
+    raise exception 'FEHLER: 166 die Fehlversuche darf niemand lesen';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  delete from homebase_private.invitation_attempts where key = 'user:' || b::text;
+
+  -- Neues Konto über die Serverfunktion (hier als service_role nachgestellt)
+  perform pg_temp.als(a);
+  begin
+    perform homebase.check_invitation(code3, 'ip:' || repeat('a', 64));
+    raise exception 'FEHLER: 154 angemeldete Nutzer dürfen die Funktionen der Serverfunktion nicht aufrufen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform homebase.join_with_invitation(code3, a, 'A', 'ip:' || repeat('a', 64));
+    raise exception 'FEHLER: 154b angemeldete Nutzer dürfen sich nicht über die Serverfunktion eintragen';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  k := 'ip:' || repeat('b', 64);
+  res := homebase.check_invitation(code3, k);
+  perform pg_temp.pruefe(res ->> 'household_name' = 'Familie Test', '155a die Serverfunktion prüft den Code');
+  res := homebase.join_with_invitation(code3, c, 'Carla', k);
+  perform pg_temp.pruefe((res ->> 'household_id')::uuid = hs
+      and exists (select 1 from homebase.household_members
+                   where household_id = hs and user_id = c and role = 'member' and display_name = 'Carla'
+                     and deleted_at is null),
+    '155b das neue Konto C ist danach Mitglied');
+  select id into mcx from homebase.household_members where household_id = hs and user_id = c;
+  begin
+    perform homebase.join_with_invitation(code3, gen_random_uuid(), 'X', k);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_user', '156 nur gerade angelegte, vorhandene Konten');
+  begin
+    perform homebase.check_invitation(code3, 'irgendwas');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'invalid_key', '157 der Schlüssel für die Fehlversuche muss ein IP-Hash sein');
+  for i in 1..9 loop
+    perform homebase.check_invitation(code3, k);
+  end loop;
+  res := homebase.check_invitation(code3, k);
+  perform pg_temp.pruefe(res ->> 'error' = 'too_many_attempts', '158 höchstens 10 Versuche je Stunde und IP über die Serverfunktion');
+  execute 'reset role';
+  delete from homebase_private.invitation_attempts where key = k;
+
+  -- zweiter Eigentümer, herabstufen, entfernen
+  perform pg_temp.als(a);
+  perform homebase.set_member_role(mcx, 'owner');
+  perform pg_temp.als(c);
+  perform homebase.set_member_role(ma2, 'member');
+  perform pg_temp.als(a);
+  begin
+    perform homebase.create_invitation(hs, 'member', 7, null);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '159 mit zwei Eigentümern darf einer den anderen herabstufen; danach lädt A nicht mehr ein');
+  perform pg_temp.als(c);
+  perform homebase.set_member_role(ma2, 'owner');
+  perform pg_temp.als(a);
+  perform homebase.remove_member(mcx);
+  perform pg_temp.als(c);
+  perform pg_temp.pruefe(not homebase_private.is_household_member(hs)
+      and not exists (select 1 from homebase.households where id = hs)
+      and exists (select 1 from homebase.household_members where id = mcx and deleted_at is not null),
+    '160 nach dem Entfernen hat C keinen Zugriff mehr');
+
+  -- Lücke aus 0003: feste Mitgliedschafts-ID nur im persönlichen Haushalt
+  hz := gen_random_uuid();
+  perform homebase.create_household(hz, 'C eigener');
+  begin
+    insert into homebase.household_members (id, household_id, user_id, role, created_by)
+      values (homebase_private.personal_membership_id(), hz, c, 'owner', c);
+    raise exception 'FEHLER: 161 die feste Mitgliedschafts-ID darf nur im persönlichen Haushalt angelegt werden';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- höchstens 20 offene Einladungen je Haushalt
+  perform pg_temp.als(a);
+  msg := 'ok';
+  for i in 1..21 loop
+    begin
+      perform homebase.create_invitation(hs, 'guest', 1, null);
+    exception when others then msg := sqlerrm; exit;
+    end;
+  end loop;
+  perform pg_temp.pruefe(msg = 'too_many_invitations', '162 höchstens 20 offene Einladungen je Haushalt');
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -880,9 +1182,25 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 131 Rechte-Tests bestanden.';
+  begin
+    perform homebase.accept_invitation(code3, 'anonym');
+    raise exception 'FEHLER: 163 Nicht angemeldete Besucher dürfen keine Einladung annehmen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from homebase.household_invitations;
+    raise exception 'FEHLER: 164 Nicht angemeldete Besucher dürfen keine Einladungen lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform homebase.check_invitation(code3, 'ip:' || repeat('c', 64));
+    raise exception 'FEHLER: 165 Nicht angemeldete Besucher dürfen die Funktionen der Serverfunktion nicht aufrufen';
+  exception when insufficient_privilege then null;
+  end;
+
+  raise notice 'Alle 166 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 131 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 166 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

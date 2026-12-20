@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
-import { HashRouter, Route, Routes } from 'react-router';
+import { lazy, Suspense, useEffect } from 'react';
+import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AuthProvider } from '@/shared/auth/AuthProvider';
 import { RequireAuth } from '@/shared/auth/RequireAuth';
 import { ModuleErrorBoundary } from '@/shared/errors/ModuleErrorBoundary';
+import { readPendingInvite } from '@/shared/household/invitations';
 import { ModulesProvider } from '@/shared/modules/ModulesContext';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
@@ -15,6 +16,20 @@ import { modules, syncTables } from './modules';
 const MorePage = lazy(() => import('./pages/MorePage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AuthPage = lazy(() => import('./auth/AuthPage'));
+const InviteEntryPage = lazy(() => import('./pages/InviteEntryPage'));
+const JoinHouseholdPage = lazy(() => import('./pages/JoinHouseholdPage'));
+
+const JOIN_PATH = '/haushalt-beitreten';
+
+/** Kam jemand über einen Einladungs-Link und hat sich erst angemeldet: jetzt weiter zum Beitreten (Phase 7b) */
+function PendingInviteRedirect() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (pathname !== JOIN_PATH && readPendingInvite()) navigate(JOIN_PATH, { replace: true });
+  }, [navigate, pathname]);
+  return null;
+}
 
 /** Alles hinter der Anmeldung: lokale Daten + Sync des Kontos, dann der App-Rahmen. */
 function ProtectedApp() {
@@ -22,6 +37,7 @@ function ProtectedApp() {
     <RequireAuth>
       {(user) => (
         <DataProvider key={user.id} userId={user.id} email={user.email} tables={syncTables}>
+          <PendingInviteRedirect />
           <AppShell />
         </DataProvider>
       )}
@@ -47,6 +63,7 @@ export function App() {
                 <Routes>
                   <Route path="/anmelden" element={<AuthPage key="login" mode="login" />} />
                   <Route path="/registrieren" element={<AuthPage key="register" mode="register" />} />
+                  <Route path="/einladung" element={<InviteEntryPage />} />
                   <Route element={<ProtectedApp />}>
                     {modules.map((m) => (
                       <Route
@@ -59,6 +76,14 @@ export function App() {
                         }
                       />
                     ))}
+                    <Route
+                      path={JOIN_PATH}
+                      element={
+                        <ModuleErrorBoundary key="join" name="join">
+                          <JoinHouseholdPage />
+                        </ModuleErrorBoundary>
+                      }
+                    />
                     <Route
                       path="/mehr"
                       element={

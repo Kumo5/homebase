@@ -92,8 +92,9 @@ export function LocationOverviewSheet({
   summaries: ReadonlyMap<string, LocationSummary>;
   onOpenChange: (open: boolean) => void;
   onSelect: (view: LocationView) => void;
-  onNew: () => void;
-  onManage: () => void;
+  /** fehlt für Gäste (nur ansehen, Phase 7b): dann kein Knopf */
+  onNew?: () => void;
+  onManage?: () => void;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -132,16 +133,18 @@ export function LocationOverviewSheet({
               );
             })}
           </ul>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <Button type="button" variant="outline" onClick={onManage}>
-              <Warehouse />
-              {t('pantry.locations.manage')}
-            </Button>
-            <Button type="button" onClick={onNew}>
-              <Plus />
-              {t('pantry.locations.new')}
-            </Button>
-          </div>
+          {onNew && onManage ? (
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              <Button type="button" variant="outline" onClick={onManage}>
+                <Warehouse />
+                {t('pantry.locations.manage')}
+              </Button>
+              <Button type="button" onClick={onNew}>
+                <Plus />
+                {t('pantry.locations.new')}
+              </Button>
+            </div>
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>
@@ -160,19 +163,22 @@ export function LocationSwitcher({
   active: LocationView;
   summaries: ReadonlyMap<string, LocationSummary>;
   onSelect: (view: LocationView) => void;
-  onManage: () => void;
+  /** fehlt für Gäste (nur ansehen, Phase 7b): dann kein Knopf */
+  onManage?: () => void;
 }) {
   return (
     <nav aria-label={t('pantry.view.allLocations')} className="hidden lg:block">
       <div className="flex items-center justify-between gap-2 pb-2 pl-1">
         <h2 className="text-sm font-semibold text-muted-foreground">{t('pantry.locations.title')}</h2>
-        <button
-          type="button"
-          onClick={onManage}
-          className="min-h-11 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          {t('pantry.view.manageShort')}
-        </button>
+        {onManage ? (
+          <button
+            type="button"
+            onClick={onManage}
+            className="min-h-11 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            {t('pantry.view.manageShort')}
+          </button>
+        ) : null}
       </div>
       <ul className="flex flex-col gap-1">
         {views.map((view) => {

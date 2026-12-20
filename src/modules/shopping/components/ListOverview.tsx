@@ -61,8 +61,9 @@ export function ListOverviewSheet({
   openCounts: ReadonlyMap<string, number>;
   onOpenChange: (open: boolean) => void;
   onSelectList: (id: string) => void;
-  onNew: () => void;
-  onDelete: (ids: string[]) => void;
+  /** fehlt für Gäste (nur ansehen, Phase 7b): dann kein Knopf */
+  onNew?: () => void;
+  onDelete?: (ids: string[]) => void;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -105,8 +106,8 @@ function Overview({
   activeId: string | null;
   openCounts: ReadonlyMap<string, number>;
   onSelectList: (id: string) => void;
-  onNew: () => void;
-  onDelete: (ids: string[]) => void;
+  onNew?: () => void;
+  onDelete?: (ids: string[]) => void;
 }) {
   const [selecting, setSelecting] = useState(startInSelect);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -186,7 +187,7 @@ function Overview({
         })}
       </ul>
 
-      {selecting ? (
+      {!onNew || !onDelete ? null : selecting ? (
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
           <Button
             type="button"

@@ -33,6 +33,8 @@ export class HomebaseDB extends Dexie {
   _files!: Table<LocalFile, string>;
   /** Bilder, die auf dem Server gelöscht werden sollen (seit Version 4) */
   _file_deletes!: Table<FileDelete, string>;
+  /** Konto, dem diese Datenbank gehört (für die Gast-Sperre beim Schreiben, Phase 7b) */
+  userId: string | null = null;
 
   constructor(name: string, tables: readonly SyncTableConfig[], version = LOCAL_DB_VERSION) {
     super(name);
@@ -57,7 +59,9 @@ export class HomebaseDB extends Dexie {
 }
 
 export function openDatabase(userId: string, tables: readonly SyncTableConfig[]): HomebaseDB {
-  return new HomebaseDB(localDbName(userId), tables);
+  const db = new HomebaseDB(localDbName(userId), tables);
+  db.userId = userId;
+  return db;
 }
 
 /** Löscht die lokale Datenbank eines Kontos (beim Abmelden, docs/SYNC.md Abschnitt 8). */

@@ -33,6 +33,7 @@ import {
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
+import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { AddItemBar, type AddItemTexts } from '@/shared/catalog/AddItemBar';
 import { EntryEditSheet } from '../components/EntryEditSheet';
 import { CheckedEntries, EntryGroups } from '../components/EntryGroups';
@@ -116,8 +117,12 @@ let addQueue: Promise<unknown> = Promise.resolve();
  */
 export default function ShoppingPage() {
   const ready = useShoppingSetup();
-  const { db, userId, householdId } = useData();
+  const { db, userId, householdId, canWrite, households } = useData();
   const ctx = { userId, householdId };
+  // Gäste sehen alles, ändern nichts (Phase 7b); putRow sperrt zusätzlich
+  const readOnly = !canWrite;
+  const householdName = households.find((h) => h.id === householdId)?.name ?? '';
+  const blocked = () => toast(t('guest.readOnly'));
   const lists = useLists();
   const entries = useEntries();
   const items = useItems();
@@ -145,7 +150,8 @@ export default function ShoppingPage() {
   }, [lists, params]);
   const modus = params.get('modus');
   const shopping = modus === 'einkaufen' && activeList !== null;
-  const sorting = modus === 'sortieren' && activeList !== null;
+  // Sortieren und Verwalten ändern Daten: für Gäste nicht (auch nicht über eine alte Adresse)
+  const sorting = modus === 'sortieren' && activeList !== null && canWrite;
   const view = params.get('ansicht');
 
   const info = useMemo(() => priorityInfo(priorityRows ?? [], householdId), [priorityRows, householdId]);
@@ -188,7 +194,7 @@ export default function ShoppingPage() {
     const createNew = params.get('neu') === 'liste';
     if (!showAll && !createNew) return;
     if (showAll) setOverview({ open: true, select: false });
-    if (createNew) setNameDialog('create');
+    if (createNew && !readOnly) setNameDialog('create');
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -474,16 +480,20 @@ export default function ShoppingPage() {
           setOverview({ open: false, select: false });
           updateParams({ liste: id });
         }}
-        onNew={() => {
-          setOverview({ open: false, select: false });
-          setNameDialog('create');
-        }}
-        onDelete={handleDeleteLists}
+        onNew={
+          readOnly
+            ? undefined
+            : () => {
+                setOverview({ open: false, select: false });
+                setNameDialog('create');
+              }
+        }
+        onDelete={readOnly ? undefined : handleDeleteLists}
       />
     </>
   );
 
-  if (isManageView(view)) {
+  if (isManageView(view) && !readOnly) {
     return <ManageView view={view as ManageViewName} onBack={() => leave('ansicht')} />;
   }
 
@@ -496,8 +506,8 @@ export default function ShoppingPage() {
           listName={activeList.name}
           groups={groups}
           checked={checked}
-          onToggle={handleToggle}
-          onFinish={handleFinish}
+          onToggle={readOnly ? blocked : handleToggle}
+          onFinish={readOnly ? blocked : handleFinish}
           onExit={() => leave('modus')}
           filters={<FilterBar filter={filter} onChange={setFilter} priorities={info.list} stores={stores} />}
           notice={restockNotice}
@@ -518,7 +528,7 @@ export default function ShoppingPage() {
           accent="shopping"
           title={t('shopping.noLists.title')}
           text={t('shopping.noLists.text')}
-          action={<Button onClick={() => setNameDialog('create')}>{t('shopping.list.new')}</Button>}
+          action={readOnly ? undefined : <Button onClick={() => setNameDialog('create')}>{t('shopping.list.new')}</Button>}
         />
         {dialogs}
       </>
@@ -537,8 +547,8 @@ export default function ShoppingPage() {
           activeId={activeList.id}
           openCounts={openCounts}
           onSelect={(id) => updateParams({ liste: id })}
-          onNew={() => setNameDialog('create')}
-          onManage={() => setOverview({ open: true, select: true })}
+          onNew={readOnly ? undefined : () => setNameDialog('create')}
+          onManage={readOnly ? undefined : () => setOverview({ open: true, select: true })}
         />
       </aside>
 
@@ -561,7 +571,7 @@ export default function ShoppingPage() {
             <PageHeader
               title={activeList.name}
               actions={
-                selecting ? null : (
+                selecting || readOnly ? null : (
                   <>
                     <Button
                       className="bg-mod-shopping text-on-accent hover:bg-mod-shopping/90"
@@ -660,7 +670,11 @@ export default function ShoppingPage() {
               </div>
             ) : (
               <div className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pt-2 pb-4 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
-                <AddItemBar items={items} openItemIds={openItemIds} texts={ADD_TEXTS} onAdd={handleAdd} />
+                {readOnly ? (
+                  <ReadOnlyNotice householdName={householdName} />
+                ) : (
+                  <AddItemBar items={items} openItemIds={openItemIds} texts={ADD_TEXTS} onAdd={handleAdd} />
+                )}
               </div>
             )}
 
@@ -670,7 +684,7 @@ export default function ShoppingPage() {
                   icon={ShoppingBasket}
                   accent="shopping"
                   title={t('shopping.empty.title')}
-                  text={t('shopping.empty.text')}
+                  text={readOnly ? t('guest.emptyText') : t('shopping.empty.text')}
                 />
               ) : (
                 <>
@@ -680,12 +694,17 @@ export default function ShoppingPage() {
                       <HiddenHint hidden={hiddenOpen} onReset={() => setFilter({ ...filter, stores: null })} />
                     </div>
                   ) : null}
-                  <EntryGroups groups={groups} onToggle={handleToggle} onEdit={setEditing} selection={selection} />
+                  <EntryGroups
+                    groups={groups}
+                    onToggle={readOnly ? blocked : handleToggle}
+                    onEdit={readOnly ? blocked : setEditing}
+                    selection={selection}
+                  />
                   <CheckedEntries
                     entries={checked}
-                    onFinish={handleFinish}
-                    onToggle={handleToggle}
-                    onEdit={setEditing}
+                    onFinish={readOnly ? blocked : handleFinish}
+                    onToggle={readOnly ? blocked : handleToggle}
+                    onEdit={readOnly ? blocked : setEditing}
                     selection={selection}
                   />
                 </>

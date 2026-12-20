@@ -206,6 +206,14 @@ beendete Mitgliedschaft bleibt als Merkzeichen, der persönliche Haushalt wird n
 Gerät gemerkt (localStorage); ist er weg, wechselt die App in den persönlichen. Tests:
 `src/shared/household/households.test.ts`.
 
+**Beitreten (Phase 7b):** Haushalt und andere Mitglieder sind beim Beitritt meist älter als der Download-Stand von
+`households`/`household_members`. Deshalb setzt die App nach `accept_invitation` diese Stände zurück
+(`resetFoundationCursors`) und startet einen Lauf. **Gäste:** `putRow` (Basis-Repository) prüft die eigene Rolle im
+Haushalt der Zeile und wirft `AppError('guest.readOnly')`, bevor etwas lokal oder in der Outbox landet
+(Fundament-Tabellen ausgenommen). Jede Schreib-Transaktion muss deshalb `household_members` enthalten (siehe
+`shared/files/store.ts`). Bekannte Grenze: Wird jemand zum Gast herabgestuft, während auf seinem Gerät noch
+Änderungen warten, lehnt der Server sie ab; sie landen als Fehler/Konflikt im Protokoll.
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde

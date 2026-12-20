@@ -9,7 +9,7 @@ import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import { ensurePersonalHousehold } from './bootstrap';
 import { activeHouseholdIds, myHouseholds, pickActive } from './households';
 import { personalHouseholdId, personalMembershipId } from './ids';
-import { purgeLostHouseholds } from './purge';
+import { purgeLostHouseholds, resetFoundationCursors } from './purge';
 import { foundationTables } from './tables';
 
 /**
@@ -275,5 +275,30 @@ describe('Mehrere Haushalte: Download und Aufräumen (Phase 7a)', () => {
     expect(pickActive(list, 'weg')?.id).toBe('p');
     expect(pickActive(list, null)?.id).toBe('p');
     expect(pickActive([], null)).toBeNull();
+  });
+});
+
+describe('Beitritt mit bestehendem Konto (Phase 7b)', () => {
+  it('Haushalt und andere Mitglieder sind älter als der Sync-Stand und kommen erst nach dem Zurücksetzen an', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const ts = (d: string) => `${d}T00:00:00.000000+00:00`;
+    // Vor dem Beitritt sieht das Konto nur sein Profil (Stand Juni)
+    server.table('profiles').set(USER, { id: USER, display_name: 'Ich', default_household_id: null, settings: {}, ...base, server_updated_at: ts('2026-06-01') });
+    server.table('households').set('aaaaaaaa-0000-4000-8000-00000000000a', { id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Vorher', created_by: USER, ...base, server_updated_at: ts('2026-06-01') });
+    const { db, engine } = device(server);
+    await engine.sync();
+    // Beitritt: Haushalt (Januar) und die Mitgliedschaft des Eigentümers (Januar) sind älter, nur die eigene ist neu
+    server.table('households').set(SHARED, { id: SHARED, name: 'Familie', created_by: OTHER, ...base, server_updated_at: ts('2026-01-01') });
+    server.table('household_members').set('bbbbbbbb-0000-4000-8000-00000000000b', { id: 'bbbbbbbb-0000-4000-8000-00000000000b', household_id: SHARED, user_id: OTHER, role: 'owner', created_by: OTHER, ...base, server_updated_at: ts('2026-01-01') });
+    server.table('household_members').set(MEMBERSHIP, { id: MEMBERSHIP, household_id: SHARED, user_id: USER, role: 'member', created_by: USER, ...base, server_updated_at: ts('2026-07-01') });
+
+    await engine.sync();
+    expect(await db.rows('households').get(SHARED)).toBeUndefined();
+
+    await resetFoundationCursors(db);
+    await engine.sync();
+    expect((await db.rows('households').get(SHARED))?.name).toBe('Familie');
+    expect(await db.rows('household_members').where('household_id').equals(SHARED).count()).toBe(2);
+    expect((await myHouseholds(db, USER)).map((h) => h.name)).toContain('Familie');
   });
 });

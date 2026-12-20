@@ -97,26 +97,31 @@ const setupRuns = new WeakMap<HomebaseDB, Map<string, Promise<void>>>();
  * vielleicht schon angelegt), dann die Vorlagen anlegen. Offline geht es sofort lokal weiter.
  */
 export function usePantrySetup(): boolean {
-  const { db, userId, householdId, syncNow } = useData();
+  const { db, userId, householdId, syncNow, canWrite } = useData();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     let runs = setupRuns.get(db);
     if (!runs) setupRuns.set(db, (runs = new Map()));
-    let run = runs.get(householdId);
+    // je Haushalt und Rolle: Wird ein Gast zum Mitglied, legt die App fehlende Vorlagen gleich an
+    const runKey = `${householdId}:${canWrite}`;
+    let run = runs.get(runKey);
     if (!run) {
       run = (async () => {
         const known = await db.rows('storage_locations').where('household_id').equals(householdId).count();
         if (known === 0 && navigator.onLine) await syncNow().catch(() => undefined);
-        await ensurePantryDefaults(db, { userId, householdId });
-        // Kategorien und eine erste Liste braucht auch der Vorrat (Kategorie im Blatt, Ziel-Liste, „Nachkaufen“)
-        await ensureShoppingBasics(db, { userId, householdId });
+        // Gäste legen nichts an (dürfen nur lesen)
+        if (canWrite) {
+          await ensurePantryDefaults(db, { userId, householdId });
+          // Kategorien und eine erste Liste braucht auch der Vorrat (Kategorie im Blatt, Ziel-Liste, „Nachkaufen“)
+          await ensureShoppingBasics(db, { userId, householdId });
+        }
       })();
-      runs.set(householdId, run);
+      runs.set(runKey, run);
       const failed = run;
       failed.catch(() => {
-        if (runs?.get(householdId) === failed) runs.delete(householdId);
+        if (runs?.get(runKey) === failed) runs.delete(runKey);
       });
     }
     run
@@ -127,7 +132,7 @@ export function usePantrySetup(): boolean {
     return () => {
       cancelled = true;
     };
-  }, [db, userId, householdId, syncNow]);
+  }, [db, userId, householdId, syncNow, canWrite]);
 
   return ready;
 }
@@ -141,12 +146,13 @@ export function useStockRepair(
   items: readonly ItemRow[] | undefined,
   minimums?: readonly MinimumRow[],
 ) {
-  const { db, userId, householdId } = useData();
+  const { db, userId, householdId, canWrite } = useData();
   useEffect(() => {
-    if (!stock || !items) return;
+    // Gäste reparieren nichts: das macht das Gerät eines Mitglieds
+    if (!canWrite || !stock || !items) return;
     if (!needsStockRepair(stock, items) && !needsMinimumRepair(minimums ?? [], items)) return;
     void runRepair(db, userId, householdId);
-  }, [db, userId, householdId, stock, items, minimums]);
+  }, [db, userId, householdId, canWrite, stock, items, minimums]);
 }
 
 type RepairState = { running: boolean; again: boolean };

@@ -164,9 +164,21 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
   nur die eigene persönliche Eigentümer-Mitgliedschaft (erneutes Hochladen). Rechte-Test 131/131.
 - App: lädt Haushalte/Mitgliedschaften außer den persönlichen nie über den normalen Upload (`docs/SYNC.md` 4e).
 
-### Später (Phase 7b): `homebase.household_invitations`
-`household_id`, `email`, `role`, `token_hash`, `expires_at`, `accepted_at`, `invited_by`. Nur Eigentümer
-dürfen einladen. Annahme über eine Funktion, die den Nutzer als Mitglied einträgt.
+### Einladungen und Rollen (Phase 7b/7c, **angewendet** mit `0012_einladungen`)
+- `household_members.display_name` (1–50 Zeichen): So sehen die anderen jemanden. E-Mail-Adressen anderer sind nie lesbar.
+- `homebase.household_invitations`: nur Eigentümer, nie für den persönlichen Haushalt, Rolle `member` oder `guest`,
+  gültig 1/7/30 Tage, einmalig, zurückziehbar, höchstens 20 offene je Haushalt. Der Code (12 Zeichen) entsteht auf dem
+  Server, wird einmal angezeigt; gespeichert ist nur sein SHA-256-Hash (Spalte nicht lesbar).
+- Annehmen: angemeldet `homebase.accept_invitation(code, name)`; neues Konto über die Edge Function `homebase-join`
+  (`supabase/functions/homebase-join`), die mit dem Service-Role-Schlüssel `check_invitation` und danach
+  `join_with_invitation` aufruft (beide nur für `service_role`). Ohne E-Mail-Bestätigung, E-Mail zweimal eingeben.
+- Fehlversuche (`homebase_private.invitation_attempts`, ohne API-Zugriff, nach 1 Tag gelöscht): je Nutzer bzw. je
+  IP-Hash (HMAC mit Secret `HOMEBASE_JOIN_IP_SECRET`) 5 Fehlversuche in 15 Min.; über die Edge Function zusätzlich
+  10 Versuche je Stunde und IP und 100 Fehlversuche je Stunde insgesamt. Vergebene E-Mail zählt als Fehlversuch.
+  Zählende Funktionen melden Fehler als `{"error": …}`, weil eine Ausnahme den gezählten Versuch zurücknähme.
+- Verwalten: Rolle ändern und entfernen nur Eigentümer, austreten und eigenen Namen ändern jeder. Immer mindestens
+  ein Eigentümer; der persönliche Haushalt bleibt privat. Die eigene feste Mitgliedschafts-ID darf nur im
+  persönlichen Haushalt angelegt werden (Lücke aus 0003 geschlossen).
 
 ---
 
@@ -259,18 +271,19 @@ echtes Löschen, fremder Nutzer sieht/schreibt/ändert nichts im Vorrat, Fremdsc
 scheitern, ein Posten wechselt nie den Haushalt, ohne Anmeldung kein Lesen (85).
 Seit `0009` (Prüfungen 86–97): Mindestbestand anlegen, Menge 0 oder leer wird abgelehnt, kein echtes Löschen,
 fremder Nutzer sieht/schreibt/ändert nichts, Fremdschlüssel auf fremde Artikel/Listen scheitern, ohne Anmeldung kein Lesen (97).
-Zusammen **97 Prüfungen** (Probelauf 2026-12-17: alle grün).
-Noch **nicht** prüfbar und deshalb später zu ergänzen: „Gast kann nicht schreiben“ (Gäste gibt es erst mit
-Einladungen, Phase 7) und „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
+Seit `0011`/`0012` (bis 166): mehrere Haushalte, Einladungen, Rollen, Gast kann nicht schreiben, Fehlversuche.
+Zusammen **166 Prüfungen** (Probelauf 2026-12-20: alle grün).
+Noch zu ergänzen: „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 7a, nach `0011_haushalte`)
-- Sicherheit: keine Befunde zur Datenbank.
+### Advisors (Stand Phase 7b, nach `0012_einladungen`)
+- Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
+  (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 17× nach 0011) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 22× nach 0012) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---

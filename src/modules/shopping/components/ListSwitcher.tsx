@@ -20,20 +20,23 @@ export function ListSwitcher({
   activeId: string | null;
   openCounts: ReadonlyMap<string, number>;
   onSelect: (id: string) => void;
-  onNew: () => void;
-  onManage: () => void;
+  /** fehlt für Gäste (nur ansehen, Phase 7b): dann kein Knopf */
+  onNew?: () => void;
+  onManage?: () => void;
 }) {
   return (
     <nav aria-label={t('shopping.lists')} className="hidden lg:block">
       <div className="flex items-center justify-between gap-2 pb-2 pl-1">
         <h2 className="text-sm font-semibold text-muted-foreground">{t('shopping.lists')}</h2>
-        <button
-          type="button"
-          onClick={onManage}
-          className="min-h-11 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          {t('shopping.lists.edit')}
-        </button>
+        {onManage ? (
+          <button
+            type="button"
+            onClick={onManage}
+            className="min-h-11 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            {t('shopping.lists.edit')}
+          </button>
+        ) : null}
       </div>
       <ul className="flex gap-2 overflow-x-auto pr-1 pl-4 pb-1 md:px-4 [scrollbar-width:none] lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0">
         {lists.map((list) => {
@@ -66,16 +69,18 @@ export function ListSwitcher({
             </li>
           );
         })}
-        <li className="shrink-0">
-          <button
-            type="button"
-            onClick={onNew}
-            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:flex lg:w-full lg:rounded-lg"
-          >
-            <Plus aria-hidden className="size-4" />
-            {t('shopping.list.new')}
-          </button>
-        </li>
+        {onNew ? (
+          <li className="shrink-0">
+            <button
+              type="button"
+              onClick={onNew}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:flex lg:w-full lg:rounded-lg"
+            >
+              <Plus aria-hidden className="size-4" />
+              {t('shopping.list.new')}
+            </button>
+          </li>
+        ) : null}
       </ul>
     </nav>
   );

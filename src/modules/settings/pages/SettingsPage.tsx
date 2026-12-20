@@ -4,6 +4,7 @@ import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
+import { useData } from '@/shared/sync/DataProvider';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import type { ThemePreference } from '@/shared/theme/theme';
 import { ModuleIcon } from '@/shared/ui/module-icon';
@@ -11,6 +12,7 @@ import { PageHeader } from '@/shared/ui/page-header';
 import { AccountSection } from '../components/AccountSection';
 import { ExportSection } from '../components/ExportSection';
 import { HouseholdsSection } from '../components/HouseholdsSection';
+import { MembersSection } from '../components/MembersSection';
 import { SyncSection } from '../components/SyncSection';
 
 const themeOptions: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -36,6 +38,8 @@ export default function SettingsPage() {
   const modules = useModules();
   const { hidden, setHidden } = useHiddenModules();
   const hideable = modules.filter((m) => m.hideable);
+  const { households, householdId } = useData();
+  const active = households.find((h) => h.id === householdId);
 
   return (
     <>
@@ -43,6 +47,10 @@ export default function SettingsPage() {
       <div className="flex max-w-2xl flex-col gap-10">
         <Section title={t('households.title')} hint={t('households.hint')}>
           <HouseholdsSection />
+        </Section>
+
+        <Section title={t('members.title')} hint={active && !active.personal ? t('members.hint', { name: active.name }) : undefined}>
+          <MembersSection />
         </Section>
 
         <Section title={t('settings.appearance')} hint={t('settings.appearance.hint')}>

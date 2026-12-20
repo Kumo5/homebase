@@ -144,7 +144,7 @@ du eine neue Phase beginnst.
   (Standard 7), zurückziehbar. Neue Konten über Edge Function `homebase-join` (Service-Role-Key nur in Supabase),
   **ohne E-Mail-Bestätigung, E-Mail zweimal eingeben**, **Fehlversuche begrenzen** (gegen Durchprobieren).
   Registrierung bleibt gesperrt. Konten gelten für das ganze Projekt „meine-apps“.
-- **Phase 7a (mehrere Haushalte + Wechseln): umgesetzt und hochgeladen** (2026-12-19, Handy-Checkliste beim Nutzer offen).
+- **Phase 7a (mehrere Haushalte + Wechseln): abgeschlossen** (2026-12-19 hochgeladen, Handy-Checkliste 2026-12-20 ok).
   Migration `0011_haushalte` angewendet (Probelauf **131/131** grün; Advisors: nur Leaked Password, 17× Unused Index),
   `LOCAL_DB_VERSION` bleibt 6. Einstellungen → Haushalte (anlegen, umbenennen, löschen, wechseln), Wechsler auf der
   Startseite (Handy/Tablet) und in der Seitenleiste (PC, ab lg), erscheint erst ab 2 Haushalten. Sync lädt alle
@@ -154,6 +154,17 @@ du eine neue Phase beginnst.
   **Für 7b vorgemerkt (Prüfagent):** Policy „household_members: anlegen“ zusätzlich auf
   `household_id = personal_household_id()` beschränken (+ Rechte-Test); Gäste dürfen keine Vorlagen anlegen
   (`ensureShoppingDefaults`/`ensurePantryDefaults`) und nichts schreiben; optional alte `_sync_state`-Schlüssel ohne `@` löschen.
+- **Phase 7b+7c (Einladungen, Rollen, Verwaltung): umgesetzt, noch nicht hochgeladen** (2026-12-20).
+  Migration `0012_einladungen` angewendet (Probelauf **166/166** grün; Advisors: Leaked Password, INFO „RLS ohne Policy“ auf
+  `homebase_private.invitation_attempts` = gewollt kein Zugriff, 22× Unused Index). Policy-Lücke aus 7a geschlossen.
+  Serverfunktion **`homebase-join`** veröffentlicht (`verify_jwt` aus, nur erlaubte Herkunft, IP aus `cf-connecting-ip`,
+  als HMAC mit dem Secret **`HOMEBASE_JOIN_IP_SECRET`**, das **nur in Supabase** liegt, nie im Code/Repo/Chat).
+  App: Einstellungen → Mitglieder (`settings/components/MembersSection.tsx`, `InviteDialog.tsx`), öffentliche Seite
+  `#/einladung?code=…` (neues Konto oder Anmelden), geschützt `#/haushalt-beitreten`, Logik in
+  `shared/household/invitations.ts`. Nach dem Beitritt `resetFoundationCursors` (sonst kommt ein älterer Haushalt nie an).
+  Gast: `canWrite` im DataProvider, Bearbeiten ausgeblendet, `putRow` wirft `AppError('guest.readOnly')` (Bild-Transaktionen
+  enthalten deshalb `household_members`), keine Vorlagen. 257 Tests, Browser-Test angemeldet (360 px + PC) und Prüfagent.
+  **Nächster Schritt:** hochladen (nach Rückfrage), dann Test mit einem zweiten echten Konto → 7d Realtime.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

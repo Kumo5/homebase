@@ -26,6 +26,7 @@ import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
 import { BuyAgainDialog, type BuyAgainRequest } from '../components/BuyAgainDialog';
@@ -149,7 +150,11 @@ function additionText(added: readonly RestockAddition[]): string {
  */
 export default function PantryPage() {
   const ready = usePantrySetup();
-  const { db, userId, householdId } = useData();
+  const { db, userId, householdId, canWrite, households } = useData();
+  // Gäste sehen alles, ändern nichts (Phase 7b); putRow sperrt zusätzlich
+  const readOnly = !canWrite;
+  const householdName = households.find((h) => h.id === householdId)?.name ?? '';
+  const blocked = () => toast(t('guest.readOnly'));
   const locations = useLocations();
   const stock = useStock();
   const items = useCatalogItems();
@@ -226,7 +231,7 @@ export default function PantryPage() {
     const id = params.get('posten');
     const overview = params.get('lagerorte') === 'alle';
     if (!id && !overview) return;
-    if (id) setEditingId(id);
+    if (id && !readOnly) setEditingId(id);
     if (overview) setOverviewOpen(true);
     setParams(
       (prev) => {
@@ -267,7 +272,7 @@ export default function PantryPage() {
     return <WasteView items={items} onBack={() => back('ansicht')} />;
   }
 
-  if (params.get('ansicht') === 'lagerorte') {
+  if (params.get('ansicht') === 'lagerorte' && !readOnly) {
     return (
       <LocationsView
         locations={locations}
@@ -590,7 +595,7 @@ export default function PantryPage() {
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
       <aside className="pb-3 lg:sticky lg:top-6 lg:self-start lg:pt-2 lg:pb-0">
         <LocationPickerButton view={view} onOpen={() => setOverviewOpen(true)} />
-        <LocationSwitcher views={choices} active={view} summaries={summaries} onSelect={selectView} onManage={openManage} />
+        <LocationSwitcher views={choices} active={view} summaries={summaries} onSelect={selectView} onManage={readOnly ? undefined : openManage} />
       </aside>
 
       <div className="flex min-w-0 max-w-2xl flex-col gap-4">
@@ -605,20 +610,24 @@ export default function PantryPage() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem disabled={!hasRows || restockFilter} onSelect={startSelecting}>
-                    <ListChecks />
-                    {t('pantry.select.start')}
-                  </DropdownMenuItem>
-                  {shownLocation ? (
+                  {readOnly ? null : (
+                    <DropdownMenuItem disabled={!hasRows || restockFilter} onSelect={startSelecting}>
+                      <ListChecks />
+                      {t('pantry.select.start')}
+                    </DropdownMenuItem>
+                  )}
+                  {shownLocation && !readOnly ? (
                     <DropdownMenuItem onSelect={() => setLocationDialog({ open: true, location: shownLocation })}>
                       <Pencil />
                       {t('pantry.locations.editCurrent')}
                     </DropdownMenuItem>
                   ) : null}
-                  <DropdownMenuItem onSelect={openManage}>
-                    <Warehouse />
-                    {t('pantry.locations.manage')}
-                  </DropdownMenuItem>
+                  {readOnly ? null : (
+                    <DropdownMenuItem onSelect={openManage}>
+                      <Warehouse />
+                      {t('pantry.locations.manage')}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onSelect={openWaste}>
                     <Trash2 />
                     {t('pantry.waste.open')}
@@ -667,6 +676,8 @@ export default function PantryPage() {
               </Button>
             </div>
           </div>
+        ) : readOnly ? (
+          <ReadOnlyNotice householdName={householdName} />
         ) : (
           <div className="flex flex-col gap-2">
             <AddItemBar items={items} openItemIds={NO_OPEN_ITEMS} texts={ADD_TEXTS} accent={ADD_ACCENT} onAdd={handleAdd} />
@@ -757,11 +768,16 @@ export default function PantryPage() {
         {restockFilter ? (
           <BelowSection
             rows={below}
-            onEdit={(row) => setMinimumTarget({ itemId: row.itemId, name: row.name, minimum: row.minimum })}
-            onBuyAgain={(row) => openBuyAgain([{ itemId: row.itemId, name: row.name }], row.minimum.unit)}
+            onEdit={readOnly ? blocked : (row) => setMinimumTarget({ itemId: row.itemId, name: row.name, minimum: row.minimum })}
+            onBuyAgain={readOnly ? blocked : (row) => openBuyAgain([{ itemId: row.itemId, name: row.name }], row.minimum.unit)}
           />
         ) : empty ? (
-          <EmptyState icon={Refrigerator} accent="pantry" title={t('pantry.empty.title')} text={t('pantry.empty.text')} />
+          <EmptyState
+            icon={Refrigerator}
+            accent="pantry"
+            title={t('pantry.empty.title')}
+            text={readOnly ? t('guest.emptyText') : t('pantry.empty.text')}
+          />
         ) : !hasRows ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
             <p className="flex-1 basis-48 text-muted-foreground">
@@ -794,9 +810,9 @@ export default function PantryPage() {
               locations={isAll && group.kind === 'category' ? locations : undefined}
               freezerIds={freezerIds}
               today={today}
-              onEdit={(v) => setEditingId(v.id)}
-              onTakeOne={handleTakeOne}
-              onBuyAgain={(v) => openBuyAgain([{ itemId: v.itemId, name: v.name }], v.unit)}
+              onEdit={readOnly ? blocked : (v) => setEditingId(v.id)}
+              onTakeOne={readOnly ? blocked : handleTakeOne}
+              onBuyAgain={readOnly ? blocked : (v) => openBuyAgain([{ itemId: v.itemId, name: v.name }], v.unit)}
               selection={selecting ? { selected, onSelect: toggleSelected } : undefined}
             />
           ))
@@ -810,11 +826,15 @@ export default function PantryPage() {
         summaries={summaries}
         onOpenChange={setOverviewOpen}
         onSelect={selectView}
-        onNew={() => {
-          setOverviewOpen(false);
-          setLocationDialog({ open: true, location: null });
-        }}
-        onManage={openManage}
+        onNew={
+          readOnly
+            ? undefined
+            : () => {
+                setOverviewOpen(false);
+                setLocationDialog({ open: true, location: null });
+              }
+        }
+        onManage={readOnly ? undefined : openManage}
       />
       <LocationDialog
         open={locationDialog.open}

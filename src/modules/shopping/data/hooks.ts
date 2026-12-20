@@ -71,27 +71,30 @@ const setupRuns = new WeakMap<HomebaseDB, Map<string, Promise<void>>>();
  * hat vielleicht schon alles angelegt), dann fehlende Startdaten anlegen. Offline geht es sofort lokal weiter.
  */
 export function useShoppingSetup(): boolean {
-  const { db, userId, householdId, syncNow } = useData();
+  const { db, userId, householdId, syncNow, canWrite } = useData();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     let runs = setupRuns.get(db);
     if (!runs) setupRuns.set(db, (runs = new Map()));
-    let run = runs.get(householdId);
+    // je Haushalt und Rolle: Wird ein Gast zum Mitglied, legt die App fehlende Vorlagen gleich an
+    const runKey = `${householdId}:${canWrite}`;
+    let run = runs.get(runKey);
     if (!run) {
       run = (async () => {
         const known = await db.rows('categories').where('household_id').equals(householdId).count();
         // Prioritäten gibt es erst seit Phase 3c: auch dann zuerst fragen, ob ein anderes Gerät sie schon hat
         const knownPriorities = await db.rows('shopping_priorities').where('household_id').equals(householdId).count();
         if ((known === 0 || knownPriorities === 0) && navigator.onLine) await syncNow().catch(() => undefined);
-        await ensureShoppingDefaults(db, { userId, householdId });
+        // Gäste legen nichts an (dürfen nur lesen); die Vorlagen kommen vom Eigentümer
+        if (canWrite) await ensureShoppingDefaults(db, { userId, householdId });
       })();
-      runs.set(householdId, run);
+      runs.set(runKey, run);
       const failed = run;
       // Fehlgeschlagen → beim nächsten Öffnen der Seite erneut versuchen, nicht erst nach Neuladen
       failed.catch(() => {
-        if (runs?.get(householdId) === failed) runs.delete(householdId);
+        if (runs?.get(runKey) === failed) runs.delete(runKey);
       });
     }
     run
@@ -102,7 +105,7 @@ export function useShoppingSetup(): boolean {
     return () => {
       cancelled = true;
     };
-  }, [db, userId, householdId, syncNow]);
+  }, [db, userId, householdId, syncNow, canWrite]);
 
   return ready;
 }
@@ -113,11 +116,12 @@ export function useShoppingSetup(): boolean {
  * Je Haushalt läuft höchstens eine Reparatur; kommt währenddessen Neues an, läuft sie danach noch einmal.
  */
 export function useMergeRepair(entries: readonly ShoppingEntryRow[] | undefined, items: readonly ItemRow[] | undefined) {
-  const { db, householdId } = useData();
+  const { db, householdId, canWrite } = useData();
   useEffect(() => {
-    if (!entries || !items || !needsMergeRepair(entries, items)) return;
+    // Gäste reparieren nichts: das macht das Gerät eines Mitglieds
+    if (!canWrite || !entries || !items || !needsMergeRepair(entries, items)) return;
     void runRepair(db, householdId);
-  }, [db, householdId, entries, items]);
+  }, [db, householdId, canWrite, entries, items]);
 }
 
 type RepairState = { running: boolean; again: boolean };

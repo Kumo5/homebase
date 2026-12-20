@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router';
 import { MailCheck } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { authErrorMessage, signIn, signUp } from '@/shared/auth/auth';
+import { readPendingInvite } from '@/shared/household/invitations';
 import { useAuth } from '@/shared/auth/AuthProvider';
 import { PASSWORD_MIN_LENGTH, fieldErrors, loginSchema, registerSchema } from '@/shared/auth/schemas';
 import { Button } from '@/shared/ui/button';
@@ -67,7 +68,11 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 : t(isLogin ? 'auth.login.title' : 'auth.register.title')}
             </h1>
             {registeredEmail ? null : (
-              <p className="pt-1 text-muted-foreground">{t(isLogin ? 'auth.login.intro' : 'auth.register.intro')}</p>
+              <p className="pt-1 text-muted-foreground">
+                {isLogin && readPendingInvite()
+                  ? t('inviteEntry.haveAccountHint')
+                  : t(isLogin ? 'auth.login.intro' : 'auth.register.intro')}
+              </p>
             )}
           </div>
         </div>
