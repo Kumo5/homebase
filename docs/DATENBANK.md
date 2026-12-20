@@ -190,6 +190,11 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
   `authenticated`, nur Kanäle `homebase:household:<uuid>` über `homebase_private.can_listen`). Keine INSERT-Regel:
   Clients können nichts senden. Andere Apps im Projekt sind unberührt. Keine Tabelle in der Publikation.
 - Neue Haushalts-Tabellen bekommen dieselben zwei Trigger (eigene Migration); private Zeilen senden kein Signal.
+- **`0014_realtime_absichern`** (angewendet): drei *restrictive* Regeln auf `realtime.messages`, nur für Kanäle mit
+  dem Präfix `homebase:` (geprüft werden Kanal der Verbindung und Kanal der Nachricht). Lesen nur als Mitglied
+  (`authenticated`), nie ohne Anmeldung (`anon`), Senden über die API nie. So bleiben die homebase-Kanäle dicht,
+  selbst wenn eine andere App im Projekt später weit offene Regeln anlegt. Die Trigger senden als `postgres`
+  (umgeht RLS), deshalb laufen die Signale weiter.
 
 ---
 
@@ -287,11 +292,14 @@ Seit `0013` (167–179): je Befehl und Haushalt genau ein Signal ohne Zeilendate
 Mitglieder; nur Mitglieder dürfen den Kanal hören, entfernte und fremde nicht; Clients können nicht senden; ohne
 Anmeldung nichts. (Die Sende-Funktion wird im Test durch einen Mitschreiber ersetzt, weil die Tagesablagen von
 `realtime.messages` erst der Realtime-Dienst anlegt; das echte Ankommen prüft der Browser-Test.)
-Zusammen **179 Prüfungen** (Probelauf 2026-12-20: alle grün).
+Seit `0014` (180–185): die drei Zusatzregeln bestehen; mit absichtlich weit offenen Regeln einer „fremden App“
+(nur im Probelauf) liest ein fremdes Konto trotzdem nichts und niemand sendet in homebase-Kanäle; Mitglieder lesen
+weiter; andere Kanäle bleiben frei; ohne Anmeldung nichts.
+Zusammen **185 Prüfungen** (Probelauf 2026-12-20: alle grün).
 Noch zu ergänzen: „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 7d, nach `0013_realtime`: keine neuen Befundarten)
+### Advisors (Stand Phase 7d, nach `0014_realtime_absichern`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus

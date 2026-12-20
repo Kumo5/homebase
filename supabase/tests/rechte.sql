@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0013)
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0014)
 -- Spielt die Testnutzer A, B und C durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -1204,7 +1204,7 @@ begin
   perform pg_temp.pruefe(exists (select 1 from pg_policies where schemaname = 'realtime' and tablename = 'messages'
         and cmd = 'SELECT' and roles = '{authenticated}' and qual like '%can_listen%')
       and not exists (select 1 from pg_policies where schemaname = 'realtime' and tablename = 'messages'
-        and policyname like 'homebase%' and cmd <> 'SELECT'),
+        and policyname like 'homebase%' and cmd <> 'SELECT' and permissive = 'PERMISSIVE'),
     '172 nur eine Leseregel für angemeldete Nutzer, keine Regel zum Senden');
   perform pg_temp.als(c);
   perform pg_temp.pruefe(homebase_private.can_listen('homebase:household:' || hr),
@@ -1231,6 +1231,54 @@ begin
   exception when insufficient_privilege then null;
   end;
   execute 'reset role';
+
+  -- ---------------------------------------------------------------- Absicherung der Kanäle (0014)
+  -- Eine andere App im Projekt legt (nur in diesem zurückgenommenen Probelauf) weit offene Regeln an.
+  -- Die zusätzlichen (restrictive) homebase-Regeln müssen trotzdem greifen; andere Kanäle bleiben frei.
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+                           and policyname like 'homebase%' and permissive = 'RESTRICTIVE') = 3,
+    '180 drei zusätzliche Regeln schützen die homebase-Kanäle unabhängig von anderen Apps');
+  create policy "test: fremde App liest alles" on realtime.messages for select to anon, authenticated using (true);
+  create policy "test: fremde App sendet alles" on realtime.messages for insert to anon, authenticated with check (true);
+  insert into realtime.messages (topic, extension, payload, event, private)
+    values ('homebase:household:' || hr, 'broadcast', '{"t":"items"}', 'changed', true);
+  perform pg_temp.als(b);
+  perform set_config('realtime.topic', 'homebase:household:' || hr, true);
+  select count(*) into n from realtime.messages where topic = 'homebase:household:' || hr;
+  perform set_config('realtime.topic', 'andere-app:test', true);
+  select n + count(*) into n from realtime.messages where topic = 'homebase:household:' || hr;
+  perform pg_temp.pruefe(n = 0,
+    '181 trotz offener Regel einer anderen App liest ein fremdes Konto keine homebase-Nachrichten (auch nicht über einen anderen Kanal)');
+  perform pg_temp.als(c);
+  perform set_config('realtime.topic', 'homebase:household:' || hr, true);
+  select count(*) into n from realtime.messages where topic = 'homebase:household:' || hr;
+  perform pg_temp.pruefe(n >= 1, '182 Mitglied C liest die Signale seines Haushalts weiterhin');
+  begin
+    insert into realtime.messages (topic, extension, payload, event, private)
+      values ('homebase:household:' || hr, 'broadcast', '{}', 'changed', true);
+    raise exception 'FEHLER: 183 trotz offener Regel darf niemand über die API in homebase-Kanäle senden';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('realtime.topic', 'andere-app:test', true);
+  begin
+    insert into realtime.messages (topic, extension, payload, event, private)
+      values ('homebase:household:' || hr, 'broadcast', '{}', 'changed', true);
+    raise exception 'FEHLER: 183b auch über einen anderen Kanalnamen kein Senden in homebase-Kanäle';
+  exception when insufficient_privilege then null;
+  end;
+  insert into realtime.messages (topic, extension, payload, event, private)
+    values ('andere-app:test', 'broadcast', '{}', 'x', true);
+  select count(*) into n from realtime.messages where topic = 'andere-app:test';
+  perform pg_temp.pruefe(n >= 1, '184 andere Apps bleiben unberührt (ihre eigenen Regeln gelten weiter)');
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+  perform set_config('realtime.topic', 'homebase:household:' || hr, true);
+  select count(*) into n from realtime.messages where topic = 'homebase:household:' || hr;
+  perform pg_temp.pruefe(n = 0, '185 ohne Anmeldung keine homebase-Nachrichten, auch bei offener Regel');
+  execute 'reset role';
+  drop policy "test: fremde App liest alles" on realtime.messages;
+  drop policy "test: fremde App sendet alles" on realtime.messages;
 
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -1299,9 +1347,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 179 Rechte-Tests bestanden.';
+  raise notice 'Alle 185 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 179 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 185 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

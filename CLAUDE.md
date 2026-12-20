@@ -167,8 +167,9 @@ du eine neue Phase beginnst.
   Danach (Wunsch 2026-12-20): Teilen-Text enthält Hinweis „Link in Chrome/Safari öffnen, nicht in WhatsApp“, am PC ohne
   Teilen-Menü Knopf „Einladungstext kopieren“; Installationsanleitung für Eingeladene in `EINRICHTUNG.md` 5a.
   **Seit 2026-12-20 gibt es echte Mitglieder** (zwei eingeladene Personen in einem echten gemeinsamen Haushalt) → Regel unten.
-- **Phase 7d (Realtime): umgesetzt** (2026-12-20, noch nicht hochgeladen; Handy-Test mit 2 Geräten offen).
-  Migration `0013_realtime` angewendet (Probelauf **179/179** grün; Advisors ohne neue Befundarten: Leaked Password, INFO
+- **Phase 7d (Realtime): umgesetzt und hochgeladen** (2026-12-20; Handy-Test mit 2 Geräten beim Nutzer offen, in einem eigenen Test-Haushalt).
+  Migrationen `0013_realtime` und `0014_realtime_absichern` (restrictive Regeln nur für `homebase:`-Kanäle, gegen
+  offene Regeln anderer Apps im Projekt) angewendet (Probelauf **185/185** grün; Advisors ohne neue Befundarten: Leaked Password, INFO
   invitation_attempts, 18× Unused Index). Signal je Befehl und Haushalt auf privatem Broadcast-Kanal
   `homebase:household:<id>`, nur `{t, s}`; App `shared/sync/realtime.ts` (ein Kanal je Mitgliedschaft, nach jedem
   Lauf abgeglichen, 1 s gebündelt, eigenes Echo per session_id übersprungen, im Hintergrund zu). 60-s-Takt bleibt.
