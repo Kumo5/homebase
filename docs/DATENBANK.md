@@ -442,18 +442,25 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 
 ---
 
-## 7. Konto löschen (Phase 7, vor dem Einladen weiterer Mitglieder)
+## 7. Konto löschen (Phase 7e, `0015_konto_loeschen`, **noch nicht angewendet**, Probelauf 200/200 grün)
 
-Doppelte Bestätigung in der App. Danach ruft die App eine Edge Function auf, die mit Server-Rechten
-1. alle Dateien des Nutzers aus Storage löscht,
-2. Haushalte löscht, deren einziger Eigentümer er ist (cascade löscht alle Daten darin),
-3. in **fremden** Haushalten: eigene private Zeilen löscht und eigene gemeinsame Zeilen dem
-   Haushalts-Eigentümer übergibt (`created_by` umschreiben; erlaubt dank der Server-Rechte-Ausnahme im
-   Trigger, Abschnitt 2), damit gemeinsame Einkaufslisten o. Ä.
-   für die anderen nicht verschwinden (genaues Verhalten in Phase 7 mit dir abstimmen),
-4. den Nutzer aus `auth.users` löscht (cascade: Profil, Mitgliedschaften).
+Die App ruft die Serverfunktion `homebase-delete-account` auf. Sie prüft Anmeldung und Passwort, löscht die Fotos der
+Haushalte, die verschwinden, und danach mit `homebase.delete_account` Daten und Konto in **einer** Transaktion.
 
-Der Fremdschlüssel `created_by → auth.users` bekommt deshalb **kein** `cascade`, sondern das Standardverhalten
-`no action`. Das wird erst am Ende des Löschbefehls geprüft, also nach den cascade-Löschungen. Wird ein
-Schritt vergessen, schlägt das Löschen sichtbar fehl, statt still fremde Daten mitzulöschen.
-Der Service-Role-Key bleibt dabei ausschließlich in Supabase (Edge-Function-Secret), nie im Frontend.
+| Haushalt | Was passiert |
+|---|---|
+| persönlich, oder kein anderes aktives Mitglied | endgültig weg samt Einträgen und Fotos |
+| gemeinsam, es gibt einen weiteren Eigentümer | bleibt mit allen Einträgen und Fotos; `created_by` geht an den dienstältesten Eigentümer |
+| gemeinsam, das Konto ist einziger Eigentümer | gesperrt (`last_owner`): erst jemanden zum Eigentümer machen oder den Haushalt löschen |
+
+- **Ehemaliges Mitglied:** Die Mitgliedschaft bleibt mit `user_id = null`, ohne Namen, mit `deleted_at` und
+  `account_deleted_at`. So erfahren die Geräte der anderen davon. Die App zeigt „Ehemaliges Mitglied“.
+- **Frühere Mitglieder** eines gelöschten Haushalts behalten ihre beendete Mitgliedschaft (Nachweis fürs Aufräumen,
+  SYNC.md 4e). Der Haushalt bleibt dafür als leerer Platzhalter „Gelöschter Haushalt“ stehen.
+- **Abbruch:** Das Konto besteht weiter, ein neuer Versuch ist möglich. Nur Fotos können dann schon weg sein.
+- **Akzeptierte Grenze:** Nimmt jemand genau während des Löschens eine offene Einladung an, bleibt der Haushalt, seine
+  Fotos können aber fehlen.
+- **Neue Haushalts-Tabelle?** Sie muss in die Liste in `homebase_private.delete_account` (und in `pg_temp.abdruck` im
+  Rechte-Test). Private Zeilen (`visibility`) dort **löschen, nicht übergeben**. Fehlt sie, schlägt das Löschen sichtbar fehl:
+  `created_by → auth.users` hat bewusst kein `cascade`.
+- Der Service-Role-Key bleibt ausschließlich in Supabase, nie im Frontend.

@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0014)
--- Spielt die Testnutzer A, B und C durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0015)
+-- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -15,7 +15,11 @@ values
   ('00000000-0000-0000-0000-000000000000', 'bbbbbbbb-0000-4000-8000-000000000002', 'authenticated', 'authenticated',
    'test-b@homebase.invalid', '{}', '{}', now(), now()),
   ('00000000-0000-0000-0000-000000000000', 'cccccccc-0000-4000-8000-000000000003', 'authenticated', 'authenticated',
-   'test-c@homebase.invalid', '{}', '{}', now(), now());
+   'test-c@homebase.invalid', '{}', '{}', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', 'dddddddd-0000-4000-8000-000000000004', 'authenticated', 'authenticated',
+   'test-d@homebase.invalid', '{}', '{}', now(), now()),
+  ('00000000-0000-0000-0000-000000000000', 'eeeeeeee-0000-4000-8000-000000000005', 'authenticated', 'authenticated',
+   'test-e@homebase.invalid', '{}', '{}', now(), now());
 
 -- Hilfsfunktion nur für diesen Test (verschwindet mit dem rollback): als Nutzer X auftreten
 create function pg_temp.als(uid uuid) returns void language plpgsql as $$
@@ -29,6 +33,24 @@ begin
   if not coalesce(bedingung, false) then
     raise exception 'FEHLER: %', text;
   end if;
+end $$;
+
+-- Fingerabdruck aller Daten außerhalb der genannten Haushalte (0015): ändert sich eine Zeile, ändert er sich
+create function pg_temp.abdruck(ohne uuid[], ohne_konto uuid) returns jsonb language plpgsql as $$
+declare
+  tbl text; teil text; alles jsonb := '{}';
+begin
+  foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
+    'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums'] loop
+    execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
+      into teil using ohne;
+    alles := alles || jsonb_build_object(tbl, teil);
+  end loop;
+  return alles || jsonb_build_object(
+    'households', (select md5(coalesce(string_agg(x::text, '|' order by x.id), '')) from homebase.households x where x.id <> all (ohne)),
+    'profiles', (select md5(coalesce(string_agg(x::text, '|' order by x.id), '')) from homebase.profiles x where x.id <> ohne_konto),
+    'users', (select md5(coalesce(string_agg(x.id::text || coalesce(x.updated_at::text, ''), '|' order by x.id), '')) from auth.users x where x.id <> ohne_konto),
+    'dateien', (select md5(coalesce(string_agg(x.id::text || x.name, '|' order by x.id), '')) from storage.objects x));
 end $$;
 
 grant execute on function pg_temp.als(uuid), pg_temp.pruefe(boolean, text) to authenticated, anon, service_role;
@@ -73,6 +95,18 @@ declare
   ls    uuid;   -- Liste darin (0012)
   hz    uuid;   -- weiterer Haushalt von C (0012)
   ma2   uuid;   -- A's Mitgliedschaft in hs (0012)
+  d     uuid := 'dddddddd-0000-4000-8000-000000000004';  -- Testnutzer D: löscht sein Konto (0015)
+  e     uuid := 'eeeeeeee-0000-4000-8000-000000000005';  -- Testnutzer E: bleibt (0015)
+  hd    uuid;   -- persönlicher Haushalt von D (0015)
+  hg    uuid := gen_random_uuid();   -- gemeinsamer Haushalt von D und E (0015)
+  hq    uuid := gen_random_uuid();   -- Haushalt nur von D (0015)
+  hu    uuid := gen_random_uuid();   -- Haushalt von D, E wurde entfernt (0015)
+  hw    uuid := gen_random_uuid();   -- Haushalt von D mit E, schon früher gelöscht (0015)
+  lg    uuid := gen_random_uuid();   -- Liste in hg (0015)
+  ig    uuid;                        -- Artikel in hg (0015)
+  eg    uuid := gen_random_uuid();   -- von D abgehakter Eintrag in hg (0015)
+  me1   uuid;   -- E's Mitgliedschaft in hg (0015)
+  vorher jsonb; -- fremde Daten vor dem Löschen (0015)
   mbx   uuid;   -- B's Mitgliedschaft in hs (0012)
   mcx   uuid;   -- C's Mitgliedschaft in hs (0012)
   code1 text;   -- Einladungscodes (0012)
@@ -1280,6 +1314,164 @@ begin
   drop policy "test: fremde App liest alles" on realtime.messages;
   drop policy "test: fremde App sendet alles" on realtime.messages;
 
+  -- ================================================================ 0015: Konto löschen (D löscht, E bleibt)
+  perform pg_temp.als(d);
+  hd := homebase_private.personal_household_id();
+  insert into homebase.households (id, name) values (hd, 'Haushalt D');
+  insert into homebase.household_members (id, household_id, user_id, role)
+    values (homebase_private.personal_membership_id(), hd, d, 'owner');
+  insert into homebase.profiles (id, display_name, default_household_id) values (d, 'Dora', hd);
+  -- Persönlicher Haushalt mit Verweisen untereinander: muss als Ganzes verschwinden können
+  insert into homebase.shopping_lists (id, household_id, name) values (gen_random_uuid(), hd, 'Privat D');
+  insert into homebase.items (id, household_id, name, name_key)
+    values (extensions.uuid_generate_v5(ns, hd::text || ':item:tee'), hd, 'Tee', 'tee');
+  insert into homebase.shopping_list_entries (id, household_id, list_id, item_id)
+    select gen_random_uuid(), hd, l.id, extensions.uuid_generate_v5(ns, hd::text || ':item:tee')
+      from homebase.shopping_lists l where l.household_id = hd;
+  insert into homebase.storage_locations (id, household_id, name) values (gen_random_uuid(), hd, 'Regal');
+  insert into homebase.pantry_stock (id, household_id, item_id, location_id)
+    select gen_random_uuid(), hd, extensions.uuid_generate_v5(ns, hd::text || ':item:tee'), o.id
+      from homebase.storage_locations o where o.household_id = hd;
+  -- umbenannter Artikel (Umzug, 0005): Verweis wird erst am Ende der Transaktion geprüft
+  insert into homebase.items (id, household_id, name, name_key)
+    values (extensions.uuid_generate_v5(ns, hd::text || ':item:the'), hd, 'The', 'the');
+  update homebase.items set merged_into = extensions.uuid_generate_v5(ns, hd::text || ':item:tee'), merged_at = now(),
+         deleted_at = now(), updated_at = '2100-05-01'
+   where id = extensions.uuid_generate_v5(ns, hd::text || ':item:the');
+
+  perform homebase.create_household(hg, 'Gemeinsam 7e');
+  perform homebase.create_household(hq, 'Allein 7e');
+  perform homebase.create_household(hu, 'Früher geteilt 7e');
+  perform homebase.create_household(hw, 'Schon gelöscht 7e');
+  insert into homebase.shopping_lists (id, household_id, name)
+    values (lg, hg, 'Gemeinsame Liste'), (gen_random_uuid(), hq, 'Nur D'), (gen_random_uuid(), hu, 'Rest');
+  ig := extensions.uuid_generate_v5(ns, hg::text || ':item:kaffee');
+  insert into homebase.items (id, household_id, name, name_key) values (ig, hg, 'Kaffee', 'kaffee');
+  insert into homebase.shopping_list_entries (id, household_id, list_id, item_id, checked_at, checked_by)
+    values (eg, hg, lg, ig, now(), d);
+  insert into storage.objects (bucket_id, name) values
+    ('homebase-files', hd::text || '/einkauf/' || gen_random_uuid()::text || '.webp'),
+    ('homebase-files', hg::text || '/einkauf/' || gen_random_uuid()::text || '.webp');
+  code1 := homebase.create_invitation(hg, 'member', 7, 'für E') ->> 'code';
+  code2 := homebase.create_invitation(hu, 'member', 7, null) ->> 'code';
+  perform homebase.create_invitation(hg, 'member', 7, 'noch offen');
+
+  perform pg_temp.als(e);
+  perform homebase.accept_invitation(code1, 'Eva');
+  perform homebase.accept_invitation(code2, 'Eva');
+  perform pg_temp.als(d);
+  code2 := homebase.create_invitation(hw, 'member', 7, null) ->> 'code';
+  perform pg_temp.als(e);
+  perform homebase.accept_invitation(code2, 'Eva');
+  perform pg_temp.als(d);
+  perform homebase.delete_household(hw);
+  perform homebase.remove_member((select id from homebase.household_members where household_id = hu and user_id = e));
+  select id into me1 from homebase.household_members where household_id = hg and user_id = e;
+
+  res := homebase.account_deletion_overview();
+  perform pg_temp.pruefe(res -> 'blocked' = '["Gemeinsam 7e"]'
+      and res -> 'delete' = '["Allein 7e", "Früher geteilt 7e", "Haushalt D"]' and res -> 'keep' = '[]',
+    '186 Übersicht: einziger Eigentümer mit anderen Mitgliedern = gesperrt, Rest wird gelöscht');
+  begin
+    perform homebase.delete_account(d);
+    raise exception 'FEHLER: 187 niemand darf das Löschen direkt aufrufen, auch nicht für das eigene Konto';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform homebase.account_deletion_files(a);
+    raise exception 'FEHLER: 187b niemand darf Dateilisten anderer Konten abrufen';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  begin
+    perform homebase.account_deletion_files(d);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'last_owner', '188a Sperre greift, bevor Fotos gelöscht werden');
+  begin
+    perform homebase.delete_account(d);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  execute 'reset role';
+  perform pg_temp.pruefe(msg = 'last_owner' and exists (select 1 from auth.users where id = d)
+      and (select count(*) from homebase.households where id in (hd, hg, hq, hu) and deleted_at is null) = 4,
+    '188 Sperre auch beim Löschen selbst, und nichts ist verändert');
+
+  -- Fremde Daten vorher merken (alles, was nicht zu D's Haushalten gehört, auch echte Daten)
+  vorher := pg_temp.abdruck(array[hd, hg, hq, hu, hw], d);
+
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'owner');
+  res := homebase.account_deletion_overview();
+  perform pg_temp.pruefe(res -> 'blocked' = '[]' and res -> 'keep' = '["Gemeinsam 7e"]',
+    '189 mit einem zweiten Eigentümer ist das Löschen frei, der Haushalt bleibt');
+
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  res := homebase.account_deletion_files(d);
+  perform pg_temp.pruefe(jsonb_array_length(res) = 1 and res ->> 0 like hd::text || '/%',
+    '190 nur Fotos aus Haushalten, die verschwinden, nicht aus dem gemeinsamen');
+  perform homebase.delete_account(d);
+  begin
+    perform homebase.delete_account(d);
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  execute 'reset role';
+  set constraints all immediate;  -- aufgeschobene Prüfungen jetzt auslösen, nicht erst beim commit
+  set constraints all deferred;
+  perform pg_temp.pruefe(msg = 'user_not_found', '191 zweiter Versuch nach Erfolg: Konto gibt es nicht mehr');
+  perform pg_temp.pruefe(not exists (select 1 from auth.users where id = d)
+      and not exists (select 1 from homebase.profiles where id = d)
+      and not exists (select 1 from homebase.households where id in (hd, hq))
+      and not exists (select 1 from homebase.shopping_lists where household_id in (hd, hq, hu))
+      and not exists (select 1 from homebase.pantry_stock where household_id = hd),
+    '192 Konto, Profil, persönlicher und alleiniger Haushalt sind samt Inhalt endgültig weg');
+  perform pg_temp.pruefe(exists (select 1 from homebase.households where id = hg and deleted_at is null and created_by = e)
+      and exists (select 1 from homebase.shopping_lists where id = lg and created_by = e)
+      and exists (select 1 from homebase.items where id = ig and created_by = e)
+      and exists (select 1 from homebase.shopping_list_entries
+                   where id = eg and created_by = e and checked_at is not null and checked_by is null),
+    '193 gemeinsame Daten bleiben, auch abgehakt; Ersteller ist jetzt E');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations
+                   where household_id = hg and used_at is null and revoked_at is null),
+    '194 offene Einladungen des Kontos sind zurückgezogen');
+  perform pg_temp.pruefe(vorher = pg_temp.abdruck(array[hd, hg, hq, hu, hw], d),
+    '195 alle anderen Haushalte, Mitglieder, Inhalte, Profile, Konten und die Dateien sind unverändert');
+
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select count(*) from homebase.household_members where household_id = hg and user_id is null
+                           and display_name is null and deleted_at is not null and account_deleted_at is not null) = 1
+      and homebase_private.is_household_owner(hg),
+    '196 E sieht ein ehemaliges Mitglied ohne Konto und Namen und bleibt Eigentümer');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.households where id = hu)
+      and (select count(*) from homebase.household_members
+            where household_id in (hu, hw) and user_id = e and deleted_at is not null) = 2,
+    '197 früheres Mitglied: behält nur die eigene beendete Mitgliedschaft (Gerät räumt auf)');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from homebase.households
+                           where id in (hu, hw) and deleted_at is not null and created_by = e and name = 'Gelöschter Haushalt') = 2
+      and not exists (select 1 from homebase.household_members where household_id in (hu, hw) and user_id is distinct from e),
+    '197b vom früher geteilten Haushalt bleibt nur ein leerer, gelöschter Platzhalter ohne Namen');
+  perform pg_temp.als(e);
+  update homebase.shopping_list_entries set quantity = 2, checked_by = d, updated_at = '2100-06-01' where id = eg;
+  perform pg_temp.pruefe((select quantity = 2 and checked_by is null from homebase.shopping_list_entries where id = eg),
+    '198 verspätete Änderung mit gelöschtem Konto in „abgehakt von“ bleibt nicht hängen');
+  -- Noch gültiger Anmelde-Schein eines gelöschten Kontos (läuft erst nach bis zu 1 Stunde ab)
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.households)
+      and not exists (select 1 from homebase.shopping_lists), '199 das gelöschte Konto sieht nichts mehr');
+  begin
+    insert into homebase.households (id, name) values (hd, 'wieder da');
+    raise exception 'FEHLER: 199b ein gelöschtes Konto darf nichts mehr anlegen';
+  exception when foreign_key_violation then null;
+  end;
+  execute 'reset role';
+
   -- ---------------------------------------------------------------- nicht angemeldet (anon): kein Zugriff
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   perform set_config('role', 'anon', true);
@@ -1347,9 +1539,15 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 185 Rechte-Tests bestanden.';
+  begin
+    perform homebase.account_deletion_overview();
+    raise exception 'FEHLER: 200 Nicht angemeldete Besucher dürfen die Lösch-Übersicht nicht abrufen';
+  exception when insufficient_privilege then null;
+  end;
+
+  raise notice 'Alle 200 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 185 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 200 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

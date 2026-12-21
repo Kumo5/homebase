@@ -12,8 +12,9 @@ import type {
 /**
  * Version der lokalen Datenbank. **Um 1 erhöhen, sobald eine Tabelle oder ein Index dazukommt**
  * (z. B. wenn ein Modul neue Sync-Tabellen anmeldet). Dexie gleicht die Struktur dann selbst an.
+ * Version 7: gleiche Struktur, lädt die Mitgliedschaften einmal neu (siehe upgrade unten).
  */
-export const LOCAL_DB_VERSION = 6;
+export const LOCAL_DB_VERSION = 7;
 
 /** Je Konto eine eigene Datenbank, damit sich auf einem geteilten Gerät nie Daten mischen. */
 export function localDbName(userId: string): string {
@@ -49,7 +50,12 @@ export class HomebaseDB extends Dexie {
     for (const t of tables) {
       stores[t.name] = ['&id', 'server_updated_at', ...(t.indexes ?? [])].join(', ');
     }
-    this.version(version).stores(stores);
+    this.version(version)
+      .stores(stores)
+      // Ältere App-Fassungen überspringen Mitgliedschaften gelöschter Konten (user_id leer, 0015), merken sich den
+      // Stand aber trotzdem. Nach dem Update deshalb alle Mitgliedschaften neu laden
+      // (wenige Zeilen; läuft bei jeder künftigen Versionserhöhung wieder, das ist harmlos).
+      .upgrade((tx) => tx.table('_sync_state').delete('household_members'));
   }
 
   /** Zugriff auf eine synchronisierte Datentabelle */

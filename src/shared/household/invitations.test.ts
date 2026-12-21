@@ -159,6 +159,50 @@ describe('Mitgliederliste', () => {
       [null, 'guest', false],
     ]);
   });
+
+  it('gelöschtes Konto: erscheint zuletzt als Ehemaliges Mitglied, früher Ausgetretene nicht', async () => {
+    const db = localDb();
+    const row = (n: number, extra: Record<string, unknown>) => ({
+      id: `b0000000-0000-4000-8000-00000000000${n}`,
+      household_id: SHARED,
+      user_id: null,
+      role: 'owner',
+      display_name: null,
+      created_by: ME,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      server_updated_at: '2026-01-01T00:00:00Z',
+      deleted_at: '2026-01-02T00:00:00Z',
+      ...extra,
+    });
+    const rows = [row(1, { account_deleted_at: '2026-01-02T00:00:00Z' }), row(2, { account_deleted_at: null })];
+    // Die Sync-Engine überspringt ungültige Zeilen: Ein leeres user_id muss durchkommen
+    const schema = foundationTables.find((x) => x.name === 'household_members')!.schema;
+    for (const r of rows) await db.rows('household_members').put(schema.parse(r));
+    await membership(db, 'a0000000-0000-4000-8000-000000000003', ME, 'guest');
+    const members = await householdMembers(db, SHARED, ME);
+    expect(members.map((m) => [m.isMe, m.former])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+});
+
+describe('Update auf Version 7', () => {
+  it('lädt die Mitgliedschaften einmal neu, alles andere bleibt', async () => {
+    const name = `invitations-${++counter}`;
+    const old = new HomebaseDB(name, tables, 6);
+    await old._sync_state.bulkPut([
+      { table: 'household_members', cursor: '2026-01-01', last_success_at: '2026-01-01' },
+      { table: `items@${SHARED}`, cursor: '2026-01-01', last_success_at: '2026-01-01' },
+    ]);
+    await membership(old, 'a0000000-0000-4000-8000-000000000003', ME, 'member');
+    old.close();
+    const db = new HomebaseDB(name, tables);
+    openDbs.push(db);
+    expect((await db._sync_state.toArray()).map((s) => s.table)).toEqual([`items@${SHARED}`]);
+    expect(await db.rows('household_members').count()).toBe(1);
+  });
 });
 
 describe('Gast-Sperre', () => {

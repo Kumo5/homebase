@@ -21,7 +21,7 @@ create policy "homebase: Kanäle nur für Mitglieder (zusätzlich)"
   for select
   to authenticated
   using (
-    (realtime.messages.topic not like homebase:% and coalesce(realtime.topic(), ) not like homebase:%)
+    (realtime.messages.topic not like 'homebase:%' and coalesce(realtime.topic(), '') not like 'homebase:%')
     or (realtime.messages.topic = realtime.topic() and (select homebase_private.can_listen(realtime.topic())))
   );
 
@@ -30,11 +30,11 @@ create policy "homebase: keine Kanäle ohne Anmeldung (zusätzlich)"
   as restrictive
   for select
   to anon
-  using (realtime.messages.topic not like homebase:% and coalesce(realtime.topic(), ) not like homebase:%);
+  using (realtime.messages.topic not like 'homebase:%' and coalesce(realtime.topic(), '') not like 'homebase:%');
 
 create policy "homebase: niemand sendet über die API (zusätzlich)"
   on realtime.messages
   as restrictive
   for insert
   to anon, authenticated
-  with check (realtime.messages.topic not like homebase:% and coalesce(realtime.topic(), ) not like homebase:%);
+  with check (realtime.messages.topic not like 'homebase:%' and coalesce(realtime.topic(), '') not like 'homebase:%');

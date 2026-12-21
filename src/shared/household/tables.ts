@@ -27,7 +27,8 @@ export type HouseholdRole = z.infer<typeof householdRoleSchema>;
 export const householdMemberSchema = z.looseObject({
   id: z.uuid(),
   household_id: z.uuid(),
-  user_id: z.uuid(),
+  /** leer, wenn das Konto gelöscht ist (0015) */
+  user_id: z.uuid().nullable(),
   role: householdRoleSchema,
   created_by: z.uuid(),
   created_at: timestamp,

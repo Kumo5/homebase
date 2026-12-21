@@ -77,8 +77,9 @@ export function writeActivePreference(
 export type HouseholdMember = {
   /** ID der Mitgliedschaft (für Rolle ändern / entfernen) */
   id: string;
-  userId: string;
   role: HouseholdRole;
+  /** Konto gelöscht, war bis dahin dabei: Anzeige „Ehemaliges Mitglied“, keine Aktionen (0015) */
+  former: boolean;
   /** Anzeigename je Haushalt; null = keiner gesetzt */
   name: string | null;
   isMe: boolean;
@@ -89,12 +90,13 @@ export type HouseholdMember = {
 const ROLE_ORDER: Record<HouseholdRole, number> = { owner: 0, member: 1, guest: 2 };
 
 /**
- * Aktive Mitglieder eines Haushalts: du zuerst, dann nach Rolle und Namen. Für dich gilt ohne eigenen
+ * Mitglieder eines Haushalts: du zuerst, dann nach Rolle und Namen, zuletzt Ehemalige (Konto gelöscht).
+ * Ausgetretene und Entfernte erscheinen nicht. Für dich gilt ohne eigenen
  * Anzeigenamen der Name aus deinem Profil (sieht nur du; die anderen sehen „Ohne Namen“).
  */
 export async function householdMembers(db: HomebaseDB, householdId: string, userId: string): Promise<HouseholdMember[]> {
   const rows = (await db.rows('household_members').where('household_id').equals(householdId).toArray()).filter(
-    (m) => !m.deleted_at,
+    (m) => !m.deleted_at || Boolean(m.account_deleted_at),
   );
   const profile = await db.rows('profiles').get(userId);
   const ownName = typeof profile?.display_name === 'string' && profile.display_name.trim() ? profile.display_name : null;
@@ -103,8 +105,8 @@ export async function householdMembers(db: HomebaseDB, householdId: string, user
     const display = typeof m.display_name === 'string' && m.display_name.trim() ? m.display_name : null;
     return {
       id: m.id,
-      userId: String(m.user_id),
       role: m.role as HouseholdRole,
+      former: Boolean(m.deleted_at),
       name: display ?? (isMe ? ownName : null),
       isMe,
       nameMissing: isMe && !display,
@@ -113,6 +115,7 @@ export async function householdMembers(db: HomebaseDB, householdId: string, user
   return members.sort(
     (a, b) =>
       Number(b.isMe) - Number(a.isMe) ||
+      Number(a.former) - Number(b.former) ||
       ROLE_ORDER[a.role] - ROLE_ORDER[b.role] ||
       (a.name ?? '\uffff').localeCompare(b.name ?? '\uffff', 'de', { sensitivity: 'base' }),
   );

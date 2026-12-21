@@ -121,6 +121,8 @@ export const de = {
   'members.you': 'Du',
   'members.youSuffix': '{name} (du)',
   'members.unnamed': 'Ohne Namen',
+  'members.former': 'Ehemaliges Mitglied',
+  'members.formerHint': 'Konto gelöscht. Einträge bleiben erhalten.',
   'members.actionsLabel': 'Aktionen für {name}',
   'members.makeRole': 'Zu „{role}“ machen',
   'members.remove': 'Aus dem Haushalt entfernen',

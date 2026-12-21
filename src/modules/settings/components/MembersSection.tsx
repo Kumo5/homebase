@@ -77,6 +77,7 @@ export function MembersSection() {
   }
 
   const nameOf = (m: HouseholdMember) => {
+    if (m.former) return t('members.former');
     const name = m.name ?? t('members.unnamed');
     return m.isMe ? t('members.youSuffix', { name }) : name;
   };
@@ -142,11 +143,11 @@ export function MembersSection() {
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium [overflow-wrap:anywhere]">{nameOf(m)}</span>
               <span className="text-sm text-muted-foreground">
-                {t(`households.role.${m.role}`)}: {t(`members.roleHelp.${m.role}`)}
+                {m.former ? t('members.formerHint') : `${t(`households.role.${m.role}`)}: ${t(`members.roleHelp.${m.role}`)}`}
               </span>
               {m.nameMissing ? <span className="text-sm text-prio-orange">{t('members.nameMissing')}</span> : null}
             </div>
-            {isOwner && !m.isMe ? (
+            {isOwner && !m.isMe && !m.former ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label={t('members.actionsLabel', { name: nameOf(m) })}>
