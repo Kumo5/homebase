@@ -90,7 +90,7 @@ export const de = {
   'deleteAccount.error.last_owner':
     'Dein Konto wurde nicht gelöscht: Inzwischen bist du in einem Haushalt mit anderen der einzige Eigentümer. In seltenen Fällen können Fotos aus Haushalten, die nur du nutzt, schon weg sein.',
   'deleteAccount.error.not_signed_in':
-    'Deine Anmeldung ist abgelaufen. Melde dich ab und wieder an und versuche es dann erneut.',
+    'Deine Anmeldung ist abgelaufen. Melde dich neu an und versuche es dann erneut.',
   'deleteAccount.error.offline': 'Keine Verbindung.',
   'deleteAccount.error.no_answer':
     'Der Server hat nicht geantwortet. Es ist unklar, ob dein Konto schon gelöscht ist. Versuche es erneut, dann siehst du den Stand.',
@@ -102,14 +102,15 @@ export const de = {
   'loginNotice.deleted': 'Dein Konto wurde gelöscht. Auf diesem Gerät sind keine Daten mehr davon gespeichert.',
   'loginNotice.deleted_wiping': 'Dein Konto wurde gelöscht. Die Daten auf diesem Gerät werden noch entfernt.',
   'loginNotice.gone_wiping': 'Dieses Konto gibt es nicht mehr. Die Daten auf diesem Gerät werden noch entfernt.',
-  'loginNotice.ended':
-    'Deine Anmeldung ist nicht mehr gültig. Die Daten auf diesem Gerät wurden entfernt. Besteht dein Konto noch, lädt die App nach dem Anmelden alles wieder.',
+  'loginNotice.expired':
+    'Deine Anmeldung ist abgelaufen. Deine Daten sind noch auf diesem Gerät. Melde dich neu an, damit sie wieder abgeglichen werden. Gibt es das Konto nicht mehr, kannst du die Daten hier löschen.',
+  'loginNotice.backToApp': 'Ohne Anmeldung weiter zur App',
   'loginNotice.gone': 'Dieses Konto gibt es nicht mehr. Die Daten auf diesem Gerät wurden gelöscht.',
   'loginNotice.leftover':
-    'Du wurdest abgemeldet. Auf diesem Gerät liegen noch Änderungen, die nicht übertragen wurden. Melde dich wieder an, um sie zu übertragen. Gibt es das Konto nicht mehr, lösche die Daten hier.',
+    'Auf diesem Gerät liegen noch Daten eines anderen Kontos, das nicht abgemeldet wurde. Melde dich damit an, um weiterzumachen, oder lösche die Daten hier.',
   'loginNotice.remove': 'Daten auf diesem Gerät löschen',
   'loginNotice.removeTitle': 'Daten auf diesem Gerät löschen?',
-  'loginNotice.removeText': 'Die nicht übertragenen Änderungen gehen dabei endgültig verloren.',
+  'loginNotice.removeText': 'Noch nicht übertragene Änderungen gehen dabei endgültig verloren. Was schon übertragen ist, bleibt auf dem Server.',
   'logout.pending.title': 'Noch nicht alles übertragen',
   'logout.pending.text':
     'Es gibt {count} nicht übertragene Änderungen oder Bilder. Wenn du dich jetzt abmeldest, gehen sie verloren.',
@@ -121,6 +122,8 @@ export const de = {
   'sync.status.ok': 'Alles übertragen',
   'sync.status.pending': 'Änderungen warten auf die Übertragung',
   'sync.status.offline': 'Offline. Änderungen werden später übertragen.',
+  'session.expired': 'Deine Anmeldung ist abgelaufen. Du kannst weitermachen, abgeglichen wird erst nach dem Anmelden.',
+  'session.signIn': 'Neu anmelden',
   'sync.status.auth': 'Sitzung abgelaufen. Bitte melde dich neu an.',
   'sync.status.waiting': 'Server gerade nicht erreichbar. Wird erneut versucht.',
   'sync.status.error': 'Einige Änderungen konnten nicht übertragen werden.',

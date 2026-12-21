@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { isAccountGone } from '@/shared/auth/auth';
+import { useAuth } from '@/shared/auth/AuthProvider';
 import { setLoginNotice } from '@/shared/auth/deviceCleanup';
 import { countPending } from '@/shared/db/database';
 import { reportError } from '@/shared/errors/errors';
@@ -51,6 +52,7 @@ export function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onO
 function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean) => void }) {
   const id = useId();
   const { db, userId, email, syncNow, logout } = useData();
+  const { expired } = useAuth();
   const [overview, setOverview] = useState<DeletionOverview | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [step, setStep] = useState<'overview' | 'password'>('overview');
@@ -144,7 +146,7 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
 
         {failure ? <Problem text={failure.text} /> : null}
         {loadFailed ? (
-          <Problem text={t('deleteAccount.loadFailed')} />
+          <Problem text={expired ? deleteFailureText('not_signed_in', startedFor.has(userId)) : t('deleteAccount.loadFailed')} />
         ) : !overview ? (
           <p role="status" className="text-muted-foreground">
             {t('deleteAccount.loading')}

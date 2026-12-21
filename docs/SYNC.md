@@ -301,15 +301,22 @@ Vor dem Abmelden prüft die App die Outbox. Ist sie leer, wird die lokale Datenb
 Ist sie nicht leer, warnt die App: „Es gibt X nicht übertragene Änderungen.“ Dann kann man zuerst
 synchronisieren oder trotzdem abmelden.
 
-**Konto gelöscht oder unfreiwillig abgemeldet (Phase 7e, `shared/auth/deviceCleanup.ts`):**
-- Beim Start und beim Zurückkehren in die App fragt sie den Auth-Server. Antwortet er ausdrücklich
-  `user_not_found`, löscht das Gerät alle lokalen Daten (auch nicht Übertragenes, es kann nirgends mehr ankommen).
-- Ist die Sitzung schon abgelaufen, lässt sich der Grund nicht mehr feststellen. Dann gilt für jede unfreiwillige
-  Abmeldung: Nichts offen → lokale Daten löschen (eine neue Anmeldung lädt alles wieder). Etwas offen → behalten,
-  und die Anmeldeseite bietet „Daten auf diesem Gerät löschen“ an.
-- Gewolltes Abmelden und Löschen merken das Konto vorher vor (`homebase.wipe`). Wird die App dabei geschlossen, holt
-  der nächste Start ohne Anmeldung das Löschen der lokalen Daten nach. Andere Tabs halten sich so heraus.
-- Ohne Netz passiert nichts davon.
+**Wann lokale Daten gelöscht werden (Regel des Nutzers, 2026-12-22, `shared/auth/deviceCleanup.ts`):** nur
+1. bei bewusstem Abmelden (oder „Daten auf diesem Gerät löschen“ mit Rückfrage),
+2. wenn der Server bestätigt, dass das Konto gelöscht ist (`user_not_found`, gefragt beim Start und beim Zurückkehren
+   in die App; dann auch nicht Übertragenes, es kann nirgends mehr ankommen),
+3. wenn der Server bestätigt, dass der Zugriff auf einen Haushalt beendet ist (nur dieser Haushalt, Abschnitt 4e).
+
+**Abgelaufene oder ungültige Sitzung löscht nie etwas.** Die App merkt sich das Konto (`homebase.lastUser`), bleibt mit
+den lokalen Daten voll benutzbar (`AuthState.expired`) und bittet um eine neue Anmeldung, sobald Internet da ist.
+Bis dahin ruht der Abgleich (`shared/sync/session.ts`: ohne gültige Sitzung keine Anfrage, weil supabase-js sonst still
+als „nicht angemeldet“ fragt); Änderungen warten in der Outbox. Meldet sich ein anderes Konto an, bleiben die Daten
+des ersten liegen (`homebase.leftover`), und die Anmeldeseite bietet das Löschen an.
+
+- Bewusstes Abmelden merkt das Konto vorher vor (`homebase.wipe`). Wird die App dabei geschlossen, holt der nächste
+  Start das Löschen nach.
+- **Grenze:** Ist die Sitzung schon abgelaufen (etwa 1 Stunde nach der letzten Nutzung), kann der Server die Löschung
+  des Kontos nicht mehr bestätigen. Dann bleiben die Daten auf diesem Gerät, bis sie dort jemand löscht.
 
 ## 9. Realtime als Anstoß (Phase 7d, umgesetzt mit `0013_realtime`)
 

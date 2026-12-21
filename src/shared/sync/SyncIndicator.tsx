@@ -1,6 +1,10 @@
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useNavigate } from 'react-router';
 import { refreshSession } from '@/shared/auth/auth';
+import { useAuth } from '@/shared/auth/AuthProvider';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
+import { Button } from '@/shared/ui/button';
 import { useData } from './DataProvider';
 import { indicatorView } from './indicator';
 import { usePendingCounts } from './pending';
@@ -15,12 +19,14 @@ const toneClass = {
 
 /**
  * Sync-Symbol: zeigt den Zustand, ein Klick gleicht sofort ab.
- * Bei „Sitzung abgelaufen“ erneuert ein Klick zuerst die Anmeldung (ist sie endgültig ungültig,
- * führt die App von selbst zur Anmeldeseite).
+ * Bei „Sitzung abgelaufen“ erneuert ein Klick zuerst die Anmeldung. Ist sie endgültig ungültig, führt er zur
+ * Anmeldeseite.
  * `withLabel`: Text daneben (Seitenleiste am PC), sonst nur das Symbol (Text für Screenreader).
  */
 export function SyncIndicator({ withLabel = false, className }: { withLabel?: boolean; className?: string }) {
   const { status, db, syncNow } = useData();
+  const { expired } = useAuth();
+  const navigate = useNavigate();
   const { phase } = useSyncStatusStore(status);
   const pending = usePendingCounts(db).total;
   const view = indicatorView(phase, pending);
@@ -28,6 +34,7 @@ export function SyncIndicator({ withLabel = false, className }: { withLabel?: bo
   const Icon = view.icon;
 
   async function onClick() {
+    if (expired && navigator.onLine) return navigate('/anmelden');
     if (phase === 'auth') await refreshSession();
     await syncNow();
   }
@@ -69,5 +76,38 @@ export function SyncAnnouncer() {
     <span aria-live="polite" className="sr-only">
       {ANNOUNCED.has(phase) ? t(indicatorView(phase, pending).label) : ''}
     </span>
+  );
+}
+
+function subscribeOnline(listener: () => void): () => void {
+  window.addEventListener('online', listener);
+  window.addEventListener('offline', listener);
+  return () => {
+    window.removeEventListener('online', listener);
+    window.removeEventListener('offline', listener);
+  };
+}
+
+/**
+ * Bitte um eine neue Anmeldung, wenn die Sitzung ungültig ist. Nur mit Internet, vorher ginge es ohnehin nicht.
+ * Alles andere bleibt benutzbar. Nach der Anmeldung (auch in einem anderen Tab) wird sofort abgeglichen.
+ */
+export function SessionBanner() {
+  const { expired } = useAuth();
+  const { syncNow } = useData();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
+  const navigate = useNavigate();
+  const wasExpired = useRef(false);
+  useEffect(() => {
+    if (wasExpired.current && !expired) void syncNow();
+    wasExpired.current = Boolean(expired);
+  }, [expired, syncNow]);
+
+  if (!expired || !online) return null;
+  return (
+    <div role="status" className="mb-6 flex flex-col items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 max-md:mr-12">
+      <p className="text-[15px]">{t('session.expired')}</p>
+      <Button onClick={() => navigate('/anmelden')}>{t('session.signIn')}</Button>
+    </div>
   );
 }

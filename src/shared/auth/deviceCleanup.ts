@@ -1,25 +1,27 @@
-import { Dexie } from 'dexie';
-import { countPending, deleteDatabase, localDbName } from '@/shared/db/database';
+import { deleteDatabase } from '@/shared/db/database';
 
 /**
- * Lokale Daten nach dem Ende einer Anmeldung (Phase 7e, docs/SYNC.md Abschnitt 8).
+ * Wann verschwinden die lokalen Daten eines Kontos? (docs/SYNC.md Abschnitt 8, Entscheidung 2026-12-22)
+ * NUR bei bewusstem Abmelden oder wenn der Server bestätigt, dass das Konto gelöscht ist. Eine abgelaufene oder
+ * ungültige Sitzung löscht nie etwas: Die App merkt sich das Konto (LAST_USER_KEY), bleibt mit den lokalen Daten
+ * benutzbar und bittet um eine neue Anmeldung.
  *
- * Gewollt (Abmelden, Konto gelöscht): logout() merkt das Konto VOR dem Abmelden zum Löschen vor (WIPE_KEY) und
- * streicht die Vormerkung danach. Wird die App dazwischen geschlossen, holt der nächste Start das Löschen nach.
- * Andere Tabs sehen die Vormerkung und halten sich heraus.
- *
- * Ungewollt (Sitzung ungültig, z. B. Konto auf einem anderen Gerät gelöscht; der Grund ist nicht mehr feststellbar):
- * - nichts Ungespeichertes: lokale Daten löschen (nach einer neuen Anmeldung lädt die App alles wieder)
- * - noch nicht übertragene Änderungen: behalten (LEFTOVER_KEY), und die Anmeldeseite bietet das Löschen an
+ * logout() merkt das Konto VOR dem Abmelden zum Löschen vor (WIPE_KEY) und streicht die Vormerkung danach. Wird die
+ * App dazwischen geschlossen, holt der nächste Start das Löschen nach.
+ * LEFTOVER_KEY: Daten eines Kontos mit abgelaufener Sitzung, während sich ein ANDERES Konto angemeldet hat. Sie
+ * bleiben liegen, und die Anmeldeseite bietet das Löschen an.
  */
 
-type StoredNotice = 'deleted' | 'gone' | 'ended';
+export type RememberedUser = { id: string; email: string | null };
+
+type StoredNotice = 'deleted' | 'gone';
 /** Hinweis auf der Anmeldeseite. `_wiping`: Die Daten auf diesem Gerät sind noch nicht (ganz) gelöscht */
-export type LoginNotice = 'deleted' | 'deleted_wiping' | 'gone' | 'gone_wiping' | 'ended' | 'leftover';
+export type LoginNotice = 'deleted' | 'deleted_wiping' | 'gone' | 'gone_wiping' | 'leftover';
 
 const NOTICE_KEY = 'homebase.loginNotice';
 const LEFTOVER_KEY = 'homebase.leftover';
 const WIPE_KEY = 'homebase.wipe';
+const LAST_USER_KEY = 'homebase.lastUser';
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 
@@ -57,6 +59,27 @@ function writeIds(key: string, ids: string[]): void {
 const addId = (key: string, id: string) => writeIds(key, [...readIds(key).filter((x) => x !== id), id]);
 const removeId = (key: string, id: string) => writeIds(key, readIds(key).filter((x) => x !== id));
 
+/* ---------- Zuletzt angemeldetes Konto ---------- */
+
+/** Konto, dessen Sitzung ohne bewusstes Abmelden geendet hat (sonst null) */
+export function readLastUser(): RememberedUser | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? 'null') as Partial<RememberedUser> | null;
+    if (typeof parsed?.id !== 'string' || readIds(WIPE_KEY).includes(parsed.id)) return null;
+    return { id: parsed.id, email: typeof parsed.email === 'string' ? parsed.email : null };
+  } catch {
+    return null;
+  }
+}
+
+function forgetLastUser(userId: string): void {
+  try {
+    if (readLastUser()?.id === userId) localStorage.removeItem(LAST_USER_KEY);
+  } catch {
+    // siehe oben
+  }
+}
+
 /* ---------- Hinweis auf der Anmeldeseite ---------- */
 
 export function readLoginNotice(): LoginNotice | null {
@@ -67,8 +90,7 @@ export function readLoginNotice(): LoginNotice | null {
     // siehe oben
   }
   if (value === 'deleted' || value === 'gone') return readIds(WIPE_KEY).length ? `${value}_wiping` : value;
-  if (readIds(LEFTOVER_KEY).length) return 'leftover';
-  return value === 'ended' ? 'ended' : null;
+  return readIds(LEFTOVER_KEY).length ? 'leftover' : null;
 }
 
 export function setLoginNotice(value: StoredNotice): void {
@@ -80,27 +102,31 @@ export function setLoginNotice(value: StoredNotice): void {
   changed();
 }
 
-/** Nach dem Anmelden: Hinweis und Vormerkungen DIESES Kontos wegräumen. Reste anderer Konten bleiben vorgemerkt. */
-export function clearAfterSignIn(userId: string): void {
+/** Nach dem Anmelden: Konto merken, Hinweis und Vormerkungen DIESES Kontos wegräumen */
+export function rememberSignIn(user: RememberedUser): void {
+  const previous = readLastUser();
+  if (previous && previous.id !== user.id) addId(LEFTOVER_KEY, previous.id);
   try {
     sessionStorage.removeItem(NOTICE_KEY);
+    localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id: user.id, email: user.email }));
   } catch {
-    // siehe oben
+    // ohne Speicher gibt es auch keine Sitzung zu überbrücken
   }
-  removeId(LEFTOVER_KEY, userId);
-  removeId(WIPE_KEY, userId);
+  removeId(LEFTOVER_KEY, user.id);
+  removeId(WIPE_KEY, user.id);
 }
 
 /* ---------- Löschen ---------- */
 
 /** Vor dem gewollten Abmelden aufrufen, danach `wipeDevice` */
 export function markForWipe(userId: string): void {
+  forgetLastUser(userId);
   addId(WIPE_KEY, userId);
 }
 
 /** Löscht die lokalen Daten eines Kontos und alle Vormerkungen dazu. Scheitert es, bleibt es vorgemerkt. */
 export async function wipeDevice(userId: string): Promise<void> {
-  addId(WIPE_KEY, userId);
+  markForWipe(userId);
   await deleteDatabase(userId);
   removeId(LEFTOVER_KEY, userId);
   removeId(WIPE_KEY, userId);
@@ -109,38 +135,6 @@ export async function wipeDevice(userId: string): Promise<void> {
 /** Beim Start: unterbrochenes Löschen nachholen (nicht für das gerade angemeldete Konto) */
 export async function finishPendingWipes(signedInId: () => string | null): Promise<void> {
   for (const id of readIds(WIPE_KEY)) if (id !== signedInId()) await wipeDevice(id);
-}
-
-async function countLocalPending(userId: string): Promise<number> {
-  // Ohne Versionsangabe öffnet Dexie die vorhandene Datenbank, wie sie ist (keine Umstellung, kein Anlegen)
-  const db = new Dexie(localDbName(userId));
-  try {
-    await db.open();
-    return await countPending(db);
-  } finally {
-    db.close();
-  }
-}
-
-/**
- * Räumt nach dem Ende einer Anmeldung auf. War es ein gewolltes Abmelden (auch in einem anderen Tab), ist das Konto
- * vorgemerkt und logout() kümmert sich. `stillSignedOut` verhindert Löschen nach schneller Neuanmeldung.
- */
-export async function cleanUpAfterForcedSignOut(
-  userId: string,
-  stillSignedOut: () => boolean,
-): Promise<'none' | 'removed' | 'kept'> {
-  const handled = () => readIds(WIPE_KEY).includes(userId) || !stillSignedOut();
-  if (handled() || !(await Dexie.exists(localDbName(userId)))) return 'none';
-  const pending = await countLocalPending(userId);
-  if (handled()) return 'none';
-  if (pending > 0) {
-    addId(LEFTOVER_KEY, userId);
-    return 'kept';
-  }
-  await wipeDevice(userId);
-  if (stillSignedOut()) setLoginNotice('ended');
-  return 'removed';
 }
 
 /** „Daten auf diesem Gerät löschen“ auf der Anmeldeseite */

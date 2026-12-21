@@ -5,7 +5,7 @@ import { buildNavigation } from '@/shared/modules/navigation';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
-import { SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
+import { SessionBanner, SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
 import { BottomNavItem, SideNavItem, moreItem, toItem } from './NavItem';
 import { Logo } from './Logo';
 
@@ -69,6 +69,7 @@ export function AppShell() {
         {/* Handy: Sync-Symbol oben rechts, über festen Kopfzeilen der Seiten (z. B. Einkaufsmodus) */}
         <SyncIndicator className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-2 z-20 md:hidden" />
         <div className="mx-auto w-full max-w-5xl">
+          <SessionBanner />
           <Suspense fallback={<div className="h-40" aria-busy="true" />}>
             <Outlet />
           </Suspense>

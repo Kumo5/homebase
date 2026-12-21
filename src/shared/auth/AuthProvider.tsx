@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { reportError } from '@/shared/errors/errors';
 import { AUTH_STORAGE_KEY, getSupabase, isSupabaseConfigured } from '@/shared/supabase/client';
-import { cleanUpAfterForcedSignOut, clearAfterSignIn, finishPendingWipes } from './deviceCleanup';
+import { finishPendingWipes, readLastUser, rememberSignIn, subscribeLoginNotice } from './deviceCleanup';
 
 export type AuthUser = { id: string; email: string | null };
 
@@ -14,6 +14,11 @@ export type AuthUser = { id: string; email: string | null };
 export type AuthState = {
   status: 'loading' | 'signedIn' | 'signedOut' | 'unconfigured';
   user: AuthUser | null;
+  /**
+   * Sitzung ungültig oder abgelaufen, ohne dass sich jemand abgemeldet hat: Die App läuft mit den lokalen Daten
+   * weiter, gleicht aber erst nach einer neuen Anmeldung wieder ab (deviceCleanup.ts).
+   */
+  expired?: boolean;
 };
 
 /** Gespeicherte Sitzung lesen, ohne Netz. So startet die App offline sofort angemeldet. */
@@ -30,10 +35,18 @@ export function readStoredUser(storage: Pick<Storage, 'getItem'> = localStorage)
   }
 }
 
+/** Zustand ohne gültige Sitzung: weiter mit den lokalen Daten oder, nach bewusstem Abmelden, zur Anmeldeseite */
+export function stateWithoutSession(): AuthState {
+  const user = readLastUser();
+  return user ? { status: 'signedIn', user, expired: true } : { status: 'signedOut', user: null };
+}
+
 function initialState(): AuthState {
   if (!isSupabaseConfigured()) return { status: 'unconfigured', user: null };
   const stored = readStoredUser();
-  return stored ? { status: 'signedIn', user: stored } : { status: 'loading', user: null };
+  if (stored) return { status: 'signedIn', user: stored };
+  const rest = stateWithoutSession();
+  return rest.expired ? rest : { status: 'loading', user: null };
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -48,36 +61,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (session?.user) {
         const user = { id: session.user.id, email: session.user.email ?? null };
         setState((prev) =>
-          prev.status === 'signedIn' && prev.user?.id === user.id && prev.user.email === user.email
+          prev.status === 'signedIn' && !prev.expired && prev.user?.id === user.id && prev.user.email === user.email
             ? prev
             : { status: 'signedIn', user },
         );
       } else if (event === 'SIGNED_OUT' || !readStoredUser()) {
         // Ohne Netz kann die Sitzung nicht erneuert werden – solange sie gespeichert ist, bleibt man angemeldet.
-        setState({ status: 'signedOut', user: null });
+        setState(stateWithoutSession());
       }
     });
     return () => data.subscription.unsubscribe();
   }, []);
 
-  // Endet die Anmeldung ohne Zutun des Nutzers, die lokalen Daten aufräumen (deviceCleanup.ts). Als Effekt,
-  // weil der DataProvider seine Datenbank im selben Durchgang vorher schließt
-  const lastUserId = useRef<string | null>(null);
-  const signedInId = state.status === 'signedIn' ? (state.user?.id ?? null) : null;
+  // Sitzung abgelaufen und das Konto wird bewusst abgemeldet oder entfernt (auch in einem anderen Tab)
+  useEffect(
+    () =>
+      subscribeLoginNotice(() =>
+        setState((prev) => (prev.expired && readLastUser()?.id !== prev.user?.id ? stateWithoutSession() : prev)),
+      ),
+    [],
+  );
+
+  const { status, user, expired } = state;
   useEffect(() => {
-    if (signedInId) {
-      lastUserId.current = signedInId;
-      clearAfterSignIn(signedInId);
-      return;
+    if (status === 'signedIn' && user && !expired) rememberSignIn(user);
+    // Löschen nachholen, das nach einem bewussten Abmelden unterbrochen wurde (nie für das angemeldete Konto)
+    if (status === 'signedOut' || status === 'signedIn') {
+      finishPendingWipes(() => readStoredUser()?.id ?? null).catch((error: unknown) => reportError(error, 'Aufräumen'));
     }
-    const userId = lastUserId.current;
-    lastUserId.current = null;
-    void (async () => {
-      if (userId) await cleanUpAfterForcedSignOut(userId, () => readStoredUser()?.id !== userId);
-      // Löschen nachholen, das beim letzten Mal unterbrochen wurde
-      await finishPendingWipes(() => readStoredUser()?.id ?? null);
-    })().catch((error: unknown) => reportError(error, 'Aufräumen'));
-  }, [signedInId]);
+  }, [status, user, expired]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

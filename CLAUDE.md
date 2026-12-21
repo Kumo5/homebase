@@ -180,14 +180,16 @@ du eine neue Phase beginnst.
   `shared/ui/notify.ts` (Regel in `DESIGN.md` „Meldungen“), Rückgängig nur bei Löschen/Entfernen/Aufbrauchen/
   automatischem Nachkaufen (4 s), selbstverständliche Aktionen ohne Meldung, Einstellungen → Hinweise
   „Alle / Weniger / Keine“ je Gerät (`homebase.notices`). 274 Tests.
-- **Phase 7e (Konto löschen): umgesetzt, App-Teil mit Dialog noch nicht hochgeladen** (Verhalten in `DATENBANK.md` §7, SYNC.md 8).
+- **Phase 7e (Konto löschen): umgesetzt und hochgeladen** (2026-12-22, Löschtest beim Nutzer offen; Verhalten in `DATENBANK.md` §7, SYNC.md 8).
   Migration `0015_konto_loeschen` angewendet (2026-12-21, Rechte-Test **200/200** in einem Durchgang; Advisors ohne neue
   Befunde: Leaked Password, INFO invitation_attempts, 6× Unused Index). Serverfunktion `homebase-delete-account`
   veröffentlicht (`verify_jwt` aus, prüft Anmeldung und Passwort selbst). `LOCAL_DB_VERSION` = 7 (hochgeladen `1f3feab`),
   „Ehemaliges Mitglied“ statt Name. Dialog mit Übersicht, Sperre, Passwort, Warnung bei nicht Übertragenem, klaren
-  Abbruchmeldungen und „Erneut versuchen“. Andere Geräte räumen selbst auf (`shared/auth/deviceCleanup.ts`).
-  297 Tests, Browser-Test (360 px) mit erfundenem Konto und nachgestellten Serverantworten.
-  Offen: hochladen → echter Löschtest mit Testkonto des Nutzers in einem Test-Haushalt. Danach: Phase 5.
+  Abbruchmeldungen und „Erneut versuchen“.
+  **Feste Regel (2026-12-22): Lokale Daten nur löschen bei bewusstem Abmelden oder bestätigter Löschung/Zugriffsende.**
+  Abgelaufene Sitzung: App bleibt mit lokalen Daten benutzbar und bittet um neue Anmeldung (`AuthState.expired`).
+  301 Tests, Browser-Test (360 px) mit erfundenem Konto und nachgestellten Serverantworten.
+  Offen: echter Löschtest mit Testkonto des Nutzers in einem Test-Haushalt. Danach: Phase 5.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

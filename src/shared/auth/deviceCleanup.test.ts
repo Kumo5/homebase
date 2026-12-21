@@ -3,12 +3,13 @@ import { Dexie } from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { countPending, localDbName, openDatabase } from '@/shared/db/database';
 import { foundationTables } from '@/shared/household/tables';
+import { stateWithoutSession } from './AuthProvider';
 import {
-  cleanUpAfterForcedSignOut,
-  clearAfterSignIn,
   finishPendingWipes,
   markForWipe,
+  readLastUser,
   readLoginNotice,
+  rememberSignIn,
   removeLeftover,
   setLoginNotice,
   wipeDevice,
@@ -24,16 +25,16 @@ function memoryStorage() {
 }
 
 let nr = 0;
-let userId = '';
+let user = { id: '', email: 'a@b.de' as string | null };
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
   vi.stubGlobal('sessionStorage', memoryStorage());
-  userId = `cleanup-${++nr}`;
+  user = { id: `cleanup-${++nr}`, email: 'a@b.de' };
 });
 
-/** legt eine lokale Datenbank an und schließt sie (wie der DataProvider beim Abmelden) */
-async function seed({ rows = 0, files = 0, uploaded = 0 }) {
-  const db = openDatabase(userId, foundationTables);
+/** legt eine lokale Datenbank an und schließt sie */
+async function seed(id: string, { rows = 0, files = 0, uploaded = 0 } = {}) {
+  const db = openDatabase(id, foundationTables);
   await db.open();
   for (let i = 0; i < rows; i++) await db.table('_outbox').put({ table: 'items', row_id: `i${i}`, attempts: 0 });
   for (let i = 0; i < files + uploaded; i++) await db.table('_files').put({ path: `p${i}`, upload: i < files ? 1 : 0 });
@@ -41,78 +42,87 @@ async function seed({ rows = 0, files = 0, uploaded = 0 }) {
   db.close();
   return count;
 }
-const exists = () => Dexie.exists(localDbName(userId));
+const exists = (id: string) => Dexie.exists(localDbName(id));
 
-describe('Unfreiwillig abgemeldet (z. B. Konto auf anderem Gerät gelöscht)', () => {
-  it('alles übertragen: lokale Daten verschwinden', async () => {
-    expect(await seed({ uploaded: 2 })).toBe(0);
-    expect(await cleanUpAfterForcedSignOut(userId, () => true)).toBe('removed');
-    expect(await exists()).toBe(false);
-    expect(readLoginNotice()).toBe('ended');
+/** App-Start ohne gültige Sitzung: Zustand bestimmen und aufräumen, wie der AuthProvider */
+async function startWithoutSession() {
+  const state = stateWithoutSession();
+  if (state.status === 'signedOut') await finishPendingWipes(() => null);
+  return state;
+}
+
+describe('Sitzung abgelaufen oder ungültig (kein bewusstes Abmelden)', () => {
+  it.each([
+    ['alles übertragen', {}],
+    ['Änderungen offen', { rows: 2, files: 1 }],
+  ])('%s: Daten bleiben, die App bleibt benutzbar, auch nach mehreren Starts', async (_name, content) => {
+    await seed(user.id, content);
+    rememberSignIn(user);
+    for (let start = 0; start < 3; start++) {
+      expect(await startWithoutSession()).toEqual({ status: 'signedIn', user, expired: true });
+      expect(await exists(user.id)).toBe(true);
+    }
   });
 
-  it('nicht übertragene Änderungen oder Bilder: Daten bleiben, die Anmeldeseite weist darauf hin', async () => {
-    expect(await seed({ rows: 1, files: 1 })).toBe(2);
-    expect(await cleanUpAfterForcedSignOut(userId, () => true)).toBe('kept');
-    expect(await exists()).toBe(true);
-    expect(readLoginNotice()).toBe('leftover');
+  it('dasselbe Konto meldet sich neu an: Daten bleiben, kein Hinweis', async () => {
+    await seed(user.id, { rows: 1 });
+    rememberSignIn(user);
+    rememberSignIn(user);
+    expect(await exists(user.id)).toBe(true);
+    expect(readLoginNotice()).toBeNull();
+  });
 
-    clearAfterSignIn('anderes-konto');
+  it('ein anderes Konto meldet sich an: Daten des ersten bleiben, bis jemand sie bewusst löscht', async () => {
+    const other = { id: `${user.id}-b`, email: null };
+    await seed(user.id, { rows: 1 });
+    await seed(other.id);
+    rememberSignIn(user);
+    rememberSignIn(other);
+    expect(await exists(user.id)).toBe(true);
+    expect(readLastUser()).toEqual(other);
+    markForWipe(other.id);
+    await wipeDevice(other.id);
     expect(readLoginNotice()).toBe('leftover');
+    expect(await exists(user.id)).toBe(true);
     await removeLeftover();
-    expect(await exists()).toBe(false);
+    expect(await exists(user.id)).toBe(false);
     expect(readLoginNotice()).toBeNull();
   });
+});
 
-  it('dasselbe Konto meldet sich wieder an: Hinweis weg, Daten bleiben', async () => {
-    await seed({ rows: 1 });
-    await cleanUpAfterForcedSignOut(userId, () => true);
-    clearAfterSignIn(userId);
-    expect(readLoginNotice()).toBeNull();
-    expect(await exists()).toBe(true);
-  });
-
-  it('schon wieder angemeldet oder keine Datenbank da: nichts tun, nichts anlegen', async () => {
-    await seed({});
-    expect(await cleanUpAfterForcedSignOut(userId, () => false)).toBe('none');
-    expect(await exists()).toBe(true);
-    userId = 'gibt-es-nicht';
-    expect(await cleanUpAfterForcedSignOut(userId, () => true)).toBe('none');
-    expect(await exists()).toBe(false);
-  });
-
-  it('gewolltes Abmelden in einem anderen Tab: heraushalten, kein falscher Hinweis', async () => {
-    await seed({ rows: 1 });
-    markForWipe(userId);
-    expect(await cleanUpAfterForcedSignOut(userId, () => true)).toBe('none');
-    await wipeDevice(userId);
-    expect(await exists()).toBe(false);
-    expect(readLoginNotice()).toBeNull();
-  });
-
-  it('Abmelden streicht auch eine Vormerkung „Reste“, die kurz vorher entstanden ist', async () => {
-    await seed({ rows: 1 });
-    await cleanUpAfterForcedSignOut(userId, () => true);
-    await wipeDevice(userId);
-    expect(readLoginNotice()).toBeNull();
+describe('Bewusst abgemeldet oder Konto nachweislich gelöscht', () => {
+  it('lokale Daten verschwinden, die Anmeldeseite erscheint', async () => {
+    await seed(user.id, { rows: 1 });
+    rememberSignIn(user);
+    markForWipe(user.id);
+    expect(stateWithoutSession()).toEqual({ status: 'signedOut', user: null });
+    await wipeDevice(user.id);
+    expect(await exists(user.id)).toBe(false);
+    expect(readLastUser()).toBeNull();
   });
 
   it('App während des Löschens geschlossen: Hinweis bleibt ehrlich, der nächste Start holt es nach', async () => {
-    await seed({ rows: 1 });
+    await seed(user.id);
+    rememberSignIn(user);
     setLoginNotice('deleted');
-    markForWipe(userId);
+    markForWipe(user.id);
     expect(readLoginNotice()).toBe('deleted_wiping');
-    await finishPendingWipes(() => userId); // gerade angemeldet: nicht anfassen
-    expect(await exists()).toBe(true);
-    await finishPendingWipes(() => null);
-    expect(await exists()).toBe(false);
+    await finishPendingWipes(() => user.id); // doch noch angemeldet: nicht anfassen
+    expect(await exists(user.id)).toBe(true);
+    expect((await startWithoutSession()).status).toBe('signedOut');
+    expect(await exists(user.id)).toBe(false);
     expect(readLoginNotice()).toBe('deleted');
   });
 
-  it('„Konto gelöscht“ hat Vorrang und verschwindet mit der nächsten Anmeldung', () => {
-    setLoginNotice('deleted');
-    expect(readLoginNotice()).toBe('deleted');
-    clearAfterSignIn(userId);
-    expect(readLoginNotice()).toBeNull();
+  it('App geschlossen, bevor die Sitzung weg war: angemeldet starten streicht die Vormerkung', async () => {
+    await seed(user.id);
+    markForWipe(user.id);
+    rememberSignIn(user);
+    await finishPendingWipes(() => null);
+    expect(await exists(user.id)).toBe(true);
   });
+});
+
+it('zählt offene Zeilen und Bilder, aber keine schon hochgeladenen', async () => {
+  expect(await seed(user.id, { rows: 1, files: 1, uploaded: 3 })).toBe(2);
 });

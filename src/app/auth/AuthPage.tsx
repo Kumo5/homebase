@@ -14,13 +14,13 @@ import { LoginNoticeBox } from './LoginNoticeBox';
 /** Anmelden und Registrieren (E-Mail + Passwort). Wer angemeldet ist, landet direkt auf der Startseite. */
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const isLogin = mode === 'login';
-  const { status } = useAuth();
+  const { status, user, expired } = useAuth();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
-  if (status === 'signedIn') return <Navigate to="/" replace />;
+  if (status === 'signedIn' && !expired) return <Navigate to="/" replace />;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,7 +78,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </div>
         </div>
 
-        {isLogin ? <LoginNoticeBox /> : null}
+        {isLogin ? <LoginNoticeBox expiredUserId={expired ? user?.id : undefined} /> : null}
 
         {status === 'unconfigured' ? (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3">
@@ -104,6 +104,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 name="email"
                 type="email"
                 autoComplete="email"
+                defaultValue={isLogin && expired ? (user?.email ?? undefined) : undefined}
                 inputMode="email"
                 label={t('auth.email')}
                 error={errors.email}

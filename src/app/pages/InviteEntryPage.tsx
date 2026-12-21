@@ -27,7 +27,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * oder ein neues Konto über die Serverfunktion homebase-join anlegen (offene Registrierung bleibt gesperrt).
  */
 export default function InviteEntryPage() {
-  const { status } = useAuth();
+  const { status, expired } = useAuth();
   const [params] = useSearchParams();
   const raw = params.get('code') ?? '';
   const valid = isInviteCodeShape(raw);
@@ -39,7 +39,7 @@ export default function InviteEntryPage() {
   }, [raw, valid]);
 
   if (status === 'loading') return <LoadingScreen label={t('auth.loading')} />;
-  if (status === 'signedIn') {
+  if (status === 'signedIn' && !expired) {
     return <Navigate to={valid ? `/haushalt-beitreten?code=${formatInviteCode(raw)}` : '/haushalt-beitreten'} replace />;
   }
 

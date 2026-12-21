@@ -28,6 +28,7 @@ import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { createSyncEngine } from './engine';
 import { createRealtimeSignals, createSupabaseSignalAdapter, type RealtimeSignals } from './realtime';
 import { startSyncScheduler } from './scheduler';
+import { sessionProblem } from './session';
 import { createSyncStatusStore, phaseFromResult, type SyncStatusStore } from './status';
 import { createSupabaseTransport } from './supabaseTransport';
 import { TransportError, type SyncRunResult, type SyncTableConfig } from './types';
@@ -130,7 +131,18 @@ export function DataProvider({
     });
     // Jeder Lauf: erst Bilder hochladen (damit eine Zeile möglichst nie vor ihrem Bild ankommt), dann Datenzeilen,
     // zuletzt nicht mehr gebrauchte Bilder löschen (der Server kennt dann den neuen Stand der Zeilen)
+    // Nur die Sitzung DIESES Kontos zählt: In einem anderen Tab kann sich inzwischen ein anderes angemeldet haben
+    const ownSessionStored = () => readStoredUser()?.id === userId;
     const runAll = async (options?: { manual?: boolean }): Promise<SyncRunResult> => {
+      const problem = await sessionProblem({
+        online: () => navigator.onLine,
+        hasSession: async () => (await getSupabase().auth.getSession()).data.session?.user.id === userId,
+        isStored: ownSessionStored,
+      });
+      if (problem) {
+        const error = new TransportError(problem, problem);
+        return { ok: false, uploaded: 0, downloaded: 0, conflicts: 0, errorKind: problem, error };
+      }
       const uploadResult = await files.run({ deletes: false }).catch(fileError);
       const result = await engine.sync(options);
       const deleteResult = await files.run({ uploads: false }).catch(fileError);
@@ -151,7 +163,7 @@ export function DataProvider({
             lastErrorMessage: result.error ? describe(result.error) : null,
           });
           // Mitgliedschaften können sich mit jedem Lauf ändern (beigetreten, entfernt): Kanäle anpassen
-          if (!cancelled && document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
+          if (!cancelled && ownSessionStored() && document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
           if (result.error) reportError(result.error, 'Sync');
           return result;
         })
@@ -179,7 +191,7 @@ export function DataProvider({
     // Konto auf einem anderen Gerät gelöscht? Dann auch hier alles löschen, auch nicht Übertragenes: Es kann
     // nirgends mehr ankommen. Geprüft beim Start und beim Zurückkehren in die App (docs/SYNC.md, Abschnitt 8)
     const leaveIfGone = async () => {
-      if (!(await isAccountGone()) || cancelled) return;
+      if (!ownSessionStored() || !(await isAccountGone()) || cancelled || !ownSessionStored()) return;
       setLoginNotice('gone');
       await logout();
     };
@@ -213,8 +225,9 @@ export function DataProvider({
         onSignal: () => void track(runAll()),
       });
       const onVisibility = () => {
-        if (document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
-        else signals?.pause();
+        if (document.visibilityState === 'visible') {
+          if (ownSessionStored()) void signals?.refresh().catch(() => undefined);
+        } else signals?.pause();
       };
       const onReturn = () => {
         onVisibility();
