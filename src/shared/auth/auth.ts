@@ -26,17 +26,33 @@ export async function signUp(email: string, password: string): Promise<void> {
 }
 
 /**
+ * Gibt es das Konto noch? true nur bei ausdrücklicher Antwort des Servers (auf einem anderen Gerät gelöscht).
+ * Ohne Netz oder bei jedem anderen Fehler: false.
+ */
+export async function isAccountGone(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+  try {
+    const { error } = await getSupabase().auth.getUser();
+    return error?.code === 'user_not_found';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Meldet nur dieses Gerät ab. Klappt das ohne Internet nicht, wird die gespeicherte Sitzung trotzdem
  * entfernt – Abmelden muss immer funktionieren. Rückgabe false: Seite danach neu laden.
  */
 export async function signOutThisDevice(): Promise<boolean> {
+  const before = localStorage.getItem(AUTH_STORAGE_KEY);
   try {
     const { error } = await getSupabase().auth.signOut({ scope: 'local' });
     if (!error) return true;
   } catch {
     // fällt unten durch
   }
-  localStorage.removeItem(AUTH_STORAGE_KEY);
+  // Nur die alte Sitzung entfernen: Während des Wartens kann sich schon jemand neu angemeldet haben
+  if (localStorage.getItem(AUTH_STORAGE_KEY) === before) localStorage.removeItem(AUTH_STORAGE_KEY);
   return false;
 }
 

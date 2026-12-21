@@ -84,25 +84,12 @@ Spätere Mitglieder kommen nur per Einladung (Phase 7).
 Konto nie bestätigt). Dann gibt es dazu noch keine HOMEBASE-Daten. Löschen geht direkt:
 Dashboard → **Authentication → Users** → beim Nutzer auf **⋯** → **Delete user**.
 
-**Fall 2: Du hast dich mit dem Konto schon in HOMEBASE angemeldet.** Dann hat die App deinen Haushalt
-angelegt, und das direkte Löschen schlägt mit einer Meldung wie
-„violates foreign key constraint households_created_by_fkey“ fehl. Das ist **Absicht**: Der Haushalt
-gehört dem Konto, und die Datenbank soll ihn nie stillschweigend mitlöschen (gemeinsame Daten anderer
-Mitglieder ab Phase 7). So gehst du vor:
-1. In der App auf dem PC (und ggf. auf dem Handy) **Mehr → Einstellungen → Abmelden**.
-   So verschwinden auch die lokalen Daten dieses Kontos.
-2. Dashboard → **SQL Editor** → **New query**, folgenden Text einfügen und **deine E-Mail-Adresse** einsetzen:
-   ```sql
-   -- Löscht alle Haushalte, die dieses Konto angelegt hat, samt Mitgliedschaften.
-   -- Vor Phase 7 ist das nur dein persönlicher Haushalt.
-   delete from homebase.households
-   where created_by = (select id from auth.users where email = 'deine@adresse.de');
-   ```
-   Auf **Run** klicken. Supabase fragt bei Lösch-Befehlen nach, das bestätigen.
-3. Danach den Nutzer wie in Fall 1 löschen. Das Profil verschwindet dabei automatisch mit.
+**Fall 2: Du hast dich mit dem Konto schon in HOMEBASE angemeldet.** Dann lösche es **in der App**:
+**Mehr → Einstellungen → Konto → Konto löschen**. Im Dashboard schlägt das Löschen mit einer Meldung wie
+„violates foreign key constraint households_created_by_fkey“ fehl. Das ist **Absicht**: So verschwinden nie
+stillschweigend Daten, die auch anderen gehören.
 
-⚠️ Das lässt sich **nicht rückgängig** machen. Ab Phase 7 (gemeinsame Haushalte) übernimmt das die
-Funktion „Konto löschen“ in der App, die diese Anleitung ersetzt.
+⚠️ Das lässt sich **nicht rückgängig** machen und gilt für alle Apps im Projekt „meine-apps“.
 
 ### 2.5 Wichtig zum Free Plan
 - **Pausieren nach 7 Tagen ohne Nutzung:** Supabase pausiert kostenlose Projekte, wenn eine Woche lang

@@ -301,6 +301,16 @@ Vor dem Abmelden prüft die App die Outbox. Ist sie leer, wird die lokale Datenb
 Ist sie nicht leer, warnt die App: „Es gibt X nicht übertragene Änderungen.“ Dann kann man zuerst
 synchronisieren oder trotzdem abmelden.
 
+**Konto gelöscht oder unfreiwillig abgemeldet (Phase 7e, `shared/auth/deviceCleanup.ts`):**
+- Beim Start und beim Zurückkehren in die App fragt sie den Auth-Server. Antwortet er ausdrücklich
+  `user_not_found`, löscht das Gerät alle lokalen Daten (auch nicht Übertragenes, es kann nirgends mehr ankommen).
+- Ist die Sitzung schon abgelaufen, lässt sich der Grund nicht mehr feststellen. Dann gilt für jede unfreiwillige
+  Abmeldung: Nichts offen → lokale Daten löschen (eine neue Anmeldung lädt alles wieder). Etwas offen → behalten,
+  und die Anmeldeseite bietet „Daten auf diesem Gerät löschen“ an.
+- Gewolltes Abmelden und Löschen merken das Konto vorher vor (`homebase.wipe`). Wird die App dabei geschlossen, holt
+  der nächste Start ohne Anmeldung das Löschen der lokalen Daten nach. Andere Tabs halten sich so heraus.
+- Ohne Netz passiert nichts davon.
+
 ## 9. Realtime als Anstoß (Phase 7d, umgesetzt mit `0013_realtime`)
 
 Realtime ist **kein zweiter Datenweg**, nur ein zusätzlicher Auslöser für den normalen Sync-Lauf.

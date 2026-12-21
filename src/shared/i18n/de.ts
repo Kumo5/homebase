@@ -56,6 +56,60 @@ export const de = {
   'settings.sync.conflicts.empty': 'Bisher keine.',
   'settings.sync.conflicts.item': '{table}, {time}',
 
+  'deleteAccount.open': 'Konto löschen',
+  'deleteAccount.hint': 'Löscht dein Konto endgültig, auf allen Geräten.',
+  'deleteAccount.title': 'Konto löschen',
+  'deleteAccount.intro': 'Das lässt sich nicht rückgängig machen.',
+  'deleteAccount.loading': 'Wird geprüft …',
+  'deleteAccount.loadFailed': 'Die Übersicht konnte nicht geladen werden. Zum Löschen brauchst du Internet.',
+  'deleteAccount.delete': 'Wird endgültig gelöscht',
+  'deleteAccount.deleteHint': 'Mit allen Einträgen und Fotos.',
+  'deleteAccount.keep': 'Bleibt für die anderen erhalten',
+  'deleteAccount.keepHint':
+    'Auch deine Einträge und Fotos darin. Statt deines Namens steht dort „Ehemaliges Mitglied“. Deine offenen Einladungen gelten nicht mehr.',
+  'deleteAccount.blocked': 'Hier bist du der einzige Eigentümer',
+  'deleteAccount.blockedHint':
+    'Mach zuerst unter „Mitglieder“ jemand anderen zum Eigentümer oder lösche den Haushalt. Danach kannst du dein Konto löschen.',
+  'deleteAccount.account':
+    'Gelöscht werden auch deine E-Mail-Adresse und dein Passwort. Nutzt du dasselbe Konto in anderen Apps dieses Anbieters, gilt es dort ebenfalls nicht mehr.',
+  'deleteAccount.exportHint':
+    'Möchtest du Daten behalten? Brich hier ab und nutze vorher „Daten exportieren“. Gespeicherte Dateien bleiben erhalten.',
+  'deleteAccount.next': 'Weiter',
+  'deleteAccount.passwordTitle': 'Mit Passwort bestätigen',
+  'deleteAccount.passwordIntro': 'Gib das Passwort für {email} ein. Danach wird das Konto sofort gelöscht.',
+  'deleteAccount.syncing': 'Letzte Änderungen werden noch übertragen …',
+  'deleteAccount.busy': 'Konto wird gelöscht. Bitte die App geöffnet lassen …',
+  'deleteAccount.pending':
+    'Noch nicht übertragene Änderungen: {count}. Sie gehen verloren, auch in Haushalten, die für andere erhalten bleiben. Du kannst abbrechen und es später mit besserer Verbindung versuchen.',
+  'deleteAccount.confirm': 'Endgültig löschen',
+  'deleteAccount.confirmAnyway': 'Trotzdem endgültig löschen',
+  'deleteAccount.retry': 'Erneut versuchen',
+  'deleteAccount.error.wrong_password': 'Das Passwort stimmt nicht. Dein Konto besteht weiter.',
+  'deleteAccount.error.too_many_attempts':
+    'Zu viele Versuche. Bitte warte ein paar Minuten und versuche es dann erneut.',
+  'deleteAccount.error.last_owner':
+    'Dein Konto wurde nicht gelöscht: Inzwischen bist du in einem Haushalt mit anderen der einzige Eigentümer. In seltenen Fällen können Fotos aus Haushalten, die nur du nutzt, schon weg sein.',
+  'deleteAccount.error.not_signed_in':
+    'Deine Anmeldung ist abgelaufen. Melde dich ab und wieder an und versuche es dann erneut.',
+  'deleteAccount.error.offline': 'Keine Verbindung.',
+  'deleteAccount.error.no_answer':
+    'Der Server hat nicht geantwortet. Es ist unklar, ob dein Konto schon gelöscht ist. Versuche es erneut, dann siehst du den Stand.',
+  'deleteAccount.error.incomplete':
+    'Das Löschen wurde unterbrochen. Dein Konto besteht voraussichtlich noch, Fotos aus den zu löschenden Haushalten können aber schon weg sein. Versuche es erneut, um das Löschen abzuschließen.',
+  'deleteAccount.error.server_error': 'Das hat nicht geklappt. Versuche es bitte erneut.',
+  'deleteAccount.state.nothing': 'Es wurde nichts gelöscht.',
+  'deleteAccount.state.unclear': 'Beim vorigen Versuch kann schon etwas gelöscht worden sein.',
+  'loginNotice.deleted': 'Dein Konto wurde gelöscht. Auf diesem Gerät sind keine Daten mehr davon gespeichert.',
+  'loginNotice.deleted_wiping': 'Dein Konto wurde gelöscht. Die Daten auf diesem Gerät werden noch entfernt.',
+  'loginNotice.gone_wiping': 'Dieses Konto gibt es nicht mehr. Die Daten auf diesem Gerät werden noch entfernt.',
+  'loginNotice.ended':
+    'Deine Anmeldung ist nicht mehr gültig. Die Daten auf diesem Gerät wurden entfernt. Besteht dein Konto noch, lädt die App nach dem Anmelden alles wieder.',
+  'loginNotice.gone': 'Dieses Konto gibt es nicht mehr. Die Daten auf diesem Gerät wurden gelöscht.',
+  'loginNotice.leftover':
+    'Du wurdest abgemeldet. Auf diesem Gerät liegen noch Änderungen, die nicht übertragen wurden. Melde dich wieder an, um sie zu übertragen. Gibt es das Konto nicht mehr, lösche die Daten hier.',
+  'loginNotice.remove': 'Daten auf diesem Gerät löschen',
+  'loginNotice.removeTitle': 'Daten auf diesem Gerät löschen?',
+  'loginNotice.removeText': 'Die nicht übertragenen Änderungen gehen dabei endgültig verloren.',
   'logout.pending.title': 'Noch nicht alles übertragen',
   'logout.pending.text':
     'Es gibt {count} nicht übertragene Änderungen oder Bilder. Wenn du dich jetzt abmeldest, gehen sie verloren.',

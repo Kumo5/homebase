@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { notify } from '@/shared/ui/notify';
-import { signOutThisDevice } from '@/shared/auth/auth';
-import { deleteDatabase, openDatabase, type HomebaseDB } from '@/shared/db/database';
+import { isAccountGone, signOutThisDevice } from '@/shared/auth/auth';
+import { readStoredUser } from '@/shared/auth/AuthProvider';
+import { markForWipe, setLoginNotice, wipeDevice } from '@/shared/auth/deviceCleanup';
+import { openDatabase, type HomebaseDB } from '@/shared/db/database';
 import { AppError, reportError, toUserMessage } from '@/shared/errors/errors';
 import { combineResults, createFileSync, type FileRunResult, type FileSync } from '@/shared/files/fileSync';
 import { createSupabaseFileTransport, createSupabaseReferenceCheck } from '@/shared/files/supabaseFiles';
@@ -160,6 +162,30 @@ export function DataProvider({
         });
     };
 
+    const logout = async () => {
+      stopScheduler?.();
+      stopVisibility?.();
+      signals?.stop();
+      markForWipe(userId);
+      // Erst abmelden (die Oberfläche wechselt zur Anmeldeseite und gibt die Datenbank frei),
+      // dann die lokalen Daten dieses Kontos löschen.
+      const signedOut = await signOutThisDevice();
+      db.close();
+      // Inzwischen dasselbe Konto neu angemeldet? Dann gehören die lokalen Daten schon zur neuen Sitzung
+      if (readStoredUser()?.id !== userId) await wipeDevice(userId);
+      if (!signedOut) window.location.reload();
+    };
+
+    // Konto auf einem anderen Gerät gelöscht? Dann auch hier alles löschen, auch nicht Übertragenes: Es kann
+    // nirgends mehr ankommen. Geprüft beim Start und beim Zurückkehren in die App (docs/SYNC.md, Abschnitt 8)
+    const leaveIfGone = async () => {
+      if (!(await isAccountGone()) || cancelled) return;
+      setLoginNotice('gone');
+      await logout();
+    };
+    const checkAccount = () => void leaveIfGone().catch((error: unknown) => reportError(error, 'Konto'));
+    checkAccount();
+
     // Lokale Daten dauerhaft behalten (nur angemeldet: vorher gibt es nichts zu schützen)
     void requestPersistentStorage();
 
@@ -190,8 +216,12 @@ export function DataProvider({
         if (document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
         else signals?.pause();
       };
-      document.addEventListener('visibilitychange', onVisibility);
-      stopVisibility = () => document.removeEventListener('visibilitychange', onVisibility);
+      const onReturn = () => {
+        onVisibility();
+        if (document.visibilityState === 'visible') checkAccount();
+      };
+      document.addEventListener('visibilitychange', onReturn);
+      stopVisibility = () => document.removeEventListener('visibilitychange', onReturn);
       onVisibility();
 
       setBase({
@@ -202,17 +232,7 @@ export function DataProvider({
         status,
         files,
         syncNow: () => track(runAll({ manual: true })),
-        logout: async () => {
-          stopScheduler?.();
-          stopVisibility?.();
-          signals?.stop();
-          // Erst abmelden (die Oberfläche wechselt zur Anmeldeseite und gibt die Datenbank frei),
-          // dann die lokalen Daten dieses Kontos löschen.
-          const signedOut = await signOutThisDevice();
-          db.close();
-          await deleteDatabase(userId);
-          if (!signedOut) window.location.reload();
-        },
+        logout,
       });
     })().catch((error: unknown) => {
       if (cancelled) return;

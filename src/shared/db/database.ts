@@ -70,6 +70,14 @@ export function openDatabase(userId: string, tables: readonly SyncTableConfig[])
   return db;
 }
 
+/** Datenzeilen und Bilder, die noch nicht auf dem Server sind (gingen beim Abmelden verloren) */
+export async function countPending(db: Dexie): Promise<number> {
+  const names = db.tables.map((table) => table.name);
+  const rows = names.includes('_outbox') ? await db.table('_outbox').count() : 0;
+  const files = names.includes('_files') ? await db.table('_files').where('upload').equals(1).count() : 0;
+  return rows + files;
+}
+
 /** Löscht die lokale Datenbank eines Kontos (beim Abmelden, docs/SYNC.md Abschnitt 8). */
 export async function deleteDatabase(userId: string): Promise<void> {
   await Dexie.delete(localDbName(userId));

@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { reportError } from '@/shared/errors/errors';
 import { AUTH_STORAGE_KEY, getSupabase, isSupabaseConfigured } from '@/shared/supabase/client';
+import { cleanUpAfterForcedSignOut, clearAfterSignIn, finishPendingWipes } from './deviceCleanup';
 
 export type AuthUser = { id: string; email: string | null };
 
@@ -57,6 +59,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Endet die Anmeldung ohne Zutun des Nutzers, die lokalen Daten aufräumen (deviceCleanup.ts). Als Effekt,
+  // weil der DataProvider seine Datenbank im selben Durchgang vorher schließt
+  const lastUserId = useRef<string | null>(null);
+  const signedInId = state.status === 'signedIn' ? (state.user?.id ?? null) : null;
+  useEffect(() => {
+    if (signedInId) {
+      lastUserId.current = signedInId;
+      clearAfterSignIn(signedInId);
+      return;
+    }
+    const userId = lastUserId.current;
+    lastUserId.current = null;
+    void (async () => {
+      if (userId) await cleanUpAfterForcedSignOut(userId, () => readStoredUser()?.id !== userId);
+      // Löschen nachholen, das beim letzten Mal unterbrochen wurde
+      await finishPendingWipes(() => readStoredUser()?.id ?? null);
+    })().catch((error: unknown) => reportError(error, 'Aufräumen'));
+  }, [signedInId]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

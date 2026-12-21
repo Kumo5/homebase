@@ -9,6 +9,7 @@ import { PASSWORD_MIN_LENGTH, fieldErrors, loginSchema, registerSchema } from '@
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Logo } from '@/app/layout/Logo';
+import { LoginNoticeBox } from './LoginNoticeBox';
 
 /** Anmelden und Registrieren (E-Mail + Passwort). Wer angemeldet ist, landet direkt auf der Startseite. */
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -76,6 +77,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             )}
           </div>
         </div>
+
+        {isLogin ? <LoginNoticeBox /> : null}
 
         {status === 'unconfigured' ? (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3">

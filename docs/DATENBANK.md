@@ -442,7 +442,7 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 
 ---
 
-## 7. Konto löschen (Phase 7e, `0015_konto_loeschen`, **noch nicht angewendet**, Probelauf 200/200 grün)
+## 7. Konto löschen (Phase 7e, `0015_konto_loeschen`, angewendet am 2026-12-21, Rechte-Test 200/200 grün)
 
 Die App ruft die Serverfunktion `homebase-delete-account` auf. Sie prüft Anmeldung und Passwort, löscht die Fotos der
 Haushalte, die verschwinden, und danach mit `homebase.delete_account` Daten und Konto in **einer** Transaktion.
@@ -463,4 +463,7 @@ Haushalte, die verschwinden, und danach mit `homebase.delete_account` Daten und 
 - **Neue Haushalts-Tabelle?** Sie muss in die Liste in `homebase_private.delete_account` (und in `pg_temp.abdruck` im
   Rechte-Test). Private Zeilen (`visibility`) dort **löschen, nicht übergeben**. Fehlt sie, schlägt das Löschen sichtbar fehl:
   `created_by → auth.users` hat bewusst kein `cascade`.
+- **App:** Einstellungen → Konto → „Konto löschen“ (`settings/components/DeleteAccountDialog.tsx`, Logik in
+  `shared/household/deleteAccount.ts`): Übersicht → Passwort → übertragen → löschen → lokale Daten weg. Kommt keine
+  Antwort, behauptet die App nie, es sei nichts gelöscht; der neue Versuch zeigt den Stand (`account_gone` = Erfolg).
 - Der Service-Role-Key bleibt ausschließlich in Supabase, nie im Frontend.
