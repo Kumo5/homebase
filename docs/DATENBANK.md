@@ -376,11 +376,16 @@ Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordn
 (nur mit Bild, 2000–2200); `pantry_stock.outcome` (`aufgebraucht`/`weggeworfen`, leer solange im Vorrat) und
 `stored_on date` („Im Vorrat seit“/„Eingefroren am“); `items.shelf_life_days` (1–3650, Vorschlag fürs Ablaufdatum).
 
-### Aufgaben und Putzplan (Phase 5)
+### Aufgaben und Putzplan (Phase 5a: `0016_aufgaben`, geschrieben, **noch nicht angewendet**; Putzplan mit `0017`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to`, `room`, `visibility`, `archived_at` |
-| `task_completions` | `task_id`, `completed_at`, `completed_by` (Erledigt-Historie) |
+| `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to` (Mitgliedschaft, leer = niemand; bei `private` immer leer), `visibility` |
+| `task_completions` | `task_id`, `due_on`, `completed_at`, `completed_by` (Mitgliedschaft). Sichtbar ist, wessen Aufgabe man sehen darf |
+
+Gemeinsam → privat nur über Soft Delete + private Kopie mit neuer ID (Regeln und Gründe im Kopf von `0016`).
+Bekannte Grenze: Ändert jemand offline eine inzwischen gelöschte Aufgabe, ist diese Fassung neuer und sie taucht wieder auf.
+Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch für privat hält, sehen alle den Haken
+(nur wer und wann, kein Text).
 
 ### Notizen (Phase 5)
 | `notes` | `title`, `body_md`, `tags text[]`, `pinned bool`, `visibility` |
@@ -392,7 +397,8 @@ Fälligkeiten anderer Module (Aufgaben, Rechnungen, Ablaufdaten) werden **nicht 
 deren `api.ts` gelesen und im Kalender eingeblendet.
 
 **Wiederholungen** (Aufgaben, Kalender, Verträge) als einfache Regel im Text, angelehnt an iCal-RRULE,
-nur eine Teilmenge: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, `INTERVAL`, `BYDAY` (bei WEEKLY), `UNTIL`.
+nur eine Teilmenge: `FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, `INTERVAL`, `BYDAY` (bei WEEKLY), `BYMONTHDAY` (bei MONTHLY/YEARLY), `UNTIL`,
+genau in dieser Reihenfolge (die Datenbank prüft sie).
 Berechnung mit date-fns, mit Tests.
 
 ### Rezepte und Essensplan (Phase 8)

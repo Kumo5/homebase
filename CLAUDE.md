@@ -123,8 +123,13 @@ du eine neue Phase beginnst.
   Einheit. Einkauf-Kachel: Überschrift öffnet „Alle Listen“. 229 Tests, Browser-Test (360 px), Prüfagent ok.
 - **✅ Phase 4 (Vorrat) abgeschlossen** (2026-12-20): Nutzer hat die Korrektur auf dem Handy bestätigt und den Vorrat
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
-- **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und vorgelegt** (2026-12-22, **wartet auf OK
-  und Antworten des Nutzers**, noch nichts gebaut). Vorschlag, jeder Teil mit eigenem Handytest:
+- **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
+  Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
+  Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
+  **Stand 5a:** `0016_aufgaben.sql` und Rechte-Test (220) geschrieben und vom Prüfagenten geprüft, **noch nicht angewendet**.
+  **Für die App in 5a (Prüfagent):** Konto je Server-Anfrage prüfen, nicht nur zu Beginn des Laufs (sonst könnte bei
+  Kontowechsel in einem anderen Tab Privates unter dem falschen Konto landen); Warnung vor dem Austritt, dass eigene private
+  Aufgaben dort nicht mehr erreichbar sind; lokales Schema prüft dieselben Regeln wie die Datenbank. Jeder Teil mit eigenem Handytest:
   **5a Aufgaben** (`0016`, `LOCAL_DB_VERSION` 8): `tasks` (Titel, Notiz, Fälligkeit, Uhrzeit, Wiederholung als
   RRULE-Teilmenge in `shared/recurrence/`, zuständig, `visibility`), `task_completions` (Historie); Ansichten Heute/
   Demnächst/Alle/Erledigt, Filter „Meine/Alle“, Kachel (max. 5), „Aufgaben“ in der unteren Leiste (Vorgabe im Auftrag).
@@ -133,7 +138,7 @@ du eine neue Phase beginnst.
   wählbar. „Gemeinsam → nur für mich“ = Umzug (alte Zeile löschen, private Kopie mit neuer ID), Server verbietet den
   direkten Wechsel. Private Zeilen: kein Realtime-Signal, beim Konto-Löschen **löschen** statt übergeben
   (`delete_account` erweitern). Erledigt-Zeile mit fester ID aus Aufgabe + Fälligkeit (kein Doppel bei zwei Offline-Geräten).
-  Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (noch zu fragen).
+  Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (freigegeben, erst in 5c).
 - **✅ Phase 7 (Haushaltsmitglieder) abgeschlossen** (2026-12-22, 7a–7e). Plan bestätigt am 2026-12-20, vorgezogen vor Phase 5 (deren Migrationsnummern verschieben sich).
   Reihenfolge: **7a** mehrere Haushalte + Wechseln (Migration `0011_haushalte`, Sync-Stand je Haushalt, alle Haushalte
   offline, Daten verlorener Haushalte lokal löschen) → Handytest → **7b+7c** Einladungen + Rollen/Verwaltung
@@ -190,9 +195,7 @@ du eine neue Phase beginnst.
   **Feste Regel (2026-12-22): Lokale Daten nur löschen bei bewusstem Abmelden oder bestätigter Löschung/Zugriffsende.**
   Abgelaufene Sitzung: App bleibt mit lokalen Daten benutzbar und bittet um neue Anmeldung (`AuthState.expired`).
   303 Tests, Browser-Test (360 px) mit erfundenem Konto und nachgestellten Serverantworten.
-  **Für die nächste Prüfrunde (Prüfagent, Wunsch 2026-12-22):** zwei Nachbesserungen nach der letzten Prüfung mitprüfen:
-  zwei Konten in zwei Tabs (`ownSessionStored` in `DataProvider.tsx`) und Nachholen eines unterbrochenen Löschens
-  (`settleDevice` in `AuthProvider.tsx`, mit Test).
+  Beide Nachbesserungen (`ownSessionStored`, `settleDevice`) am 2026-12-22 vom Prüfagenten geprüft: ok.
   **Vorgemerkt, nicht jetzt (Wunsch 2026-12-22):** kleine Server-Abfrage „gibt es dieses Konto noch?“ für Geräte, deren
   Sitzung beim Löschen des Kontos schon abgelaufen war. Bis dahin löscht man dort von Hand (SYNC.md 8). Braucht eine Migration.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,

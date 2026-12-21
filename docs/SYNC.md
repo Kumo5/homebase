@@ -217,8 +217,9 @@ Haushalt der Zeile und wirft `AppError('guest.readOnly')`, bevor etwas lokal ode
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde
-stehen bleiben. Verlassene Haushalte räumt die App seit Phase 7a selbst auf (Abschnitt 4e). Für `household` → `private`
-kommt die Lösung mit den ersten Tabellen, die `visibility` haben (Phase 5).
+stehen bleiben. Verlassene Haushalte räumt die App seit Phase 7a selbst auf (Abschnitt 4e). `household` → `private`
+gibt es deshalb nicht direkt (ab `0016`, Aufgaben): Die App löscht die gemeinsame Zeile (`deleted_at`) und legt eine
+private Kopie mit neuer ID an. Schickt ein Gerät mit altem Stand trotzdem `private`, verwirft der Server den Inhalt.
 
 ## 5. Wann synchronisiert wird
 

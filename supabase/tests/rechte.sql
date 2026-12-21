@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf und Vorrat (Phase 1b, erweitert um 0003 bis 0015)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat und Aufgaben (Phase 1b, erweitert um 0003 bis 0016)
 -- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -41,7 +41,8 @@ declare
   tbl text; teil text; alles jsonb := '{}';
 begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
-    'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums'] loop
+    'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
+    'tasks', 'task_completions'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -115,6 +116,15 @@ declare
   k     text;   -- Schlüssel für Fehlversuche (IP-Hash, 0012)
   res   jsonb;  -- Ergebnis einer Funktion (0012)
   hr    uuid;   -- Haushalt für die Realtime-Prüfungen (0013)
+  md1   uuid;                        -- D's Mitgliedschaft in hg (0016)
+  tg    uuid := gen_random_uuid();   -- gemeinsame Aufgabe von D in hg (0016)
+  tp    uuid := gen_random_uuid();   -- private Aufgabe von D in hg, bleibt privat (0016)
+  ts    uuid := gen_random_uuid();   -- private Aufgabe von D in hg, wird gemeinsam (0016)
+  te    uuid := gen_random_uuid();   -- private Aufgabe von E in hg (0016)
+  tu    uuid := gen_random_uuid();   -- private Aufgabe von E in hu, wo E entfernt wird (0016)
+  cg    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu tg (0016)
+  cp    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu tp (0016)
+  cs    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu ts (0016)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1359,6 +1369,8 @@ begin
   perform pg_temp.als(e);
   perform homebase.accept_invitation(code1, 'Eva');
   perform homebase.accept_invitation(code2, 'Eva');
+  insert into homebase.tasks (id, household_id, title, visibility) values (tu, hu, 'Privat E in hu', 'private');
+  perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = tu), '201a E sieht die eigene private Aufgabe');
   perform pg_temp.als(d);
   code2 := homebase.create_invitation(hw, 'member', 7, null) ->> 'code';
   perform pg_temp.als(e);
@@ -1367,6 +1379,219 @@ begin
   perform homebase.delete_household(hw);
   perform homebase.remove_member((select id from homebase.household_members where household_id = hu and user_id = e));
   select id into me1 from homebase.household_members where household_id = hg and user_id = e;
+
+  -- ================================================================ 0016: Aufgaben (D Eigentümer, E Mitglied in hg)
+  select id into md1 from homebase.household_members where household_id = hg and user_id = d;
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = tu),
+    '201 nach dem Entfernen aus dem Haushalt sieht E dort auch die eigene private Aufgabe nicht mehr');
+
+  -- Signale: gemeinsam eines, privat keines
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, due_on, recurrence, assigned_to)
+    values (tg, hg, 'Müll', '2026-12-29', 'FREQ=WEEKLY;BYDAY=TU', me1);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1
+      and (select topic = 'homebase:household:' || hg and payload ->> 't' = 'tasks' from signale),
+    '202 eine gemeinsame Aufgabe sendet genau ein Signal');
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, visibility)
+    values (tp, hg, 'Geschenk für E', 'private'), (ts, hg, 'Erst privat', 'private');
+  insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
+    values (cp, hg, tp, now(), md1), (cs, hg, ts, now(), md1);
+  update homebase.tasks set notes = 'geheim', updated_at = '2100-01-01' where id = tp;
+  update homebase.task_completions set updated_at = '2100-01-01' where id = cp;
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 0,
+    '203 private Aufgaben und ihre Erledigt-Einträge senden kein Signal');
+
+  -- E: gemeinsam ja, privat nein (auch nicht über Umwege)
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select created_by = d and assigned_to = me1 from homebase.tasks where id = tg),
+    '204 E sieht die gemeinsame Aufgabe und die eigene Zuständigkeit');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id in (tp, ts))
+      and not exists (select 1 from homebase.task_completions where id in (cp, cs)),
+    '205 privat bleibt privat: E sieht weder D''s private Aufgaben noch ihre Historie');
+  update homebase.tasks set title = 'gekapert', updated_at = '2100-02-01' where id = tp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '206a E kann D''s private Aufgabe nicht ändern');
+  update homebase.task_completions set deleted_at = now(), updated_at = '2100-02-01' where id = cp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '206b E kann D''s private Historie nicht ändern');
+  begin
+    insert into homebase.tasks (id, household_id, title, updated_at) values (tp, hg, 'gekapert', '2100-02-01')
+      on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 206c E darf D''s private Aufgabe nicht per Upsert übernehmen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
+      values (gen_random_uuid(), hg, tp, now(), me1);
+    raise exception 'FEHLER: 206d E darf D''s private Aufgabe nicht als erledigt eintragen';
+  exception when insufficient_privilege then null;
+  end;
+
+  update homebase.tasks set title = 'Müll rausbringen', updated_at = '2100-01-01' where id = tg;
+  perform pg_temp.pruefe((select title = 'Müll rausbringen' and created_by = d from homebase.tasks where id = tg),
+    '207a E darf die gemeinsame Aufgabe ändern');
+  -- Gemeinsam → privat (Gerät mit altem Stand, Upsert wie in der App): Privat Gemeintes wird nie für alle sichtbar
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, notes, visibility, deleted_at, updated_at)
+    values (tg, hg, 'geheimer Titel', 'geheime Notiz', 'private', now(), '2100-01-02')
+    on conflict (id) do update set title = excluded.title, notes = excluded.notes, visibility = excluded.visibility,
+      deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select title = 'Müll rausbringen' and notes is null and visibility = 'household'
+                                      and deleted_at is null and assigned_to = me1 from homebase.tasks where id = tg),
+    '207b eine gemeinsame Aufgabe wird nicht privat; der privat gemeinte Inhalt wird verworfen, der Upload hängt nicht');
+  perform pg_temp.als(e);
+
+  -- Erledigen: gleiche ID von zwei Geräten = eine Zeile, die neuere Fassung gewinnt
+  insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by, updated_at)
+    values (cg, hg, tg, '2026-12-29', '2026-12-29 10:00+00', me1, '2100-01-01');
+  perform pg_temp.als(d);
+  insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by, updated_at)
+    values (cg, hg, tg, '2027-01-05', '2026-12-29 11:00+00', md1, '2100-01-02')
+    on conflict (id) do update set task_id = ts, due_on = excluded.due_on, completed_at = excluded.completed_at,
+      completed_by = excluded.completed_by, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select count(*) from homebase.task_completions where task_id = tg) = 1
+      and (select completed_by = md1 and created_by = e and due_on = '2026-12-29' from homebase.task_completions where id = cg),
+    '208 doppelt abgehakt ergibt eine Zeile; Aufgabe, Fälligkeit und Ersteller stehen fest');
+
+  update homebase.task_completions set completed_by = me1, updated_at = '2100-01-01' where id = cg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select completed_by = md1 from homebase.task_completions where id = cg),
+    '208b eine ältere Fassung wird verworfen');
+  perform pg_temp.als(e);
+  update homebase.task_completions set deleted_at = now(), updated_at = '2100-01-03' where id = cg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1, '208c wieder öffnen darf jedes Mitglied, auch wenn jemand anderes abgehakt hat');
+  update homebase.task_completions set deleted_at = null, updated_at = '2100-01-04' where id = cg;
+  perform pg_temp.als(d);
+
+  -- Privat → gemeinsam: Historie bekommt einen neuen Server-Stempel und ein Signal
+  select server_updated_at into t1 from homebase.task_completions where id = cs;
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, visibility, updated_at) values (ts, hg, 'Erst privat', 'household', '2100-01-01')
+    on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select server_updated_at from homebase.task_completions where id = cs) > t1,
+    '209a wird eine private Aufgabe gemeinsam, wird ihre Historie für die anderen neu gestempelt');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'tasks') = 1
+      and (select count(*) from signale where payload ->> 't' = 'task_completions') = 1,
+    '209b und beide Tabellen senden ein Signal');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = ts)
+      and exists (select 1 from homebase.task_completions where id = cs), '209c E sieht jetzt Aufgabe und Historie');
+  insert into homebase.tasks (id, household_id, title, visibility) values (te, hg, 'Privat E', 'private');
+
+  -- Auch der Eigentümer sieht Privates der anderen nicht
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = te),
+    '210 auch der Eigentümer sieht private Aufgaben anderer nicht');
+
+  -- E als Gast: gemeinsame Aufgaben nur lesen
+  perform homebase.set_member_role(me1, 'guest');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = tg)
+      and exists (select 1 from homebase.task_completions where id = cg)
+      and not exists (select 1 from homebase.tasks where id = tp), '211a ein Gast sieht nur gemeinsame Aufgaben');
+  update homebase.tasks set title = 'vom Gast', updated_at = '2100-03-01' where id in (tg, te);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '211b ein Gast kann keine Aufgabe ändern');
+  update homebase.task_completions set deleted_at = now(), updated_at = '2100-03-01' where id = cg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '211c ein Gast kann nichts wieder öffnen');
+  begin
+    insert into homebase.tasks (id, household_id, title) values (gen_random_uuid(), hg, 'Gast');
+    raise exception 'FEHLER: 211d ein Gast darf keine Aufgabe anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
+      values (gen_random_uuid(), hg, tg, now(), me1);
+    raise exception 'FEHLER: 211e ein Gast darf nichts abhaken';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'member');
+
+  -- Verweise bleiben im Haushalt
+  begin
+    insert into homebase.tasks (id, household_id, title, assigned_to) values (gen_random_uuid(), hg, 'x', ma2);
+    raise exception 'FEHLER: 212a zuständig kann nur ein Mitglied desselben Haushalts sein';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
+      values (gen_random_uuid(), hg, tg, now(), ma2);
+    raise exception 'FEHLER: 212b erledigt haben kann nur ein Mitglied desselben Haushalts';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
+      select gen_random_uuid(), hq, tg, now(), m.id from homebase.household_members m where m.household_id = hq and m.user_id = d;
+    raise exception 'FEHLER: 212c ein Erledigt-Eintrag gehört in den Haushalt seiner Aufgabe';
+  exception when foreign_key_violation then null;
+  end;
+
+  -- Haushalt hq verschwindet später mit D's Konto: Zuständigkeit und Historie dürfen das nicht blockieren
+  insert into homebase.tasks (id, household_id, title, assigned_to)
+    select gen_random_uuid(), hq, 'Allein', m.id from homebase.household_members m where m.household_id = hq and m.user_id = d;
+  insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
+    select gen_random_uuid(), hq, t.id, now(), t.assigned_to from homebase.tasks t where t.household_id = hq;
+
+  -- Unsinnige Werte
+  begin
+    insert into homebase.tasks (id, household_id, title, recurrence) values (gen_random_uuid(), hg, 'x', 'FREQ=DAILY');
+    raise exception 'FEHLER: 213a Wiederholung braucht ein Datum';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.tasks (id, household_id, title, due_time) values (gen_random_uuid(), hg, 'x', '18:00');
+    raise exception 'FEHLER: 213b Uhrzeit braucht ein Datum';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.tasks (id, household_id, title, due_on, recurrence)
+      values (gen_random_uuid(), hg, 'x', '2026-12-29', 'FREQ=MONTHLY;BYDAY=TU');
+    raise exception 'FEHLER: 213c Wochentage gibt es nur bei wöchentlich';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.tasks (id, household_id, title, visibility, assigned_to) values (gen_random_uuid(), hg, 'x', 'private', me1);
+    raise exception 'FEHLER: 213d eine private Aufgabe hat keine zuständige Person';
+  exception when check_violation then null;
+  end;
+  insert into homebase.tasks (id, household_id, title, due_on, due_time, recurrence)
+    values (gen_random_uuid(), hg, 'Miete', '2027-01-31', '09:00', 'FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=31;UNTIL=20301231');
+
+  -- Echtes Löschen verboten, Fremde sehen und schreiben nichts
+  begin
+    delete from homebase.tasks where id = tg;
+    raise exception 'FEHLER: 214a echtes Löschen von Aufgaben muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from homebase.task_completions where id = cg;
+    raise exception 'FEHLER: 214b echtes Löschen der Historie muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where household_id = hg)
+      and not exists (select 1 from homebase.task_completions where household_id = hg),
+    '215a ein fremdes Konto sieht keine Aufgaben');
+  begin
+    insert into homebase.tasks (id, household_id, title) values (gen_random_uuid(), hg, 'fremd');
+    raise exception 'FEHLER: 215b ein fremdes Konto darf hier keine Aufgabe anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
 
   res := homebase.account_deletion_overview();
   perform pg_temp.pruefe(res -> 'blocked' = '["Gemeinsam 7e"]'
@@ -1437,6 +1662,17 @@ begin
       and exists (select 1 from homebase.shopping_list_entries
                    where id = eg and created_by = e and checked_at is not null and checked_by is null),
     '193 gemeinsame Daten bleiben, auch abgehakt; Ersteller ist jetzt E');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id in (tp, tu))
+      and not exists (select 1 from homebase.task_completions where id = cp)
+      and not exists (select 1 from homebase.tasks where household_id in (hd, hq, hu))
+      and not exists (select 1 from homebase.task_completions where household_id in (hd, hq, hu)),
+    '216 private Aufgaben des gelöschten Kontos sind samt Historie endgültig weg, nicht übergeben');
+  perform pg_temp.pruefe((select created_by = e and assigned_to = me1 and visibility = 'household' from homebase.tasks where id = tg)
+      and (select created_by = e and completed_by = md1 from homebase.task_completions where id = cg)
+      and exists (select 1 from homebase.tasks where id = ts and created_by = e)
+      and exists (select 1 from homebase.task_completions where id = cs and created_by = e and completed_by = md1)
+      and exists (select 1 from homebase.tasks where id = te and created_by = e and visibility = 'private'),
+    '217 gemeinsame Aufgaben und Historie bleiben (erledigt vom ehemaligen Mitglied), E''s private bleibt privat');
   perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations
                    where household_id = hg and used_at is null and revoked_at is null),
     '194 offene Einladungen des Kontos sind zurückgezogen');
@@ -1461,6 +1697,9 @@ begin
   update homebase.shopping_list_entries set quantity = 2, checked_by = d, updated_at = '2100-06-01' where id = eg;
   perform pg_temp.pruefe((select quantity = 2 and checked_by is null from homebase.shopping_list_entries where id = eg),
     '198 verspätete Änderung mit gelöschtem Konto in „abgehakt von“ bleibt nicht hängen');
+  update homebase.tasks set assigned_to = md1, updated_at = '2100-06-01' where id = tg;
+  perform pg_temp.pruefe((select assigned_to = md1 from homebase.tasks where id = tg),
+    '218 verspätete Änderung mit ehemaligem Mitglied als zuständig bleibt nicht hängen');
   -- Noch gültiger Anmelde-Schein eines gelöschten Kontos (läuft erst nach bis zu 1 Stunde ab)
   perform pg_temp.als(d);
   perform pg_temp.pruefe(not exists (select 1 from homebase.households)
@@ -1498,6 +1737,16 @@ begin
   begin
     perform 1 from homebase.pantry_minimums;
     raise exception 'FEHLER: 97 Nicht angemeldete Besucher dürfen keinen Mindestbestand lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from homebase.tasks;
+    raise exception 'FEHLER: 219 Nicht angemeldete Besucher dürfen keine Aufgaben lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from homebase.task_completions;
+    raise exception 'FEHLER: 220 Nicht angemeldete Besucher dürfen keine Historie lesen';
   exception when insufficient_privilege then null;
   end;
   begin
@@ -1545,9 +1794,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 200 Rechte-Tests bestanden.';
+  raise notice 'Alle 220 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 200 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 220 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
