@@ -3,7 +3,7 @@ import { Dexie } from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { countPending, localDbName, openDatabase } from '@/shared/db/database';
 import { foundationTables } from '@/shared/household/tables';
-import { stateWithoutSession } from './AuthProvider';
+import { settleDevice, stateWithoutSession } from './AuthProvider';
 import {
   finishPendingWipes,
   markForWipe,
@@ -47,7 +47,7 @@ const exists = (id: string) => Dexie.exists(localDbName(id));
 /** App-Start ohne gültige Sitzung: Zustand bestimmen und aufräumen, wie der AuthProvider */
 async function startWithoutSession() {
   const state = stateWithoutSession();
-  if (state.status === 'signedOut') await finishPendingWipes(() => null);
+  await settleDevice(state, () => null);
   return state;
 }
 
@@ -112,6 +112,23 @@ describe('Bewusst abgemeldet oder Konto nachweislich gelöscht', () => {
     expect((await startWithoutSession()).status).toBe('signedOut');
     expect(await exists(user.id)).toBe(false);
     expect(readLoginNotice()).toBe('deleted');
+  });
+
+  it.each([
+    ['angemeldet', false],
+    ['mit abgelaufener Sitzung', true],
+  ])('unterbrochenes Löschen wird nachgeholt, auch wenn inzwischen ein anderes Konto da ist (%s)', async (_name, expired) => {
+    const other = { id: `${user.id}-b`, email: null };
+    await seed(user.id, { rows: 1 });
+    await seed(other.id, { rows: 1 });
+    rememberSignIn(user);
+    markForWipe(user.id); // bewusst abgemeldet, App vor dem Löschen geschlossen
+    if (expired) rememberSignIn(other);
+    await settleDevice({ status: 'signedIn', user: other, expired }, () => (expired ? null : other.id));
+    expect(await exists(user.id)).toBe(false);
+    expect(await exists(other.id)).toBe(true);
+    expect(readLastUser()).toEqual(other);
+    expect(readLoginNotice()).toBeNull();
   });
 
   it('App geschlossen, bevor die Sitzung weg war: angemeldet starten streicht die Vormerkung', async () => {

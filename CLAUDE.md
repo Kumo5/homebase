@@ -123,17 +123,18 @@ du eine neue Phase beginnst.
   Einheit. Einkauf-Kachel: Überschrift öffnet „Alle Listen“. 229 Tests, Browser-Test (360 px), Prüfagent ok.
 - **✅ Phase 4 (Vorrat) abgeschlossen** (2026-12-20): Nutzer hat die Korrektur auf dem Handy bestätigt und den Vorrat
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
-- **Phase 5 (Aufgaben, Putzplan, Notizen): Plan vorbereitet, zurückgestellt** (2026-12-20, Wunsch: erst Phase 7).
-  Vorschlag: **5a** Aufgaben + Putzplan (Bereiche `task_areas` als Vorlage Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen,
-  `tasks` mit Fälligkeit, Uhrzeit, Wiederholung als RRULE-Teilmenge in `shared/recurrence/`, Art „fester Rhythmus“ oder
-  „ab Erledigung“ (Putzplan), zuständig, `visibility` „Nur für mich“; `task_completions` als Historie, Sichtbarkeit über
-  die Aufgabe geprüft; Ansichten Heute/Demnächst/Alle/Erledigt + Putzplan nach Bereichen; Schnelleingabe, Suche, Auswahl;
-  Kachel max. 5 heute fällige, roter Punkt bei Überfälligem; „Aufgaben“ in die untere Leiste; Migration `0011_aufgaben`,
-  `LOCAL_DB_VERSION` 7). **5b** Notizen (`notes`: Titel, Markdown, Tags, angeheftet, `visibility`; Abhak-Listen;
-  Kachel mit angehefteten; Migration `0012_notizen`). Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm`
-  (noch zu fragen). Offene Fragen an den Nutzer: Aufteilung 5a/5b, Bereiche, Vorbelegung der Wiederholungsart,
-  Markdown-Paket, untere Leiste. Nach Phase 7: Zuständigkeit gleich mit Mitgliedern auswählbar.
-- **Phase 7 (Haushaltsmitglieder): Plan bestätigt** (2026-12-20), vorgezogen vor Phase 5 (deren Migrationsnummern verschieben sich).
+- **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und vorgelegt** (2026-12-22, **wartet auf OK
+  und Antworten des Nutzers**, noch nichts gebaut). Vorschlag, jeder Teil mit eigenem Handytest:
+  **5a Aufgaben** (`0016`, `LOCAL_DB_VERSION` 8): `tasks` (Titel, Notiz, Fälligkeit, Uhrzeit, Wiederholung als
+  RRULE-Teilmenge in `shared/recurrence/`, zuständig, `visibility`), `task_completions` (Historie); Ansichten Heute/
+  Demnächst/Alle/Erledigt, Filter „Meine/Alle“, Kachel (max. 5), „Aufgaben“ in der unteren Leiste (Vorgabe im Auftrag).
+  **5b Putzplan** (`0017`): Bereiche, „ab Erledigung“, reihum. **5c Notizen** (`0018`): Markdown, Tags, angeheftet, Abhak-Listen.
+  Grundsätze: Zuständig/erledigt von = Verweis auf die Mitgliedschaft (`household_members.id`), nicht aufs Konto; Gäste nicht
+  wählbar. „Gemeinsam → nur für mich“ = Umzug (alte Zeile löschen, private Kopie mit neuer ID), Server verbietet den
+  direkten Wechsel. Private Zeilen: kein Realtime-Signal, beim Konto-Löschen **löschen** statt übergeben
+  (`delete_account` erweitern). Erledigt-Zeile mit fester ID aus Aufgabe + Fälligkeit (kein Doppel bei zwei Offline-Geräten).
+  Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (noch zu fragen).
+- **✅ Phase 7 (Haushaltsmitglieder) abgeschlossen** (2026-12-22, 7a–7e). Plan bestätigt am 2026-12-20, vorgezogen vor Phase 5 (deren Migrationsnummern verschieben sich).
   Reihenfolge: **7a** mehrere Haushalte + Wechseln (Migration `0011_haushalte`, Sync-Stand je Haushalt, alle Haushalte
   offline, Daten verlorener Haushalte lokal löschen) → Handytest → **7b+7c** Einladungen + Rollen/Verwaltung
   (`0012_einladungen`, `display_name` je Mitgliedschaft) → Test mit zweitem echten Konto → **7d** Realtime (nur
@@ -167,7 +168,7 @@ du eine neue Phase beginnst.
   Danach (Wunsch 2026-12-20): Teilen-Text enthält Hinweis „Link in Chrome/Safari öffnen, nicht in WhatsApp“, am PC ohne
   Teilen-Menü Knopf „Einladungstext kopieren“; Installationsanleitung für Eingeladene in `EINRICHTUNG.md` 5a.
   **Seit 2026-12-20 gibt es echte Mitglieder** (zwei eingeladene Personen in einem echten gemeinsamen Haushalt) → Regel unten.
-- **Phase 7d (Realtime): umgesetzt und hochgeladen** (2026-12-20; Handy-Test mit 2 Geräten beim Nutzer offen, in einem eigenen Test-Haushalt).
+- **Phase 7d (Realtime): abgeschlossen** (2026-12-20 hochgeladen; Handy-Test mit 2 Geräten wurde nie ausdrücklich gemeldet).
   Migrationen `0013_realtime` und `0014_realtime_absichern` (restrictive Regeln nur für `homebase:`-Kanäle, gegen
   offene Regeln anderer Apps im Projekt) angewendet (Probelauf **185/185** grün; Advisors ohne neue Befundarten: Leaked Password, INFO
   invitation_attempts, 18× Unused Index). Signal je Befehl und Haushalt auf privatem Broadcast-Kanal
@@ -180,7 +181,7 @@ du eine neue Phase beginnst.
   `shared/ui/notify.ts` (Regel in `DESIGN.md` „Meldungen“), Rückgängig nur bei Löschen/Entfernen/Aufbrauchen/
   automatischem Nachkaufen (4 s), selbstverständliche Aktionen ohne Meldung, Einstellungen → Hinweise
   „Alle / Weniger / Keine“ je Gerät (`homebase.notices`). 274 Tests.
-- **Phase 7e (Konto löschen): umgesetzt und hochgeladen** (2026-12-22, Löschtest beim Nutzer offen; Verhalten in `DATENBANK.md` §7, SYNC.md 8).
+- **Phase 7e (Konto löschen): abgeschlossen** (2026-12-22 hochgeladen `877a7d4`, echter Löschtest des Nutzers ok; Verhalten in `DATENBANK.md` §7, SYNC.md 8).
   Migration `0015_konto_loeschen` angewendet (2026-12-21, Rechte-Test **200/200** in einem Durchgang; Advisors ohne neue
   Befunde: Leaked Password, INFO invitation_attempts, 6× Unused Index). Serverfunktion `homebase-delete-account`
   veröffentlicht (`verify_jwt` aus, prüft Anmeldung und Passwort selbst). `LOCAL_DB_VERSION` = 7 (hochgeladen `1f3feab`),
@@ -188,8 +189,12 @@ du eine neue Phase beginnst.
   Abbruchmeldungen und „Erneut versuchen“.
   **Feste Regel (2026-12-22): Lokale Daten nur löschen bei bewusstem Abmelden oder bestätigter Löschung/Zugriffsende.**
   Abgelaufene Sitzung: App bleibt mit lokalen Daten benutzbar und bittet um neue Anmeldung (`AuthState.expired`).
-  301 Tests, Browser-Test (360 px) mit erfundenem Konto und nachgestellten Serverantworten.
-  Offen: echter Löschtest mit Testkonto des Nutzers in einem Test-Haushalt. Danach: Phase 5.
+  303 Tests, Browser-Test (360 px) mit erfundenem Konto und nachgestellten Serverantworten.
+  **Für die nächste Prüfrunde (Prüfagent, Wunsch 2026-12-22):** zwei Nachbesserungen nach der letzten Prüfung mitprüfen:
+  zwei Konten in zwei Tabs (`ownSessionStored` in `DataProvider.tsx`) und Nachholen eines unterbrochenen Löschens
+  (`settleDevice` in `AuthProvider.tsx`, mit Test).
+  **Vorgemerkt, nicht jetzt (Wunsch 2026-12-22):** kleine Server-Abfrage „gibt es dieses Konto noch?“ für Geräte, deren
+  Sitzung beim Löschen des Kontos schon abgelaufen war. Bis dahin löscht man dort von Hand (SYNC.md 8). Braucht eine Migration.
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

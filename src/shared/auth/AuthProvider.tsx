@@ -41,6 +41,16 @@ export function stateWithoutSession(): AuthState {
   return user ? { status: 'signedIn', user, expired: true } : { status: 'signedOut', user: null };
 }
 
+/**
+ * Nach jedem Wechsel des Zustands: angemeldetes Konto merken und Löschen nachholen, das nach einem bewussten Abmelden
+ * unterbrochen wurde. Auch dann, wenn inzwischen ein anderes Konto da ist; nie für das gerade angemeldete.
+ */
+export async function settleDevice(state: AuthState, storedId: () => string | null): Promise<void> {
+  if (state.status !== 'signedIn' && state.status !== 'signedOut') return;
+  if (state.user && !state.expired) rememberSignIn(state.user);
+  await finishPendingWipes(storedId);
+}
+
 function initialState(): AuthState {
   if (!isSupabaseConfigured()) return { status: 'unconfigured', user: null };
   const stored = readStoredUser();
@@ -82,14 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const { status, user, expired } = state;
   useEffect(() => {
-    if (status === 'signedIn' && user && !expired) rememberSignIn(user);
-    // Löschen nachholen, das nach einem bewussten Abmelden unterbrochen wurde (nie für das angemeldete Konto)
-    if (status === 'signedOut' || status === 'signedIn') {
-      finishPendingWipes(() => readStoredUser()?.id ?? null).catch((error: unknown) => reportError(error, 'Aufräumen'));
-    }
-  }, [status, user, expired]);
+    settleDevice(state, () => readStoredUser()?.id ?? null).catch((error: unknown) => reportError(error, 'Aufräumen'));
+  }, [state]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

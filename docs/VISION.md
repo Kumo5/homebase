@@ -53,14 +53,12 @@ Die Einladungen kommen erst in **Phase 7**. Damit dann nichts umgebaut werden mu
 - **Teilen einzelner Listen mit bestimmten Personen:** vorerst über mehrere Haushalte gelöst (z. B. ein eigener
   Haushalt mit genau diesen Personen). Teilen pro Liste kann eventuell später nachgerüstet werden.
 
-**Offene Punkte für Phase 7** (vorgemerkt, nicht jetzt zu bauen):
-- Haushalt wechseln (Auswahl in der App) und ggf. eine gemeinsame Ansicht beider Haushalte (z. B. im Dashboard).
-- Die Sync-Engine lädt Modul-Tabellen heute nur für den **aktiven** Haushalt. Mit mehreren Haushalten muss sie
-  alle Haushalte des Kontos abgleichen (oder beim Wechsel nachladen).
+**Stand nach Phase 7** (abgeschlossen 2026-12-22): Haushalt wechseln, Abgleich aller Haushalte, Rollen und „Konto
+löschen“ sind gebaut. Offen geblieben:
+- Eine gemeinsame Ansicht mehrerer Haushalte (z. B. im Dashboard) gibt es nicht.
 - Wird ein Eintrag nachträglich von „gemeinsam“ auf „privat“ gestellt, verschwindet er auf den Geräten der anderen
-  nicht von selbst (sie bekommen keine Änderung mehr). Lösung in Phase 7 festlegen, bis dahin Sichtbarkeit nur beim
-  Anlegen wählen.
-- Rollen (Eigentümer, Mitglied, Gast) und „Konto löschen“ bei gemeinsamen Daten (siehe `DATENBANK.md`).
+  nicht von selbst (sie bekommen keine Änderung mehr). Betrifft erst Phase 5 (erste Tabellen mit `visibility`), Lösung
+  im Plan zu Phase 5. Bis dahin Sichtbarkeit nur beim Anlegen wählen.
 
 ## 2. Abhängigkeiten
 
@@ -122,7 +120,7 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **4** ✅ | Vorrat: 4a Lagerorte, Posten, Ablaufdatum, Kachel · 4b Mindestbestand → Einkaufsliste, Einbuchen · 4c Lagerorte wie Listen, Suche, Sortierung, Auswahl, Teilmengen, fehlende Menge · 4d Mehrzahl, Bearbeiten-Blatt wie im Einkauf, Verbrauch, Weggeworfen, Gesamtbild, Haltbarkeit, Kachel mit Lagerorten · Korrektur Nachkaufen | abgeschlossen 2026-12-20, **Phase 4 fertig** |
 | 5 | Aufgaben, Putzplan, Notizen | |
 | 6 | Kalender, Benachrichtigungsübersicht | |
-| 7 | Haushaltsmitglieder, Einladungen, Haushalt wechseln, Konto löschen, optional Realtime | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a) |
+| **7** ✅ | Haushaltsmitglieder: 7a mehrere Haushalte + Wechseln · 7b/7c Einladungen, Rollen · 7d Realtime · 7e Konto löschen (vor Phase 5 gebaut) | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a); abgeschlossen 2026-12-22 |
 | 8 | Rezepte und Essensplan | |
 | 9 | Finanzen, Verträge und Rechnungen | |
 | 10 | Dokumente (Storage) | |
