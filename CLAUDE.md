@@ -126,7 +126,17 @@ du eine neue Phase beginnst.
 - **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **Stand 5a:** `0016_aufgaben.sql` und Rechte-Test (220) geschrieben und vom Prüfagenten geprüft, **noch nicht angewendet**.
+  **▶ HIER WEITERMACHEN (Stand 2026-12-22, Ende der Sitzung):** `0016_aufgaben.sql` und Rechte-Test (220 Prüfungen) sind
+  geschrieben und vom Prüfagenten gelesen, aber **noch nie ausgeführt**, auch nicht als Probelauf. App-Teil 5a noch nicht begonnen.
+  Reihenfolge beim nächsten Mal:
+  1. **Vor dem Probelauf prüfen und dem Nutzer zeigen (Wunsch 2026-12-22):** Lässt sich die Grenze schließen „offline
+     bearbeitete Aufgabe, die inzwischen privat gestellt wurde, taucht gemeinsam wieder auf“? Idee des Nutzers: Der Server
+     verwirft bei `visibility = 'private'` Änderungen anderer. Zu bedenken: An der privaten Kopie (neue ID) können andere
+     schon jetzt nichts ändern; wieder auftauchen würde die alte, gelöschte **gemeinsame** Zeile. Der Server müsste also
+     an dieser Zeile erkennen, dass sie wegen „privat gestellt“ gelöscht wurde (z. B. Markierung), und spätere
+     Änderungen daran verwerfen, ohne dass der Upload hängen bleibt. Rechte-Test ergänzen, Prüfagent.
+  2. Probelauf (`0016` + alle Prüfungen in einer Transaktion mit rollback) **erst nach OK des Nutzers**.
+  3. Vor dem echten Anwenden erneut fragen, danach Advisors prüfen, dann App-Teil 5a.
   **Für die App in 5a (Prüfagent):** Konto je Server-Anfrage prüfen, nicht nur zu Beginn des Laufs (sonst könnte bei
   Kontowechsel in einem anderen Tab Privates unter dem falschen Konto landen); Warnung vor dem Austritt, dass eigene private
   Aufgaben dort nicht mehr erreichbar sind; lokales Schema prüft dieselben Regeln wie die Datenbank. Jeder Teil mit eigenem Handytest:
@@ -173,7 +183,7 @@ du eine neue Phase beginnst.
   Danach (Wunsch 2026-12-20): Teilen-Text enthält Hinweis „Link in Chrome/Safari öffnen, nicht in WhatsApp“, am PC ohne
   Teilen-Menü Knopf „Einladungstext kopieren“; Installationsanleitung für Eingeladene in `EINRICHTUNG.md` 5a.
   **Seit 2026-12-20 gibt es echte Mitglieder** (zwei eingeladene Personen in einem echten gemeinsamen Haushalt) → Regel unten.
-- **Phase 7d (Realtime): abgeschlossen** (2026-12-20 hochgeladen; Handy-Test mit 2 Geräten wurde nie ausdrücklich gemeldet).
+- **Phase 7d (Realtime): abgeschlossen** (2026-12-20 hochgeladen; Handy-Test mit 2 Geräten offen, der Nutzer holt ihn nach, Stand 2026-12-22).
   Migrationen `0013_realtime` und `0014_realtime_absichern` (restrictive Regeln nur für `homebase:`-Kanäle, gegen
   offene Regeln anderer Apps im Projekt) angewendet (Probelauf **185/185** grün; Advisors ohne neue Befundarten: Leaked Password, INFO
   invitation_attempts, 18× Unused Index). Signal je Befehl und Haushalt auf privatem Broadcast-Kanal
