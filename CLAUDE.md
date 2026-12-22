@@ -157,6 +157,11 @@ du eine neue Phase beginnst.
   direkten Wechsel. Private Zeilen: kein Realtime-Signal, beim Konto-Löschen **löschen** statt übergeben
   (`delete_account` erweitern). Erledigt-Zeile mit fester ID aus Aufgabe + Fälligkeit (kein Doppel bei zwei Offline-Geräten).
   Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (freigegeben, erst in 5c).
+  **5c Notizen, Stand 2026-12-22:** Plan bestätigt. `0018_notizen.sql` + Rechte-Test: Probelauf **263/263** grün (zurückgenommen,
+  nichts zurückgeblieben), **noch NICHT angewendet** → vor dem Anwenden fragen, danach Advisors und App-Teil (`LOCAL_DB_VERSION` 10).
+  Entscheidungen: A) neue Notizen stehen auf **„Nur für mich“** (die App setzt das, DB-Vorgabe bleibt household), umschaltbar beim
+  Anlegen; B) angeheftet gilt für alle, die die Notiz sehen; C) bei gleichzeitiger Änderung gewinnt die neuere Fassung, die andere
+  bleibt als private Kopie; D) gleichzeitige Offline-Häkchen in derselben Notiz: nur die neuere Fassung zählt; E) vorerst keine Fotos.
 - **✅ Phase 7 (Haushaltsmitglieder) abgeschlossen** (2026-12-22, 7a–7e). Plan bestätigt am 2026-12-20, vorgezogen vor Phase 5 (deren Migrationsnummern verschieben sich).
   Reihenfolge: **7a** mehrere Haushalte + Wechseln (Migration `0011_haushalte`, Sync-Stand je Haushalt, alle Haushalte
   offline, Daten verlorener Haushalte lokal löschen) → Handytest → **7b+7c** Einladungen + Rollen/Verwaltung
