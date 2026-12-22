@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat und Aufgaben (Phase 1b, erweitert um 0003 bis 0017)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben und Notizen (Phase 1b, erweitert um 0003 bis 0018)
 -- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -42,7 +42,7 @@ declare
 begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
     'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
-    'tasks', 'task_completions', 'task_categories'] loop
+    'tasks', 'task_completions', 'task_categories', 'notes'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -135,6 +135,14 @@ declare
   tk    uuid := gen_random_uuid();   -- private Aufgabe von D mit Kategorie (0017)
   tw    uuid := gen_random_uuid();   -- Aufgabe zum Aufräumen unpassender Felder (0017)
   cr    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu tr (0017)
+  ng    uuid := gen_random_uuid();   -- gemeinsame Notiz von D in hg (0018)
+  np    uuid := gen_random_uuid();   -- private Notiz von D in hg, bleibt privat (0018)
+  nw    uuid := gen_random_uuid();   -- private Notiz von D in hg, wird gemeinsam (0018)
+  nm    uuid := gen_random_uuid();   -- gemeinsame Notiz von D, die privat gestellt wird (0018)
+  nn    uuid := gen_random_uuid();   -- privat gestellt, bevor sie je hochgeladen war (0018)
+  nv    uuid := gen_random_uuid();   -- private Notiz von D, offline gemeinsam und wieder privat (0018)
+  ne    uuid := gen_random_uuid();   -- private Notiz von E in hg (0018)
+  nu    uuid := gen_random_uuid();   -- private Notiz von E in hu, wo E entfernt wird (0018)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1381,6 +1389,8 @@ begin
   perform homebase.accept_invitation(code2, 'Eva');
   insert into homebase.tasks (id, household_id, title, visibility) values (tu, hu, 'Privat E in hu', 'private');
   perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = tu), '201a E sieht die eigene private Aufgabe');
+  insert into homebase.notes (id, household_id, title, visibility) values (nu, hu, 'Privat E in hu', 'private');
+  perform pg_temp.pruefe(exists (select 1 from homebase.notes where id = nu), '245a E sieht die eigene private Notiz');
   perform pg_temp.als(d);
   code2 := homebase.create_invitation(hw, 'member', 7, null) ->> 'code';
   perform pg_temp.als(e);
@@ -1395,6 +1405,8 @@ begin
   perform pg_temp.als(e);
   perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = tu),
     '201 nach dem Entfernen aus dem Haushalt sieht E dort auch die eigene private Aufgabe nicht mehr');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id = nu),
+    '245 und auch die eigene private Notiz nicht mehr');
 
   -- Signale: gemeinsam eines, privat keines
   execute 'reset role';
@@ -1802,6 +1814,196 @@ begin
   insert into homebase.task_categories (id, household_id, name) values (kq, hq, 'Allein');
   insert into homebase.tasks (id, household_id, title, category_id) values (gen_random_uuid(), hq, 'Allein mit Kategorie', kq);
 
+  -- ================================================================ 0018: Notizen (D Eigentümer, E Mitglied in hg)
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.notes (id, household_id, title, body_md, tags, pinned)
+    values (ng, hg, 'WLAN', '- [ ] Router neu starten', array[' Technik ', 'technik', '', null, 'Wohnung'], true);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1
+      and (select topic = 'homebase:household:' || hg and payload ->> 't' = 'notes' from signale),
+    '246 eine gemeinsame Notiz sendet genau ein Signal');
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.notes (id, household_id, title, body_md, tags, visibility)
+    values (np, hg, 'Geschenke', 'Buch für E', array['Geheim'], 'private'), (nw, hg, 'Erst privat', 'Entwurf', '{}', 'private');
+  update homebase.notes set body_md = 'Schal für E', updated_at = '2100-01-01' where id = np;
+  get diagnostics n = row_count;
+  execute 'reset role';
+  perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0, '247 private Notizen senden kein Signal');
+
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe((select tags = array['Technik', 'Wohnung'] from homebase.notes where id = ng),
+    '248a Tags werden aufgeräumt: keine leeren, keine doppelten, Reihenfolge bleibt');
+  update homebase.notes set tags = (select array_agg('Tag ' || g || repeat('x', 40) order by g) from generate_series(1, 12) g),
+         updated_at = '2100-01-01' where id = ng;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select cardinality(tags) = 10 and tags[10] like 'Tag 10x%' and char_length(tags[10]) = 30
+                                      from homebase.notes where id = ng),
+    '248b zu viele und zu lange Tags werden gekürzt, der Upload hängt nicht');
+  update homebase.notes set tags = null, updated_at = '2100-01-01 01:00' where id = ng;
+  perform pg_temp.pruefe((select tags = '{}' from homebase.notes where id = ng), '248c gar keine Tags ist eine leere Liste');
+
+  -- E: gemeinsam lesen und ändern, privat weder sehen noch ändern
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select created_by = d and pinned and body_md = '- [ ] Router neu starten' from homebase.notes where id = ng),
+    '249 E sieht die gemeinsame Notiz');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id in (np, nw))
+      and not exists (select 1 from homebase.notes where 'Geheim' = any (tags)),
+    '250 privat bleibt privat: E sieht weder D''s private Notizen noch ihre Tags');
+  update homebase.notes set body_md = 'gekapert', updated_at = '2100-02-01' where id = np;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '251a E kann D''s private Notiz nicht ändern');
+  begin
+    insert into homebase.notes (id, household_id, title, updated_at) values (np, hg, 'gekapert', '2100-02-01')
+      on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 251b E darf D''s private Notiz nicht per Upsert übernehmen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.notes (id, household_id, title, created_by) values (gen_random_uuid(), hg, 'untergeschoben', d);
+    raise exception 'FEHLER: 251c E darf keine Notiz im Namen von D anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  update homebase.notes set body_md = 'Netz: Gast', created_by = e, household_id = hu, updated_at = '2100-01-02' where id = ng;
+  perform pg_temp.pruefe((select body_md = 'Netz: Gast' and created_by = d and household_id = hg from homebase.notes where id = ng),
+    '252a E darf die gemeinsame Notiz ändern; Haushalt und Ersteller stehen fest');
+  update homebase.notes set body_md = 'zu alt', updated_at = '2100-01-01' where id = ng;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select body_md = 'Netz: Gast' from homebase.notes where id = ng), '252b eine ältere Fassung wird verworfen');
+  insert into homebase.notes (id, household_id, title, visibility) values (ne, hg, 'Privat E', 'private');
+
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id = ne),
+    '253 auch der Eigentümer sieht private Notizen anderer nicht');
+  update homebase.notes set body_md = 'gekapert', updated_at = '2100-02-01' where id = ne;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '253b und kann sie nicht ändern');
+  -- Gemeinsam → privat direkt (Gerät mit altem Stand): Privat Gemeintes wird nie für alle sichtbar
+  insert into homebase.notes (id, household_id, title, body_md, tags, visibility, updated_at)
+    values (ng, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], 'private', '2100-01-03')
+    on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, tags = excluded.tags,
+      visibility = excluded.visibility, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select title = 'WLAN' and body_md = 'Netz: Gast' and tags = '{}' and visibility = 'household'
+                                      and deleted_at is null from homebase.notes where id = ng),
+    '254 eine gemeinsame Notiz wird nicht direkt privat; der privat gemeinte Inhalt wird verworfen, der Upload hängt nicht');
+
+  -- Privat → gemeinsam geht direkt, mit Signal
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  update homebase.notes set visibility = 'household', updated_at = '2100-01-01' where id = nw;
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'notes') = 1, '255a eine Notiz wird gemeinsam: ein Signal');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select body_md = 'Entwurf' from homebase.notes where id = nw), '255b und E sieht sie');
+
+  -- Privat stellen (Zeile mit Markierung löschen): taucht nie wieder gemeinsam auf
+  perform pg_temp.als(d);
+  insert into homebase.notes (id, household_id, title, body_md) values (nm, hg, 'Überraschung', 'alt');
+  perform pg_temp.als(e);
+  update homebase.notes set body_md = 'E war schneller', updated_at = '2100-02-01' where id = nm;
+  perform pg_temp.als(d);
+  insert into homebase.notes (id, household_id, title, body_md, tags, pinned, moved_to_private, deleted_at, updated_at)
+    values (nm, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, tags = excluded.tags,
+      pinned = excluded.pinned, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Überraschung'
+                                      and body_md = 'E war schneller' and tags = '{}' and not pinned
+                                      and updated_at = '2100-02-01' from homebase.notes where id = nm),
+    '256a privat stellen gewinnt auch gegen eine neuere Änderung; der private Inhalt landet nicht in der alten Zeile');
+  perform pg_temp.als(e);
+  insert into homebase.notes (id, household_id, title, body_md, moved_to_private, deleted_at, updated_at)
+    values (nm, hg, 'offline von E', 'offline von E', false, null, '2100-03-01')
+    on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and body_md = 'E war schneller'
+                                      from homebase.notes where id = nm),
+    '256b eine spätere Offline-Änderung von E holt die Notiz nicht zurück, und E''s Upload hängt nicht');
+  update homebase.notes set body_md = 'zu alt', deleted_at = null, moved_to_private = false, updated_at = '2100-02-15' where id = nm;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select deleted_at is not null and body_md = 'E war schneller' from homebase.notes where id = nm),
+    '256g auch eine ältere Fassung holt sie nicht zurück');
+  update homebase.notes set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = '2100-01-05' where id = nw;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and created_by = d and body_md = 'Entwurf'
+                                      from homebase.notes where id = nw),
+    '256c E kann D''s gemeinsame Notiz nicht privat stellen, auch nicht mit sich selbst als Ersteller');
+  perform pg_temp.als(d);
+  insert into homebase.notes (id, household_id, title, body_md, tags, pinned, moved_to_private, deleted_at)
+    values (nn, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, null);
+  perform pg_temp.pruefe((select title = '–' and body_md = '' and tags = '{}' and not pinned and deleted_at is not null
+                            from homebase.notes where id = nn),
+    '256d nie gemeinsam gewesen: von der Notiz bleibt für die anderen kein Inhalt');
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.notes (id, household_id, title, visibility) values (nv, hg, 'Nur D', 'private');
+  insert into homebase.notes (id, household_id, title, body_md, tags, pinned, moved_to_private, deleted_at, updated_at)
+    values (nv, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, tags = excluded.tags,
+      pinned = excluded.pinned, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select visibility = 'private' and deleted_at is not null and title = 'Nur D' and body_md = ''
+                                 and tags = '{}' and not pinned
+                            from homebase.notes where id = nv), '256e offline gemeinsam und wieder privat: die Zeile bleibt privat');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 0, '256h dabei entsteht kein Signal');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id = nv), '256f und E bekommt sie nie zu sehen');
+  perform pg_temp.als(d);
+  update homebase.notes set deleted_at = now(), updated_at = '2100-04-01' where id = nw;
+  update homebase.notes set deleted_at = null, updated_at = '2100-04-02' where id = nw;
+  perform pg_temp.pruefe((select deleted_at is null from homebase.notes where id = nw), '257 normales Löschen lässt sich rückgängig machen');
+
+  -- E als Gast: gemeinsame Notizen nur lesen
+  perform homebase.set_member_role(me1, 'guest');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.notes where id = ng) and not exists (select 1 from homebase.notes where id = np)
+      and exists (select 1 from homebase.notes where id = ne),
+    '258a ein Gast sieht nur gemeinsame Notizen und die eigenen von früher');
+  update homebase.notes set body_md = 'vom Gast', updated_at = '2100-05-01' where id in (ng, ne);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '258b ein Gast kann keine Notiz ändern oder darin etwas abhaken');
+  begin
+    insert into homebase.notes (id, household_id, title) values (gen_random_uuid(), hg, 'Gast');
+    raise exception 'FEHLER: 258c ein Gast darf keine Notiz anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'member');
+
+  -- Haushalt hq verschwindet später mit D's Konto; unsinnige Werte, echtes Löschen, Fremde
+  insert into homebase.notes (id, household_id, title) values (gen_random_uuid(), hq, 'Allein');
+  begin
+    insert into homebase.notes (id, household_id, title) values (gen_random_uuid(), hg, '');
+    raise exception 'FEHLER: 259a eine Notiz braucht einen Titel';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.notes (id, household_id, title, body_md) values (gen_random_uuid(), hg, 'x', repeat('x', 50001));
+    raise exception 'FEHLER: 259b der Text ist auf 50.000 Zeichen begrenzt';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from homebase.notes where id = ng;
+    raise exception 'FEHLER: 259c echtes Löschen von Notizen muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.notes where household_id = hg), '260a ein fremdes Konto sieht keine Notizen');
+  begin
+    insert into homebase.notes (id, household_id, title) values (gen_random_uuid(), hg, 'fremd');
+    raise exception 'FEHLER: 260b ein fremdes Konto darf hier keine Notiz anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
+
   -- Echtes Löschen verboten, Fremde sehen und schreiben nichts
   begin
     delete from homebase.tasks where id = tg;
@@ -1911,6 +2113,14 @@ begin
       and (select created_by = e and category_id = kg and rotation = array[me1, md1] from homebase.tasks where id = tr)
       and (select completed_by = md1 and assigned_to = me1 from homebase.task_completions where id = cr),
     '242 Konto gelöscht: Kategorien, Putzaufgabe und Verlauf bleiben im gemeinsamen Haushalt, Privates ist weg');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id in (np, nv, nu))
+      and not exists (select 1 from homebase.notes where household_id in (hd, hq, hu)),
+    '261 private Notizen des gelöschten Kontos sind endgültig weg, nicht übergeben; ebenso alle in verschwundenen Haushalten');
+  perform pg_temp.pruefe((select created_by = e and deleted_at is null and body_md = 'Netz: Gast' from homebase.notes where id = ng)
+      and exists (select 1 from homebase.notes where id = nw and created_by = e and visibility = 'household')
+      and (select count(*) from homebase.notes where id in (nm, nn) and created_by = e and deleted_at is not null) = 2
+      and exists (select 1 from homebase.notes where id = ne and created_by = e and visibility = 'private'),
+    '262 gemeinsame Notizen bleiben mit Text und gehören jetzt E, E''s private bleibt privat');
   perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations
                    where household_id = hg and used_at is null and revoked_at is null),
     '194 offene Einladungen des Kontos sind zurückgezogen');
@@ -1997,6 +2207,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.notes;
+    raise exception 'FEHLER: 263 Nicht angemeldete Besucher dürfen keine Notizen lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     select count(*) into n from storage.objects where bucket_id = 'homebase-files';
     perform pg_temp.pruefe(n = 0, '72 Nicht angemeldete Besucher dürfen keine Bilder sehen');
   exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
@@ -2041,9 +2256,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 244 Rechte-Tests bestanden.';
+  raise notice 'Alle 263 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 244 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 263 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
