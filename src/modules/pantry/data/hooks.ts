@@ -5,7 +5,6 @@ import { ensureShoppingBasics } from '@/modules/shopping/api';
 import type { HomebaseDB } from '@/shared/db/database';
 import { reportError } from '@/shared/errors/errors';
 import { useData } from '@/shared/sync/DataProvider';
-import { localToday } from './expiry';
 import { activeLocations, ensurePantryDefaults } from './repository';
 import { needsMinimumRepair, repairMergedMinimums } from './minimums';
 import type { LocationRow, MinimumRow, StockRow } from './tables';
@@ -74,20 +73,7 @@ export function useCatalogItems(): ItemRow[] | undefined {
   return useLiveQuery(() => householdRows<ItemRow>(db, 'items', householdId), [db, householdId]);
 }
 
-/** Heutiges lokales Datum; springt nach Mitternacht weiter (Prüfung jede Minute und beim Zurückkehren zur App) */
-export function useToday(): string {
-  const [today, setToday] = useState(() => localToday());
-  useEffect(() => {
-    const update = () => setToday(localToday());
-    const timer = window.setInterval(update, 60_000);
-    document.addEventListener('visibilitychange', update);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', update);
-    };
-  }, []);
-  return today;
-}
+export { useToday } from '@/shared/lib/useToday';
 
 /** Läuft je Datenbank und Haushalt nur einmal, auch wenn die Seite mehrfach geöffnet wird. */
 const setupRuns = new WeakMap<HomebaseDB, Map<string, Promise<void>>>();

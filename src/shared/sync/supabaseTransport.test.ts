@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
+import { ownAccessToken } from './session';
 import { createSupabaseTransport } from './supabaseTransport';
 
 /**
@@ -7,21 +8,23 @@ import { createSupabaseTransport } from './supabaseTransport';
  * Wichtig beim Blättern: Postgres-Zeitstempel enthalten „:“ und „+“, das muss im or-Filter
  * in Anführungszeichen stehen und das „+“ in der Adresse kodiert sein.
  */
-function recordingTransport() {
+function recordingTransport(accessToken = async () => 'token-a') {
   const urls: string[] = [];
   const bodies: string[] = [];
+  const tokens: (string | null)[] = [];
   const client = createClient('https://beispiel.supabase.co', 'sb_publishable_test', {
     db: { schema: 'homebase' },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: {
       fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
         urls.push(String(input));
+        tokens.push(new Headers(init?.headers).get('authorization'));
         bodies.push(typeof init?.body === 'string' ? init.body : '');
         return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
       },
     },
   });
-  return { transport: createSupabaseTransport(client as never), urls, bodies };
+  return { transport: createSupabaseTransport(client as never, accessToken), urls, bodies, tokens };
 }
 
 describe('Supabase-Transport', () => {
@@ -51,6 +54,23 @@ describe('Supabase-Transport', () => {
     expect(url.searchParams.get('server_updated_at')).toBe('gt.2026-12-12T22:59:14.312Z');
     expect(url.searchParams.has('or')).toBe(false);
     expect(url.searchParams.has('household_id')).toBe(false);
+  });
+
+  it('jede Anfrage läuft mit dem Zugang des eigenen Kontos; ist ein anderes angemeldet, geht nichts raus', async () => {
+    let current = 'konto-a';
+    const { transport, urls, tokens } = recordingTransport(() =>
+      ownAccessToken('konto-a', async () => ({ access_token: `token-${current}`, user: { id: current } })),
+    );
+    await transport.upsert('tasks', [{ id: 'x', updated_at: 'u' }]);
+    await transport.fetchChanges('tasks', { since: null, after: null, limit: 5 });
+    await transport.fetchRows('tasks', ['x']);
+    expect(tokens).toEqual(['Bearer token-konto-a', 'Bearer token-konto-a', 'Bearer token-konto-a']);
+
+    current = 'konto-b'; // Kontowechsel in einem anderen Tab, mitten im Lauf
+    await expect(transport.upsert('tasks', [{ id: 'y', updated_at: 'u' }])).rejects.toMatchObject({ kind: 'auth' });
+    await expect(transport.fetchRows('tasks', ['x'])).rejects.toMatchObject({ kind: 'auth' });
+    await expect(transport.fetchChanges('tasks', { since: null, after: null, limit: 5 })).rejects.toMatchObject({ kind: 'auth' });
+    expect(urls).toHaveLength(3);
   });
 
   it('Upsert: onConflict id, Rückgabe nur id und updated_at, sendet genau die übergebenen Spalten', async () => {

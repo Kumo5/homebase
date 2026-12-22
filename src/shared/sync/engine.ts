@@ -307,6 +307,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             await db.rows(cfg.name).put(server);
             applied++;
           }
+        } else if (cfg.keepPending?.(local)) {
+          // Muss den Server auf jeden Fall erreichen (docs/SYNC.md 4b), auch wenn dessen Fassung neuer ist
         } else if (compareTs(local.updated_at, server.updated_at) > 0) {
           // Eigene wartende Änderung ist neuer → bleibt, gewinnt beim nächsten Upload
         } else {

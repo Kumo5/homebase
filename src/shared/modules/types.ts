@@ -46,6 +46,7 @@ export type ModuleManifest = {
    * Kachel für die Startseite (ab Phase 3c), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
    * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der Reihenfolge von `order`.
    * Wichtig: Eine Kachel zeigt nur, was alle im aktiven Haushalt sehen dürfen (nichts Privates).
+   * Eigenes Privates („Nur für mich“) darf bei der Person selbst erscheinen, mit Schloss gekennzeichnet.
    */
   dashboardTile?: LazyExoticComponent<ComponentType>;
 };

@@ -4,7 +4,7 @@ import type { HomebaseDB } from './database';
 /**
  * JSON-Export (Phase 3c, Einstellungen): eine Sicherung der Daten des AKTIVEN Haushalts zum Mitnehmen.
  * Funktioniert offline (liest nur die lokale Datenbank). Gelöschte Zeilen und interne Tabellen (_outbox …)
- * kommen nicht mit. Es gibt bewusst (noch) keinen Import.
+ * kommen nicht mit. Private Einträge nur auf ausdrücklichen Wunsch (docs/VISION.md 1a). Es gibt bewusst (noch) keinen Import.
  */
 
 export const EXPORT_FORMAT = 'homebase-export';
@@ -32,12 +32,21 @@ export async function buildExport(
   householdId: string,
   userId: string,
   now = new Date(),
+  { includePrivate = false }: { includePrivate?: boolean } = {},
 ): Promise<ExportFile> {
   const result: Record<string, SyncRow[]> = {};
+  /** weggelassene private Zeilen; was auf sie verweist (z. B. Erledigt-Einträge), bleibt auch weg */
+  const hidden = new Set<string>();
   for (const cfg of tables) {
-    const rows = await db.rows(cfg.name).toArray();
+    const rows = (await db.rows(cfg.name).toArray()).filter((r) => belongsTo(cfg.name, r, householdId, userId));
+    if (!includePrivate) {
+      const links = Object.keys(cfg.references ?? {});
+      for (const r of rows) {
+        if (r.visibility === 'private' || links.some((column) => hidden.has(String(r[column])))) hidden.add(r.id);
+      }
+    }
     result[cfg.name] = rows
-      .filter((r) => !r.deleted_at && belongsTo(cfg.name, r, householdId, userId))
+      .filter((r) => !r.deleted_at && !hidden.has(r.id))
       .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.id.localeCompare(b.id));
   }
   return {
@@ -47,6 +56,21 @@ export async function buildExport(
     household_id: householdId,
     tables: result,
   };
+}
+
+/** Hat das Konto in diesem Haushalt private Einträge? (nur dann fragt der Export danach) */
+export async function hasPrivateRows(db: HomebaseDB, tables: readonly SyncTableConfig[], householdId: string): Promise<boolean> {
+  for (const cfg of tables) {
+    if (cfg.scope !== 'household') continue;
+    const count = await db
+      .rows(cfg.name)
+      .where('household_id')
+      .equals(householdId)
+      .filter((r) => r.visibility === 'private' && !r.deleted_at)
+      .count();
+    if (count) return true;
+  }
+  return false;
 }
 
 /** Dateiname mit lokalem Datum: homebase-export-2026-12-14.json */

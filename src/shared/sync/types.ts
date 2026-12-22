@@ -36,6 +36,12 @@ export type SyncTableConfig = {
    * Server-Fassung zurück (docs/SYNC.md, Abschnitt 4e). So bleibt nichts dauerhaft in der Warteschlange hängen.
    */
   uploadable?: (row: SyncRow) => boolean;
+  /**
+   * Wartet diese lokale Fassung noch auf den Upload, darf der Download sie nie überschreiben, auch nicht mit einer
+   * neueren Fassung vom Server (z. B. eine gerade privat gestellte Aufgabe, docs/SYNC.md 4b). Die Datenbank
+   * entscheidet dann beim Upload, was gilt.
+   */
+  keepPending?: (local: SyncRow) => boolean;
   /** Offline-Stufe (docs/SYNC.md, Abschnitt 7). Technisch gleich, nur die Anzeige unterscheidet sich. */
   offline?: 'full' | 'queued';
 };

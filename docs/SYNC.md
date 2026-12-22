@@ -221,6 +221,15 @@ stehen bleiben. Verlassene Haushalte räumt die App seit Phase 7a selbst auf (Ab
 gibt es deshalb nicht direkt (ab `0016`, Aufgaben): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
 private Kopie mit neuer ID an. Schickt ein Gerät mit altem Stand trotzdem `private`, verwirft der Server den Inhalt.
 
+**Schutz der wartenden Markierung (Phase 5a):** Solange die markierte Zeile noch in der Outbox liegt, überschreibt kein
+Download sie, auch nicht mit einer neueren Fassung (`keepPending` in der Tabellen-Konfiguration, `applyServerRows`).
+Beim Upload entscheidet dann die Datenbank (`tasks_guard`): Privat stellen gewinnt immer.
+Akzeptierte Grenze: Wird jemand zum Gast, während so eine Markierung noch wartet, lehnt der Server sie ab; sie bleibt als
+Sync-Fehler stehen, bis die Rolle wieder passt.
+**Konto je Anfrage:** Jede Anfrage für Datenzeilen (nicht Bilder, die prüft der Lauf nur zu Beginn) läuft mit dem Zugang des Kontos, dem die lokale Datenbank gehört
+(`ownAccessToken` in `session.ts`). Ist in einem anderen Tab inzwischen ein anderes Konto angemeldet, bricht der Lauf ab,
+bevor etwas gesendet wird.
+
 ## 5. Wann synchronisiert wird
 
 - beim Öffnen der App und nach dem Login,
@@ -369,4 +378,7 @@ anwendet (LWW, `server_updated_at`), plus `fake-indexeddb` für Dexie.
 | Erststart: Haushalt, Mitgliedschaft, Profil und erste Daten in einem Lauf | richtige Reihenfolge, keine Fehler |
 | offline neue Kategorie, neuer Artikel, Liste und Eintrag (sogar „falsch herum“ angelegt), Server prüft Fremdschlüssel | Upload in der Reihenfolge Kategorien → Artikel → Listen → Einträge, alles kommt an |
 | Elternzeile (Kategorie) scheitert vorübergehend | Artikel und Eintrag warten ohne Fehlversuch, der nächste Lauf lädt alles hoch |
+| Aufgabe privat gestellt, Upload scheitert, jemand anderes hat sie neuer geändert | Markierung überlebt den Download, Aufgabe ist danach für alle gelöscht, Neues steht nur in der privaten Kopie (`tasks/data/tasks.test.ts`) |
+| zwei Geräte haken offline dieselbe Fälligkeit ab | genau ein Erledigt-Eintrag |
+| Kontowechsel in einem anderen Tab mitten im Lauf | keine Anfrage unter dem falschen Konto |
 | falsche Reihenfolge in der Registrierung | wird beim Start erkannt (Fehler), geprüft auch für die echten App-Tabellen (`src/app/modules.test.ts`) |

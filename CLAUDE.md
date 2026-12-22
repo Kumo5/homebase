@@ -126,20 +126,17 @@ du eine neue Phase beginnst.
 - **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **▶ HIER WEITERMACHEN:** `0016_aufgaben.sql` und Rechte-Test (**225** Prüfungen) sind fertig, **Probelauf
-  225/225 grün** (2026-12-22, zurückgenommen), aber noch **nicht angewendet**. App-Teil 5a noch nicht begonnen.
-  1. Erledigt: Grenze „privat gestellte Aufgabe taucht gemeinsam wieder auf“ ist geschlossen (Markierung
-     `moved_to_private`, Trigger `tasks_guard`, Prüfungen 221–225). Die App muss beim Privat-Stellen `deleted_at` **und**
-     `moved_to_private = true` setzen und den neuen Inhalt nur in die private Kopie schreiben. Wartet so eine
-     Zeile noch auf den Upload, darf der Download sie nie überschreiben (`applyServerRows` in `engine.ts`, mit Test).
-     Privat stellen darf nur, wer die gemeinsame Aufgabe angelegt hat (Nutzer 2026-12-22; Server prüft es, App blendet es aus).
-     „Rückgängig“ nach dem Privat-Stellen braucht eine neue ID.
-     Nie `private` zusammen mit `moved_to_private` senden (hängt sonst; ins lokale Schema). Prüfagent: SQL ok.
-  2. Erledigt: Probelauf (`0016` + alle Prüfungen in einer Transaktion mit rollback).
-  3. Vor dem echten Anwenden erneut fragen, danach Advisors prüfen, dann App-Teil 5a.
-  **Für die App in 5a (Prüfagent):** Konto je Server-Anfrage prüfen, nicht nur zu Beginn des Laufs (sonst könnte bei
-  Kontowechsel in einem anderen Tab Privates unter dem falschen Konto landen); Warnung vor dem Austritt, dass eigene private
-  Aufgaben dort nicht mehr erreichbar sind; lokales Schema prüft dieselben Regeln wie die Datenbank. Jeder Teil mit eigenem Handytest:
+  **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und lokal gespeichert** (2026-12-22), noch **nicht hochgeladen**
+  (vorher fragen). Danach Handy-Checkliste des Nutzers, dann 5b (`0017`, SQL vorher zeigen).
+  - Migration `0016_aufgaben` angewendet (Rechte-Test **225/225** im Probelauf; Advisors ohne neue Befundarten: Leaked Password,
+    INFO invitation_attempts, 13× Unused Index). `LOCAL_DB_VERSION` = 8, `date-fns` installiert, 337 Tests.
+  - Modul `src/modules/tasks/` (`/aufgaben`, untere Leiste), `shared/recurrence/`, `shared/lib/days.ts` (ARCHITEKTUR.md).
+  - Wartende Markierung `moved_to_private` ist gegen Downloads geschützt (`keepPending`), Konto-Prüfung je Anfrage
+    (`ownAccessToken`), beides mit Tests (SYNC.md 4b). „Gemeinsam → nur für mich“ nur durch die anlegende Person, neue ID, kein Rückgängig.
+  - Angezeigt und abgehakt wird immer der **wirksame Termin** (`tasks/data/due.ts`), nie direkt `due_on` aus der Zeile.
+  - Export nimmt Privates nur auf Wunsch mit; Warnung vor dem Austritt; Text beim Konto-Löschen ergänzt.
+  - Browser-Test (360 px + PC) mit nachgestelltem Server und erfundenen Konten; Prüfagent, Befunde behoben.
+  Jeder Teil mit eigenem Handytest:
   **5a Aufgaben** (`0016`, `LOCAL_DB_VERSION` 8): `tasks` (Titel, Notiz, Fälligkeit, Uhrzeit, Wiederholung als
   RRULE-Teilmenge in `shared/recurrence/`, zuständig, `visibility`), `task_completions` (Historie); Ansichten Heute/
   Demnächst/Alle/Erledigt, Filter „Meine/Alle“, Kachel (max. 5), „Aufgaben“ in der unteren Leiste (Vorgabe im Auftrag).
@@ -229,7 +226,6 @@ du eine neue Phase beginnst.
 - Vorgemerkt für später (Vorrat): „Geöffnet am“ mit Warnung, Inventur-Modus pro Lagerort.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.
-- `date-fns` ist freigegeben, aber noch nicht installiert (erst wenn eine Phase es braucht).
 - Neue Sync-Tabelle eines Moduls: im Manifest `syncTables` angeben und `LOCAL_DB_VERSION` in
   `src/shared/db/database.ts` um 1 erhöhen.
 - Bekannt: `npm audit` meldet 4 mittlere Schwachstellen in `glob`/`minimatch` innerhalb von `workbox-build`

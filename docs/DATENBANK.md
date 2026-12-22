@@ -295,11 +295,12 @@ Anmeldung nichts. (Die Sende-Funktion wird im Test durch einen Mitschreiber erse
 Seit `0014` (180–185): die drei Zusatzregeln bestehen; mit absichtlich weit offenen Regeln einer „fremden App“
 (nur im Probelauf) liest ein fremdes Konto trotzdem nichts und niemand sendet in homebase-Kanäle; Mitglieder lesen
 weiter; andere Kanäle bleiben frei; ohne Anmeldung nichts.
-Zusammen **185 Prüfungen** (Probelauf 2026-12-20: alle grün).
-Noch zu ergänzen: „privat bleibt privat“ (sobald eine Tabelle private Zeilen haben kann, ab Phase 3 je Modul prüfen).
+Seit `0015` (bis 200): Konto löschen. Seit `0016` (201–225): „privat bleibt privat“ bei Aufgaben und Erledigt-Einträgen, privat
+stellen (endgültig, nur durch die anlegende Person), Regeln der Felder, keine Signale für Privates, Konto löschen mit Privatem.
+Zusammen **225 Prüfungen** (Probelauf 2026-12-22: alle grün).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 7d, nach `0014_realtime_absichern`: keine neuen Befundarten)
+### Advisors (Stand Phase 5a, nach `0016_aufgaben`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
@@ -376,7 +377,7 @@ Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordn
 (nur mit Bild, 2000–2200); `pantry_stock.outcome` (`aufgebraucht`/`weggeworfen`, leer solange im Vorrat) und
 `stored_on date` („Im Vorrat seit“/„Eingefroren am“); `items.shelf_life_days` (1–3650, Vorschlag fürs Ablaufdatum).
 
-### Aufgaben und Putzplan (Phase 5a: `0016_aufgaben`, geschrieben, **noch nicht angewendet**; Putzplan mit `0017`)
+### Aufgaben und Putzplan (Phase 5a: `0016_aufgaben`, angewendet am 2026-12-22; Putzplan mit `0017`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to` (Mitgliedschaft, leer = niemand; bei `private` immer leer), `visibility`, `moved_to_private` |

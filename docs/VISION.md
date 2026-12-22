@@ -56,9 +56,9 @@ Die Einladungen kommen erst in **Phase 7**. Damit dann nichts umgebaut werden mu
 **Stand nach Phase 7** (abgeschlossen 2026-12-22): Haushalt wechseln, Abgleich aller Haushalte, Rollen und „Konto
 löschen“ sind gebaut. Offen geblieben:
 - Eine gemeinsame Ansicht mehrerer Haushalte (z. B. im Dashboard) gibt es nicht.
-- Wird ein Eintrag nachträglich von „gemeinsam“ auf „privat“ gestellt, verschwindet er auf den Geräten der anderen
-  nicht von selbst (sie bekommen keine Änderung mehr). Betrifft erst Phase 5 (erste Tabellen mit `visibility`), Lösung
-  im Plan zu Phase 5. Bis dahin Sichtbarkeit nur beim Anlegen wählen.
+- Gelöst in Phase 5a: „gemeinsam → nur für mich“ ist ein Umzug auf eine private Kopie (`SYNC.md` 4b).
+- **Aufgaben (Phase 5a):** gemeinsam, auf Wunsch je Aufgabe „Nur für mich“. Zuständig und „erledigt von“ verweisen auf die
+  Mitgliedschaft. Die Kachel zeigt eigenes Privates nur der Person selbst.
 
 ## 2. Abhängigkeiten
 

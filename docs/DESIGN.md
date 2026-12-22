@@ -172,6 +172,8 @@ Vorrat-Kachel (`pantry/components/PantryTile.tsx`, seit 4d wie die Einkauf-Kache
 („Ohne Lagerort“ zuletzt, nur wenn dort etwas liegt), oranger Punkt `bg-prio-orange` + Screenreader-Text, wenn dort
 etwas abgelaufen ist oder in höchstens 3 Tagen abläuft; „Alle Lagerorte“ nur bei mehr als 5. Die Überschrift öffnet
 die Lagerort-Übersicht (`?lagerorte=alle`).
+Aufgaben-Kachel (`tasks/components/TasksTile.tsx`, seit 5a): bis zu 5 fällige Aufgaben (überfällig + heute), die mir oder
+niemandem zugeteilt sind, direkt abhakbar; Tipp auf den Titel öffnet das Blatt. Roter Punkt = überfällig, Schloss = nur für mich.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

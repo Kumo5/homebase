@@ -1,0 +1,20 @@
+import { lazy } from 'react';
+import { ListTodo } from 'lucide-react';
+import type { ModuleManifest } from '@/shared/modules/types';
+import { tasksTables } from './data/tables';
+
+/** Aufgaben (Phase 5a). Putzplan (5b) baut auf denselben Tabellen auf. */
+export const tasksModule: ModuleManifest = {
+  id: 'tasks',
+  title: 'module.tasks',
+  description: 'module.tasks.description',
+  icon: ListTodo,
+  accent: 'tasks',
+  path: '/aufgaben',
+  nav: 'primary',
+  order: 20,
+  hideable: true,
+  page: lazy(() => import('./pages/TasksPage')),
+  dashboardTile: lazy(() => import('./components/TasksTile')),
+  syncTables: tasksTables,
+};

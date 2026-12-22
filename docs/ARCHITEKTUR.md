@@ -200,9 +200,17 @@ die abgelaufen sind oder in höchstens 3 Tagen ablaufen; Link `/vorrat?posten=<i
 und Favoriten; Texte und Akzentfarbe als Props) und `shared/ui/sortable-manager.tsx` (Verwaltungsseite mit
 Reihenfolge per Griff). Einkauf und Vorrat benutzen beide; ein Modul importiert dafür nichts aus einem anderen.
 
+**Aufgaben (ab 5a, `src/modules/tasks/`):** `/aufgaben`, Ansichten `?ansicht=demnaechst|alle|erledigt` (ohne = Heute), einmalig
+`?aufgabe=<id>` und `?neu=aufgabe` (Kachel). `data/repository.ts`: anlegen, ändern (`base` = Stand beim Öffnen, Unberührtes
+bleibt), privat stellen als Umzug, abhaken (feste ID aus Aufgabe + Fälligkeit; Wiederkehrendes rückt auf den nächsten Termin
+nach heute). `data/due.ts`: wirksamer Termin (überspringt schon Abgehaktes, falls ein Gerät mit altem Stand die Zeile
+überschrieben hat; Anzeige, Kachel und Abhaken benutzen alle ihn). `data/views.ts`: Gruppen, Kachel, Erledigt. `data/form.ts`: Formular ↔ Regel. Filter „Nur meine“ je Gerät.
+**Wiederholungen** liegen in `shared/recurrence/` (date-fns), Kalendertage in `shared/lib/days.ts` und `useToday.ts`.
+
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen
 Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,
 und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.
+Private Einträge („Nur für mich“) kommen nur mit, wenn man es ankreuzt (die Frage erscheint nur, wenn es welche gibt).
 Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Kein Import.
 
 Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste

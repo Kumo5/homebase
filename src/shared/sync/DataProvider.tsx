@@ -28,7 +28,7 @@ import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { createSyncEngine } from './engine';
 import { createRealtimeSignals, createSupabaseSignalAdapter, type RealtimeSignals } from './realtime';
 import { startSyncScheduler } from './scheduler';
-import { sessionProblem } from './session';
+import { ownAccessToken, sessionProblem } from './session';
 import { createSyncStatusStore, phaseFromResult, type SyncStatusStore } from './status';
 import { createSupabaseTransport } from './supabaseTransport';
 import { TransportError, type SyncRunResult, type SyncTableConfig } from './types';
@@ -107,7 +107,9 @@ export function DataProvider({
     const db = openDatabase(userId, tables);
     const engine = createSyncEngine({
       db,
-      transport: createSupabaseTransport(getSupabase()),
+      transport: createSupabaseTransport(getSupabase(), () =>
+        ownAccessToken(userId, async () => (await getSupabase().auth.getSession()).data.session),
+      ),
       tables,
       getHouseholdIds: () => activeHouseholdIds(db, userId),
       // Haushalt verloren (gelöscht, entfernt)? Dann seine Daten vom Gerät räumen (docs/SYNC.md 4e)

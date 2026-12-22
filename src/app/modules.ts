@@ -8,6 +8,7 @@ import { dashboardModule } from '@/modules/dashboard';
 import { pantryModule } from '@/modules/pantry';
 import { settingsModule } from '@/modules/settings';
 import { shoppingModule } from '@/modules/shopping';
+import { tasksModule } from '@/modules/tasks';
 
 /**
  * Modul-Registry: Hier werden alle Module der App eingetragen (Muster: docs/ARCHITEKTUR.md, Abschnitt 4).
@@ -16,6 +17,7 @@ import { shoppingModule } from '@/modules/shopping';
 export const modules: readonly ModuleManifest[] = [
   dashboardModule,
   shoppingModule,
+  tasksModule,
   pantryModule,
   settingsModule,
   // Designübersicht: nur beim lokalen Entwickeln (npm run dev). Steht direkt im Bedingungs-Zweig,

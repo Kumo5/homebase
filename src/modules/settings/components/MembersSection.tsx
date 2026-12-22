@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Ellipsis, KeyRound, LogOut, Pencil, UserPlus, UserMinus } from 'lucide-react';
 import { notify } from '@/shared/ui/notify';
+import { hasPrivateRows } from '@/shared/db/exportData';
 import { householdMembers, type HouseholdMember } from '@/shared/household/households';
 import {
   MEMBER_NAME_MAX,
@@ -40,7 +41,7 @@ const ROLES: HouseholdRole[] = ['owner', 'member', 'guest'];
  * Alles nur online über die geprüften Datenbank-Funktionen (Migration 0012).
  */
 export function MembersSection() {
-  const { db, userId, householdId, households, role, switchHousehold, syncNow } = useData();
+  const { db, tables, userId, householdId, households, role, switchHousehold, syncNow } = useData();
   const household = households.find((h) => h.id === householdId);
   const members = useLiveQuery(() => householdMembers(db, householdId, userId), [db, householdId, userId]);
   const isOwner = role === 'owner';
@@ -48,6 +49,7 @@ export function MembersSection() {
   const [nameOpen, setNameOpen] = useState(false);
   const [toRemove, setToRemove] = useState<HouseholdMember | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const hasPrivate = useLiveQuery(() => hasPrivateRows(db, tables, householdId), [db, tables, householdId]);
   const [invitations, setInvitations] = useState<OpenInvitation[] | 'error' | null>(null);
 
   // Nur von Rolle und Art des Haushalts abhängig: Nach jedem Sync entsteht ein neues Haushalts-Objekt,
@@ -262,7 +264,7 @@ export function MembersSection() {
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
         title={t('members.leaveConfirm.title', { name: household.name })}
-        description={t('members.leaveConfirm.text')}
+        description={hasPrivate ? `${t('members.leaveConfirm.text')} ${t('members.leaveConfirm.private')}` : t('members.leaveConfirm.text')}
         confirmLabel={t('members.leaveConfirm.confirm')}
         destructive
         onConfirm={() => void confirmLeave()}

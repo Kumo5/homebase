@@ -12,6 +12,9 @@ import { TransportError, type SyncRow, type SyncTransport } from '../types';
  */
 export type RowGuard = (existing: SyncRow, incoming: SyncRow) => SyncRow;
 
+/** Trigger, der VOR dem Vergleich der Änderungszeit läuft (z. B. tasks_guard aus 0016), auch beim Anlegen */
+export type EarlyGuard = (existing: SyncRow | undefined, incoming: SyncRow, userId: string) => SyncRow;
+
 export class FakeServer {
   readonly tables = new Map<string, Map<string, SyncRow>>();
   /** alle Upsert-Aufrufe in Reihenfolge (Tabellenname je Aufruf) */
@@ -31,6 +34,7 @@ export class FakeServer {
     immutable: Record<string, string[]> = {},
     foreignKeys: Record<string, Record<string, string>> = {},
     guards: Record<string, RowGuard> = {},
+    private readonly earlyGuards: Record<string, EarlyGuard> = {},
   ) {
     this.immutable = immutable;
     this.foreignKeys = foreignKeys;
@@ -84,8 +88,9 @@ export class FakeServer {
         const store = this.table(table);
         const accepted: { id: string; updated_at: string }[] = [];
         for (const raw of rows) {
-          const row = raw as SyncRow;
-          const existing = store.get(row.id);
+          const existing = store.get(String(raw.id));
+          const early = this.earlyGuards[table];
+          const row = early ? early(existing, { ...existing, ...raw } as SyncRow, userId) : (raw as SyncRow);
           if (existing && compareTs(row.updated_at, existing.updated_at) < 0) continue;
           let merged: SyncRow = existing ? { ...existing, ...row } : { created_by: userId, ...row };
           if (existing) for (const col of this.immutable[table] ?? []) merged[col] = existing[col];

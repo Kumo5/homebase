@@ -1,4 +1,4 @@
-import type { ErrorKind } from './types';
+import { TransportError, type ErrorKind } from './types';
 
 /**
  * Darf der Abgleich gerade mit dem Server reden? null = ja. Sonst der Grund, warum nicht.
@@ -16,4 +16,17 @@ export async function sessionProblem(options: {
   if (await options.hasSession().catch(() => false)) return null;
   if (!options.online()) return 'offline';
   return options.isStored() ? 'transient' : 'auth';
+}
+
+/**
+ * Zugang für eine einzelne Anfrage: nur, wenn gerade wirklich DIESES Konto angemeldet ist. Sonst bricht der Lauf ab
+ * („auth“), die Änderungen bleiben auf dem Gerät und warten auf die nächste Anmeldung.
+ */
+export async function ownAccessToken(
+  userId: string,
+  getSession: () => Promise<{ access_token: string; user: { id: string } } | null>,
+): Promise<string> {
+  const session = await getSession();
+  if (session?.user.id !== userId) throw new TransportError('auth', 'Sitzung gehört nicht (mehr) zu diesem Konto');
+  return session.access_token;
 }
