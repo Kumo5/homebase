@@ -59,6 +59,7 @@ löschen“ sind gebaut. Offen geblieben:
 - Gelöst in Phase 5a: „gemeinsam → nur für mich“ ist ein Umzug auf eine private Kopie (`SYNC.md` 4b).
 - **Aufgaben (Phase 5a):** gemeinsam, auf Wunsch je Aufgabe „Nur für mich“. Zuständig und „erledigt von“ verweisen auf die
   Mitgliedschaft. Die Kachel zeigt eigenes Privates nur der Person selbst.
+- **Notizen (Phase 5c):** neue stehen auf „Nur für mich“, umschaltbar beim Anlegen.
 - **Kategorien und Putzplan (Phase 5b):** Kategorien gehören dem Haushalt, alle sehen ihre Namen (die App weist darauf hin).
   „Reihum“ gibt es nur bei gemeinsamen Aufgaben.
 
@@ -120,7 +121,7 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **3c** ✅ | Geschäfte verwalten + Geschäft je Eintrag + Filter, alle bekannten Artikel verwalten, **Prioritäten** (eigene, am Eintrag, Filter im Einkaufsmodus; Abschnitt 4a), Dashboard-Grundversion, JSON-Export | erste nutzbare Version → Praxistest (abgeschlossen 2026-12-15) |
 | **3d** ✅ | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder, Vergrößern per eigenem Knopf; danach Einkauf-Kachel Variante B (Listen direkt auf der Startseite) | abgeschlossen 2026-12-16, **Phase 3 fertig** |
 | **4** ✅ | Vorrat: 4a Lagerorte, Posten, Ablaufdatum, Kachel · 4b Mindestbestand → Einkaufsliste, Einbuchen · 4c Lagerorte wie Listen, Suche, Sortierung, Auswahl, Teilmengen, fehlende Menge · 4d Mehrzahl, Bearbeiten-Blatt wie im Einkauf, Verbrauch, Weggeworfen, Gesamtbild, Haltbarkeit, Kachel mit Lagerorten · Korrektur Nachkaufen | abgeschlossen 2026-12-20, **Phase 4 fertig** |
-| 5 | Aufgaben, Putzplan, Notizen | |
+| **5** ✅ | 5a Aufgaben (fällig, Wiederholung, zuständig, privat) · 5b Kategorien, Putzplan mit Bereichen, „ab Erledigung“, reihum · Umbau: Reiter To-dos/Putzplan, Suche · 5c Notizen (Markdown, Abhak-Listen, Stichwörter, angeheftet) | abgeschlossen 2026-12-22, Handy-Checkliste für 5b, Umbau und 5c beim Nutzer |
 | 6 | Kalender, Benachrichtigungsübersicht | |
 | **7** ✅ | Haushaltsmitglieder: 7a mehrere Haushalte + Wechseln · 7b/7c Einladungen, Rollen · 7d Realtime · 7e Konto löschen (vor Phase 5 gebaut) | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a); abgeschlossen 2026-12-22 |
 | 8 | Rezepte und Essensplan | |

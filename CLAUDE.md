@@ -123,11 +123,13 @@ du eine neue Phase beginnst.
   Einheit. Einkauf-Kachel: Überschrift öffnet „Alle Listen“. 229 Tests, Browser-Test (360 px), Prüfagent ok.
 - **✅ Phase 4 (Vorrat) abgeschlossen** (2026-12-20): Nutzer hat die Korrektur auf dem Handy bestätigt und den Vorrat
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
-- **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
+- **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
+  5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
+  **▶ HIER WEITERMACHEN: Der Nutzer macht die gesammelte Handy-Checkliste (5b, Umbau, 5c) und meldet das Ergebnis. Bis dahin NICHTS
+  Neues anfangen.** Danach Korrekturen, falls nötig, sonst Plan für Phase 6 (Kalender) zeigen.
+  Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **▶ HIER WEITERMACHEN: 5c (Notizen) ist fertig gebaut und lokal gespeichert, noch NICHT hochgeladen** (Freigabe des Nutzers
-  abwarten; danach gemeinsame Handy-Checkliste für 5b, Umbau und 5c).
   **5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
   **5b ist umgesetzt und hochgeladen** (2026-12-22, `20f5874`), Handy-Checkliste beim Nutzer offen. Vorlagen in „Kernstübchen“ vom Nutzer erlaubt (legt die App an). Danach 5c (Notizen). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
   am 2026-12-22 **angewendet** (Advisors: Leaked Password, INFO invitation_attempts, 12× Unused Index). `LOCAL_DB_VERSION` = 9, 363 Tests. Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
@@ -159,7 +161,7 @@ du eine neue Phase beginnst.
   direkten Wechsel. Private Zeilen: kein Realtime-Signal, beim Konto-Löschen **löschen** statt übergeben
   (`delete_account` erweitern). Erledigt-Zeile mit fester ID aus Aufgabe + Fälligkeit (kein Doppel bei zwei Offline-Geräten).
   Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (freigegeben, erst in 5c).
-  **5c Notizen, Stand 2026-12-22:** Plan bestätigt. `0018_notizen` am 2026-12-22 **angewendet** (Rechte-Test
+  **5c Notizen: umgesetzt und hochgeladen** (2026-12-22), Handy-Checkliste beim Nutzer offen. Plan bestätigt. `0018_notizen` am 2026-12-22 **angewendet** (Rechte-Test
   **263/263** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 10× Unused Index).
   `LOCAL_DB_VERSION` = 10, 392 Tests, `react-markdown` + `remark-gfm` installiert. Modul `src/modules/notes/` (`/notizen`, unter „Mehr“;
   `?notiz=<id>`, `&modus=bearbeiten|neu`, `?stichwort=`, einmalig `?neu=notiz`), Kachel mit max. 5 angehefteten Notizen.
