@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { TransportError, type ErrorKind, type SyncRow, type SyncTransport } from './types';
+import { TransportError, type AcceptedRow, type ErrorKind, type SyncRow, type SyncTransport } from './types';
 
 type PostgrestLikeError = { message: string; code?: string; details?: string | null; hint?: string | null };
 
@@ -48,10 +48,10 @@ export function createSupabaseTransport(client: SupabaseClient, accessToken: () 
       const { data, error, status } = await client
         .from(table)
         .upsert(rows, { onConflict: 'id' })
-        .select('id, updated_at')
+        .select('id, updated_at, server_updated_at')
         .setHeader('Authorization', bearer);
       if (error) throw toTransportError(error, status);
-      return (data ?? []) as { id: string; updated_at: string }[];
+      return (data ?? []) as AcceptedRow[];
     },
 
     async fetchChanges(table, { since, after, limit, householdId }) {

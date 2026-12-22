@@ -73,12 +73,12 @@ describe('Supabase-Transport', () => {
     expect(urls).toHaveLength(3);
   });
 
-  it('Upsert: onConflict id, Rückgabe nur id und updated_at, sendet genau die übergebenen Spalten', async () => {
+  it('Upsert: onConflict id, Rückgabe nur id und Zeitstempel, sendet genau die übergebenen Spalten', async () => {
     const { transport, urls, bodies } = recordingTransport();
     await transport.upsert('items', [{ id: 'x', updated_at: '2026-01-01T00:00:00.000Z', name: 'Milch' }]);
     const url = new URL(urls[0]!);
     expect(url.searchParams.get('on_conflict')).toBe('id');
-    expect(url.searchParams.get('select')).toBe('id,updated_at');
+    expect(url.searchParams.get('select')).toBe('id,updated_at,server_updated_at');
     // created_by entfernt schon toUploadPayload (engine.test.ts); der Transport fügt nichts hinzu
     expect(JSON.parse(bodies[0]!)).toEqual([{ id: 'x', updated_at: '2026-01-01T00:00:00.000Z', name: 'Milch' }]);
   });

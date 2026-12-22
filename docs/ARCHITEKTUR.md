@@ -214,6 +214,14 @@ Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`. Aufgaben 
 (`tabOf` in `data/views.ts`); die Suche (`searchTab`) durchsucht den ganzen Reiter: Titel, Notiz und Name des Bereichs.
 **Wiederholungen** liegen in `shared/recurrence/` (date-fns), Kalendertage in `shared/lib/days.ts` und `useToday.ts`.
 
+**Notizen (ab 5c, `src/modules/notes/`, `/notizen`, unter „Mehr“):** Adressen `?notiz=<id>` (lesen), `&modus=bearbeiten`, `&modus=neu`
+(die ID steht schon fest, angelegt wird erst beim ersten Zeichen), `?stichwort=<tag>`, einmalig `?neu=notiz` (Kachel).
+`data/repository.ts`: anlegen (Sichtbarkeit ist Pflicht), speichern, abhaken, anheften, Sichtbarkeit (Umzug), löschen.
+`data/copies.ts`: „andere Fassung“ bei gleichzeitiger Änderung (SYNC.md 4f) und Vorgabe „Nur für mich“. `data/markdown.ts`: Häkchen im Text,
+Gestaltungsknöpfe, Listen weiterführen. `data/hooks.ts`: `useNoteDraft` speichert 0,6 s nach dem Tippen, beim Verlassen und wenn die App in den
+Hintergrund geht. `components/NoteBody.tsx` (react-markdown + remark-gfm) wird erst beim Öffnen einer Notiz geladen: kein HTML, keine Bilder
+von fremden Servern, Verweise nur zu http(s), E-Mail und Telefon.
+
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen
 Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,
 und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.

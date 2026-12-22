@@ -126,7 +126,9 @@ du eine neue Phase beginnst.
 - **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
+  **▶ HIER WEITERMACHEN: 5c (Notizen) ist fertig gebaut und lokal gespeichert, noch NICHT hochgeladen** (Freigabe des Nutzers
+  abwarten; danach gemeinsame Handy-Checkliste für 5b, Umbau und 5c).
+  **5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
   **5b ist umgesetzt und hochgeladen** (2026-12-22, `20f5874`), Handy-Checkliste beim Nutzer offen. Vorlagen in „Kernstübchen“ vom Nutzer erlaubt (legt die App an). Danach 5c (Notizen). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
   am 2026-12-22 **angewendet** (Advisors: Leaked Password, INFO invitation_attempts, 12× Unused Index). `LOCAL_DB_VERSION` = 9, 363 Tests. Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
   (`cleaning_area` = gehört zum Putzplan); `tasks`: `category_id`, `repeat_mode` ('after_done'), `rotation`; `task_completions.assigned_to`.
@@ -157,10 +159,15 @@ du eine neue Phase beginnst.
   direkten Wechsel. Private Zeilen: kein Realtime-Signal, beim Konto-Löschen **löschen** statt übergeben
   (`delete_account` erweitern). Erledigt-Zeile mit fester ID aus Aufgabe + Fälligkeit (kein Doppel bei zwei Offline-Geräten).
   Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (freigegeben, erst in 5c).
-  **5c Notizen, Stand 2026-12-22:** Plan bestätigt. `0018_notizen.sql` + Rechte-Test: Probelauf **263/263** grün (zurückgenommen,
-  nichts zurückgeblieben), **noch NICHT angewendet** → vor dem Anwenden fragen, danach Advisors und App-Teil (`LOCAL_DB_VERSION` 10).
+  **5c Notizen, Stand 2026-12-22:** Plan bestätigt. `0018_notizen` am 2026-12-22 **angewendet** (Rechte-Test
+  **263/263** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 10× Unused Index).
+  `LOCAL_DB_VERSION` = 10, 391 Tests, `react-markdown` + `remark-gfm` installiert. Modul `src/modules/notes/` (`/notizen`, unter „Mehr“;
+  `?notiz=<id>`, `&modus=bearbeiten|neu`, `?stichwort=`, einmalig `?neu=notiz`), Kachel mit max. 5 angehefteten Notizen.
+  Gleichzeitige Änderungen: `onCollision` in der Sync-Engine (SYNC.md 4f), `notes/data/copies.ts`. **Regel dort: im Zweifel lieber eine
+  Kopie mehr als ein stiller Textverlust.** Privat stellen speichert den Entwurf nie vorher in die gemeinsame Zeile.
+  Browser-Test (360 px + PC) mit erfundenen Konten; Prüfagent, Befunde behoben.
   Entscheidungen: A) neue Notizen stehen auf **„Nur für mich“** (die App setzt das, DB-Vorgabe bleibt household), umschaltbar beim
-  Anlegen; B) angeheftet gilt für alle, die die Notiz sehen; C) bei gleichzeitiger Änderung gewinnt die neuere Fassung, die andere
+  Anlegen (im persönlichen Haushalt ohne Auswahl, dort liest niemand mit); B) angeheftet gilt für alle, die die Notiz sehen; C) bei gleichzeitiger Änderung gewinnt die neuere Fassung, die andere
   bleibt als private Kopie; D) gleichzeitige Offline-Häkchen in derselben Notiz: nur die neuere Fassung zählt; E) vorerst keine Fotos.
 - **✅ Phase 7 (Haushaltsmitglieder) abgeschlossen** (2026-12-22, 7a–7e). Plan bestätigt am 2026-12-20, vorgezogen vor Phase 5 (deren Migrationsnummern verschieben sich).
   Reihenfolge: **7a** mehrere Haushalte + Wechseln (Migration `0011_haushalte`, Sync-Stand je Haushalt, alle Haushalte

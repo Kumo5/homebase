@@ -1,5 +1,5 @@
 import { compareTs } from '../time';
-import { TransportError, type SyncRow, type SyncTransport } from '../types';
+import { TransportError, type AcceptedRow, type SyncRow, type SyncTransport } from '../types';
 
 /**
  * Nachgebauter Server für Tests (nur in *.test.ts benutzt). Wendet dieselben Regeln an wie der
@@ -14,6 +14,14 @@ export type RowGuard = (existing: SyncRow, incoming: SyncRow) => SyncRow;
 
 /** Trigger, der VOR dem Vergleich der Änderungszeit läuft (z. B. tasks_guard aus 0016), auch beim Anlegen */
 export type EarlyGuard = (existing: SyncRow | undefined, incoming: SyncRow, userId: string) => SyncRow;
+
+/** Postgres gibt jede Zeit mit „+00:00“ zurück, nie mit „Z“ */
+function asPostgres(row: SyncRow): SyncRow {
+  const time = (value: unknown) => (typeof value === 'string' ? value.replace(/Z$/, '+00:00') : value);
+  const copy: SyncRow = { ...row };
+  for (const key of ['created_at', 'updated_at', 'deleted_at']) if (key in copy) (copy as Record<string, unknown>)[key] = time(copy[key]);
+  return copy;
+}
 
 export class FakeServer {
   readonly tables = new Map<string, Map<string, SyncRow>>();
@@ -86,7 +94,7 @@ export class FakeServer {
         this.checkForeignKeys(table, rows);
         this.upsertLog.push(table);
         const store = this.table(table);
-        const accepted: { id: string; updated_at: string }[] = [];
+        const accepted: AcceptedRow[] = [];
         for (const raw of rows) {
           const existing = store.get(String(raw.id));
           const early = this.earlyGuards[table];
@@ -98,7 +106,7 @@ export class FakeServer {
           if (existing && guard) merged = guard(existing, merged);
           merged.server_updated_at = this.nextTs();
           store.set(row.id, merged);
-          accepted.push({ id: merged.id, updated_at: merged.updated_at });
+          accepted.push({ id: merged.id, updated_at: merged.updated_at, server_updated_at: merged.server_updated_at });
         }
         return accepted;
       },
@@ -113,12 +121,12 @@ export class FakeServer {
             return !since || compareTs(ts, since) > 0;
           })
           .sort((a, b) => compareTs(String(a.server_updated_at), String(b.server_updated_at)) || (a.id < b.id ? -1 : 1));
-        return rows.slice(0, limit).map((r) => ({ ...r }));
+        return rows.slice(0, limit).map(asPostgres);
       },
 
       fetchRows: async (table, ids) => {
         this.check();
-        return ids.map((id) => this.table(table).get(id)).filter((r): r is SyncRow => Boolean(r)).map((r) => ({ ...r }));
+        return ids.map((id) => this.table(table).get(id)).filter((r): r is SyncRow => Boolean(r)).map(asPostgres);
       },
     };
   }

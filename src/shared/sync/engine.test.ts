@@ -179,7 +179,7 @@ describe('Sync-Engine', () => {
     expect((await b.db.rows('items').get(row.id))?.name).toBe('Käse (A)');
     expect(await b.db._outbox.count()).toBe(0);
     const [conflict] = await b.db._conflicts.toArray();
-    expect(conflict).toMatchObject({ detected: 'download', winner_updated_at: '2026-03-01T12:00:00.000Z' });
+    expect(conflict).toMatchObject({ detected: 'download', winner_updated_at: '2026-03-01T12:00:00.000+00:00' });
   });
 
   it('wartende eigene Änderung, die neuer ist, bleibt beim Download erhalten', async () => {

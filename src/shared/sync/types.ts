@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { HomebaseDB } from '@/shared/db/database';
 
 /** Jede synchronisierte Zeile hat mindestens diese Felder (Standardmuster: docs/DATENBANK.md, Abschnitt 2). */
 export type SyncRow = {
@@ -42,6 +43,13 @@ export type SyncTableConfig = {
    * entscheidet dann beim Upload, was gilt.
    */
   keepPending?: (local: SyncRow) => boolean;
+  /**
+   * Zwei Fassungen derselben Zeile treffen aufeinander, und eine davon geht gleich verloren (docs/SYNC.md 4f): `mine` wartet
+   * hier auf den Upload, `server` hat dieses Gerät noch nicht gesehen (null = unbekannt, `mine` ist aber überholt).
+   * Wird aufgerufen, BEVOR eine die andere ersetzt, in derselben Transaktion (Tabelle, household_members, _outbox, _meta).
+   * Rückgabe 'server': Der Server nähme `mine` nicht an, auch wenn sie neuer ist; dann gilt seine Fassung sofort.
+   */
+  onCollision?: (db: HomebaseDB, mine: SyncRow, server: SyncRow | null) => Promise<'server' | 'newer'>;
   /** Offline-Stufe (docs/SYNC.md, Abschnitt 7). Technisch gleich, nur die Anzeige unterscheidet sich. */
   offline?: 'full' | 'queued';
 };
@@ -66,10 +74,12 @@ export class TransportError extends Error {
   }
 }
 
+export type AcceptedRow = { id: string; updated_at: string; server_updated_at?: string | null };
+
 /** Der Weg zum Server. In der App: Supabase. In Tests: ein nachgebauter Server im Speicher. */
 export type SyncTransport = {
   /** Upsert (onConflict: id). Rückgabe: die Zeilen, die der Server angenommen hat. */
-  upsert(table: string, rows: Record<string, unknown>[]): Promise<{ id: string; updated_at: string }[]>;
+  upsert(table: string, rows: Record<string, unknown>[]): Promise<AcceptedRow[]>;
   /**
    * Änderungen seit `since`, sortiert nach (server_updated_at, id).
    * `after` = letzte Zeile der vorigen Seite (Blättern ohne Lücken bei gleicher Uhrzeit).

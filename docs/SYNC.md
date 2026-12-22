@@ -214,16 +214,37 @@ Haushalt der Zeile und wirft `AppError('guest.readOnly')`, bevor etwas lokal ode
 `shared/files/store.ts`). Bekannte Grenze: Wird jemand zum Gast herabgestuft, während auf seinem Gerät noch
 Änderungen warten, lehnt der Server sie ab; sie landen als Fehler/Konflikt im Protokoll.
 
+### 4f. Notizen: Die andere Fassung geht nicht verloren (Phase 5c)
+Auch bei Notizen gilt die neuere Fassung. Weil hier ganze Texte verloren gehen könnten, bleibt die andere aber als eigene Notiz
+„… (andere Fassung)“ erhalten: privat, für die Person, auf deren Gerät es auffällt (`onCollision` in der Tabellen-Konfiguration,
+`notes/data/copies.ts`).
+- **Beim Download und bei abgelehntem Upload:** Die wartende eigene Fassung ist älter → sie wird zur Kopie.
+- **Vor dem Upload** fragt die Engine bei solchen Tabellen die Server-Zeilen ab (`checkUnseen`): Liegt dort eine Fassung, die dieses Gerät
+  nie gesehen hat (`server_updated_at` neuer als die gemerkte), und ist die eigene neuer, wird die fremde zur Kopie, bevor sie überschrieben
+  wird. Nach dem Upload merkt sich das Gerät deshalb das `server_updated_at` der eigenen Fassung und vor dem Senden deren Änderungszeit
+  (`_meta`, `sync.sent:…`): Geht nur die Antwort verloren, gilt die eigene Fassung nicht als fremd.
+- **Woanders schon freigegeben oder privat gestellt:** Eine hier noch wartende private Fassung nähme der Server nie an. Sie wird zur Kopie,
+  die Server-Fassung gilt sofort (Rückgabe `'server'`).
+- **Beim Schreiben** (`saveContent`): Kam während des Tippens eine andere Fassung an, wird sie zur Kopie. Wurde die Notiz inzwischen
+  gelöscht, landet der eigene Text in einer eigenen Notiz.
+- **Keine Kopie**, wenn sich nur Häkchen oder „angeheftet“ unterscheiden, wenn die verlorene Fassung gelöscht war oder wenn man selbst
+  gelöscht oder privat gestellt hat. Schreiben beide laufend weiter, wird eine unberührte Kopie fortgeschrieben statt vermehrt
+  (`_meta`, getrennt nach eigener und fremder Fassung), aber nur, wenn alles Alte (Titel, jede Zeile, jede Zahl) darin noch vorkommt.
+  Wer währenddessen Getipptes wieder löscht oder verbessert, bekommt deshalb mehrere Kopien. Das ist gewollt: lieber eine zu viel als
+  ein stiller Textverlust.
+- **Akzeptierte Grenzen:** Haken zwei Personen offline in derselben Notiz ab, zählen nur die Häkchen der neueren Fassung. Kommt genau
+  zwischen Nachsehen und Hochladen (Millisekunden) eine ältere fremde Fassung oder eine Freigabe an, geht die ältere bzw. die eigene Fassung ohne Kopie verloren.
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde
 stehen bleiben. Verlassene Haushalte räumt die App seit Phase 7a selbst auf (Abschnitt 4e). `household` → `private`
-gibt es deshalb nicht direkt (ab `0016`, Aufgaben): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
+gibt es deshalb nicht direkt (ab `0016` Aufgaben, ab `0018` Notizen): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
 private Kopie mit neuer ID an. Schickt ein Gerät mit altem Stand trotzdem `private`, verwirft der Server den Inhalt.
 
 **Schutz der wartenden Markierung (Phase 5a):** Solange die markierte Zeile noch in der Outbox liegt, überschreibt kein
 Download sie, auch nicht mit einer neueren Fassung (`keepPending` in der Tabellen-Konfiguration, `applyServerRows`).
-Beim Upload entscheidet dann die Datenbank (`tasks_guard`): Privat stellen gewinnt immer.
+Beim Upload entscheidet dann die Datenbank (`tasks_guard`, `notes_guard`): Privat stellen gewinnt immer.
 Akzeptierte Grenze: Wird jemand zum Gast, während so eine Markierung noch wartet, lehnt der Server sie ab; sie bleibt als
 Sync-Fehler stehen, bis die Rolle wieder passt.
 **Konto je Anfrage:** Jede Anfrage für Datenzeilen (nicht Bilder, die prüft der Lauf nur zu Beginn) läuft mit dem Zugang des Kontos, dem die lokale Datenbank gehört
@@ -382,6 +403,7 @@ anwendet (LWW, `server_updated_at`), plus `fake-indexeddb` für Dexie.
 | zwei Geräte haken offline dieselbe Fälligkeit ab | genau ein Erledigt-Eintrag |
 | Gerät mit altem Stand ändert nur die Notiz einer abgehakten „reihum“-Aufgabe | Termin und Person werden überall gleich weitergezählt (`effectiveDue`) |
 | zwei Geräte legen offline die Kategorie-Vorlagen an | feste IDs, ein Satz; Gelöschtes kommt nicht zurück |
+| dieselbe Notiz auf zwei Geräten geändert | neuere Fassung gilt, die andere bleibt als private Notiz; keine weitere Kopie bei späteren Läufen (`notes/data/notes.test.ts`) |
 | Kontowechsel in einem anderen Tab mitten im Lauf | keine Anfrage unter dem falschen Konto |
 | falsche Reihenfolge in der Registrierung | wird beim Start erkannt (Fehler), geprüft auch für die echten App-Tabellen (`src/app/modules.test.ts`) |
 

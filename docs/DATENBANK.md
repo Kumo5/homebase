@@ -297,18 +297,18 @@ Seit `0014` (180–185): die drei Zusatzregeln bestehen; mit absichtlich weit of
 weiter; andere Kanäle bleiben frei; ohne Anmeldung nichts.
 Seit `0015` (bis 200): Konto löschen. Seit `0016` (201–225): „privat bleibt privat“ bei Aufgaben und Erledigt-Einträgen, privat
 stellen (endgültig, nur durch die anlegende Person), Regeln der Felder, keine Signale für Privates, Konto löschen mit Privatem.
-Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum.
-Zusammen **244 Prüfungen** (Probelauf 2026-12-22: alle grün).
+Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum. Seit `0018` (245–263): Notizen.
+Zusammen **263 Prüfungen** (Probelauf 2026-12-22: alle grün).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 5b, nach `0017_aufgaben_kategorien_putzplan`: keine neuen Befundarten)
+### Advisors (Stand Phase 5c, nach `0018_notizen`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 12× nach 0017) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 10× nach 0018) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -398,8 +398,14 @@ Aufgabe zurück (wie bei allen anderen Tabellen).
 Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch für privat hält, sehen alle den Haken
 (nur wer und wann, kein Text).
 
-### Notizen (Phase 5)
-| `notes` | `title`, `body_md`, `tags text[]`, `pinned bool`, `visibility` |
+### Notizen (`0018_notizen`, angewendet am 2026-12-22)
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `notes` | `title` (1–200 Zeichen), `body_md` (Markdown, höchstens 50.000), `tags text[]` (höchstens 10 zu je 30; der Server entfernt Leere und Doppelte), `pinned` (gilt für alle, die die Notiz sehen), `visibility`, `moved_to_private` |
+
+Die Vorgabe der Datenbank für `visibility` ist `household`. **Die App schickt immer einen Wert mit** und setzt Neues auf `private`
+(Wunsch vom 2026-12-22), außer im persönlichen Haushalt: Den sieht ohnehin niemand sonst. Privat stellen ist ein Umzug wie bei den
+Aufgaben (`notes_guard`), nur durch die Person, die die Notiz angelegt hat.
 
 ### Kalender (Phase 6)
 | `calendar_events` | `title`, `starts_at`, `ends_at`, `all_day`, `location`, `notes`, `recurrence`, `visibility` |

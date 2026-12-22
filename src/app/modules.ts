@@ -5,6 +5,7 @@ import { foundationTables } from '@/shared/household/tables';
 import type { ModuleManifest } from '@/shared/modules/types';
 import type { SyncTableConfig } from '@/shared/sync/types';
 import { dashboardModule } from '@/modules/dashboard';
+import { notesModule } from '@/modules/notes';
 import { pantryModule } from '@/modules/pantry';
 import { settingsModule } from '@/modules/settings';
 import { shoppingModule } from '@/modules/shopping';
@@ -19,6 +20,7 @@ export const modules: readonly ModuleManifest[] = [
   shoppingModule,
   tasksModule,
   pantryModule,
+  notesModule,
   settingsModule,
   // Designübersicht: nur beim lokalen Entwickeln (npm run dev). Steht direkt im Bedingungs-Zweig,
   // damit der Build sie samt Seite komplett weglässt.

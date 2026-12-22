@@ -1,0 +1,124 @@
+/** Kleine Helfer für den Markdown-Text der Notizen (ohne Bibliothek, damit sie auch die Übersicht nutzen kann). */
+
+const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)(?:\[([ xX])\](\s+|$))?/;
+
+/** Anfang der Zeile, in der `at` liegt (lastIndexOf sucht mit -1 trotzdem an Stelle 0) */
+const lineStart = (text: string, at: number) => (at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0);
+
+/** Lesbarer Text ohne Markdown-Zeichen, für Übersicht, Suche und Titel */
+export function plainText(body: string): string {
+  return body
+    .split('\n')
+    .filter((line) => !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*\|?\s*:?-{3,}[-|:\s]*$/.test(line))
+    .map((line) =>
+      line
+        .replace(/^\s*(?:>\s*)*(?:#{1,6}\s+)?/, '')
+        .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/, '')
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/(\*\*|__|~~|`)/g, '')
+        .replace(/(^|\W)[*_](\S[^*_]*)[*_](?=\W|$)/g, '$1$2')
+        .trim(),
+    )
+    .join('\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
+/**
+ * Beim Lesen steht ein Titel, der aus der ersten Zeile stammt, schon darüber: Die Zeile wird mit Leerzeichen überdeckt
+ * (gleich lang, damit die Stellen der Häkchen stimmen).
+ */
+export function withoutTitleLine(title: string, body: string): string {
+  const [line] = /[^\n]*\S[^\n]*/.exec(body) ?? [];
+  if (!line || ITEM.test(line) || /^\s*[`~|>]/.test(line) || plainText(line) !== title) return body;
+  // Die Zeile darunter macht sie zur Überschrift oder zum Tabellenkopf: dann lieber doppelt als kaputt
+  if (/^[\s|:=-]*[=-][\s|:=-]*$/.test(body.slice(body.indexOf(line) + line.length + 1).split('\n')[0]!)) return body;
+  return body.replace(line, () => ' '.repeat(line.length));
+}
+
+/**
+ * Häkchen im Text setzen oder wegnehmen. `offset` ist die Stelle des Listenpunkts im angezeigten Text `shown`.
+ * Hat sich der Text inzwischen geändert (`current`), wird dieselbe Zeile dort gesucht. null = es gibt sie nicht mehr.
+ */
+export function setCheck(current: string, shown: string, offset: number, checked: boolean): string | null {
+  const start = lineStart(shown, offset);
+  const end = shown.indexOf('\n', offset);
+  const line = shown.slice(start, end < 0 ? undefined : end);
+  if (ITEM.exec(line)?.[4] === undefined) return null;
+  const key = (l: string) => l.replace(ITEM, (_, indent: string, mark: string) => `${indent}${mark} [] `);
+  const lines = current.split('\n');
+  const before = shown.slice(0, start).split('\n').slice(0, -1);
+  let index = before.length;
+  if (current !== shown) {
+    // die wievielte gleiche Zeile war es?
+    let nth = before.filter((l) => key(l) === key(line)).length;
+    index = lines.findIndex((l) => key(l) === key(line) && nth-- === 0);
+  }
+  const target = lines[index];
+  if (target === undefined || ITEM.exec(target)?.[4] === undefined) return null;
+  lines[index] = target.replace(/\[[ xX]\]/, checked ? '[x]' : '[ ]');
+  return lines.join('\n');
+}
+
+export type Edit = { text: string; start: number; end: number };
+export type Format = 'heading' | 'bold' | 'list' | 'check';
+
+/** Knöpfe über dem Textfeld. Ein zweiter Tipp nimmt die Gestaltung wieder weg. */
+export function applyFormat({ text, start, end }: Edit, format: Format): Edit {
+  if (format === 'bold') {
+    const chosen = text.slice(start, end);
+    if (text.slice(start - 2, start) === '**' && text.slice(end, end + 2) === '**') {
+      return { text: text.slice(0, start - 2) + chosen + text.slice(end + 2), start: start - 2, end: end - 2 };
+    }
+    // Leerzeichen am Rand gehören nicht zwischen die Sternchen, sonst bleibt es kein Fettdruck
+    const from = start + (chosen.length - chosen.trimStart().length);
+    const to = Math.max(from, start + chosen.trimEnd().length);
+    return { text: `${text.slice(0, from)}**${text.slice(from, to)}**${text.slice(to)}`, start: from + 2, end: to + 2 };
+  }
+  const first = lineStart(text, start);
+  const stop = end > start && text[end - 1] === '\n' ? end - 1 : end;
+  const next = text.indexOf('\n', stop);
+  const last = next < 0 ? text.length : next;
+  const lines = text.slice(first, last).split('\n');
+  const used = lines.filter((l) => l.trim());
+  const isOn = (line: string) => {
+    if (format === 'heading') return /^#{1,6}\s/.test(line);
+    const item = ITEM.exec(line);
+    return Boolean(item) && (format === 'check') === (item![4] !== undefined);
+  };
+  const off = used.length > 0 && used.every(isOn);
+  const marker = format === 'heading' ? '## ' : format === 'list' ? '- ' : '- [ ] ';
+  const changed = lines.map((line) => {
+    if (!line.trim() && lines.length > 1) return line;
+    const indent = /^\s*/.exec(line)![0];
+    const bare = line.slice(indent.length).replace(/^#{1,6}\s+/, '').replace(ITEM, '');
+    return off ? indent + bare : `${format === 'heading' ? '' : indent}${marker}${bare}`;
+  });
+  const block = changed.join('\n');
+  const result = text.slice(0, first) + block + text.slice(last);
+  if (start === end) {
+    const caret = Math.max(first, start + block.length - (last - first));
+    return { text: result, start: caret, end: caret };
+  }
+  return { text: result, start: first, end: first + block.length };
+}
+
+/**
+ * Nach der Eingabetaste in einer Liste geht die Liste weiter; in einem leeren Punkt hört sie auf.
+ * `text` enthält den Umbruch schon, `caret` steht direkt dahinter. null = nichts zu tun.
+ */
+export function continueList(text: string, caret: number): Edit | null {
+  if (text[caret - 1] !== '\n') return null;
+  const begin = lineStart(text, caret - 1);
+  const line = text.slice(begin, caret - 1);
+  const item = ITEM.exec(line);
+  if (!item) return null;
+  if (line.length === item[0].length) {
+    // Die Leerzeile bleibt stehen: Ohne sie gehörte der nächste Satz für Markdown noch zum letzten Punkt
+    return { text: `${text.slice(0, begin)}\n${text.slice(caret)}`, start: begin + 1, end: begin + 1 };
+  }
+  const number = /^(\d+)(.)$/.exec(item[2]!);
+  const mark = number ? `${Number(number[1]) + 1}${number[2]}` : item[2]!;
+  const prefix = `${item[1]}${mark} ${item[4] === undefined ? '' : '[ ] '}`;
+  return { text: text.slice(0, caret) + prefix + text.slice(caret), start: caret + prefix.length, end: caret + prefix.length };
+}

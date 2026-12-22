@@ -4,6 +4,7 @@ import { DOWNLOAD_OVERLAP_MS, compareTs, minusMs } from './time';
 import {
   SERVER_ONLY_COLUMNS,
   TransportError,
+  type AcceptedRow,
   type ErrorKind,
   type OutboxEntry,
   type SyncRow,
@@ -129,13 +130,21 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   async function settleUploaded(
     cfg: SyncTableConfig,
     sent: SyncRow[],
-    accepted: { id: string; updated_at: string }[],
+    accepted: AcceptedRow[],
   ): Promise<{ uploaded: number; lostIds: string[] }> {
-    const acceptedIds = new Set(accepted.map((r) => r.id));
+    const acceptedRows = new Map(accepted.map((r) => [r.id, r]));
     const lostIds: string[] = [];
-    await db.transaction('rw', db._outbox, db._conflicts, async () => {
+    await db.transaction('rw', [db._outbox, db._conflicts, ...collisionTables(cfg)], async () => {
       for (const row of sent) {
-        if (!acceptedIds.has(row.id)) {
+        const own = acceptedRows.get(row.id);
+        // Die eigene Fassung auf dem Server ist gesehen, sonst hielte sie der nächste Upload für eine fremde
+        if (own?.server_updated_at && cfg.onCollision) {
+          await db.rows(cfg.name).update(row.id, { server_updated_at: own.server_updated_at });
+        }
+        if (cfg.onCollision) await db._meta.delete(sentKey(cfg, row.id));
+        if (!own) {
+          // Knapp dazwischengekommen (nach checkUnseen): Die eigene Fassung würde gleich ersetzt
+          await cfg.onCollision?.(db, row, null);
           // Der Server hat diese Fassung als älter verworfen → verlorener Konflikt
           lostIds.push(row.id);
           await db._conflicts.add({
@@ -155,6 +164,73 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       }
     });
     return { uploaded: sent.length - lostIds.length, lostIds };
+  }
+
+  const sentKey = (cfg: SyncTableConfig, id: string) => `sync.sent:${cfg.name}:${id}`;
+
+  /** Was `onCollision` zusätzlich in der Transaktion braucht */
+  function collisionTables(cfg: SyncTableConfig) {
+    return cfg.onCollision ? [db.rows(cfg.name), db.rows('household_members'), db._meta] : [];
+  }
+
+  /**
+   * Nur für Tabellen mit `onCollision`: Vor dem Upload nachsehen, ob auf dem Server inzwischen eine Fassung liegt, die
+   * dieses Gerät nie gesehen hat. Ist sie neuer, gilt sie (wie beim Download); sonst wird sie gemeldet, bevor die
+   * eigene sie überschreibt. Rückgabe: die Zeilen, die weiter hochgeladen werden.
+   */
+  async function checkUnseen(cfg: SyncTableConfig, rows: SyncRow[], result: SyncRunResult): Promise<SyncRow[]> {
+    if (!cfg.onCollision) return rows;
+    const replaced = new Set<string>();
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const raw of await transport.fetchRows(cfg.name, [...byId.keys()])) {
+      const parsed = cfg.schema.safeParse(raw);
+      if (!parsed.success || !byId.has(parsed.data.id)) continue;
+      const server = parsed.data;
+      // Während der Anfrage kann weitergeschrieben worden sein: Es zählt der jetzige Stand
+      const mine = (await db.rows(cfg.name).get(server.id)) ?? byId.get(server.id)!;
+      const sent = (await db._meta.get(sentKey(cfg, server.id)))?.value;
+      const seen = mine.server_updated_at && compareTs(String(server.server_updated_at), mine.server_updated_at) <= 0;
+      // Die eigene Fassung, deren Bestätigung verloren ging (danach kann hier weitergeschrieben worden sein)
+      const own =
+        compareTs(server.updated_at, mine.updated_at) === 0 ||
+        (typeof sent === 'string' && compareTs(server.updated_at, sent) === 0);
+      if (seen || own) {
+        if (own) await db.rows(cfg.name).update(server.id, { server_updated_at: server.server_updated_at });
+        continue;
+      }
+      if (compareTs(server.updated_at, mine.updated_at) > 0 && !cfg.keepPending?.(mine)) {
+        const { conflicts, applied } = await applyServerRows(cfg, [server]);
+        result.conflicts += conflicts;
+        result.downloaded += applied;
+        replaced.add(mine.id);
+        continue;
+      }
+      await db.transaction('rw', [db._outbox, ...collisionTables(cfg)], async () => {
+        const current = (await db.rows(cfg.name).get(server.id)) ?? mine;
+        if ((await cfg.onCollision!(db, current, server)) === 'server') {
+          await db.rows(cfg.name).put(server);
+          await db._outbox.delete([cfg.name, server.id]);
+          replaced.add(server.id);
+          return;
+        }
+        // Gemerkt als gesehen: Scheitert der Upload, wird beim nächsten Versuch nichts doppelt gemeldet
+        await db.rows(cfg.name).update(mine.id, { server_updated_at: server.server_updated_at });
+      });
+    }
+    return rows.filter((r) => !replaced.has(r.id));
+  }
+
+  async function uploadRows(cfg: SyncTableConfig, due: SyncRow[], result: SyncRunResult): Promise<void> {
+    let rows = await checkUnseen(cfg, due, result);
+    // Während der Abfrage weitergeschrieben? Dann gleich den jetzigen Stand senden, mit ihm wurde auch verglichen
+    if (cfg.onCollision) rows = (await db.rows(cfg.name).bulkGet(rows.map((r) => r.id))).filter((r) => r !== undefined);
+    if (!rows.length) return;
+    if (cfg.onCollision) await db._meta.bulkPut(rows.map((r) => ({ key: sentKey(cfg, r.id), value: r.updated_at })));
+    const accepted = await transport.upsert(cfg.name, rows.map(toUploadPayload));
+    const { uploaded, lostIds } = await settleUploaded(cfg, rows, accepted);
+    result.uploaded += uploaded;
+    result.conflicts += lostIds.length;
+    if (lostIds.length) await pullRows(cfg, lostIds, result);
   }
 
   /** Lädt eine Tabelle hoch. Rückgabe 'failed': mindestens eine Zeile ging nicht durch. */
@@ -191,11 +267,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       if (!rows.length) continue;
 
       try {
-        const accepted = await transport.upsert(cfg.name, rows.map(toUploadPayload));
-        const { uploaded, lostIds } = await settleUploaded(cfg, rows, accepted);
-        result.uploaded += uploaded;
-        result.conflicts += lostIds.length;
-        if (lostIds.length) await pullRows(cfg, lostIds, result);
+        await uploadRows(cfg, rows, result);
       } catch (raw) {
         const error = asTransportError(raw);
         result.errorKind = worse(result.errorKind, error.kind);
@@ -207,11 +279,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           // Eine fehlerhafte Zeile soll nicht alle anderen blockieren: einzeln versuchen.
           for (const row of rows) {
             try {
-              const accepted = await transport.upsert(cfg.name, [toUploadPayload(row)]);
-              const { uploaded, lostIds } = await settleUploaded(cfg, [row], accepted);
-              result.uploaded += uploaded;
-              result.conflicts += lostIds.length;
-              if (lostIds.length) await pullRows(cfg, lostIds, result);
+              // Beim ersten Versuch schon durch die Server-Fassung ersetzt?
+              if (cfg.onCollision && !(await db._outbox.get([cfg.name, row.id]))) continue;
+              await uploadRows(cfg, [row], result);
             } catch (rawSingle) {
               const single = asTransportError(rawSingle);
               if (single.kind === 'offline' || single.kind === 'auth') return 'abort';
@@ -295,7 +365,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       else console.error(`[HOMEBASE · Sync] ungültige Zeile in ${cfg.name} übersprungen`, raw, parsed.error);
     }
 
-    await db.transaction('rw', db.rows(cfg.name), db._outbox, db._conflicts, db._sync_state, async () => {
+    const scope = [db.rows(cfg.name), db._outbox, db._conflicts, db._sync_state, ...collisionTables(cfg)];
+    await db.transaction('rw', scope, async () => {
       for (const server of valid) {
         const local = await db.rows(cfg.name).get(server.id);
         const pending = await db._outbox.get([cfg.name, server.id]);
@@ -312,6 +383,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         } else if (compareTs(local.updated_at, server.updated_at) > 0) {
           // Eigene wartende Änderung ist neuer → bleibt, gewinnt beim nächsten Upload
         } else {
+          if (compareTs(local.updated_at, server.updated_at) < 0) await cfg.onCollision?.(db, local, server);
           await db.rows(cfg.name).put(server);
           await db._outbox.delete([cfg.name, server.id]);
           applied++;

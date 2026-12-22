@@ -185,6 +185,7 @@ Aufgaben-Seite: zwei Reiter „To-dos | Putzplan“ (unterstrichen, größer als
 Suche (sobald es Aufgaben gibt). Oranger Punkt am anderen Reiter = dort ist heute etwas für mich oder niemanden fällig. Kategorien und Putzplan-Bereiche stehen
 überall getrennt: in der Auswahl als zwei Abschnitte mit Überschrift und Trennlinie, in der Verwaltung auf zwei Seiten.
 Die Kachel zeigt Fälliges aus beiden Reitern (Putzaufgaben mit ihrem Bereich) und führt je Zeile in den passenden Reiter.
+Notizen-Kachel (`notes/components/NotesTile.tsx`, seit 5c): bis zu 5 angeheftete Notizen, Tipp öffnet sie, darunter „+ Neue Notiz“.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche
