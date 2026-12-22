@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat und Aufgaben (Phase 1b, erweitert um 0003 bis 0016)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat und Aufgaben (Phase 1b, erweitert um 0003 bis 0017)
 -- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -42,7 +42,7 @@ declare
 begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
     'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
-    'tasks', 'task_completions'] loop
+    'tasks', 'task_completions', 'task_categories'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -128,6 +128,13 @@ declare
   tm    uuid := gen_random_uuid();   -- gemeinsame Aufgabe von D, die privat gestellt wird (0016)
   tv    uuid := gen_random_uuid();   -- private Aufgabe von D, offline gemeinsam und wieder privat (0016)
   tn    uuid := gen_random_uuid();   -- privat gestellt, bevor sie je hochgeladen war (0016)
+  kg    uuid := gen_random_uuid();   -- Kategorie von D in hg (0017)
+  kf    uuid := gen_random_uuid();   -- Kategorie von A in ha, fremd für D (0017)
+  kq    uuid := gen_random_uuid();   -- Kategorie in hq, verschwindet mit D's Konto (0017)
+  tr    uuid := gen_random_uuid();   -- Putzaufgabe reihum in hg (0017)
+  tk    uuid := gen_random_uuid();   -- private Aufgabe von D mit Kategorie (0017)
+  tw    uuid := gen_random_uuid();   -- Aufgabe zum Aufräumen unpassender Felder (0017)
+  cr    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu tr (0017)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1633,6 +1640,168 @@ begin
   insert into homebase.tasks (id, household_id, title, due_on, due_time, recurrence)
     values (gen_random_uuid(), hg, 'Miete', '2027-01-31', '09:00', 'FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=31;UNTIL=20301231');
 
+  -- ================================================================ 0017: Kategorien und Putzplan (D Eigentümer, E Mitglied)
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.task_categories (id, household_id, name, icon, color, cleaning_area)
+    values (kg, hg, 'Bad', 'bath', 'blau', true);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1
+      and (select topic = 'homebase:household:' || hg and payload ->> 't' = 'task_categories' from signale),
+    '226 eine neue Kategorie sendet genau ein Signal an den Haushalt');
+
+  perform pg_temp.als(e);
+  update homebase.task_categories set name = 'Badezimmer', household_id = hu, created_by = e, updated_at = '2100-01-02' where id = kg;
+  perform pg_temp.pruefe((select name = 'Badezimmer' and household_id = hg and created_by = d and cleaning_area
+                            from homebase.task_categories where id = kg),
+    '227 jedes Mitglied darf umbenennen; Haushalt und Ersteller stehen fest');
+  update homebase.task_categories set name = 'zu alt', updated_at = '2100-01-01' where id = kg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select name = 'Badezimmer' from homebase.task_categories where id = kg),
+    '228 eine ältere Fassung der Kategorie wird verworfen');
+  insert into homebase.task_categories (id, household_id, name, updated_at) values (kg, hg, 'Bad', '2000-01-01')
+    on conflict (id) do update set name = excluded.name, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select name = 'Badezimmer' and created_by = d from homebase.task_categories where id = kg),
+    '228b legt ein neues Gerät dieselbe Vorlage noch einmal an, bleibt die Umbenennung');
+
+  -- Private Aufgabe mit gemeinsamer Kategorie: kein Signal, für E unsichtbar
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, visibility, category_id) values (tk, hg, 'Privat mit Kategorie', 'private', kg);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 0, '229a private Aufgabe mit Kategorie sendet kein Signal');
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe((select category_id = kg from homebase.tasks where id = tk), '229b D sieht die eigene Aufgabe mit Kategorie');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where category_id = kg),
+    '229c E sieht über die Kategorie nicht, dass D dort etwas Privates hat');
+
+  -- Gast: nur lesen
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'guest');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.task_categories where id = kg), '230a ein Gast sieht die Kategorien');
+  update homebase.task_categories set name = 'vom Gast', updated_at = '2100-02-01' where id = kg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '230b ein Gast kann keine Kategorie ändern');
+  begin
+    insert into homebase.task_categories (id, household_id, name) values (gen_random_uuid(), hg, 'Gast');
+    raise exception 'FEHLER: 230c ein Gast darf keine Kategorie anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'member');
+
+  -- Fremde sehen und schreiben nichts, Verweise bleiben im Haushalt
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.task_categories where household_id = hg),
+    '231a ein fremdes Konto sieht keine Kategorien');
+  begin
+    insert into homebase.task_categories (id, household_id, name) values (gen_random_uuid(), hg, 'fremd');
+    raise exception 'FEHLER: 231b ein fremdes Konto darf hier keine Kategorie anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(a);
+  insert into homebase.task_categories (id, household_id, name) values (kf, ha, 'Kategorie von A');
+  perform pg_temp.als(d);
+  begin
+    insert into homebase.tasks (id, household_id, title, category_id) values (gen_random_uuid(), hg, 'x', kf);
+    raise exception 'FEHLER: 232 die Kategorie einer Aufgabe muss aus demselben Haushalt sein';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into homebase.task_categories (id, household_id, name, color) values (gen_random_uuid(), hg, 'x', '#ff0000');
+    raise exception 'FEHLER: 233a nur Farben aus der festen Auswahl';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.task_categories (id, household_id, name) values (gen_random_uuid(), hg, '');
+    raise exception 'FEHLER: 233b eine Kategorie braucht einen Namen';
+  exception when check_violation then null;
+  end;
+
+  -- Reihum und „ab Erledigung“
+  insert into homebase.tasks (id, household_id, title, due_on, recurrence, repeat_mode, category_id, assigned_to, rotation)
+    values (tr, hg, 'Bad putzen', '2026-12-29', 'FREQ=WEEKLY', 'after_done', kg, me1, array[me1, ma2, md1, me1]);
+  perform pg_temp.pruefe((select rotation = array[me1, md1] and repeat_mode = 'after_done' from homebase.tasks where id = tr),
+    '234 reihum: Fremde und Doppelte fallen weg, die Reihenfolge bleibt');
+  insert into homebase.tasks (id, household_id, title, due_on, recurrence, repeat_mode, rotation)
+    values (tw, hg, 'Aufräumen', '2026-12-29', 'FREQ=WEEKLY', 'after_done', array[me1, ma2]);
+  perform pg_temp.pruefe((select rotation is null and repeat_mode = 'after_done' from homebase.tasks where id = tw),
+    '235 bleibt nur eine Person übrig, ist die Aufgabe nicht reihum');
+  update homebase.tasks set rotation = array[md1, me1], updated_at = '2100-01-01' where id = tw;
+  update homebase.tasks set recurrence = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,FR;UNTIL=20301231', updated_at = '2100-01-02' where id = tw;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select repeat_mode = 'after_done' and recurrence = 'FREQ=WEEKLY;INTERVAL=2;UNTIL=20301231'
+                                      and rotation = array[md1, me1] from homebase.tasks where id = tw),
+    '236a ältere App hängt Wochentage an: „ab Erledigung“ bleibt, der Upload hängt nicht');
+  update homebase.tasks set recurrence = 'FREQ=MONTHLY;BYMONTHDAY=31', updated_at = '2100-01-02 01:00' where id = tw;
+  perform pg_temp.pruefe((select repeat_mode = 'after_done' and recurrence = 'FREQ=MONTHLY' from homebase.tasks where id = tw),
+    '236a2 ebenso beim Monatstag');
+  -- Upsert ohne die neuen Spalten, wie ihn die App von 5a schickt
+  insert into homebase.tasks (id, household_id, title, notes, due_on, recurrence, assigned_to, updated_at)
+    values (tr, hg, 'Bad putzen', 'Notiz aus alter App', '2026-12-29', 'FREQ=WEEKLY;BYDAY=TU', me1, '2100-01-01')
+    on conflict (id) do update set title = excluded.title, notes = excluded.notes, due_on = excluded.due_on,
+      recurrence = excluded.recurrence, assigned_to = excluded.assigned_to, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select notes = 'Notiz aus alter App' and category_id = kg and repeat_mode = 'after_done'
+                                      and recurrence = 'FREQ=WEEKLY' and rotation = array[me1, md1] from homebase.tasks where id = tr),
+    '236d Notiz aus der älteren App: Kategorie, „ab Erledigung“ und „reihum“ bleiben erhalten');
+  update homebase.tasks set recurrence = null, updated_at = '2100-01-03' where id = tw;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select repeat_mode is null and rotation is null from homebase.tasks where id = tw),
+    '236b ältere App stellt auf einmalig: „reihum“ fällt weg, der Upload hängt nicht');
+  update homebase.tasks set recurrence = 'FREQ=WEEKLY', rotation = array[md1, me1], household_id = hq, updated_at = '2100-01-04' where id = tw;
+  perform pg_temp.pruefe((select rotation = array[md1, me1] and household_id = hg from homebase.tasks where id = tw),
+    '236c geprüft wird gegen den echten Haushalt der Aufgabe, nicht gegen einen mitgeschickten');
+
+  insert into homebase.tasks (id, household_id, title, visibility, due_on, recurrence, rotation)
+    values (gen_random_uuid(), hg, 'Privat reihum', 'private', '2026-12-29', 'FREQ=WEEKLY', array[md1, me1]);
+  perform pg_temp.pruefe((select rotation is null from homebase.tasks where household_id = hg and title = 'Privat reihum'),
+    '237a private Aufgaben sind nie reihum');
+  insert into homebase.tasks (id, household_id, title, due_on, recurrence, repeat_mode, category_id, rotation, moved_to_private, deleted_at)
+    values ('17171717-0000-4000-8000-000000000237', hg, 'geheim', '2026-12-29', 'FREQ=WEEKLY', 'after_done', kg, array[md1, me1], true, now());
+  perform pg_temp.pruefe((select title = '–' and category_id is null and rotation is null and repeat_mode is null
+                            from homebase.tasks where id = '17171717-0000-4000-8000-000000000237'),
+    '237b nie gemeinsam gewesen: auch Kategorie und Reihenfolge bleiben nicht zurück');
+  begin
+    insert into homebase.tasks (id, household_id, title, due_on, recurrence, repeat_mode)
+      values (gen_random_uuid(), hg, 'x', '2026-12-29', 'FREQ=WEEKLY', 'irgendwas');
+    raise exception 'FEHLER: 238 unbekannte Art der Wiederholung';
+  exception when check_violation then null;
+  end;
+
+  insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by, assigned_to)
+    values (cr, hg, tr, '2026-12-29', now(), md1, me1);
+  perform pg_temp.pruefe((select completed_by = md1 and assigned_to = me1 from homebase.task_completions where id = cr),
+    '239a der Verlauf merkt sich, wer dran war und wer es gemacht hat');
+  begin
+    insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by, assigned_to)
+      values (gen_random_uuid(), hg, tr, '2027-01-05', now(), md1, ma2);
+    raise exception 'FEHLER: 239b dran sein kann nur ein Mitglied desselben Haushalts';
+  exception when foreign_key_violation then null;
+  end;
+
+  begin
+    delete from homebase.task_categories where id = kg;
+    raise exception 'FEHLER: 240 echtes Löschen von Kategorien muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  update homebase.task_categories set deleted_at = now(), updated_at = '2100-03-01' where id = kg;
+  perform pg_temp.pruefe((select category_id = kg from homebase.tasks where id = tr),
+    '241a gelöschte Kategorie: die Aufgabe bleibt unverändert');
+  update homebase.tasks set notes = 'mit gelöschter Kategorie', updated_at = '2100-03-01' where id = tr;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1, '241b und lässt sich weiter ändern');
+  update homebase.task_categories set deleted_at = null, updated_at = '2100-03-02' where id = kg;
+  perform pg_temp.pruefe((select deleted_at is null from homebase.task_categories where id = kg), '241c Löschen lässt sich rückgängig machen');
+
+  -- Haushalt hq verschwindet später mit D's Konto: Kategorie und Verweis dürfen das nicht blockieren
+  insert into homebase.task_categories (id, household_id, name) values (kq, hq, 'Allein');
+  insert into homebase.tasks (id, household_id, title, category_id) values (gen_random_uuid(), hq, 'Allein mit Kategorie', kq);
+
   -- Echtes Löschen verboten, Fremde sehen und schreiben nichts
   begin
     delete from homebase.tasks where id = tg;
@@ -1736,6 +1905,12 @@ begin
       and exists (select 1 from homebase.task_completions where id = cs and created_by = e and completed_by = md1)
       and exists (select 1 from homebase.tasks where id = te and created_by = e and visibility = 'private'),
     '217 gemeinsame Aufgaben und Historie bleiben (erledigt vom ehemaligen Mitglied), E''s private bleibt privat');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = tk)
+      and not exists (select 1 from homebase.task_categories where id = kq)
+      and (select created_by = e and deleted_at is null and name = 'Badezimmer' from homebase.task_categories where id = kg)
+      and (select created_by = e and category_id = kg and rotation = array[me1, md1] from homebase.tasks where id = tr)
+      and (select completed_by = md1 and assigned_to = me1 from homebase.task_completions where id = cr),
+    '242 Konto gelöscht: Kategorien, Putzaufgabe und Verlauf bleiben im gemeinsamen Haushalt, Privates ist weg');
   perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations
                    where household_id = hg and used_at is null and revoked_at is null),
     '194 offene Einladungen des Kontos sind zurückgezogen');
@@ -1763,6 +1938,10 @@ begin
   update homebase.tasks set assigned_to = md1, updated_at = '2100-06-01' where id = tg;
   perform pg_temp.pruefe((select assigned_to = md1 from homebase.tasks where id = tg),
     '218 verspätete Änderung mit ehemaligem Mitglied als zuständig bleibt nicht hängen');
+  update homebase.tasks set rotation = array[md1, me1], updated_at = '2100-06-01' where id = tr;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select rotation = array[md1, me1] from homebase.tasks where id = tr),
+    '243 verspätete Änderung mit ehemaligem Mitglied in der Reihenfolge bleibt nicht hängen');
   -- Noch gültiger Anmelde-Schein eines gelöschten Kontos (läuft erst nach bis zu 1 Stunde ab)
   perform pg_temp.als(d);
   perform pg_temp.pruefe(not exists (select 1 from homebase.households)
@@ -1813,6 +1992,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.task_categories;
+    raise exception 'FEHLER: 244 Nicht angemeldete Besucher dürfen keine Kategorien lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     select count(*) into n from storage.objects where bucket_id = 'homebase-files';
     perform pg_temp.pruefe(n = 0, '72 Nicht angemeldete Besucher dürfen keine Bilder sehen');
   exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
@@ -1857,9 +2041,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 225 Rechte-Tests bestanden.';
+  raise notice 'Alle 244 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 225 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 244 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
