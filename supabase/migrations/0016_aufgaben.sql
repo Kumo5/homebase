@@ -12,9 +12,12 @@
 --     Feste ID in der App (UUID v5 aus Aufgabe + Fälligkeit): Haken zwei Geräte offline dasselbe ab, entsteht nur
 --     eine Zeile. Wieder öffnen = deleted_at.
 --   * Gemeinsam → privat geht nicht direkt, denn die Geräte der anderen würden davon nie erfahren. Die App löscht die
---     gemeinsame Aufgabe (deleted_at) und legt eine private mit neuer ID an. Schickt ein
---     Gerät mit altem Stand trotzdem 'private', wird seine ganze Änderung verworfen: Sie war privat gemeint und darf
---     nicht für alle sichtbar werden. Kein Fehler (der würde den Upload blockieren), das Gerät lädt den echten Stand.
+--     gemeinsame Zeile mit der Markierung moved_to_private und legt eine private Kopie mit neuer ID an. Der Server
+--     sorgt dafür, dass die markierte Zeile endgültig gelöscht bleibt, egal in welcher Reihenfolge die Geräte
+--     hochladen und wessen Änderung neuer ist. Normales Löschen (ohne Markierung) lässt sich weiter rückgängig machen.
+--   * Verworfene Änderungen gelten trotzdem als angenommen (neues updated_at): So bleibt kein Upload hängen, und das
+--     Gerät übernimmt beim nächsten Download den echten Stand. Das gilt auch, wenn ein Gerät mit altem Stand für eine
+--     gemeinsame Aufgabe 'private' schickt: Das war privat gemeint und darf nicht für alle sichtbar werden.
 --   * Privat → gemeinsam geht direkt. Die Erledigt-Einträge werden dabei für den Download der anderen neu gestempelt.
 --   * Private Zeilen senden KEIN Realtime-Signal (sonst sähe man, wann jemand etwas Privates ändert).
 --     Folge: Eigene andere Geräte bekommen private Änderungen mit dem 60-Sekunden-Takt statt sofort.
@@ -47,6 +50,7 @@ create table homebase.tasks (
     and (recurrence !~ 'BYMONTHDAY=' or recurrence ~ '^FREQ=(MONTHLY|YEARLY)')),
   assigned_to       uuid,
   visibility        text not null default 'household' check (visibility in ('household', 'private')),
+  moved_to_private  boolean not null default false,   -- Rest einer Aufgabe, die jemand privat gestellt hat
   created_by        uuid not null default auth.uid() references auth.users (id),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
@@ -56,7 +60,8 @@ create table homebase.tasks (
   foreign key (household_id, assigned_to) references homebase.household_members (household_id, id),
   constraint tasks_uhrzeit_nur_mit_datum      check (due_time is null or due_on is not null),
   constraint tasks_wiederholung_nur_mit_datum check (recurrence is null or due_on is not null),
-  constraint tasks_privat_ohne_zustaendig     check (visibility = 'household' or assigned_to is null)
+  constraint tasks_privat_ohne_zustaendig     check (visibility = 'household' or assigned_to is null),
+  constraint tasks_verschoben_ist_geloescht   check (not moved_to_private or (visibility = 'household' and deleted_at is not null))
 );
 
 create table homebase.task_completions (
@@ -89,19 +94,46 @@ create index task_completions_completed_by_idx   on homebase.task_completions (h
 
 
 -- -----------------------------------------------------------------------------------------------------
--- 3) Sichtbarkeit und Sync-Trigger. Vor-Trigger laufen nach Namen: tasks_keep_shared vor tasks_sync.
+-- 3) Sichtbarkeit und Sync-Trigger. Vor-Trigger laufen nach Namen: tasks_guard vor tasks_sync.
 -- -----------------------------------------------------------------------------------------------------
-create function homebase_private.tasks_keep_shared()
+create function homebase_private.tasks_guard()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 declare
-  sent_at timestamptz := new.updated_at;
+  sent homebase.tasks := new;
 begin
-  if old.visibility = 'household' and new.visibility = 'private' then
-    new := old;                  -- Inhalt bleibt, wie er für alle ist
-    new.updated_at := sent_at;   -- gilt als angenommen (ältere Fassungen verwirft weiterhin der Sync-Trigger)
+  if tg_op = 'INSERT' then
+    -- Gemeinsam angelegt und privat gestellt, bevor sie je hochgeladen war: Inhalt gar nicht erst speichern
+    if new.moved_to_private then
+      new.title := '–';
+      new.notes := null;
+      new.due_on := null;
+      new.due_time := null;
+      new.recurrence := null;
+      new.assigned_to := null;
+      new.deleted_at := coalesce(new.deleted_at, now());
+    end if;
+    return new;
+  end if;
+
+  -- „Konto löschen“ (0015) muss created_by auch hier übergeben können
+  if coalesce((select auth.role()), '') = 'service_role' then
+    return new;
+  end if;
+
+  if old.moved_to_private or (old.visibility = 'household' and new.visibility = 'private') then
+    -- Änderung verwerfen, aber als angenommen gelten lassen (ältere Fassungen verwirft weiter der Sync-Trigger)
+    new := old;
+    new.updated_at := sent.updated_at;
+  elsif new.moved_to_private then
+    -- Privat stellen gewinnt immer, auch gegen eine neuere Änderung. Inhalt bleibt, wie ihn die anderen schon kennen.
+    -- War die Zeile auf dem Server noch privat (offline gemeinsam und gleich wieder privat), bleibt sie es: nur löschen
+    new := old;
+    new.moved_to_private := old.visibility = 'household';
+    new.deleted_at := coalesce(sent.deleted_at, now());
+    new.updated_at := greatest(sent.updated_at, old.updated_at);
   end if;
   return new;
 end;
@@ -122,8 +154,8 @@ begin
 end;
 $$;
 
-create trigger tasks_keep_shared before update on homebase.tasks
-  for each row execute function homebase_private.tasks_keep_shared();
+create trigger tasks_guard before insert or update on homebase.tasks
+  for each row execute function homebase_private.tasks_guard();
 create trigger tasks_sync before insert or update on homebase.tasks
   for each row execute function homebase_private.sync_before_write('household_id', 'created_by', 'created_at');
 create trigger tasks_became_shared after update on homebase.tasks
@@ -221,7 +253,7 @@ create trigger realtime_update after update on homebase.task_completions
   referencing new table as changed_rows for each statement execute function homebase_private.notify_shared_task_completions();
 
 revoke execute on function
-  homebase_private.tasks_keep_shared(),
+  homebase_private.tasks_guard(),
   homebase_private.tasks_became_shared(),
   homebase_private.notify_shared_tasks(),
   homebase_private.notify_shared_task_completions()

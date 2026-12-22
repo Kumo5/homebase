@@ -125,6 +125,9 @@ declare
   cg    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu tg (0016)
   cp    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu tp (0016)
   cs    uuid := gen_random_uuid();   -- Erledigt-Eintrag zu ts (0016)
+  tm    uuid := gen_random_uuid();   -- gemeinsame Aufgabe von D, die privat gestellt wird (0016)
+  tv    uuid := gen_random_uuid();   -- private Aufgabe von D, offline gemeinsam und wieder privat (0016)
+  tn    uuid := gen_random_uuid();   -- privat gestellt, bevor sie je hochgeladen war (0016)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1495,6 +1498,53 @@ begin
   perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = te),
     '210 auch der Eigentümer sieht private Aufgaben anderer nicht');
 
+  -- Privat stellen (Zeile mit Markierung löschen): taucht nie wieder gemeinsam auf
+  insert into homebase.tasks (id, household_id, title) values (tm, hg, 'Überraschung');
+  perform pg_temp.als(e);
+  update homebase.tasks set notes = 'E war schneller', updated_at = '2100-02-01' where id = tm;
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, notes, moved_to_private, deleted_at, updated_at)
+    values (tm, hg, 'geheimer Titel', 'geheime Notiz', true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, notes = excluded.notes, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Überraschung'
+                                      and notes = 'E war schneller' and updated_at = '2100-02-01' from homebase.tasks where id = tm),
+    '221a privat stellen gewinnt auch gegen eine neuere Änderung; der private Inhalt landet nicht in der alten Zeile');
+  perform pg_temp.als(e);
+  insert into homebase.tasks (id, household_id, title, moved_to_private, deleted_at, updated_at)
+    values (tm, hg, 'offline von E geändert', false, null, '2100-03-01')
+    on conflict (id) do update set title = excluded.title, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Überraschung'
+                                      and updated_at = '2100-03-01' from homebase.tasks where id = tm),
+    '221b eine spätere Offline-Änderung von E holt die Aufgabe nicht zurück, und E''s Upload hängt nicht');
+  update homebase.tasks set title = 'zu alt', deleted_at = null, moved_to_private = false, updated_at = '2100-02-15' where id = tm;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select deleted_at is not null and title = 'Überraschung' from homebase.tasks where id = tm),
+    '221c auch eine ältere Fassung holt sie nicht zurück');
+  perform pg_temp.als(d);
+  insert into homebase.tasks (id, household_id, title, notes, due_on, assigned_to, moved_to_private, deleted_at)
+    values (tn, hg, 'geheimer Titel', 'geheime Notiz', '2026-12-24', me1, true, null);
+  perform pg_temp.pruefe((select title = '–' and notes is null and due_on is null and assigned_to is null and deleted_at is not null
+                            from homebase.tasks where id = tn),
+    '222 nie gemeinsam gewesen: von der Aufgabe bleibt für die anderen kein Inhalt');
+  insert into homebase.tasks (id, household_id, title, visibility) values (tv, hg, 'Nur D', 'private');
+  insert into homebase.tasks (id, household_id, title, notes, moved_to_private, deleted_at, updated_at)
+    values (tv, hg, 'geheimer Titel', 'geheime Notiz', true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, notes = excluded.notes, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select visibility = 'private' and deleted_at is not null and title = 'Nur D' and notes is null
+                            from homebase.tasks where id = tv), '224a offline gemeinsam und wieder privat: die Zeile bleibt privat');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = tv), '224b und E bekommt sie nie zu sehen');
+  perform pg_temp.als(d);
+  update homebase.tasks set deleted_at = now(), updated_at = '2100-04-01' where id = ts;
+  update homebase.tasks set deleted_at = null, updated_at = '2100-04-02' where id = ts;
+  perform pg_temp.pruefe((select deleted_at is null from homebase.tasks where id = ts),
+    '223 normales Löschen lässt sich weiterhin rückgängig machen');
+
   -- E als Gast: gemeinsame Aufgaben nur lesen
   perform homebase.set_member_role(me1, 'guest');
   perform pg_temp.als(e);
@@ -1662,7 +1712,7 @@ begin
       and exists (select 1 from homebase.shopping_list_entries
                    where id = eg and created_by = e and checked_at is not null and checked_by is null),
     '193 gemeinsame Daten bleiben, auch abgehakt; Ersteller ist jetzt E');
-  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id in (tp, tu))
+  perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id in (tp, tu, tv))
       and not exists (select 1 from homebase.task_completions where id = cp)
       and not exists (select 1 from homebase.tasks where household_id in (hd, hq, hu))
       and not exists (select 1 from homebase.task_completions where household_id in (hd, hq, hu)),
@@ -1670,6 +1720,7 @@ begin
   perform pg_temp.pruefe((select created_by = e and assigned_to = me1 and visibility = 'household' from homebase.tasks where id = tg)
       and (select created_by = e and completed_by = md1 from homebase.task_completions where id = cg)
       and exists (select 1 from homebase.tasks where id = ts and created_by = e)
+      and (select count(*) from homebase.tasks where id in (tm, tn) and created_by = e and deleted_at is not null) = 2
       and exists (select 1 from homebase.task_completions where id = cs and created_by = e and completed_by = md1)
       and exists (select 1 from homebase.tasks where id = te and created_by = e and visibility = 'private'),
     '217 gemeinsame Aufgaben und Historie bleiben (erledigt vom ehemaligen Mitglied), E''s private bleibt privat');
@@ -1794,9 +1845,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 220 Rechte-Tests bestanden.';
+  raise notice 'Alle 224 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 220 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 224 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

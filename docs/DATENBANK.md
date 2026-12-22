@@ -379,11 +379,13 @@ Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordn
 ### Aufgaben und Putzplan (Phase 5a: `0016_aufgaben`, geschrieben, **noch nicht angewendet**; Putzplan mit `0017`)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to` (Mitgliedschaft, leer = niemand; bei `private` immer leer), `visibility` |
+| `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to` (Mitgliedschaft, leer = niemand; bei `private` immer leer), `visibility`, `moved_to_private` |
 | `task_completions` | `task_id`, `due_on`, `completed_at`, `completed_by` (Mitgliedschaft). Sichtbar ist, wessen Aufgabe man sehen darf |
 
-Gemeinsam → privat nur über Soft Delete + private Kopie mit neuer ID (Regeln und Gründe im Kopf von `0016`).
-Bekannte Grenze: Ändert jemand offline eine inzwischen gelöschte Aufgabe, ist diese Fassung neuer und sie taucht wieder auf.
+Gemeinsam → privat: Die App löscht die gemeinsame Zeile mit `moved_to_private = true` und legt eine private Kopie mit
+neuer ID an. Der Server (`tasks_guard`) hält die markierte Zeile endgültig gelöscht, unabhängig von Reihenfolge und Zeit
+der Uploads (die App darf eine wartende Markierung dafür beim Download nie überschreiben). Nur bei **normalem** Löschen gilt weiter „neuere Fassung gewinnt“: Eine spätere Offline-Änderung holt die
+Aufgabe zurück (wie bei allen anderen Tabellen).
 Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch für privat hält, sehen alle den Haken
 (nur wer und wann, kein Text).
 

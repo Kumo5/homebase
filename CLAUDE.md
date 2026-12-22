@@ -126,15 +126,14 @@ du eine neue Phase beginnst.
 - **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **▶ HIER WEITERMACHEN (Stand 2026-12-22, Ende der Sitzung):** `0016_aufgaben.sql` und Rechte-Test (220 Prüfungen) sind
-  geschrieben und vom Prüfagenten gelesen, aber **noch nie ausgeführt**, auch nicht als Probelauf. App-Teil 5a noch nicht begonnen.
-  Reihenfolge beim nächsten Mal:
-  1. **Vor dem Probelauf prüfen und dem Nutzer zeigen (Wunsch 2026-12-22):** Lässt sich die Grenze schließen „offline
-     bearbeitete Aufgabe, die inzwischen privat gestellt wurde, taucht gemeinsam wieder auf“? Idee des Nutzers: Der Server
-     verwirft bei `visibility = 'private'` Änderungen anderer. Zu bedenken: An der privaten Kopie (neue ID) können andere
-     schon jetzt nichts ändern; wieder auftauchen würde die alte, gelöschte **gemeinsame** Zeile. Der Server müsste also
-     an dieser Zeile erkennen, dass sie wegen „privat gestellt“ gelöscht wurde (z. B. Markierung), und spätere
-     Änderungen daran verwerfen, ohne dass der Upload hängen bleibt. Rechte-Test ergänzen, Prüfagent.
+  **▶ HIER WEITERMACHEN:** `0016_aufgaben.sql` und Rechte-Test (**224** Prüfungen) sind geschrieben, aber **noch nie
+  ausgeführt**, auch nicht als Probelauf. App-Teil 5a noch nicht begonnen.
+  1. Erledigt: Grenze „privat gestellte Aufgabe taucht gemeinsam wieder auf“ ist geschlossen (Markierung
+     `moved_to_private`, Trigger `tasks_guard`, Prüfungen 221–224). Die App muss beim Privat-Stellen `deleted_at` **und**
+     `moved_to_private = true` setzen und den neuen Inhalt nur in die private Kopie schreiben. Wartet so eine
+     Zeile noch auf den Upload, darf der Download sie nie überschreiben (`applyServerRows` in `engine.ts`, mit Test).
+     „Rückgängig“ nach dem Privat-Stellen braucht eine neue ID.
+     Nie `private` zusammen mit `moved_to_private` senden (hängt sonst; ins lokale Schema). Prüfagent: SQL ok.
   2. Probelauf (`0016` + alle Prüfungen in einer Transaktion mit rollback) **erst nach OK des Nutzers**.
   3. Vor dem echten Anwenden erneut fragen, danach Advisors prüfen, dann App-Teil 5a.
   **Für die App in 5a (Prüfagent):** Konto je Server-Anfrage prüfen, nicht nur zu Beginn des Laufs (sonst könnte bei
