@@ -234,6 +234,7 @@ Auch bei Notizen gilt die neuere Fassung. Weil hier ganze Texte verloren gehen k
   ein stiller Textverlust.
 - **Akzeptierte Grenzen:** Haken zwei Personen offline in derselben Notiz ab, zählen nur die Häkchen der neueren Fassung. Kommt genau
   zwischen Nachsehen und Hochladen (Millisekunden) eine ältere fremde Fassung oder eine Freigabe an, geht die ältere bzw. die eigene Fassung ohne Kopie verloren.
+  In einer Kopie werden Titel über 170 Zeichen gekürzt und höchstens 10 Stichwörter behalten.
 
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft

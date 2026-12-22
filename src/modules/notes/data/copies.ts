@@ -57,7 +57,9 @@ function grewFrom(old: NoteContent, next: NoteContent): boolean {
   return titleKept && rest.every((line) => take(free.findIndex((l) => continues(line.trimEnd(), l))));
 }
 
-const continues = (old: string, next: string) => next.startsWith(old) && keepsNumbers(old, next);
+/** „Ei“ ist nicht der Anfang von „Eis“: Nach dem Alten darf kein Buchstabe folgen */
+const continues = (old: string, next: string) =>
+  next.startsWith(old) && !/^\p{L}/u.test(next.slice(old.length)) && keepsNumbers(old, next);
 
 /** „Zimmer 1“ ist nicht der Anfang von „Zimmer 12“ */
 function keepsNumbers(old: string, next: string): boolean {

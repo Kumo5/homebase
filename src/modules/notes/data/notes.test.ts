@@ -257,6 +257,7 @@ describe('Notizen: gleichzeitig geändert', () => {
   it.each([
     ['nur Titel', { title: 'Arzt Dienstag', body_md: '' }, { title: 'Termin', body_md: '' }, { title: 'Werkstatt', body_md: '' }, 'Arzt Dienstag'],
     ['ähnliches Wort', text('Treffen Montag'), text('Treffen Sonntag'), text('Treffen Sonntag\nKuchen'), 'Montag'],
+    ['Wortanfang', text('- Ei'), text('- Eis'), text('- Eis\n- Obst'), '- Ei\n'],
     ['Wort fehlt', text('Brot, Milch, Ei, Kaese kaufen'), text('Brot, Milch, Kaese kaufen'), text('Brot, Milch, Kaese kaufen\nObst'), 'Ei,'],
   ])('PFLICHT: zweimal verloren (%s): Die erste Fassung bleibt erhalten', async (_name, first, theirs, second, kept) => {
     const { a, b, id } = await sharedNote();
@@ -269,7 +270,7 @@ describe('Notizen: gleichzeitig geändert', () => {
     await saveContent(b.db, b.ctx, id, full({ ...theirs, body_md: `${theirs.body_md}\nEnde` }), full(theirs), later(4));
     await b.engine.sync();
     await a.engine.sync();
-    const all = (await live(a.db)).map((n) => `${n.title}\n${n.body_md}`).join('\n');
+    const all = (await live(a.db)).map((n) => `${n.title}\n${n.body_md}\n`).join('');
     expect(all).toContain(kept);
     expect(all).toContain(second.body_md.split('\n')[1] ?? second.title);
   });

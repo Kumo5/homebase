@@ -161,7 +161,7 @@ du eine neue Phase beginnst.
   Pakete: `date-fns` (freigegeben), `react-markdown` + `remark-gfm` (freigegeben, erst in 5c).
   **5c Notizen, Stand 2026-12-22:** Plan bestätigt. `0018_notizen` am 2026-12-22 **angewendet** (Rechte-Test
   **263/263** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 10× Unused Index).
-  `LOCAL_DB_VERSION` = 10, 391 Tests, `react-markdown` + `remark-gfm` installiert. Modul `src/modules/notes/` (`/notizen`, unter „Mehr“;
+  `LOCAL_DB_VERSION` = 10, 392 Tests, `react-markdown` + `remark-gfm` installiert. Modul `src/modules/notes/` (`/notizen`, unter „Mehr“;
   `?notiz=<id>`, `&modus=bearbeiten|neu`, `?stichwort=`, einmalig `?neu=notiz`), Kachel mit max. 5 angehefteten Notizen.
   Gleichzeitige Änderungen: `onCollision` in der Sync-Engine (SYNC.md 4f), `notes/data/copies.ts`. **Regel dort: im Zweifel lieber eine
   Kopie mehr als ein stiller Textverlust.** Privat stellen speichert den Entwurf nie vorher in die gemeinsame Zeile.
