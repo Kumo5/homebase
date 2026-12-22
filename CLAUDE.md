@@ -127,7 +127,7 @@ du eine neue Phase beginnst.
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
   **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
-  **5b (App-Teil) ist umgesetzt, lokal committet, NOCH NICHT hochgeladen** (Freigabe des Nutzers abwarten, danach Handy-Checkliste). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
+  **5b ist umgesetzt und hochgeladen** (2026-12-22, `20f5874`), Handy-Checkliste beim Nutzer offen. Vorlagen in „Kernstübchen“ vom Nutzer erlaubt (legt die App an). Danach 5c (Notizen). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
   am 2026-12-22 **angewendet** (Advisors: Leaked Password, INFO invitation_attempts, 12× Unused Index). `LOCAL_DB_VERSION` = 9, 362 Tests. Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
   (`cleaning_area` = gehört zum Putzplan); `tasks`: `category_id`, `repeat_mode` ('after_done'), `rotation`; `task_completions.assigned_to`.
   Wichtig für die App (Prüfagent): Termin UND Person immer gemeinsam aus `effectiveDue` (speichern, abhaken, privat stellen, Kachel);
