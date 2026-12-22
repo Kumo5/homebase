@@ -133,8 +133,8 @@ du eine neue Phase beginnst.
   Wichtig für die App (Prüfagent): Termin UND Person immer gemeinsam aus `effectiveDue` (speichern, abhaken, privat stellen, Kachel);
   bei „ab Erledigung“ kein BYDAY/BYMONTHDAY, nächster Termin mindestens 1 Tag nach dem abgehakten; neue Felder lokal `nullish`;
   Vorlagen wie im Einkauf (`BOOTSTRAP_UPDATED_AT`, Gäste legen nichts an, Gelöschtes zählt als vorhanden).
-  **Umbau nach Wunsch vom 2026-12-22 (Layout): umgesetzt, lokal committet, NOCH NICHT hochgeladen** (Freigabe abwarten, danach gemeinsame
-  Handy-Checkliste für 5b und Umbau): Reiter „To-dos | Putzplan“ (gemerkt je Gerät), Putzaufgaben nur im Putzplan, Suche immer sichtbar,
+  **Umbau nach Wunsch vom 2026-12-22 (Layout): umgesetzt und hochgeladen** (2026-12-22, `1a448ca`; gemeinsame
+  Handy-Checkliste für 5b, Umbau und 5c am Ende von 5c): Reiter „To-dos | Putzplan“ (gemerkt je Gerät), Putzaufgaben nur im Putzplan, Suche immer sichtbar,
   Kategorien und Bereiche getrennt, `PageHeader` hält Platz fürs Sync-Symbol (Regel in `DESIGN.md`). Keine DB-Änderung.
   Errechnete Termine (`autoDate`, `earliestDue`) nehmen nie ein Häkchen weg, nur ein von Hand gewähltes Datum.
   Bekannte Grenzen: 5a-Geräte zählen „reihum“ nicht weiter (SYNC.md); wird ein Termin von Hand vor einen schon erledigten gelegt,
