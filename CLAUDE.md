@@ -126,8 +126,8 @@ du eine neue Phase beginnst.
 - **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und lokal gespeichert** (2026-12-22), noch **nicht hochgeladen**
-  (vorher fragen). Danach Handy-Checkliste des Nutzers, dann 5b (`0017`, SQL vorher zeigen).
+  **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste beim Nutzer offen.
+  Nach seinem OK weiter mit 5b (`0017`, SQL vorher zeigen).
   - Migration `0016_aufgaben` angewendet (Rechte-Test **225/225** im Probelauf; Advisors ohne neue Befundarten: Leaked Password,
     INFO invitation_attempts, 13× Unused Index). `LOCAL_DB_VERSION` = 8, `date-fns` installiert, 337 Tests.
   - Modul `src/modules/tasks/` (`/aufgaben`, untere Leiste), `shared/recurrence/`, `shared/lib/days.ts` (ARCHITEKTUR.md).
