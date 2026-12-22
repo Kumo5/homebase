@@ -126,15 +126,16 @@ du eine neue Phase beginnst.
 - **Phase 5 (Aufgaben, Putzplan, Notizen): Plan an die Mitglieder angepasst und bestätigt** (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
-  **▶ HIER WEITERMACHEN:** `0016_aufgaben.sql` und Rechte-Test (**224** Prüfungen) sind geschrieben, aber **noch nie
-  ausgeführt**, auch nicht als Probelauf. App-Teil 5a noch nicht begonnen.
+  **▶ HIER WEITERMACHEN:** `0016_aufgaben.sql` und Rechte-Test (**225** Prüfungen) sind fertig, **Probelauf
+  225/225 grün** (2026-12-22, zurückgenommen), aber noch **nicht angewendet**. App-Teil 5a noch nicht begonnen.
   1. Erledigt: Grenze „privat gestellte Aufgabe taucht gemeinsam wieder auf“ ist geschlossen (Markierung
-     `moved_to_private`, Trigger `tasks_guard`, Prüfungen 221–224). Die App muss beim Privat-Stellen `deleted_at` **und**
+     `moved_to_private`, Trigger `tasks_guard`, Prüfungen 221–225). Die App muss beim Privat-Stellen `deleted_at` **und**
      `moved_to_private = true` setzen und den neuen Inhalt nur in die private Kopie schreiben. Wartet so eine
      Zeile noch auf den Upload, darf der Download sie nie überschreiben (`applyServerRows` in `engine.ts`, mit Test).
+     Privat stellen darf nur, wer die gemeinsame Aufgabe angelegt hat (Nutzer 2026-12-22; Server prüft es, App blendet es aus).
      „Rückgängig“ nach dem Privat-Stellen braucht eine neue ID.
      Nie `private` zusammen mit `moved_to_private` senden (hängt sonst; ins lokale Schema). Prüfagent: SQL ok.
-  2. Probelauf (`0016` + alle Prüfungen in einer Transaktion mit rollback) **erst nach OK des Nutzers**.
+  2. Erledigt: Probelauf (`0016` + alle Prüfungen in einer Transaktion mit rollback).
   3. Vor dem echten Anwenden erneut fragen, danach Advisors prüfen, dann App-Teil 5a.
   **Für die App in 5a (Prüfagent):** Konto je Server-Anfrage prüfen, nicht nur zu Beginn des Laufs (sonst könnte bei
   Kontowechsel in einem anderen Tab Privates unter dem falschen Konto landen); Warnung vor dem Austritt, dass eigene private

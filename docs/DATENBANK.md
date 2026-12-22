@@ -384,7 +384,8 @@ Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordn
 
 Gemeinsam → privat: Die App löscht die gemeinsame Zeile mit `moved_to_private = true` und legt eine private Kopie mit
 neuer ID an. Der Server (`tasks_guard`) hält die markierte Zeile endgültig gelöscht, unabhängig von Reihenfolge und Zeit
-der Uploads (die App darf eine wartende Markierung dafür beim Download nie überschreiben). Nur bei **normalem** Löschen gilt weiter „neuere Fassung gewinnt“: Eine spätere Offline-Änderung holt die
+der Uploads (die App darf eine wartende Markierung dafür beim Download nie überschreiben). Privat stellen darf nur,
+wer die Aufgabe angelegt hat; das prüft auch der Server. Nur bei **normalem** Löschen gilt weiter „neuere Fassung gewinnt“: Eine spätere Offline-Änderung holt die
 Aufgabe zurück (wie bei allen anderen Tabellen).
 Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch für privat hält, sehen alle den Haken
 (nur wer und wann, kein Text).

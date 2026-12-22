@@ -1524,6 +1524,18 @@ begin
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select deleted_at is not null and title = 'Überraschung' from homebase.tasks where id = tm),
     '221c auch eine ältere Fassung holt sie nicht zurück');
+  -- Privat stellen darf nur, wer die Aufgabe angelegt hat: E versucht es bei D's Aufgabe (Upsert und direkt)
+  insert into homebase.tasks (id, household_id, title, moved_to_private, deleted_at, updated_at)
+    values (ts, hg, 'von E weggenommen', true, now(), '2100-01-05')
+    on conflict (id) do update set title = excluded.title, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and visibility = 'household'
+                                      and title = 'Erst privat' and created_by = d from homebase.tasks where id = ts),
+    '225a E kann D''s gemeinsame Aufgabe nicht privat stellen: sie bleibt unverändert, der Upload hängt nicht');
+  update homebase.tasks set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = '2100-01-06' where id = ts;
+  perform pg_temp.pruefe((select not moved_to_private and deleted_at is null and created_by = d from homebase.tasks where id = ts),
+    '225b auch nicht, wenn E sich dabei selbst als Ersteller einträgt');
   perform pg_temp.als(d);
   insert into homebase.tasks (id, household_id, title, notes, due_on, assigned_to, moved_to_private, deleted_at)
     values (tn, hg, 'geheimer Titel', 'geheime Notiz', '2026-12-24', me1, true, null);
@@ -1845,9 +1857,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 224 Rechte-Tests bestanden.';
+  raise notice 'Alle 225 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 224 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 225 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

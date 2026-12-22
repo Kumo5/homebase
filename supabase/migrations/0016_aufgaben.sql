@@ -15,6 +15,8 @@
 --     gemeinsame Zeile mit der Markierung moved_to_private und legt eine private Kopie mit neuer ID an. Der Server
 --     sorgt dafür, dass die markierte Zeile endgültig gelöscht bleibt, egal in welcher Reihenfolge die Geräte
 --     hochladen und wessen Änderung neuer ist. Normales Löschen (ohne Markierung) lässt sich weiter rückgängig machen.
+--   * Privat stellen darf nur, wer die Aufgabe angelegt hat (App und Server). Versucht es jemand anderes, bleibt sie
+--     unverändert gemeinsam. Normal löschen dürfen gemeinsame Aufgaben weiterhin alle Mitglieder.
 --   * Verworfene Änderungen gelten trotzdem als angenommen (neues updated_at): So bleibt kein Upload hängen, und das
 --     Gerät übernimmt beim nächsten Download den echten Stand. Das gilt auch, wenn ein Gerät mit altem Stand für eine
 --     gemeinsame Aufgabe 'private' schickt: Das war privat gemeint und darf nicht für alle sichtbar werden.
@@ -123,7 +125,10 @@ begin
     return new;
   end if;
 
-  if old.moved_to_private or (old.visibility = 'household' and new.visibility = 'private') then
+  if old.moved_to_private
+     or (old.visibility = 'household' and new.visibility = 'private')
+     -- Privat stellen darf nur, wer die Aufgabe angelegt hat (auch gegen eine alte oder manipulierte App)
+     or (new.moved_to_private and old.created_by is distinct from (select auth.uid())) then
     -- Änderung verwerfen, aber als angenommen gelten lassen (ältere Fassungen verwirft weiter der Sync-Trigger)
     new := old;
     new.updated_at := sent.updated_at;
