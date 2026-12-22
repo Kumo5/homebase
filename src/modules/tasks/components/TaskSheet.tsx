@@ -28,6 +28,7 @@ import {
 import type { TaskInput } from '../data/repository';
 import { TASK_NOTES_MAX, TASK_TITLE_MAX, type CategoryRow } from '../data/tables';
 import type { TaskView } from '../data/views';
+import { CategorySelect } from './CategorySelect';
 import { describeRepeat, tasksCheckbox } from './TaskItem';
 
 export type SheetTarget = { task: TaskView | null; start: TaskInput };
@@ -43,12 +44,6 @@ const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
 
 const memberName = (m: HouseholdMember) =>
   m.isMe ? t('members.youSuffix', { name: m.name ?? t('members.unnamed') }) : (m.name ?? t('members.unnamed'));
-
-const categoryOption = (c: CategoryRow) => (
-  <option key={c.id} value={c.id}>
-    {c.name}
-  </option>
-);
 
 /** Runde so drehen, dass `first` vorn steht */
 function startingWith(ids: string[], first: string): string[] {
@@ -262,24 +257,16 @@ function TaskFormFields({
 
       {categories.length ? (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-category`} className="text-[15px]">
+          <Label id={`${id}-category-label`} htmlFor={`${id}-category`} className="text-[15px]">
             {t('tasks.field.category')}
           </Label>
-          <select
+          <CategorySelect
             id={`${id}-category`}
-            value={categories.some((c) => c.id === form.categoryId) ? form.categoryId : ''}
-            onChange={(e) => {
-              const chosen = categories.find((c) => c.id === e.target.value);
-              change((prev) => withCategory(prev, chosen?.id ?? '', Boolean(chosen?.cleaning_area), earliest));
-            }}
-            className={selectClass}
-          >
-            <option value="">{t('tasks.category.none')}</option>
-            {categories.filter((c) => !c.cleaning_area).map(categoryOption)}
-            {categories.some((c) => c.cleaning_area) ? (
-              <optgroup label={t('tasks.plan.title')}>{categories.filter((c) => c.cleaning_area).map(categoryOption)}</optgroup>
-            ) : null}
-          </select>
+            labelId={`${id}-category-label`}
+            categories={categories}
+            value={form.categoryId}
+            onChange={(chosen) => change((prev) => withCategory(prev, chosen?.id ?? '', Boolean(chosen?.cleaning_area), earliest))}
+          />
         </div>
       ) : null}
 

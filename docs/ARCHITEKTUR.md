@@ -200,16 +200,18 @@ die abgelaufen sind oder in höchstens 3 Tagen ablaufen; Link `/vorrat?posten=<i
 und Favoriten; Texte und Akzentfarbe als Props) und `shared/ui/sortable-manager.tsx` (Verwaltungsseite mit
 Reihenfolge per Griff). Einkauf und Vorrat benutzen beide; ein Modul importiert dafür nichts aus einem anderen.
 
-**Aufgaben (ab 5a, `src/modules/tasks/`):** `/aufgaben`, Ansichten `?ansicht=demnaechst|alle|erledigt` (ohne = Heute), einmalig
+**Aufgaben (ab 5a, `src/modules/tasks/`):** `/aufgaben`, To-dos mit `?ansicht=heute|demnaechst|alle|erledigt`, ohne `ansicht` der zuletzt
+gewählte Reiter (je Gerät, `homebase.tasks.tab`), einmalig
 `?aufgabe=<id>` und `?neu=aufgabe` (Kachel). `data/repository.ts`: anlegen, ändern (`base` = Stand beim Öffnen, Unberührtes
 bleibt), privat stellen als Umzug, abhaken (feste ID aus Aufgabe + Fälligkeit; Wiederkehrendes rückt auf den nächsten Termin
 nach heute). `data/due.ts`: wirksamer Termin (überspringt schon Abgehaktes, falls ein Gerät mit altem Stand die Zeile
 überschrieben hat; Anzeige, Kachel und Abhaken benutzen alle ihn). `data/views.ts`: Gruppen, Kachel, Erledigt. `data/form.ts`: Formular ↔ Regel. Filter „Nur meine“ je Gerät.
 **Kategorien und Putzplan (ab 5b):** zusätzlich `?ansicht=putzplan` (je Bereich: was ansteht, wer dran ist, zuletzt erledigt),
-`?ansicht=kategorien` (Verwaltung) und `&kategorie=<id>|ohne` (Filter; Unbekanntes = alle). `data/categories.ts`: Vorlagen
+`?ansicht=kategorien` und `?ansicht=bereiche` (Verwaltung) und `&kategorie=<id>|ohne` (Filter; Unbekanntes = alle). `data/categories.ts`: Vorlagen
 (feste IDs, Gäste legen nichts an, Gelöschtes zählt als vorhanden), anlegen, sortieren, löschen. `data/due.ts` liefert Termin
 **und** zuständige Person immer gemeinsam; wer etwas speichert oder abhakt, schreibt beides zusammen. Farbauswahl gemeinsam mit den
-Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`.
+Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`. Aufgaben mit einem Putzplan-Bereich stehen nur im Reiter Putzplan
+(`tabOf` in `data/views.ts`); die Suche (`searchTab`) durchsucht den ganzen Reiter: Titel, Notiz und Name des Bereichs.
 **Wiederholungen** liegen in `shared/recurrence/` (date-fns), Kalendertage in `shared/lib/days.ts` und `useToday.ts`.
 
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen

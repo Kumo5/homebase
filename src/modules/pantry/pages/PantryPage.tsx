@@ -560,6 +560,7 @@ export default function PantryPage() {
 
       <div className="flex min-w-0 max-w-2xl flex-col gap-4">
         <PageHeader
+          notFirst
           title={title}
           actions={
             selecting ? null : (

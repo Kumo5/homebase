@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, SprayCan } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
@@ -25,55 +25,58 @@ function Chip({ active, onClick, icon, children }: { active: boolean; onClick: (
 }
 
 /**
- * Filter-Zeile: Alle, Putzplan (eigene Ansicht, fasst alle Bereiche zusammen), jede Kategorie, ohne Kategorie.
+ * Filter-Zeile der To-dos: „Nur meine“, dann alle, jede Kategorie, ohne Kategorie (Bereiche stehen im Putzplan).
  * Scrollt waagrecht wie im Einkauf, damit auf 360 px nichts umbricht.
  */
 export function CategoryFilter({
   categories,
   value,
-  onPlan,
-  plan,
   onChange,
+  mine,
 }: {
+  /** ohne Putzplan-Bereiche */
   categories: readonly CategoryRow[];
   value: Filter;
-  /** Ist gerade der Putzplan offen? */
-  plan: boolean;
-  onPlan: () => void;
   onChange: (value: Filter) => void;
+  /** null = „Nur meine“ gibt es hier nicht (allein oder Gast) */
+  mine: { active: boolean; onToggle: () => void } | null;
 }) {
+  if (!mine && !categories.length) return null;
   return (
     <div
       role="group"
       aria-label={t('tasks.filter.label')}
-      className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
     >
-      <Chip active={!plan && !value} onClick={() => onChange(null)}>
-        {t('tasks.filter.all')}
-      </Chip>
-      {categories.some((c) => c.cleaning_area) ? (
-        <Chip active={plan} onClick={onPlan} icon={<SprayCan aria-hidden className="size-4 text-mod-tasks" />}>
-          {t('tasks.plan.title')}
+      {mine ? (
+        <Chip active={mine.active} onClick={mine.onToggle}>
+          {t('tasks.onlyMine')}
         </Chip>
       ) : null}
-      {categories
-        .filter((c) => !c.cleaning_area)
-        .map((c) => {
-          const Icon = categoryIcon(c.icon);
-          return (
-            <Chip
-              key={c.id}
-              active={!plan && value === c.id}
-              onClick={() => onChange(c.id)}
-              icon={<Icon aria-hidden className={cn('size-4', colorClasses(c.color).text)} />}
-            >
-              {c.name}
-            </Chip>
-          );
-        })}
-      <Chip active={!plan && value === 'ohne'} onClick={() => onChange('ohne')}>
-        {t('tasks.category.none')}
-      </Chip>
+      {mine && categories.length ? <span aria-hidden className="h-6 w-px shrink-0 bg-border" /> : null}
+      {categories.length ? (
+        <>
+          <Chip active={!value} onClick={() => onChange(null)}>
+            {t('tasks.filter.all')}
+          </Chip>
+          {categories.map((c) => {
+            const Icon = categoryIcon(c.icon);
+            return (
+              <Chip
+                key={c.id}
+                active={value === c.id}
+                onClick={() => onChange(c.id)}
+                icon={<Icon aria-hidden className={cn('size-4', colorClasses(c.color).text)} />}
+              >
+                {c.name}
+              </Chip>
+            );
+          })}
+          <Chip active={value === 'ohne'} onClick={() => onChange('ohne')}>
+            {t('tasks.category.none')}
+          </Chip>
+        </>
+      ) : null}
     </div>
   );
 }

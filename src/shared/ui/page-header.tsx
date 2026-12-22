@@ -1,13 +1,28 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/shared/lib/utils';
 
 /**
  * Seitentitel mit optionaler Zeile darüber (z. B. Datum, später Sync-Status) und Aktionen rechts.
  * Passt ein langer Titel (z. B. ein selbst gewählter Listenname) nicht neben die Aktionen, rutschen die
  * Aktionen in eine eigene Zeile darunter; überlange Wörter werden umbrochen statt die Seite zu verbreitern.
+ *
+ * Auf dem Handy liegt oben rechts das Sync-Symbol über der Seite (AppShell). Der Kopf hält ihm deshalb von sich aus
+ * den Platz frei (Regel in docs/DESIGN.md). `notFirst` nur, wenn über dem Kopf schon etwas steht (Zurück-Knopf,
+ * Listen-Auswahl): Dann liegt das Symbol höher und der Platz darf genutzt werden.
  */
-export function PageHeader({ title, kicker, actions }: { title: string; kicker?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  kicker,
+  actions,
+  notFirst = false,
+}: {
+  title: string;
+  kicker?: ReactNode;
+  actions?: ReactNode;
+  notFirst?: boolean;
+}) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-5">
+    <header className={cn('flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-5', !notFirst && 'max-md:pr-10')}>
       <div className="min-w-0 max-w-full">
         {kicker ? <div className="pb-1 text-sm font-medium text-muted-foreground">{kicker}</div> : null}
         <h1 className="text-[26px] leading-tight font-bold tracking-[-0.015em] [overflow-wrap:anywhere]">

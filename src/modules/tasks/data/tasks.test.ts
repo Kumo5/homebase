@@ -21,7 +21,7 @@ import { formErrors, formFromTask, inputFromForm, withCategory, withDate, withFr
 import { CATEGORY_PRESETS, createCategory, deleteCategory, ensureCategoryPresets, reorderCategories, restoreCategory } from './categories';
 import { completionId, nextInRotation } from './due';
 import { taskSchema, tasksTables, type CategoryRow, type CompletionRow, type TaskRow } from './tables';
-import { assignableMembers, cleaningPlan, doneViews, earliestDue, validCategoryFilter, groupTasks, openTasks, tileTasks, toTaskViews } from './views';
+import { assignableMembers, cleaningPlan, doneViews, earliestDue, searchTab, tabOf, validCategoryFilter, groupTasks, openTasks, tileTasks, toTaskViews } from './views';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '33333333-3333-4333-8333-333333333333';
@@ -785,4 +785,36 @@ describe('Nachbesserungen nach der Prüfung (5b)', () => {
     expect(withFrequency(once, 'WEEKLY', TODAY, true).afterDone).toBe(true);
     expect(withFrequency(once, 'WEEKLY', TODAY, false).afterDone).toBe(false);
   });
+});
+
+it('Reiter und Suche: Putzaufgaben nur im Putzplan, gesucht wird in Titel, Notiz und Bereich, Erledigtes nur einmal', async () => {
+  const { db, ctx } = await device(newServer());
+  const bad = await createCategory(db, ctx, { name: 'Bad', icon: null, color: 'blau', cleaning_area: true }, NOW);
+  const geld = await createCategory(db, ctx, { name: 'Geld', icon: null, color: 'blau', cleaning_area: false }, NOW);
+  await createTask(db, ctx, input({ title: 'Wanne', notes: 'mit Essig', due_on: '2027-05-01', category_id: bad.id }), NOW);
+  await createTask(db, ctx, input({ title: 'Essig kaufen', category_id: geld.id }), NOW);
+  await createTask(db, ctx, input({ title: 'Steuer', notes: 'ESSIG' }), NOW);
+  const once = await createTask(db, ctx, input({ title: 'Essigflecken' }), NOW);
+  await completeTask(db, ctx, once.id, null, NOW);
+  const weekly = await createTask(db, ctx, input({ title: 'Essigreiniger', due_on: '2026-12-22', recurrence: 'FREQ=WEEKLY' }), NOW);
+  await completeTask(db, ctx, weekly.id, '2026-12-22', NOW);
+  const done = await completions(db);
+  const views = toTaskViews((await db.rows('tasks').toArray()) as TaskRow[], done, people(), ME, [bad, geld] as CategoryRow[]);
+  const doneList = doneViews(views, done, new Map(), MY_MEMBERSHIP);
+  const titles = (tab: 'todos' | 'putzplan', text: string) => {
+    const found = searchTab(views, doneList, tab, text);
+    return [found.open.map((t) => t.title).sort(), found.done.map((d) => d.task.title)];
+  };
+  expect(titles('todos', ' essig ')).toEqual([['Essig kaufen', 'Essigreiniger', 'Steuer'], ['Essigflecken']]);
+  expect(titles('putzplan', 'essig')).toEqual([['Wanne'], []]);
+  expect(titles('putzplan', 'bad')).toEqual([['Wanne'], []]);
+  // Ein Raum ohne offene Aufgabe zeigt trotzdem, wann dort zuletzt etwas erledigt wurde
+  const wc = await createTask(db, ctx, input({ title: 'WC', category_id: bad.id }), NOW);
+  await completeTask(db, ctx, wc.id, null, NOW);
+  const all = toTaskViews((await db.rows('tasks').toArray()) as TaskRow[], await completions(db), people(), ME, [bad]);
+  expect(cleaningPlan([], await completions(db), [bad], all)[0]).toMatchObject({ tasks: [], last: { task_id: wc.id } });
+  // Der Name einer normalen Kategorie zählt nicht, danach filtert man
+  expect(titles('todos', 'geld')).toEqual([[], []]);
+  // Bereich gelöscht: Die Aufgabe steht wieder bei den To-dos
+  expect(tabOf(toTaskViews(views, done, people(), ME, [])[0]!)).toBe('todos');
 });

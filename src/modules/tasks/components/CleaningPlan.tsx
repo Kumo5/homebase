@@ -37,17 +37,17 @@ export function CleaningPlan({
     return t('tasks.plan.lastBy', { day, name });
   };
 
-  if (!areas.length) return <p className="text-muted-foreground">{t('tasks.plan.none')}</p>;
-
   return (
     <ul className="flex flex-col gap-3">
-      {areas.map(({ area, tasks }) => (
+      {areas.map(({ area, tasks, last: lastInArea }) => (
         <li key={area.id} className="rounded-2xl border border-border bg-card">
           <div className="flex min-h-14 items-center gap-3 py-1 pr-1 pl-4">
             <CategoryBadge category={area} />
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold [overflow-wrap:anywhere]">{area.name}</h2>
-              {tasks.length ? null : <p className="text-sm text-muted-foreground">{t('tasks.plan.empty')}</p>}
+              {tasks.length ? null : (
+                <p className="text-sm text-muted-foreground">{lastInArea ? lastLine(lastInArea) : t('tasks.plan.empty')}</p>
+              )}
             </div>
             {readOnly ? null : (
               <Button variant="ghost" size="icon" aria-label={t('tasks.plan.add', { area: area.name })} onClick={() => onNew(area)}>

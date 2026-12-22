@@ -122,10 +122,31 @@ export function groupTasks(open: readonly TaskView[], view: Exclude<TaskViewName
     .filter((g) => g.tasks.length > 0);
 }
 
-/** Suche in Titel und Notiz */
-export function matchesSearch(task: TaskRow, search: string): boolean {
-  const text = search.trim().toLocaleLowerCase('de');
-  return !text || `${task.title}\n${task.notes ?? ''}`.toLocaleLowerCase('de').includes(text);
+function contains(text: string, search: string): boolean {
+  return text.toLocaleLowerCase('de').includes(search.trim().toLocaleLowerCase('de'));
+}
+
+/** Suche in Titel und Notiz, bei Putzaufgaben auch im Namen des Bereichs („Bad“ findet alles im Bad) */
+export function matchesSearch(task: TaskView, search: string): boolean {
+  return contains(`${task.title}\n${task.notes ?? ''}\n${isCleaning(task) ? task.category!.name : ''}`, search);
+}
+
+/** Die zwei Reiter der Seite: Was zu einem Putzplan-Bereich gehört, steht nur im Putzplan */
+export type TaskTab = 'todos' | 'putzplan';
+
+export function isCleaning(task: Pick<TaskView, 'category'>): boolean {
+  return Boolean(task.category?.cleaning_area);
+}
+
+export const tabOf = (task: Pick<TaskView, 'category'>): TaskTab => (isCleaning(task) ? 'putzplan' : 'todos');
+
+/** Treffer eines Reiters: Offenes nach Termin, dazu Erledigtes (je Aufgabe nur das letzte Häkchen) */
+export function searchTab(views: readonly TaskView[], done: readonly DoneView[], tab: TaskTab, search: string) {
+  const hit = (task: TaskView) => tabOf(task) === tab && matchesSearch(task, search);
+  return {
+    open: openTasks(views).filter(hit),
+    done: done.filter((d) => d.task.done && d.canReopen && hit(d.task)),
+  };
 }
 
 /** Erledigtes, das Neueste zuerst. `names`: Mitgliedschaft → Anzeigename, auch von Ausgetretenen */
@@ -177,13 +198,15 @@ export function matchesCategory(task: TaskView, filter: CategoryFilter): boolean
 }
 
 export type CleaningTask = { task: TaskView; last: CompletionRow | null };
-export type CleaningArea = { area: CategoryRow; tasks: CleaningTask[] };
+/** `last`: letztes Häkchen im ganzen Bereich, auch von Aufgaben, die nicht mehr offen sind */
+export type CleaningArea = { area: CategoryRow; tasks: CleaningTask[]; last: CompletionRow | null };
 
 /** Putzplan: je Bereich die offenen Aufgaben (Dringendes zuerst) und wann sie zuletzt erledigt wurden */
 export function cleaningPlan(
   open: readonly TaskView[],
   completions: readonly CompletionRow[],
   categories: readonly CategoryRow[],
+  all: readonly TaskView[] = open,
 ): CleaningArea[] {
   const last = new Map<string, CompletionRow>();
   for (const c of completions) {
@@ -194,6 +217,10 @@ export function cleaningPlan(
     .filter((c) => c.cleaning_area)
     .map((area) => ({
       area,
+      last: all
+        .filter((t) => t.category?.id === area.id)
+        .map((t) => last.get(t.id) ?? null)
+        .reduce((a, b) => (a && (!b || Date.parse(a.completed_at) >= Date.parse(b.completed_at)) ? a : b), null),
       tasks: open
         .filter((t) => t.category?.id === area.id)
         .sort(compareTasks)

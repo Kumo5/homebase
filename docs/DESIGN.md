@@ -127,6 +127,10 @@ Schreibweise, gedämpfte Farbe.
   `dropdown-menu` mit 44 px hohen Einträgen. Einkaufsmodus: ganze Zeile tippbar, mindestens 56 px hoch.
 - **Sync-Status** immer sichtbar, aber dezent: kleiner Punkt + Text unter dem Seitentitel
   („Synchronisiert vor 1 Min.“, „3 Änderungen warten“, „Offline – alles wird lokal gespeichert“).
+- **Regel (2026-12-22): Nichts darf auf dem Handy das Sync-Symbol überdecken.** Es liegt oben rechts über jeder Seite (44 px,
+  `AppShell`). Seiten benutzen deshalb immer `PageHeader`; er hält rechts Platz frei. `notFirst` nur, wenn darüber schon etwas steht
+  (Zurück-Knopf, Listen-/Lagerort-Auswahl); dieses Element lässt dann selbst rechts Platz (`mr-10`). Eigene Kopfzeilen
+  (Einkaufsmodus) halten ihn mit `pr-14` frei. Neue oder geänderte Köpfe in 360 px prüfen, auch mit langem Titel.
 - **Tastatur** (PC): sichtbarer Fokusrahmen (2 px `primary`, 2 px Abstand), sinnvolle Tab-Reihenfolge,
   Enter = hinzufügen, Esc = schließen, `/` = Suche.
 - **iPhone**: `env(safe-area-inset-*)` für Notch und Home-Leiste.
@@ -175,8 +179,12 @@ die Lagerort-Übersicht (`?lagerorte=alle`).
 Aufgaben-Kachel (`tasks/components/TasksTile.tsx`, seit 5a): bis zu 5 fällige Aufgaben (überfällig + heute), die mir oder
 niemandem zugeteilt sind, direkt abhakbar; Tipp auf den Titel öffnet das Blatt. Roter Punkt = überfällig, Schloss = nur für mich.
 Aufgaben-Kategorien (5b): Symbol in der Kategoriefarbe (`shared/ui/colors.ts`), immer mit Namen daneben, nie nur Farbe. Filter als
-runde Knöpfe wie im Einkauf: auf dem Handy eine waagrecht scrollende Zeile, ab `md` mit Umbruch. Bei Wiederholungen steht der Termin als
+runde Knöpfe wie im Einkauf („Nur meine“ zuerst): auf dem Handy eine waagrecht scrollende Zeile, ab `md` mit Umbruch. Bei Wiederholungen steht der Termin als
 kleine Zeile mit „Ändern“, nicht als Pflichtfeld.
+Aufgaben-Seite: zwei Reiter „To-dos | Putzplan“ (unterstrichen, größer als die Ansichten darunter), direkt darunter in jeder Ansicht die
+Suche (sobald es Aufgaben gibt). Oranger Punkt am anderen Reiter = dort ist heute etwas für mich oder niemanden fällig. Kategorien und Putzplan-Bereiche stehen
+überall getrennt: in der Auswahl als zwei Abschnitte mit Überschrift und Trennlinie, in der Verwaltung auf zwei Seiten.
+Die Kachel zeigt Fälliges aus beiden Reitern (Putzaufgaben mit ihrem Bereich) und führt je Zeile in den passenden Reiter.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

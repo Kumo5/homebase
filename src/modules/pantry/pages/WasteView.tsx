@@ -29,7 +29,7 @@ export function WasteView({ items, onBack }: { items: readonly ItemRow[]; onBack
         <ArrowLeft />
         {t('pantry.waste.back')}
       </Button>
-      <PageHeader title={t('pantry.waste.title')} />
+      <PageHeader notFirst title={t('pantry.waste.title')} />
       <p className="mb-4 text-muted-foreground">{t('pantry.waste.hint')}</p>
       {rows === undefined ? null : stats.length ? (
         <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">

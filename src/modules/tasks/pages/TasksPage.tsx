@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
-import { Check, ListTodo, Plus, Search, SlidersHorizontal, Tags, X } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { ListTodo, Plus, Search, SlidersHorizontal, Tags, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
@@ -19,7 +19,8 @@ import { CategoryManager } from '../components/CategoryManager';
 import { CleaningPlan } from '../components/CleaningPlan';
 import { DoneItem, TaskItem } from '../components/TaskItem';
 import { TaskSheet, type SheetTarget } from '../components/TaskSheet';
-import { useCategorySetup, useMineFilter, useTasks } from '../data/hooks';
+import { TaskTabs } from '../components/TaskTabs';
+import { lastTab, rememberTab, useCategorySetup, useMineFilter, useTasks } from '../data/hooks';
 import {
   canMakePrivate,
   completeTask,
@@ -39,12 +40,17 @@ import {
   earliestDue,
   doneViews,
   groupTasks,
+  isCleaning,
   matchesCategory,
-  matchesSearch,
+  openTasks,
+  searchTab,
+  tabOf,
   TASK_VIEWS,
+  tileTasks,
   validCategoryFilter,
   type CategoryFilter as Filter,
   type DoneView,
+  type TaskTab,
   type TaskView,
   type TaskViewName,
 } from '../data/views';
@@ -69,24 +75,40 @@ function TasksContent() {
   useCategorySetup();
   const today = useToday();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const [onlyMine, setOnlyMine] = useMineFilter(householdId);
   const [query, setQuery] = useState('');
+  const [history, setHistory] = useState(false);
   const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
 
   const wanted = params.get('ansicht');
-  const plan = wanted === 'putzplan';
+  const managing = wanted === 'kategorien' || wanted === 'bereiche';
+  const named = TASK_VIEWS.some((name) => name === wanted) || wanted === 'kategorien';
+  // Nennt die Adresse keine Ansicht (untere Leiste), gilt der zuletzt gewählte Reiter. Gespeichertes nur beim Öffnen
+  // lesen: Ein zweites Fenster soll diese Seite nicht umschalten.
+  const [remembered, setRemembered] = useState(lastTab);
+  const tab: TaskTab = named ? 'todos' : wanted === 'putzplan' || wanted === 'bereiche' ? 'putzplan' : remembered;
+  const plan = tab === 'putzplan';
+  useEffect(() => {
+    setRemembered(tab);
+    rememberTab(tab);
+  }, [tab]);
   const view: TaskViewName = TASK_VIEWS.find((name) => name === wanted) ?? 'heute';
-  const category = plan ? null : validCategoryFilter(params.get('kategorie'), data?.categories ?? []);
+  const todoCategories = useMemo(() => (data?.categories ?? []).filter((c) => !c.cleaning_area), [data?.categories]);
+  const category = plan ? null : validCategoryFilter(params.get('kategorie'), todoCategories);
   const members = useMemo(() => assignableMembers(data?.members ?? []), [data?.members]);
   const others = Boolean(data?.members.some((m) => !m.former && !m.isMe));
   // Gäste können nichts zugeteilt bekommen, für sie wäre der Filter immer leer
   const canFilterMine = others && canWrite;
   const mineActive = canFilterMine && onlyMine;
 
-  /** Ansicht und Kategorie-Filter stehen in der Adresse; „Heute“ und „Alle“ sind die Vorgabe */
-  const show = (name: TaskViewName | 'putzplan' | 'kategorien', filter: Filter = category, replace = true) =>
-    setParams({ ...(name === 'heute' ? {} : { ansicht: name }), ...(filter ? { kategorie: filter } : {}) }, { replace });
+  /** Ansicht und Kategorie-Filter stehen in der Adresse */
+  const show = (name: TaskViewName | 'putzplan' | 'kategorien' | 'bereiche', filter: Filter = category, replace = true) =>
+    setParams({ ansicht: name, ...(filter ? { kategorie: filter } : {}) }, { replace });
+  const showTab = (next: TaskTab) => {
+    if (next !== tab) show(next === 'putzplan' ? 'putzplan' : 'heute', null);
+  };
 
   /** Vorbelegung für Neues, passend zur Ansicht: So taucht es dort auf, wo man gerade ist */
   const startValues = (title = ''): TaskInput => ({
@@ -125,18 +147,40 @@ function TasksContent() {
 
   if (!data) return <LoadingScreen label={t('module.tasks')} />;
 
-  if (wanted === 'kategorien' && canWrite) {
-    return <CategoryManager categories={data.categories} tasks={data.views} shared={others} onBack={() => show('heute', null)} />;
+  if (managing && canWrite) {
+    return (
+      <CategoryManager
+        key={tab}
+        areas={plan}
+        categories={data.categories}
+        tasks={data.views}
+        shared={others}
+        // Zurück zu Ansicht und Filter von vorher; bei direkt geöffneter Adresse gibt es kein Vorher
+        onBack={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : show(plan ? 'putzplan' : 'heute', null))}
+      />
+    );
   }
 
-  const search = view === 'alle' || view === 'erledigt' ? query.trim() : '';
-  const open = data.open.filter((v) => (!mineActive || v.mine) && matchesCategory(v, category) && matchesSearch(v, search));
-  const done = doneViews(data.views, data.completions, data.names, data.myMembershipId).filter(
-    (d) => (!mineActive || plan || d.byMe) && matchesCategory(d.task, category) && matchesSearch(d.task, search),
-  );
-  const doneToday = done.filter((d) => doneDay(d) === today && (!plan || d.task.category?.cleaning_area));
-  const groups = plan || view === 'erledigt' ? [] : groupTasks(open, view, today);
-  const nothingYet = !data.views.length;
+  // Gesucht wird im ganzen Reiter, unabhängig von Ansicht und Filter: Wer sucht, weiß meist nicht, wo es steht
+  const search = query.trim();
+  const allDone = doneViews(data.views, data.completions, data.names, data.myMembershipId);
+  const found = search ? searchTab(data.views, allDone, tab, search) : null;
+  const otherTab: TaskTab = plan ? 'todos' : 'putzplan';
+  const foundElsewhere = search ? searchTab(data.views, allDone, otherTab, search) : null;
+  const alsoElsewhere = Boolean(foundElsewhere && (foundElsewhere.open.length || foundElsewhere.done.length));
+
+  const inTab = data.open.filter((v) => tabOf(v) === tab);
+  const open = found ? found.open : plan ? inTab : inTab.filter((v) => (!mineActive || v.mine) && matchesCategory(v, category));
+  const done = found
+    ? found.done
+    : allDone.filter((d) => tabOf(d.task) === tab && (plan || ((!mineActive || d.byMe) && matchesCategory(d.task, category))));
+  const doneToday = found ? [] : done.filter((d) => doneDay(d) === today);
+  const groups = plan || (view === 'erledigt' && !found) ? [] : groupTasks(open, found || view === 'erledigt' ? 'alle' : view, today);
+  const areas = plan
+    ? cleaningPlan(open, data.completions, data.categories, data.views).filter((a) => !found || a.tasks.length > 0)
+    : [];
+  const nothingYet = !data.views.some((v) => tabOf(v) === tab);
+  const due = (which: TaskTab) => tileTasks(openTasks(data.views).filter((v) => tabOf(v) === which), today).tasks.length > 0;
 
   const complete = (task: TaskView) => {
     completeTask(db, ctx, task.id, task.due_on).catch((e: unknown) => showError(e, 'Aufgabe abhaken'));
@@ -152,6 +196,12 @@ function TasksContent() {
       if (sheet.task) await updateTask(db, ctx, sheet.task.id, input, new Date(), base, autoDate);
       else await createTask(db, ctx, input);
       setSheet(null);
+      // Durch die gewählte Kategorie in den anderen Reiter gewandert? Dann dorthin mitgehen, sonst wirkt sie verschwunden
+      const target = isCleaning({ category: data?.categories.find((c) => c.id === input.category_id) ?? null }) ? 'putzplan' : 'todos';
+      if (target !== tab) {
+        setQuery('');
+        show(target === 'putzplan' ? 'putzplan' : 'alle', null);
+      }
     } catch (error) {
       showError(error, 'Aufgabe speichern');
     }
@@ -169,9 +219,16 @@ function TasksContent() {
     }
   }
 
-  const doneList = view === 'erledigt' ? done.slice(0, doneLimit) : [];
+  const showHistory = !found && (plan ? history : view === 'erledigt');
+  const doneList = showHistory ? done.slice(0, doneLimit) : [];
   const doneDays = [...new Set(doneList.map(doneDay))];
-  const isEmpty = plan ? false : view === 'erledigt' ? !done.length : !groups.length;
+  const isEmpty = found
+    ? !found.open.length && !found.done.length
+    : plan
+      ? !areas.length
+      : view === 'erledigt'
+        ? !done.length
+        : !groups.length;
   const creatorId = sheet?.task?.created_by;
   const creator = !creatorId ? null : creatorId === userId ? t('tasks.by.me') : (data.creators.get(creatorId) ?? null);
 
@@ -181,76 +238,58 @@ function TasksContent() {
         title={t('module.tasks')}
         actions={
           canWrite ? (
-            <Button variant="ghost" className="-mr-2 text-muted-foreground" onClick={() => show('kategorien', null, false)}>
+            <Button variant="ghost" className="text-muted-foreground" onClick={() => show(plan ? 'bereiche' : 'kategorien', null, false)}>
               <Tags />
-              {t('tasks.category.title')}
+              {t(plan ? 'tasks.area.title' : 'tasks.category.title')}
             </Button>
           ) : undefined
         }
       />
       <div className="flex max-w-3xl flex-col gap-4">
-        <div role="group" aria-label={t('tasks.view.label')} className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
-          {TASK_VIEWS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={!plan && view === name}
-              onClick={() => show(name)}
-              className={cn(
-                'min-h-11 rounded-lg px-1 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                !plan && view === name ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {t(`tasks.view.${name}`)}
-            </button>
-          ))}
-        </div>
+        <TaskTabs active={tab} due={{ todos: due('todos'), putzplan: due('putzplan') }} onChange={showTab} />
+        {data.views.length ? <SearchField tab={tab} value={query} onChange={setQuery} /> : null}
 
-        {!canWrite ? (
-          <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} />
-        ) : view !== 'erledigt' && !plan ? (
-          <AddBar
-            placeholder={t(`tasks.add.placeholder.${view}`)}
-            onAdd={async (title) => {
-              await createTask(db, ctx, startValues(title));
-            }}
-            onDetails={(title) => setSheet({ task: null, start: startValues(title) })}
-          />
-        ) : null}
+        {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
 
-        {data.categories.length ? (
-          <CategoryFilter
-            categories={data.categories}
-            value={category}
-            plan={plan}
-            onPlan={() => show('putzplan', null)}
-            onChange={(filter) => show(plan ? 'alle' : view, filter)}
-          />
-        ) : null}
-
-        {!plan && !nothingYet && (canFilterMine || view === 'alle' || view === 'erledigt') ? (
-          <div className="flex items-center gap-2">
-            {view === 'alle' || view === 'erledigt' ? <SearchField value={query} onChange={setQuery} /> : null}
-            {canFilterMine ? (
-              <button
-                type="button"
-                aria-pressed={onlyMine}
-                onClick={() => setOnlyMine(!onlyMine)}
-                className={cn(
-                  'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                  onlyMine ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted',
-                )}
-              >
-                {onlyMine ? <Check aria-hidden className="size-4" /> : null}
-                {t('tasks.onlyMine')}
-              </button>
+        {plan || found ? null : (
+          <>
+            <div role="group" aria-label={t('tasks.view.label')} className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
+              {TASK_VIEWS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={view === name}
+                  onClick={() => show(name)}
+                  className={cn(
+                    'min-h-11 rounded-lg px-1 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                    view === name ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t(`tasks.view.${name}`)}
+                </button>
+              ))}
+            </div>
+            {canWrite && view !== 'erledigt' ? (
+              <AddBar
+                placeholder={t(`tasks.add.placeholder.${view}`)}
+                onAdd={async (title) => {
+                  await createTask(db, ctx, startValues(title));
+                }}
+                onDetails={(title) => setSheet({ task: null, start: startValues(title) })}
+              />
             ) : null}
-          </div>
-        ) : null}
+            <CategoryFilter
+              categories={todoCategories}
+              value={category}
+              onChange={(filter) => show(view, filter)}
+              mine={canFilterMine ? { active: onlyMine, onToggle: () => setOnlyMine(!onlyMine) } : null}
+            />
+          </>
+        )}
 
-        {plan ? (
+        {areas.length ? (
           <CleaningPlan
-            areas={cleaningPlan(data.open, data.completions, data.categories)}
+            areas={areas}
             today={today}
             names={data.names}
             myMembershipId={data.myMembershipId}
@@ -280,7 +319,9 @@ function TasksContent() {
         ))}
 
         {isEmpty ? (
-          nothingYet ? (
+          plan && !found ? (
+            <p className="rounded-xl bg-muted px-4 py-3 text-muted-foreground">{t('tasks.plan.none')}</p>
+          ) : nothingYet && !found ? (
             <EmptyState
               icon={ListTodo}
               accent="tasks"
@@ -298,23 +339,45 @@ function TasksContent() {
                   className="-mr-2"
                   onClick={() => {
                     setQuery('');
+                    if (found) return;
                     setOnlyMine(false);
                     show(view, null);
                   }}
                 >
-                  {t('tasks.empty.showAll')}
+                  {t(found ? 'tasks.search.clear' : 'tasks.empty.showAll')}
                 </Button>
               ) : null}
             </div>
           )
         ) : null}
 
-        {(plan || view === 'heute') && doneToday.length ? (
+        {found?.done.length ? (
+          <Section title={t('tasks.search.done')}>
+            {found.done.slice(0, DONE_PAGE).map((d) => (
+              <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
+            ))}
+          </Section>
+        ) : null}
+
+        {alsoElsewhere ? (
+          <Button variant="outline" className="self-start" onClick={() => showTab(otherTab)}>
+            <Search />
+            {t(plan ? 'tasks.search.alsoTodos' : 'tasks.search.alsoPlan')}
+          </Button>
+        ) : null}
+
+        {(plan ? !history : view === 'heute') && doneToday.length ? (
           <Section title={t('tasks.group.doneToday')}>
             {doneToday.map((d) => (
               <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
             ))}
           </Section>
+        ) : null}
+
+        {plan && !found && done.length > (history ? 0 : doneToday.length) ? (
+          <Button variant="ghost" className="self-start text-muted-foreground" aria-expanded={history} onClick={() => setHistory(!history)}>
+            {t(history ? 'tasks.plan.historyHide' : 'tasks.plan.history')}
+          </Button>
         ) : null}
 
         {doneDays.map((day) => (
@@ -326,7 +389,7 @@ function TasksContent() {
               ))}
           </Section>
         ))}
-        {view === 'erledigt' && done.length > doneLimit ? (
+        {showHistory && done.length > doneLimit ? (
           <Button variant="outline" className="self-start" onClick={() => setDoneLimit((n) => n + DONE_PAGE)}>
             {t('tasks.done.older')}
           </Button>
@@ -380,18 +443,19 @@ function Section({ title, alert, children }: { title: string; alert?: boolean; c
   );
 }
 
-function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** Immer sichtbar unter den Reitern */
+function SearchField({ tab, value, onChange }: { tab: TaskTab; value: string; onChange: (value: string) => void }) {
   return (
-    <div className="relative min-w-0 flex-1">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="relative">
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-mod-tasks" />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={t('tasks.search.label')}
-        placeholder={t('tasks.search.placeholder')}
+        placeholder={t(`tasks.search.placeholder.${tab}`)}
         enterKeyHint="search"
-        className={cn(selectClass, 'pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden')}
+        className={cn(selectClass, 'pr-11 pl-11 [&::-webkit-search-cancel-button]:hidden')}
       />
       {value ? (
         <button

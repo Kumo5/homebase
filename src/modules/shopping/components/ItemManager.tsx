@@ -86,6 +86,7 @@ export function ItemManager({
         {t('shopping.categories.back')}
       </Button>
       <PageHeader
+        notFirst
         title={t('shopping.items.title')}
         actions={
           !selecting && known.length ? (

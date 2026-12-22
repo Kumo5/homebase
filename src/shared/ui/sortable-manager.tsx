@@ -68,6 +68,7 @@ export function SortableManager({
         {backLabel}
       </Button>
       <PageHeader
+        notFirst
         title={title}
         actions={
           <Button onClick={onNew}>

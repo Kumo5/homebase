@@ -16,6 +16,7 @@ import { tasksCheckbox } from './TaskItem';
 /** Dialog „Neue Kategorie“ bzw. „Kategorie bearbeiten“: Name, Putzplan, Farbe, Symbol, löschen */
 export function CategoryDialog({
   target,
+  newIsArea,
   isDuplicate,
   onClose,
   onSubmit,
@@ -23,6 +24,8 @@ export function CategoryDialog({
 }: {
   /** null = zu, 'neu' = anlegen */
   target: CategoryRow | 'neu' | null;
+  /** Neues gehört zum Putzplan */
+  newIsArea: boolean;
   isDuplicate: (name: string) => boolean;
   onClose: () => void;
   onSubmit: (input: CategoryInput) => Promise<void>;
@@ -35,6 +38,7 @@ export function CategoryDialog({
           <CategoryForm
             key={target === 'neu' ? 'neu' : target.id}
             category={target === 'neu' ? null : target}
+            newIsArea={newIsArea}
             isDuplicate={isDuplicate}
             onSubmit={onSubmit}
             onDelete={onDelete}
@@ -47,11 +51,13 @@ export function CategoryDialog({
 
 function CategoryForm({
   category,
+  newIsArea,
   isDuplicate,
   onSubmit,
   onDelete,
 }: {
   category: CategoryRow | null;
+  newIsArea: boolean;
   isDuplicate: (name: string) => boolean;
   onSubmit: (input: CategoryInput) => Promise<void>;
   onDelete: () => void;
@@ -60,7 +66,7 @@ function CategoryForm({
   const [name, setName] = useState(category?.name ?? '');
   const [color, setColor] = useState<ColorName>(category?.color ?? 'gruen');
   const [icon, setIcon] = useState<string | null>(category?.icon ?? 'tag');
-  const [cleaning, setCleaning] = useState(category?.cleaning_area ?? false);
+  const [cleaning, setCleaning] = useState(category?.cleaning_area ?? newIsArea);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const tone = colorClasses(color);
@@ -80,7 +86,7 @@ function CategoryForm({
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>{category ? t('tasks.category.editTitle') : t('tasks.category.new')}</DialogTitle>
+        <DialogTitle>{category ? t(cleaning ? 'tasks.area.editTitle' : 'tasks.category.editTitle') : t(cleaning ? 'tasks.area.new' : 'tasks.category.new')}</DialogTitle>
       </DialogHeader>
       <FormField
         id={`${id}-name`}
@@ -137,7 +143,7 @@ function CategoryForm({
         {category ? (
           <Button type="button" variant="ghost" className="text-destructive" onClick={onDelete}>
             <Trash2 />
-            {t('tasks.category.delete')}
+            {t(category.cleaning_area ? 'tasks.area.delete' : 'tasks.category.delete')}
           </Button>
         ) : (
           <span className="hidden sm:block" />
@@ -149,7 +155,7 @@ function CategoryForm({
             </Button>
           </DialogClose>
           <Button type="submit" disabled={busy}>
-            {category ? t('tasks.save') : t('tasks.category.create')}
+            {category ? t('tasks.save') : t(cleaning ? 'tasks.area.create' : 'tasks.category.create')}
           </Button>
         </div>
       </DialogFooter>

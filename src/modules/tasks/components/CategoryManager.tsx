@@ -26,13 +26,17 @@ function run(task: Promise<unknown>, context: string) {
   });
 }
 
-/** Kategorien und Putzplan-Bereiche verwalten (`?ansicht=kategorien`), gilt für den ganzen Haushalt */
+/** Kategorien (`?ansicht=kategorien`) oder Putzplan-Bereiche (`?ansicht=bereiche`) verwalten, gilt für den ganzen Haushalt */
 export function CategoryManager({
+  areas,
   categories,
   tasks,
   shared,
   onBack,
 }: {
+  /** Bereiche statt Kategorien zeigen */
+  areas: boolean;
+  /** alle, auch die der anderen Seite (Namen dürfen nicht doppelt sein) */
   categories: CategoryRow[];
   tasks: readonly TaskView[];
   shared: boolean;
@@ -45,14 +49,15 @@ export function CategoryManager({
 
   const rows = useMemo(
     () =>
-      categories.map((c) => ({
-        id: c.id,
-        name: c.name,
-        editLabel: t('tasks.edit', { title: c.name }),
-        sub: c.cleaning_area ? t('tasks.plan.title') : undefined,
-        leading: <CategoryBadge category={c} />,
-      })),
-    [categories],
+      categories
+        .filter((c) => c.cleaning_area === areas)
+        .map((c) => ({
+          id: c.id,
+          name: c.name,
+          editLabel: t('tasks.edit', { title: c.name }),
+          leading: <CategoryBadge category={c} />,
+        })),
+    [categories, areas],
   );
 
   async function submit(input: CategoryInput) {
@@ -69,7 +74,7 @@ export function CategoryManager({
   function remove(category: CategoryRow) {
     run(
       deleteCategory(db, category.id).then(() =>
-        notify.undo(t('tasks.category.deleted', { name: category.name }), () => run(restoreCategory(db, category.id), 'Rückgängig')),
+        notify.undo(t(category.cleaning_area ? 'tasks.area.deleted' : 'tasks.category.deleted', { name: category.name }), () => run(restoreCategory(db, category.id), 'Rückgängig')),
       ),
       'Kategorie löschen',
     );
@@ -86,11 +91,11 @@ export function CategoryManager({
   return (
     <>
       <SortableManager
-        backLabel={t('tasks.category.back')}
-        title={t('tasks.category.title')}
-        hint={shared ? `${t('tasks.category.hint')} ${t('tasks.category.hintShared')}` : t('tasks.category.hint')}
-        newLabel={t('tasks.category.new')}
-        empty={t('tasks.category.empty')}
+        backLabel={t(areas ? 'tasks.area.back' : 'tasks.category.back')}
+        title={t(areas ? 'tasks.area.title' : 'tasks.category.title')}
+        hint={shared && !areas ? `${t('tasks.category.hint')} ${t('tasks.category.hintShared')}` : t('tasks.category.hint')}
+        newLabel={t(areas ? 'tasks.area.new' : 'tasks.category.new')}
+        empty={t(areas ? 'tasks.area.empty' : 'tasks.category.empty')}
         rows={rows}
         onBack={onBack}
         onNew={() => setTarget('neu')}
@@ -99,6 +104,7 @@ export function CategoryManager({
       />
       <CategoryDialog
         target={target}
+        newIsArea={areas}
         isDuplicate={(name) => Boolean(findDuplicateName(categories, name, editing?.id))}
         onClose={() => setTarget(null)}
         onSubmit={submit}
@@ -109,7 +115,7 @@ export function CategoryManager({
         onOpenChange={(open) => !open && setLeaving(null)}
         title={t('tasks.category.deleteAreaTitle', { name: leaving?.name ?? '' })}
         description={t('tasks.category.deleteAreaText')}
-        confirmLabel={t('tasks.category.delete')}
+        confirmLabel={t('tasks.area.delete')}
         destructive
         onConfirm={() => leaving && remove(leaving)}
       />

@@ -128,11 +128,14 @@ du eine neue Phase beginnst.
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
   **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
   **5b ist umgesetzt und hochgeladen** (2026-12-22, `20f5874`), Handy-Checkliste beim Nutzer offen. Vorlagen in „Kernstübchen“ vom Nutzer erlaubt (legt die App an). Danach 5c (Notizen). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
-  am 2026-12-22 **angewendet** (Advisors: Leaked Password, INFO invitation_attempts, 12× Unused Index). `LOCAL_DB_VERSION` = 9, 362 Tests. Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
+  am 2026-12-22 **angewendet** (Advisors: Leaked Password, INFO invitation_attempts, 12× Unused Index). `LOCAL_DB_VERSION` = 9, 363 Tests. Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
   (`cleaning_area` = gehört zum Putzplan); `tasks`: `category_id`, `repeat_mode` ('after_done'), `rotation`; `task_completions.assigned_to`.
   Wichtig für die App (Prüfagent): Termin UND Person immer gemeinsam aus `effectiveDue` (speichern, abhaken, privat stellen, Kachel);
   bei „ab Erledigung“ kein BYDAY/BYMONTHDAY, nächster Termin mindestens 1 Tag nach dem abgehakten; neue Felder lokal `nullish`;
   Vorlagen wie im Einkauf (`BOOTSTRAP_UPDATED_AT`, Gäste legen nichts an, Gelöschtes zählt als vorhanden).
+  **Umbau nach Wunsch vom 2026-12-22 (Layout): umgesetzt, lokal committet, NOCH NICHT hochgeladen** (Freigabe abwarten, danach gemeinsame
+  Handy-Checkliste für 5b und Umbau): Reiter „To-dos | Putzplan“ (gemerkt je Gerät), Putzaufgaben nur im Putzplan, Suche immer sichtbar,
+  Kategorien und Bereiche getrennt, `PageHeader` hält Platz fürs Sync-Symbol (Regel in `DESIGN.md`). Keine DB-Änderung.
   Errechnete Termine (`autoDate`, `earliestDue`) nehmen nie ein Häkchen weg, nur ein von Hand gewähltes Datum.
   Bekannte Grenzen: 5a-Geräte zählen „reihum“ nicht weiter (SYNC.md); wird ein Termin von Hand vor einen schon erledigten gelegt,
   kann dieselbe Person zweimal hintereinander dran sein.

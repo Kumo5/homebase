@@ -7,7 +7,7 @@ import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { activeCategories, ensureCategoryPresets } from './categories';
 import type { CategoryRow, CompletionRow, TaskRow } from './tables';
-import { openTasks, toTaskViews, type TaskView } from './views';
+import { openTasks, toTaskViews, type TaskTab, type TaskView } from './views';
 
 export type TasksData = {
   views: TaskView[];
@@ -96,6 +96,25 @@ export function useCategorySetup(): void {
       reportError(error, 'Kategorien vorbereiten');
     });
   }, [db, userId, householdId, syncNow, canWrite]);
+}
+
+const TAB_KEY = 'homebase.tasks.tab';
+
+/** Zuletzt gewählter Reiter, je Gerät gemerkt. Gilt, wenn die Adresse keine Ansicht nennt (untere Leiste). */
+export function lastTab(): TaskTab {
+  try {
+    return localStorage.getItem(TAB_KEY) === 'putzplan' ? 'putzplan' : 'todos';
+  } catch {
+    return 'todos';
+  }
+}
+
+export function rememberTab(tab: TaskTab): void {
+  try {
+    localStorage.setItem(TAB_KEY, tab);
+  } catch {
+    // privater Modus: dann beginnt die Seite mit den To-dos
+  }
 }
 
 const key = (householdId: string) => `homebase.tasks.mine.${householdId}`;

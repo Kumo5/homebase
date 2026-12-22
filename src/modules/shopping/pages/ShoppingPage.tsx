@@ -535,6 +535,7 @@ export default function ShoppingPage() {
         {sorting ? (
           <>
             <PageHeader
+              notFirst
               title={t('shopping.sort.title')}
               actions={<Button onClick={() => leave('modus')}>{t('shopping.sort.done')}</Button>}
             />
@@ -548,6 +549,7 @@ export default function ShoppingPage() {
         ) : (
           <>
             <PageHeader
+              notFirst
               title={activeList.name}
               actions={
                 selecting || readOnly ? null : (
