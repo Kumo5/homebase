@@ -1,16 +1,35 @@
 import type { HouseholdMember } from '@/shared/household/households';
-import { daysBetween, toDay } from '@/shared/lib/days';
-import { effectiveDue, liveCompletions } from './due';
-import type { CompletionRow, TaskRow } from './tables';
+import { addDays, daysBetween, toDay } from '@/shared/lib/days';
+import { effectiveDue, liveCompletions, nextInRotation } from './due';
+import type { CategoryRow, CompletionRow, TaskRow } from './tables';
 
 /** Ansichten der Aufgaben: reine Berechnungen aus den lokalen Zeilen (ohne Datenbank, gut testbar) */
 
-/** `due_on` ist hier der wirksame Termin (due.ts) */
+/**
+ * Ab wann darf ein errechneter Termin liegen? Ab heute, aber nach dem zuletzt abgehakten: Wer nur den Rhythmus ändert,
+ * soll die Aufgabe nicht für einen schon erledigten Tag noch einmal bekommen.
+ */
+export function earliestDue(task: Pick<TaskRow, 'id' | 'due_on'> | null, completions: readonly CompletionRow[], today: string): string {
+  let earliest = today;
+  for (const c of completions) {
+    if (!task || c.deleted_at || c.task_id !== task.id || !c.due_on) continue;
+    // Von Hand vor einen erledigten Termin gestellt: Dann zählt der spätere nicht
+    if (task.due_on && c.due_on >= task.due_on) continue;
+    if (c.due_on >= earliest) earliest = addDays(c.due_on, 1);
+  }
+  return earliest;
+}
+
+/** `due_on` und `assigned_to` sind hier der wirksame Termin und wer dann dran ist (due.ts) */
 export type TaskView = TaskRow & {
   /** zuständig; null = niemand (auch wenn die Person nicht mehr dabei oder nur noch Gast ist) */
   assignee: HouseholdMember | null;
   /** mir zugeteilt oder nur für mich */
   mine: boolean;
+  /** reihum: wer danach dran ist; null = nicht reihum (oder nur noch eine Person übrig) */
+  nextUp: HouseholdMember | null;
+  /** null = ohne Kategorie (auch wenn sie gelöscht wurde) */
+  category: CategoryRow | null;
   done: boolean;
 };
 
@@ -20,6 +39,8 @@ export type DoneView = {
   /** wer abgehakt hat; null = Mitglied dieses Geräts unbekannt */
   by: string | null;
   byMe: boolean;
+  /** reihum: Name der eingeteilten Person, wenn jemand anderes eingesprungen ist */
+  insteadOf: string | null;
   /** Nur das jüngste Häkchen einer Aufgabe lässt sich zurücknehmen */
   canReopen: boolean;
 };
@@ -35,14 +56,27 @@ export function toTaskViews(
   completions: readonly CompletionRow[],
   members: readonly HouseholdMember[],
   userId: string,
+  /** nicht gelöschte Kategorien */
+  categories: readonly CategoryRow[] = [],
 ): TaskView[] {
   const live = liveCompletions(completions);
   const byId = new Map(assignableMembers(members).map((m) => [m.id, m]));
+  const active = new Set(byId.keys());
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
   return tasks
     .filter((t) => !t.deleted_at && !t.moved_to_private && (t.visibility === 'household' || t.created_by === userId))
     .map((t) => {
-      const assignee = (t.assigned_to && byId.get(t.assigned_to)) || null;
-      return { ...t, ...effectiveDue(t, live), assignee, mine: t.visibility === 'private' || Boolean(assignee?.isMe) };
+      const now = effectiveDue(t, live, active);
+      const assignee = (now.assigned_to && byId.get(now.assigned_to)) || null;
+      const next = t.rotation && assignee ? nextInRotation(t.rotation, assignee.id, active) : null;
+      return {
+        ...t,
+        ...now,
+        assignee,
+        mine: t.visibility === 'private' || Boolean(assignee?.isMe),
+        nextUp: next && next !== assignee?.id ? byId.get(next)! : null,
+        category: (t.category_id && categoryById.get(t.category_id)) || null,
+      };
     });
 }
 
@@ -115,6 +149,10 @@ export function doneViews(
     task: tasks.get(completion.task_id)!,
     by: names.get(completion.completed_by) ?? null,
     byMe: completion.completed_by === myMembershipId,
+    insteadOf:
+      completion.assigned_to && completion.assigned_to !== completion.completed_by
+        ? (names.get(completion.assigned_to) ?? null)
+        : null,
     // einmalig: das eine Häkchen ohne Termin; Einträge von früher (als sie sich noch wiederholte) bleiben Verlauf
     canReopen: tasks.get(completion.task_id)!.recurrence
       ? latest.get(completion.task_id) === completion
@@ -124,6 +162,43 @@ export function doneViews(
 
 export function doneDay(done: DoneView): string {
   return toDay(new Date(done.completion.completed_at));
+}
+
+/** Filter nach Kategorie (Adresse `?kategorie=`); null = alle */
+export type CategoryFilter = 'ohne' | (string & {}) | null;
+
+/** Gibt es die Kategorie nicht (mehr), gilt wieder „alle“ */
+export function validCategoryFilter(value: string | null, categories: readonly CategoryRow[]): CategoryFilter {
+  return value === 'ohne' || categories.some((c) => c.id === value) ? value : null;
+}
+
+export function matchesCategory(task: TaskView, filter: CategoryFilter): boolean {
+  return !filter || (filter === 'ohne' ? !task.category : task.category?.id === filter);
+}
+
+export type CleaningTask = { task: TaskView; last: CompletionRow | null };
+export type CleaningArea = { area: CategoryRow; tasks: CleaningTask[] };
+
+/** Putzplan: je Bereich die offenen Aufgaben (Dringendes zuerst) und wann sie zuletzt erledigt wurden */
+export function cleaningPlan(
+  open: readonly TaskView[],
+  completions: readonly CompletionRow[],
+  categories: readonly CategoryRow[],
+): CleaningArea[] {
+  const last = new Map<string, CompletionRow>();
+  for (const c of completions) {
+    const known = last.get(c.task_id);
+    if (!c.deleted_at && (!known || Date.parse(c.completed_at) > Date.parse(known.completed_at))) last.set(c.task_id, c);
+  }
+  return categories
+    .filter((c) => c.cleaning_area)
+    .map((area) => ({
+      area,
+      tasks: open
+        .filter((t) => t.category?.id === area.id)
+        .sort(compareTasks)
+        .map((task) => ({ task, last: last.get(task.id) ?? null })),
+    }));
 }
 
 export const TILE_MAX = 5;

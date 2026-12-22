@@ -17,10 +17,11 @@ import {
   updateTask,
   type TaskInput,
 } from './repository';
-import { formFromTask, withDate, withFrequency } from './form';
-import { completionId } from './due';
-import { taskSchema, tasksTables, type CompletionRow, type TaskRow } from './tables';
-import { assignableMembers, doneViews, groupTasks, openTasks, tileTasks, toTaskViews } from './views';
+import { formErrors, formFromTask, inputFromForm, withCategory, withDate, withFrequency, withRhythm } from './form';
+import { CATEGORY_PRESETS, createCategory, deleteCategory, ensureCategoryPresets, reorderCategories, restoreCategory } from './categories';
+import { completionId, nextInRotation } from './due';
+import { taskSchema, tasksTables, type CategoryRow, type CompletionRow, type TaskRow } from './tables';
+import { assignableMembers, cleaningPlan, doneViews, earliestDue, validCategoryFilter, groupTasks, openTasks, tileTasks, toTaskViews } from './views';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '33333333-3333-4333-8333-333333333333';
@@ -31,8 +32,15 @@ const tables = [...foundationTables, ...tasksTables];
 const NOW = new Date(2026, 11, 22, 10, 0); // Dienstag
 const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
 
-/** Wie homebase_private.tasks_guard in 0016 (läuft vor dem Vergleich der Änderungszeit) */
+/** Wie homebase_private.tasks_guard in 0016/0017 (läuft vor dem Vergleich der Änderungszeit) */
 const tasksGuard: EarlyGuard = (old, row, userId) => {
+  const next: SyncRow = { ...privacyGuard(old, row, userId) };
+  if (!next.recurrence) next.repeat_mode = null;
+  else if (next.repeat_mode) next.recurrence = String(next.recurrence).replace(/;(BYDAY|BYMONTHDAY)=[^;]*/g, '');
+  if (!next.recurrence || next.visibility === 'private') next.rotation = null;
+  return next;
+};
+const privacyGuard: EarlyGuard = (old, row, userId) => {
   if (!old) {
     return row.moved_to_private
       ? { ...row, title: '–', notes: null, due_on: null, due_time: null, recurrence: null, assigned_to: null }
@@ -440,4 +448,341 @@ it('Export: Privates (samt Erledigt-Einträgen) nur auf Wunsch', async () => {
   const full = await buildExport(db, tables, HOUSEHOLD, ME, NOW, { includePrivate: true });
   expect(full.tables.tasks).toHaveLength(2);
   expect(full.tables.task_completions).toHaveLength(1);
+});
+
+// ------------------------------------------------------------------------------------------------ Phase 5b (0017)
+
+const WEEKLY_AFTER = { due_on: '2026-12-22', recurrence: 'FREQ=WEEKLY', repeat_mode: 'after_done' } as const;
+const TURNS = [MY_MEMBERSHIP, OTHER_MEMBERSHIP];
+const people = (...guests: string[]): HouseholdMember[] =>
+  TURNS.map((id) => ({
+    id,
+    role: guests.includes(id) ? 'guest' : 'member',
+    former: false,
+    name: id === MY_MEMBERSHIP ? 'Kim' : 'Alex',
+    isMe: id === MY_MEMBERSHIP,
+    nameMissing: false,
+  }));
+
+describe('Putzplan: ab Erledigung', () => {
+  it('der Abstand zählt ab dem Tag des Abhakens, auch bei Überfälligem', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, due_on: '2026-12-17' }), NOW);
+    await completeTask(db, ctx, row.id, '2026-12-17', NOW);
+    expect((await task(db, row.id)).due_on).toBe('2026-12-29');
+  });
+
+  it('früher erledigt: der nächste Termin liegt immer nach dem abgehakten', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, due_on: '2027-01-10' }), NOW);
+    await completeTask(db, ctx, row.id, '2027-01-10', NOW);
+    expect((await task(db, row.id)).due_on).toBe('2027-01-11');
+  });
+
+  it('endet mit UNTIL; wieder öffnen holt den Termin zurück', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, recurrence: 'FREQ=WEEKLY;UNTIL=20270101' }), NOW);
+    await completeTask(db, ctx, row.id, '2026-12-22', NOW);
+    await completeTask(db, ctx, row.id, '2026-12-29', later(7 * 24 * 60));
+    expect(openTasks(toTaskViews([await task(db, row.id)], await completions(db), [], ME))).toHaveLength(0);
+    await reopenTask(db, ctx, completionId(row.id, '2026-12-29'), later(7 * 24 * 60 + 1));
+    const [open] = openTasks(toTaskViews([await task(db, row.id)], await completions(db), [], ME));
+    expect(open?.due_on).toBe('2026-12-29');
+  });
+
+  it('feste Tage fallen weg, wie auf dem Server', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, recurrence: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,FR;UNTIL=20301231' }), NOW);
+    expect(row.recurrence).toBe('FREQ=WEEKLY;INTERVAL=2;UNTIL=20301231');
+    const once = await createTask(db, ctx, input({ repeat_mode: 'after_done', rotation: TURNS }), NOW);
+    expect(once).toMatchObject({ repeat_mode: null, rotation: null });
+  });
+});
+
+describe('Putzplan: reihum', () => {
+  it('überspringt, wer nicht mehr dabei oder nur Gast ist', () => {
+    const active = (...ids: string[]) => new Set(ids);
+    expect(nextInRotation(['a', 'b', 'c'], 'a', active('a', 'b', 'c'))).toBe('b');
+    expect(nextInRotation(['a', 'b', 'c'], 'c', active('a', 'b', 'c'))).toBe('a');
+    expect(nextInRotation(['a', 'b', 'c'], 'a', active('a', 'c'))).toBe('c');
+    expect(nextInRotation(['a', 'b', 'c'], 'a', active('a'))).toBe('a');
+    expect(nextInRotation(['a', 'b', 'c'], 'x', active('b', 'c'))).toBe('b');
+    expect(nextInRotation(['a', 'b'], 'a', active())).toBeNull();
+  });
+
+  it('nach dem Abhaken ist die nächste Person dran; Einspringen zählt für die eingeteilte', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, rotation: TURNS, assigned_to: OTHER_MEMBERSHIP }), NOW);
+    // Alex ist dran, aber ich mache es: danach bin ich dran, nicht wieder Alex
+    await completeTask(db, ctx, row.id, '2026-12-22', NOW);
+    expect(await task(db, row.id)).toMatchObject({ due_on: '2026-12-29', assigned_to: MY_MEMBERSHIP });
+    const done = await completions(db);
+    expect(done[0]).toMatchObject({ completed_by: MY_MEMBERSHIP, assigned_to: OTHER_MEMBERSHIP });
+    const views = toTaskViews([await task(db, row.id)], done, people(), ME);
+    expect(views[0]).toMatchObject({ mine: true, assignee: { name: 'Kim' }, nextUp: { name: 'Alex' } });
+    expect(doneViews(views, done, new Map([[OTHER_MEMBERSHIP, 'Alex']]), MY_MEMBERSHIP)[0]!.insteadOf).toBe('Alex');
+
+    await reopenTask(db, ctx, done[0]!.id, later(1));
+    expect(await task(db, row.id)).toMatchObject({ due_on: '2026-12-22', assigned_to: OTHER_MEMBERSHIP });
+  });
+
+  it('alter Stand + Notiz ändern: Termin UND Person bleiben richtig, überall gleich', async () => {
+    const server = newServer();
+    const a = await device(server);
+    const b = await device(server, OTHER);
+    const opened = input({ ...WEEKLY_AFTER, rotation: TURNS, assigned_to: MY_MEMBERSHIP });
+    const row = await createTask(a.db, a.ctx, opened, NOW);
+    await a.engine.sync();
+    await b.engine.sync();
+    await completeTask(a.db, a.ctx, row.id, '2026-12-22', later(1));
+    await a.engine.sync();
+    // B kennt das Häkchen noch nicht und speichert nur eine Notiz: Die Zeile zeigt wieder den alten Termin und mich
+    await updateTask(b.db, b.ctx, row.id, { ...opened, notes: 'Essig' }, later(5), opened);
+    await b.engine.sync();
+    await a.engine.sync();
+    expect(await task(a.db, row.id)).toMatchObject({ due_on: '2026-12-22', assigned_to: MY_MEMBERSHIP });
+    for (const { db } of [a, b]) {
+      const [view] = toTaskViews([await task(db, row.id)], await completions(db), people(), ME);
+      expect(view).toMatchObject({ due_on: '2026-12-29', assigned_to: OTHER_MEMBERSHIP, mine: false });
+      expect(tileTasks([view!], '2026-12-29').tasks).toHaveLength(0);
+    }
+    // Wer danach irgendetwas speichert, schreibt beides zusammen fest
+    const shown = input({ ...opened, due_on: '2026-12-29', assigned_to: OTHER_MEMBERSHIP, notes: 'Essig' });
+    await updateTask(a.db, a.ctx, row.id, { ...shown, title: 'Bad' }, later(6), shown);
+    expect(await task(a.db, row.id)).toMatchObject({ title: 'Bad', due_on: '2026-12-29', assigned_to: OTHER_MEMBERSHIP });
+    await completeTask(a.db, a.ctx, row.id, '2026-12-29', later(7));
+    expect((await task(a.db, row.id)).assigned_to).toBe(MY_MEMBERSHIP);
+  });
+
+  it('wird die Person Gast, ist die nächste dran; privat gestellt gibt es keine Runde mehr', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, rotation: TURNS, assigned_to: OTHER_MEMBERSHIP }), NOW);
+    const [view] = toTaskViews([row], [], people(OTHER_MEMBERSHIP), ME);
+    expect(view).toMatchObject({ assigned_to: MY_MEMBERSHIP, nextUp: null });
+    const copy = await updateTask(db, ctx, row.id, input({ ...WEEKLY_AFTER, visibility: 'private', rotation: TURNS }), later(1));
+    expect(copy).toMatchObject({ rotation: null, assigned_to: null, repeat_mode: 'after_done' });
+  });
+
+  it('zuständig ist immer jemand aus der Runde', async () => {
+    const { db, ctx } = await device(newServer());
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, rotation: [OTHER_MEMBERSHIP, MY_MEMBERSHIP, OTHER_MEMBERSHIP] }), NOW);
+    expect(row).toMatchObject({ rotation: [OTHER_MEMBERSHIP, MY_MEMBERSHIP], assigned_to: OTHER_MEMBERSHIP });
+  });
+});
+
+describe('Formular: Wiederholungen ohne erzwungenes Datum', () => {
+  const TODAY = '2026-12-22'; // Dienstag
+  const fresh = (patch: Partial<TaskInput> = {}) => formFromTask(input(patch), true);
+
+  it('täglich: heute; zurück auf einmalig verschwindet das Datum wieder', () => {
+    const daily = withFrequency(fresh(), 'DAILY', TODAY);
+    expect(daily.dueOn).toBe(TODAY);
+    expect(withFrequency(daily, '', TODAY).dueOn).toBe('');
+    // In „Heute“ war heute schon vorbelegt: das bleibt
+    expect(withFrequency(withFrequency(fresh({ due_on: TODAY }), 'WEEKLY', TODAY), '', TODAY).dueOn).toBe(TODAY);
+  });
+
+  it('wöchentlich: der nächste gewählte Wochentag, wandert mit den Tagen', () => {
+    let form = withFrequency(fresh(), 'WEEKLY', TODAY);
+    expect(form).toMatchObject({ byDay: ['TU'], dueOn: TODAY });
+    form = withRhythm(form, { byDay: ['MO', 'FR'], daysChosen: true }, TODAY);
+    expect(form.dueOn).toBe('2026-12-25');
+    form = withRhythm(form, { byDay: ['MO'] }, TODAY);
+    expect(form.dueOn).toBe('2026-12-28');
+    expect(inputFromForm(form).recurrence).toBe('FREQ=WEEKLY;BYDAY=MO');
+  });
+
+  it('monatlich und jährlich: aus Tag und Monat, der 31. bleibt gemerkt', () => {
+    let form = withRhythm(withFrequency(fresh(), 'MONTHLY', TODAY), { monthDay: 5 }, TODAY);
+    expect(form.dueOn).toBe('2027-01-05');
+    form = withRhythm(form, { monthDay: 31 }, '2027-02-03');
+    expect(form.dueOn).toBe('2027-02-28');
+    expect(inputFromForm(form).recurrence).toBe('FREQ=MONTHLY;BYMONTHDAY=31');
+    form = withRhythm(withFrequency(fresh(), 'YEARLY', TODAY), { month: 2, monthDay: 31 }, TODAY);
+    expect(form).toMatchObject({ monthDay: 29, dueOn: '2027-02-28' });
+  });
+
+  it('selbst gewähltes Datum bleibt, solange es passt', () => {
+    let form = withFrequency(withDate(fresh(), '2027-01-07'), 'WEEKLY', TODAY); // Donnerstag
+    expect(form).toMatchObject({ dueOn: '2027-01-07', byDay: ['TH'] });
+    form = withRhythm(form, { byDay: ['TH', 'MO'], daysChosen: true }, TODAY);
+    expect(form.dueOn).toBe('2027-01-07');
+    expect(withRhythm(form, { byDay: ['MO'] }, TODAY).dueOn).toBe('2026-12-28');
+    expect(withFrequency(form, '', TODAY).dueOn).toBe('2027-01-07');
+  });
+
+  it('Putzplan-Kategorie belegt „ab Erledigung“ vor, bis man selbst wählt', () => {
+    let form = withFrequency(withCategory(fresh(), 'bad', true, TODAY), 'WEEKLY', TODAY);
+    expect(inputFromForm(form)).toMatchObject({ repeat_mode: 'after_done', recurrence: 'FREQ=WEEKLY', due_on: TODAY });
+    expect(withCategory(form, 'geld', false, TODAY).afterDone).toBe(false);
+    // Tage gibt es nur im festen Rhythmus, dann geht repeat_mode ausdrücklich als null hoch
+    form = withRhythm(form, { afterDone: false, modeChosen: true }, TODAY);
+    form = withRhythm(form, { byDay: ['FR'], daysChosen: true }, TODAY);
+    expect(inputFromForm(form)).toMatchObject({ repeat_mode: null, recurrence: 'FREQ=WEEKLY;BYDAY=FR' });
+    expect(withCategory(form, 'bad', true, TODAY).afterDone).toBe(false);
+    // Bestehende wiederkehrende Aufgabe: Kategorie ändern lässt den Rhythmus in Ruhe
+    expect(withCategory(formFromTask(input({ due_on: TODAY, recurrence: 'FREQ=WEEKLY' })), 'bad', true, TODAY).afterDone).toBe(false);
+  });
+
+  it('öffnen und speichern ändert nichts, auch nicht am gemerkten 31. oder am Rhythmus', async () => {
+    const { db, ctx } = await device(newServer());
+    for (const patch of [
+      { due_on: '2027-02-28', recurrence: 'FREQ=MONTHLY;BYMONTHDAY=31' },
+      { due_on: '2026-12-22', recurrence: 'FREQ=WEEKLY' },
+      { due_on: '2027-02-28', recurrence: 'FREQ=YEARLY;INTERVAL=2;BYMONTHDAY=29' },
+      { ...WEEKLY_AFTER, rotation: TURNS, assigned_to: OTHER_MEMBERSHIP },
+    ]) {
+      const row = await createTask(db, ctx, input(patch), NOW);
+      await db._outbox.clear();
+      const opened = inputFromForm(formFromTask(input(patch)));
+      await updateTask(db, ctx, row.id, inputFromForm(formFromTask(input(patch))), later(1), opened);
+      expect(await db._outbox.count()).toBe(0);
+    }
+  });
+
+  it('reihum braucht zwei Personen', () => {
+    const form = { ...withFrequency(fresh(), 'DAILY', TODAY), title: 'x', rotating: true, rotation: [MY_MEMBERSHIP] };
+    expect(formErrors(form)).toEqual({ rotation: true });
+    expect(formErrors({ ...form, onlyMe: true })).toEqual({});
+  });
+});
+
+describe('Kategorien', () => {
+  const rows = async (db: HomebaseDB) => (await db.rows('task_categories').toArray()) as CategoryRow[];
+
+  it('Vorlagen: zwei Geräte legen sie offline an, es bleibt ein Satz; Gelöschtes kommt nicht wieder', async () => {
+    const server = newServer();
+    const a = await device(server);
+    const b = await device(server, OTHER);
+    expect(await ensureCategoryPresets(a.db, a.ctx, NOW)).toBe(true);
+    await a.engine.sync();
+    const bad = (await rows(a.db)).find((c) => c.name === 'Bad')!;
+    await deleteCategory(a.db, bad.id, later(1));
+    await a.engine.sync();
+    expect(await ensureCategoryPresets(b.db, b.ctx, later(2))).toBe(true);
+    await b.engine.sync();
+    await b.engine.sync();
+    expect(server.table('task_categories').size).toBe(CATEGORY_PRESETS.length);
+    expect((await rows(b.db)).find((c) => c.id === bad.id)!.deleted_at).not.toBeNull();
+    for (const c of await rows(a.db)) await deleteCategory(a.db, c.id, later(3));
+    expect(await ensureCategoryPresets(a.db, a.ctx, later(4))).toBe(false);
+  });
+
+  it('Gäste legen nichts an', async () => {
+    const { db, ctx } = await device(newServer());
+    await db.rows('household_members').update(MY_MEMBERSHIP, { role: 'guest' });
+    await expect(ensureCategoryPresets(db, ctx)).rejects.toMatchObject({ textKey: 'guest.readOnly' });
+    expect(await rows(db)).toHaveLength(0);
+  });
+
+  it('gelöschte Kategorie: Aufgabe steht unter „ohne“, Rückgängig stellt alles her; Speichern verliert sie nicht', async () => {
+    const { db, ctx } = await device(newServer());
+    const cat = await createCategory(db, ctx, { name: '  garten ', icon: 'sprout', color: 'gruen', cleaning_area: true }, NOW);
+    expect(cat.name).toBe('Garten');
+    const row = await createTask(db, ctx, input({ category_id: cat.id }), NOW);
+    const view = async () => {
+      const active = (await rows(db)).filter((c) => !c.deleted_at);
+      return { active, view: toTaskViews([await task(db, row.id)], [], people(), ME, active)[0]! };
+    };
+    expect((await view()).view.category?.name).toBe('Garten');
+    await deleteCategory(db, cat.id, later(1));
+    const gone = await view();
+    expect(gone.view.category).toBeNull();
+    expect(validCategoryFilter(cat.id, gone.active)).toBeNull();
+    expect(validCategoryFilter('ohne', gone.active)).toBe('ohne');
+    // Das Blatt zeigt „Ohne Kategorie“; wer nur den Titel ändert, wirft die Zuordnung trotzdem nicht weg
+    await updateTask(db, ctx, row.id, input({ title: 'Hecke' }), later(2), input({}));
+    await restoreCategory(db, cat.id, later(3));
+    expect((await view()).view.category?.name).toBe('Garten');
+  });
+
+  it('Putzplan: je Bereich, Dringendes zuerst, mit letztem Häkchen; neue Reihenfolge', async () => {
+    const { db, ctx } = await device(newServer());
+    const make = (name: string, cleaning: boolean) => createCategory(db, ctx, { name, icon: null, color: 'blau', cleaning_area: cleaning }, NOW);
+    const bad = await make('Bad', true);
+    const flur = await make('Flur', true);
+    const geld = await make('Geld', false);
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, title: 'Wanne', category_id: bad.id }), NOW);
+    await createTask(db, ctx, input({ title: 'WC', due_on: '2026-12-20', category_id: bad.id }), NOW);
+    await createTask(db, ctx, input({ title: 'Miete', category_id: geld.id }), NOW);
+    await completeTask(db, ctx, row.id, '2026-12-22', NOW);
+    await reorderCategories(db, HOUSEHOLD, [flur.id, bad.id, geld.id], later(1));
+    const cats = (await rows(db)).sort((x, y) => x.sort_order - y.sort_order);
+    const views = toTaskViews((await db.rows('tasks').toArray()) as TaskRow[], await completions(db), people(), ME, cats);
+    const plan = cleaningPlan(openTasks(views), await completions(db), cats);
+    expect(plan.map((p) => [p.area.name, p.tasks.map((x) => [x.task.title, Boolean(x.last)])])).toEqual([
+      ['Flur', []],
+      ['Bad', [['WC', false], ['Wanne', true]]],
+    ]);
+  });
+});
+
+it('Zeilen von vor 0017 (ohne die neuen Felder) bleiben gültig und bearbeitbar', async () => {
+  const { db, ctx } = await device(newServer());
+  const row = await createTask(db, ctx, input({ due_on: '2026-12-22', recurrence: 'FREQ=WEEKLY' }), NOW);
+  const { category_id: _c, repeat_mode: _m, rotation: _r, ...old } = await task(db, row.id);
+  await db.rows('tasks').put(old as SyncRow);
+  expect(taskSchema.safeParse({ ...old, server_updated_at: 'x' }).success).toBe(true);
+  await db._outbox.clear();
+  const opened = input({ due_on: '2026-12-22', recurrence: 'FREQ=WEEKLY' });
+  await updateTask(db, ctx, row.id, opened, later(1), opened);
+  expect(await db._outbox.count()).toBe(0);
+  await completeTask(db, ctx, row.id, '2026-12-22', later(2));
+  expect((await task(db, row.id)).due_on).toBe('2026-12-29');
+});
+
+describe('Nachbesserungen nach der Prüfung (5b)', () => {
+  const TODAY = '2026-12-22';
+
+  it('Rhythmus ändern nimmt kein Häkchen weg und zeigt gleich den richtigen Termin', async () => {
+    for (const [start, change, expected] of [
+      [{ recurrence: 'FREQ=DAILY' }, 'WEEKLY', '2026-12-29'],
+      [{ recurrence: 'FREQ=MONTHLY;BYMONTHDAY=22' }, 5, '2027-01-22'],
+    ] as const) {
+      const { db, ctx } = await device(newServer());
+      const row = await createTask(db, ctx, input({ due_on: TODAY, ...start }), NOW);
+      await completeTask(db, ctx, row.id, TODAY, NOW);
+      const now = await task(db, row.id);
+      const opened = input({ due_on: now.due_on, ...start });
+      const earliest = earliestDue(now, await completions(db), TODAY);
+      expect(earliest).toBe('2026-12-23');
+      let form = formFromTask(opened);
+      if (change === 'WEEKLY') form = withRhythm(withFrequency(form, 'WEEKLY', earliest), { byDay: ['TU'], daysChosen: true }, earliest);
+      else form = withRhythm(withRhythm(form, { monthDay: change }, earliest), { monthDay: 22 }, earliest);
+      expect(form.dueOn).toBe(expected);
+      await updateTask(db, ctx, row.id, inputFromForm(form), later(1), opened, form.dateAuto);
+      expect((await completions(db)).filter((c) => !c.deleted_at)).toHaveLength(1);
+      expect((await task(db, row.id)).due_on).toBe(expected);
+    }
+  });
+
+  it('inzwischen anderswo abgehakt: errechneter Termin rückt weiter, die gewählte Person bleibt; von Hand öffnet wieder', async () => {
+    const { db, ctx } = await device(newServer());
+    const opened = input({ due_on: '2026-12-21', recurrence: 'FREQ=WEEKLY', rotation: TURNS, assigned_to: MY_MEMBERSHIP });
+    const row = await createTask(db, ctx, { ...opened, due_on: TODAY }, NOW);
+    await completeTask(db, ctx, row.id, TODAY, NOW);
+    const auto = { ...opened, due_on: TODAY, recurrence: 'FREQ=WEEKLY;BYDAY=TU' };
+    await updateTask(db, ctx, row.id, auto, later(1), opened, true);
+    expect(await task(db, row.id)).toMatchObject({ due_on: '2026-12-29', assigned_to: OTHER_MEMBERSHIP });
+    await updateTask(db, ctx, row.id, auto, later(2), { ...auto, due_on: '2026-12-29' });
+    expect((await completions(db)).filter((c) => !c.deleted_at)).toHaveLength(0);
+    expect((await task(db, row.id)).due_on).toBe(TODAY);
+  });
+
+  it('Runde mit nur noch einer aktiven Person: Zuständig lässt sich ändern, sonst bleibt sie erhalten', async () => {
+    const { db, ctx } = await device(newServer());
+    await db.rows('household_members').update(OTHER_MEMBERSHIP, { role: 'guest' });
+    const row = await createTask(db, ctx, input({ ...WEEKLY_AFTER, rotation: TURNS, assigned_to: MY_MEMBERSHIP }), NOW);
+    const opened = input({ ...WEEKLY_AFTER, assigned_to: MY_MEMBERSHIP });
+    await updateTask(db, ctx, row.id, { ...opened, notes: 'x' }, later(1), opened);
+    expect((await task(db, row.id)).rotation).toEqual(TURNS);
+    await updateTask(db, ctx, row.id, { ...opened, assigned_to: null }, later(2), opened);
+    expect(await task(db, row.id)).toMatchObject({ rotation: null, assigned_to: null });
+  });
+
+  it('einmalige Aufgabe im Putzplan: beim Einschalten der Wiederholung ist „ab Erledigung“ vorbelegt', () => {
+    const once = formFromTask(input({ category_id: 'bad' }));
+    expect(withFrequency(once, 'WEEKLY', TODAY, true).afterDone).toBe(true);
+    expect(withFrequency(once, 'WEEKLY', TODAY, false).afterDone).toBe(false);
+  });
 });

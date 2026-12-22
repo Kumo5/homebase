@@ -1,9 +1,12 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { householdMembers, type HouseholdMember } from '@/shared/household/households';
+import type { HomebaseDB } from '@/shared/db/database';
+import { reportError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
-import type { CompletionRow, TaskRow } from './tables';
+import { activeCategories, ensureCategoryPresets } from './categories';
+import type { CategoryRow, CompletionRow, TaskRow } from './tables';
 import { openTasks, toTaskViews, type TaskView } from './views';
 
 export type TasksData = {
@@ -11,6 +14,8 @@ export type TasksData = {
   open: TaskView[];
   completions: CompletionRow[];
   members: HouseholdMember[];
+  /** nicht gelöschte, in ihrer Reihenfolge */
+  categories: CategoryRow[];
   /** Mitgliedschaft → Anzeigename, auch von Ausgetretenen und gelöschten Konten */
   names: Map<string, string>;
   /** Konto → Anzeigename (für „Angelegt von“) */
@@ -23,13 +28,21 @@ export function useTasks(): TasksData | undefined {
   const { db, userId, householdId } = useData();
   const raw = useLiveQuery(async () => {
     const inHousehold = (table: string) => db.rows(table).where('household_id').equals(householdId).toArray();
-    const [tasks, completions, memberships, members] = await Promise.all([
+    const [tasks, completions, memberships, categories, members] = await Promise.all([
       inHousehold('tasks'),
       inHousehold('task_completions'),
       inHousehold('household_members'),
+      inHousehold('task_categories'),
       householdMembers(db, householdId, userId),
     ]);
-    return { householdId, tasks: tasks as TaskRow[], completions: completions as CompletionRow[], memberships, members };
+    return {
+      householdId,
+      tasks: tasks as TaskRow[],
+      completions: completions as CompletionRow[],
+      categories: activeCategories(categories as CategoryRow[]),
+      memberships,
+      members,
+    };
   }, [db, userId, householdId]);
 
   return useMemo(() => {
@@ -43,17 +56,46 @@ export function useTasks(): TasksData | undefined {
     const creators = new Map<string, string>();
     for (const m of raw.memberships) if (typeof m.user_id === 'string') creators.set(m.user_id, names.get(m.id)!);
     for (const m of raw.members) if (m.isMe && m.name) names.set(m.id, m.name);
-    const views = toTaskViews(raw.tasks, raw.completions, raw.members, userId);
+    const views = toTaskViews(raw.tasks, raw.completions, raw.members, userId, raw.categories);
     return {
       views,
       open: openTasks(views),
       completions: raw.completions,
       members: raw.members,
+      categories: raw.categories,
       names,
       creators,
       myMembershipId: raw.members.find((m) => m.isMe)?.id ?? null,
     };
   }, [raw, householdId, userId]);
+}
+
+/** Läuft je Datenbank, Haushalt nur einmal, auch wenn die Seite mehrfach geöffnet wird (wie im Vorrat) */
+const setupRuns = new WeakMap<HomebaseDB, Map<string, Promise<unknown>>>();
+
+/**
+ * Erster Besuch: Kennt dieses Gerät noch keine Kategorien, erst den Server fragen (ein anderes Gerät hat sie vielleicht
+ * schon angelegt), dann die Vorlagen anlegen. Gäste legen nichts an. Die Seite wartet nicht darauf.
+ */
+export function useCategorySetup(): void {
+  const { db, userId, householdId, syncNow, canWrite } = useData();
+  useEffect(() => {
+    if (!canWrite) return;
+    let runs = setupRuns.get(db);
+    if (!runs) setupRuns.set(db, (runs = new Map()));
+    if (runs.has(householdId)) return;
+    const run = (async () => {
+      const known = await db.rows('task_categories').where('household_id').equals(householdId).count();
+      if (known) return;
+      if (navigator.onLine) await syncNow().catch(() => undefined);
+      await ensureCategoryPresets(db, { userId, householdId });
+    })();
+    runs.set(householdId, run);
+    run.catch((error: unknown) => {
+      runs.delete(householdId);
+      reportError(error, 'Kategorien vorbereiten');
+    });
+  }, [db, userId, householdId, syncNow, canWrite]);
 }
 
 const key = (householdId: string) => `homebase.tasks.mine.${householdId}`;

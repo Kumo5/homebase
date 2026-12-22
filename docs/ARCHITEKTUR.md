@@ -205,6 +205,11 @@ Reihenfolge per Griff). Einkauf und Vorrat benutzen beide; ein Modul importiert 
 bleibt), privat stellen als Umzug, abhaken (feste ID aus Aufgabe + Fälligkeit; Wiederkehrendes rückt auf den nächsten Termin
 nach heute). `data/due.ts`: wirksamer Termin (überspringt schon Abgehaktes, falls ein Gerät mit altem Stand die Zeile
 überschrieben hat; Anzeige, Kachel und Abhaken benutzen alle ihn). `data/views.ts`: Gruppen, Kachel, Erledigt. `data/form.ts`: Formular ↔ Regel. Filter „Nur meine“ je Gerät.
+**Kategorien und Putzplan (ab 5b):** zusätzlich `?ansicht=putzplan` (je Bereich: was ansteht, wer dran ist, zuletzt erledigt),
+`?ansicht=kategorien` (Verwaltung) und `&kategorie=<id>|ohne` (Filter; Unbekanntes = alle). `data/categories.ts`: Vorlagen
+(feste IDs, Gäste legen nichts an, Gelöschtes zählt als vorhanden), anlegen, sortieren, löschen. `data/due.ts` liefert Termin
+**und** zuständige Person immer gemeinsam; wer etwas speichert oder abhakt, schreibt beides zusammen. Farbauswahl gemeinsam mit den
+Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`.
 **Wiederholungen** liegen in `shared/recurrence/` (date-fns), Kalendertage in `shared/lib/days.ts` und `useToday.ts`.
 
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen

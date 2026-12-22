@@ -1,36 +1,62 @@
 import type { ReactNode } from 'react';
 import { Check, Lock, Repeat, UserRound } from 'lucide-react';
+import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
 import { dayLabel, localToday } from '@/shared/lib/days';
 import { cn } from '@/shared/lib/utils';
-import { describeRecurrence, parseRecurrence } from '@/shared/recurrence/recurrence';
+import { describeRecurrence, parseRecurrence, type Recurrence } from '@/shared/recurrence/recurrence';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { colorClasses } from '@/shared/ui/colors';
 import type { DoneView, TaskView } from '../data/views';
+import { categoryIcon } from './categoryStyle';
 
 /** Kästchen in der Akzentfarbe der Aufgaben (docs/DESIGN.md) */
 export const tasksCheckbox =
   'data-checked:border-mod-tasks data-checked:bg-mod-tasks data-checked:text-on-accent focus-visible:ring-mod-tasks/40';
 
-function Meta({ icon: Icon, label, children }: { icon: typeof Lock; label?: string; children: ReactNode }) {
+/** „Jede Woche (Di)“ bzw. „Alle 2 Wochen, ab Erledigung“ */
+export function describeRepeat(rule: Recurrence, afterDone: boolean): string {
+  const text = describeRecurrence(rule);
+  return afterDone ? t('tasks.repeat.afterDone', { rule: text }) : text;
+}
+
+function Meta({ icon: Icon, label, tone, children }: { icon: typeof Lock; label?: string; tone?: string; children: ReactNode }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1">
-      <Icon aria-hidden className="size-3.5 shrink-0" />
+      <Icon aria-hidden className={cn('size-3.5 shrink-0', tone)} />
       {label ? <span className="sr-only">{label}: </span> : null}
       <span className="[overflow-wrap:anywhere]">{children}</span>
     </span>
   );
 }
 
-/** Zeile unter dem Titel: Termin, Uhrzeit, Wiederholung, zuständig, privat */
-export function TaskMeta({ task, today, hideDate, showAssignee }: { task: TaskView; today: string; hideDate?: boolean; showAssignee: boolean }) {
+/** Zeile unter dem Titel: Termin, Uhrzeit, Wiederholung, zuständig, Kategorie, privat */
+export function TaskMeta({
+  task,
+  today,
+  hideDate,
+  hideCategory,
+  showAssignee,
+}: {
+  task: TaskView;
+  today: string;
+  hideDate?: boolean;
+  hideCategory?: boolean;
+  showAssignee: boolean;
+}) {
   const overdue = task.due_on !== null && task.due_on < today;
   const rule = parseRecurrence(task.recurrence);
   const when = [
-    task.due_on && !hideDate ? dayLabel(task.due_on, today) : null,
+    !task.due_on || hideDate
+      ? null
+      : rule && task.due_on > today
+        ? t('tasks.nextTime', { date: dayLabel(task.due_on, today) })
+        : dayLabel(task.due_on, today),
     task.due_time ? t('tasks.time', { time: task.due_time.slice(0, 5) }) : null,
   ].filter(Boolean);
   const isPrivate = task.visibility === 'private';
-  if (!when.length && !rule && !isPrivate && !(showAssignee && task.assignee)) return null;
+  const category = hideCategory ? null : task.category;
+  if (!when.length && !rule && !category && !isPrivate && !(showAssignee && task.assignee)) return null;
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
       {when.length ? (
@@ -39,10 +65,17 @@ export function TaskMeta({ task, today, hideDate, showAssignee }: { task: TaskVi
           {overdue ? <span className="sr-only">, {t('tasks.overdueHint')}</span> : null}
         </span>
       ) : null}
-      {rule ? <Meta icon={Repeat}>{describeRecurrence(rule)}</Meta> : null}
+      {rule ? <Meta icon={Repeat}>{describeRepeat(rule, task.repeat_mode === 'after_done')}</Meta> : null}
       {showAssignee && task.assignee ? (
         <Meta icon={UserRound} label={t('tasks.assigned')}>
-          {task.assignee.isMe ? t('tasks.you') : (task.assignee.name ?? t('members.unnamed'))}
+          {task.nextUp
+            ? t('tasks.assignedThen', { name: shortName(task.assignee), next: task.nextUp.isMe ? t('tasks.youLower') : shortName(task.nextUp) })
+            : shortName(task.assignee)}
+        </Meta>
+      ) : null}
+      {category ? (
+        <Meta icon={categoryIcon(category.icon)} label={t('tasks.field.category')} tone={colorClasses(category.color).text}>
+          {category.name}
         </Meta>
       ) : null}
       {isPrivate ? <Meta icon={Lock}>{t('tasks.private')}</Meta> : null}
@@ -50,11 +83,15 @@ export function TaskMeta({ task, today, hideDate, showAssignee }: { task: TaskVi
   );
 }
 
+const shortName = (m: HouseholdMember) => (m.isMe ? t('tasks.you') : (m.name ?? t('members.unnamed')));
+
 export function TaskItem({
   task,
   today,
   hideDate,
+  hideCategory,
   showAssignee,
+  footer,
   readOnly,
   onComplete,
   onEdit,
@@ -62,7 +99,10 @@ export function TaskItem({
   task: TaskView;
   today: string;
   hideDate?: boolean;
+  hideCategory?: boolean;
   showAssignee: boolean;
+  /** Zusatzzeile (Putzplan: zuletzt erledigt) */
+  footer?: string;
   readOnly: boolean;
   onComplete: (task: TaskView) => void;
   onEdit: (task: TaskView) => void;
@@ -70,7 +110,8 @@ export function TaskItem({
   const text = (
     <span className="min-w-0 flex-1">
       <span className="block [overflow-wrap:anywhere]">{task.title}</span>
-      <TaskMeta task={task} today={today} hideDate={hideDate} showAssignee={showAssignee} />
+      <TaskMeta task={task} today={today} hideDate={hideDate} hideCategory={hideCategory} showAssignee={showAssignee} />
+      {footer ? <span className="mt-0.5 block text-sm text-muted-foreground">{footer}</span> : null}
       {task.notes ? (
         <span className={cn('mt-0.5 block text-sm [overflow-wrap:anywhere] text-muted-foreground', readOnly ? 'whitespace-pre-line' : 'line-clamp-2')}>
           {task.notes}
@@ -116,6 +157,7 @@ export function DoneItem({ done, readOnly, onReopen }: { done: DoneView; readOnl
         <span className="block [overflow-wrap:anywhere] text-muted-foreground line-through decoration-1">{task.title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
           <span>{t('tasks.done.by', { name: done.byMe ? t('tasks.you') : (done.by ?? t('members.former')), time })}</span>
+          {done.insteadOf ? <span>{t('tasks.done.insteadOf', { name: done.insteadOf })}</span> : null}
           {completion.due_on ? <span>{t('tasks.done.due', { date: dayLabel(completion.due_on, localToday()) })}</span> : null}
           {task.visibility === 'private' ? <Meta icon={Lock}>{t('tasks.private')}</Meta> : null}
         </span>

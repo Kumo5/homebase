@@ -297,17 +297,18 @@ Seit `0014` (180–185): die drei Zusatzregeln bestehen; mit absichtlich weit of
 weiter; andere Kanäle bleiben frei; ohne Anmeldung nichts.
 Seit `0015` (bis 200): Konto löschen. Seit `0016` (201–225): „privat bleibt privat“ bei Aufgaben und Erledigt-Einträgen, privat
 stellen (endgültig, nur durch die anlegende Person), Regeln der Felder, keine Signale für Privates, Konto löschen mit Privatem.
-Zusammen **225 Prüfungen** (Probelauf 2026-12-22: alle grün).
+Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum.
+Zusammen **244 Prüfungen** (Probelauf 2026-12-22: alle grün).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 5a, nach `0016_aufgaben`: keine neuen Befundarten)
+### Advisors (Stand Phase 5b, nach `0017_aufgaben_kategorien_putzplan`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 18× nach 0013) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 12× nach 0017) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -377,11 +378,17 @@ Seit 4d (`0010_vorrat_extras`): `storage_locations.image_path` (Gesamtbild, Ordn
 (nur mit Bild, 2000–2200); `pantry_stock.outcome` (`aufgebraucht`/`weggeworfen`, leer solange im Vorrat) und
 `stored_on date` („Im Vorrat seit“/„Eingefroren am“); `items.shelf_life_days` (1–3650, Vorschlag fürs Ablaufdatum).
 
-### Aufgaben und Putzplan (Phase 5a: `0016_aufgaben`, angewendet am 2026-12-22; Putzplan mit `0017`)
+### Aufgaben und Putzplan (`0016_aufgaben` und `0017_aufgaben_kategorien_putzplan`, beide angewendet am 2026-12-22)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `tasks` | `title`, `notes`, `due_on`, `due_time`, `recurrence` (einfache Regel, s. u.), `assigned_to` (Mitgliedschaft, leer = niemand; bei `private` immer leer), `visibility`, `moved_to_private` |
-| `task_completions` | `task_id`, `due_on`, `completed_at`, `completed_by` (Mitgliedschaft). Sichtbar ist, wessen Aufgabe man sehen darf |
+| `task_completions` | `task_id`, `due_on`, `completed_at`, `completed_by` (Mitgliedschaft), seit `0017` `assigned_to` (wer bei „reihum“ eingeteilt war). Sichtbar ist, wessen Aufgabe man sehen darf |
+| `task_categories` (`0017`) | `name`, `icon`, `color`, `sort_order`, `cleaning_area` (gehört zum Putzplan). Immer gemeinsam: Alle im Haushalt sehen die Namen |
+
+Seit `0017` hat `tasks` außerdem `category_id` (höchstens eine), `repeat_mode` (`after_done` = Abstand zählt ab dem Abhaken, leer = fester
+Rhythmus) und `rotation` (Mitgliedschaften in Reihenfolge, mindestens 2, nur gemeinsam und wiederkehrend). `tasks_guard` bringt Unpassendes
+selbst in Ordnung, statt den Upload abzulehnen: ohne Wiederholung kein Modus und keine Runde, bei „ab Erledigung“ keine festen Tage,
+bei privaten Aufgaben keine Runde. Beim Einspringen zählt der Termin für die eingeteilte Person, danach ist die nächste dran.
 
 Gemeinsam → privat: Die App löscht die gemeinsame Zeile mit `moved_to_private = true` und legt eine private Kopie mit
 neuer ID an. Der Server (`tasks_guard`) hält die markierte Zeile endgültig gelöscht, unabhängig von Reihenfolge und Zeit

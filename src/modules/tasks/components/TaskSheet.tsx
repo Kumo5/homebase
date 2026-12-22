@@ -2,20 +2,33 @@ import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import type { HouseholdMember } from '@/shared/household/households';
-import { t } from '@/shared/i18n';
-import { addDays, MAX_DAY, MIN_DAY } from '@/shared/lib/days';
+import { LOCALE, t } from '@/shared/i18n';
+import { addDays, dayLabel, isDay, MAX_DAY, MIN_DAY } from '@/shared/lib/days';
 import { cn } from '@/shared/lib/utils';
-import { describeRecurrence, FREQUENCIES, WEEKDAYS, type Frequency, type Weekday } from '@/shared/recurrence/recurrence';
+import { FREQUENCIES, WEEKDAYS, type Frequency, type Weekday } from '@/shared/recurrence/recurrence';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
-import { formErrors, formFromTask, inputFromForm, ruleFromForm, withDate, withFrequency, type FormErrors } from '../data/form';
+import {
+  formErrors,
+  formFromTask,
+  inputFromForm,
+  isRotating,
+  longestMonth,
+  ruleFromForm,
+  withCategory,
+  withDate,
+  withFrequency,
+  withRhythm,
+  type FormErrors,
+  type TaskForm,
+} from '../data/form';
 import type { TaskInput } from '../data/repository';
-import { TASK_NOTES_MAX, TASK_TITLE_MAX } from '../data/tables';
+import { TASK_NOTES_MAX, TASK_TITLE_MAX, type CategoryRow } from '../data/tables';
 import type { TaskView } from '../data/views';
-import { tasksCheckbox } from './TaskItem';
+import { describeRepeat, tasksCheckbox } from './TaskItem';
 
 export type SheetTarget = { task: TaskView | null; start: TaskInput };
 
@@ -24,11 +37,32 @@ const chip =
 const chipOn = 'border-primary bg-primary text-primary-foreground';
 const chipOff = 'border-border bg-card hover:bg-muted';
 
+/** Wert von „Reihum“ in der Auswahl „Zuständig“ */
+const ROTATE = 'reihum';
+const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
+
+const memberName = (m: HouseholdMember) =>
+  m.isMe ? t('members.youSuffix', { name: m.name ?? t('members.unnamed') }) : (m.name ?? t('members.unnamed'));
+
+const categoryOption = (c: CategoryRow) => (
+  <option key={c.id} value={c.id}>
+    {c.name}
+  </option>
+);
+
+/** Runde so drehen, dass `first` vorn steht */
+function startingWith(ids: string[], first: string): string[] {
+  const at = ids.indexOf(first);
+  return at > 0 ? [...ids.slice(at), ...ids.slice(0, at)] : ids;
+}
+
 /** Blatt von unten zum Anlegen und Bearbeiten. Wird je Aufgabe neu erzeugt (`key`), damit die Felder passen. */
 export function TaskSheet({
   target,
   today,
+  earliest,
   members,
+  categories,
   creatorName,
   shared,
   mayMakePrivate,
@@ -38,15 +72,19 @@ export function TaskSheet({
 }: {
   target: SheetTarget | null;
   today: string;
+  /** frühester errechneter Termin (nach dem zuletzt abgehakten) */
+  earliest: string;
   /** wer zuständig sein kann (ohne Gäste) */
   members: readonly HouseholdMember[];
+  categories: readonly CategoryRow[];
   creatorName: string | null;
   /** Gibt es in diesem Haushalt noch andere? Allein sind „Zuständig“ und „Nur für mich“ überflüssig. */
   shared: boolean;
   /** Gemeinsames privat stellen darf nur, wer es angelegt hat */
   mayMakePrivate: boolean;
   onClose: () => void;
-  onSave: (input: TaskInput) => Promise<void>;
+  /** `base`: Stand beim Öffnen, in derselben Schreibweise wie `input` */
+  onSave: (input: TaskInput, base: TaskInput, autoDate: boolean) => Promise<void>;
   onDelete: (task: TaskView) => void;
 }) {
   return (
@@ -65,7 +103,9 @@ export function TaskSheet({
             key={target.task?.id ?? 'new'}
             target={target}
             today={today}
+            earliest={earliest}
             members={members}
+            categories={categories}
             creatorName={creatorName}
             shared={shared}
             mayMakePrivate={mayMakePrivate}
@@ -81,7 +121,9 @@ export function TaskSheet({
 function TaskFormFields({
   target,
   today,
+  earliest,
   members,
+  categories,
   creatorName,
   shared,
   mayMakePrivate,
@@ -90,29 +132,33 @@ function TaskFormFields({
 }: {
   target: SheetTarget;
   today: string;
+  /** frühester errechneter Termin (nach dem zuletzt abgehakten) */
+  earliest: string;
   members: readonly HouseholdMember[];
+  categories: readonly CategoryRow[];
   creatorName: string | null;
   shared: boolean;
   mayMakePrivate: boolean;
-  onSave: (input: TaskInput) => Promise<void>;
+  /** `base`: Stand beim Öffnen, in derselben Schreibweise wie `input` */
+  onSave: (input: TaskInput, base: TaskInput, autoDate: boolean) => Promise<void>;
   onDelete: (task: TaskView) => void;
 }) {
   const id = useId();
   const { task, start } = target;
-  const [form, setForm] = useState(() => formFromTask(start));
+  const [form, setForm] = useState(() => formFromTask(start, !task));
+  const [dateOpen, setDateOpen] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
   const wasPrivate = start.visibility === 'private';
-  const rule = ruleFromForm(form, start);
+  const rule = ruleFromForm(form);
+  const rotating = isRotating(form);
+  const inCleaningPlan = categories.some((c) => c.id === form.categoryId && c.cleaning_area);
 
-  const patch = (change: Partial<typeof form>) => {
-    setForm((prev) => ({ ...prev, ...change }));
+  const change = (update: (prev: TaskForm) => TaskForm) => {
+    setForm(update);
     setErrors({});
   };
-  const setDate = (value: string) => {
-    setForm((prev) => withDate(prev, value));
-    setErrors({});
-  };
+  const patch = (values: Partial<TaskForm>) => change((prev) => ({ ...prev, ...values }));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -121,14 +167,55 @@ function TaskFormFields({
     if (Object.keys(found).length) return;
     setBusy(true);
     try {
-      await onSave(inputFromForm(form, start));
+      await onSave(inputFromForm(form), inputFromForm(formFromTask(start)), form.dateAuto);
     } finally {
       setBusy(false);
     }
   }
 
-  const toggleDay = (day: Weekday) =>
-    patch({ daysChosen: true, byDay: form.byDay.includes(day) ? (form.byDay.length > 1 ? form.byDay.filter((d) => d !== day) : form.byDay) : [...form.byDay, day] });
+  const toggleDay = (day: Weekday) => {
+    const byDay = form.byDay.includes(day) ? form.byDay.filter((d) => d !== day) : [...form.byDay, day];
+    if (byDay.length) change((prev) => withRhythm(prev, { byDay, daysChosen: true }, earliest));
+  };
+
+  const dateInput = (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={`${id}-due`} className="text-[15px]">
+        {t(form.freq ? 'tasks.field.date' : 'tasks.field.due')}
+      </Label>
+      <input
+        id={`${id}-due`}
+        type="date"
+        value={form.dueOn}
+        min={MIN_DAY}
+        max={MAX_DAY}
+        onChange={(e) => change((prev) => withDate(prev, e.target.value))}
+        aria-invalid={errors.dueOn ? true : undefined}
+        aria-describedby={errors.dueOn ? `${id}-due-error` : undefined}
+        className={cn(selectClass, 'min-w-0')}
+      />
+      {errors.dueOn ? (
+        <p id={`${id}-due-error`} className="text-sm font-medium text-destructive">
+          {t('tasks.field.dueInvalid')}
+        </p>
+      ) : null}
+    </div>
+  );
+  const timeInput = (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={`${id}-time`} className="text-[15px]">
+        {t('tasks.field.time')}
+      </Label>
+      <input
+        id={`${id}-time`}
+        type="time"
+        value={form.dueOn ? form.dueTime : ''}
+        disabled={!form.dueOn}
+        onChange={(e) => patch({ dueTime: e.target.value })}
+        className={cn(selectClass, 'min-w-0 disabled:opacity-50')}
+      />
+    </div>
+  );
 
   const privacyHint = !task
     ? t('tasks.field.privateHint')
@@ -173,63 +260,30 @@ function TaskFormFields({
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-due`} className="text-[15px]">
-              {t('tasks.field.due')}
-            </Label>
-            <input
-              id={`${id}-due`}
-              type="date"
-              value={form.dueOn}
-              min={MIN_DAY}
-              max={MAX_DAY}
-              onChange={(e) => setDate(e.target.value)}
-              aria-invalid={errors.dueOn ? true : undefined}
-              aria-describedby={errors.dueOn ? `${id}-due-error` : undefined}
-              className={cn(selectClass, 'min-w-0')}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-time`} className="text-[15px]">
-              {t('tasks.field.time')}
-            </Label>
-            <input
-              id={`${id}-time`}
-              type="time"
-              value={form.dueOn ? form.dueTime : ''}
-              disabled={!form.dueOn}
-              onChange={(e) => patch({ dueTime: e.target.value })}
-              className={cn(selectClass, 'min-w-0 disabled:opacity-50')}
-            />
-          </div>
+      {categories.length ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-category`} className="text-[15px]">
+            {t('tasks.field.category')}
+          </Label>
+          <select
+            id={`${id}-category`}
+            value={categories.some((c) => c.id === form.categoryId) ? form.categoryId : ''}
+            onChange={(e) => {
+              const chosen = categories.find((c) => c.id === e.target.value);
+              change((prev) => withCategory(prev, chosen?.id ?? '', Boolean(chosen?.cleaning_area), earliest));
+            }}
+            className={selectClass}
+          >
+            <option value="">{t('tasks.category.none')}</option>
+            {categories.filter((c) => !c.cleaning_area).map(categoryOption)}
+            {categories.some((c) => c.cleaning_area) ? (
+              <optgroup label={t('tasks.plan.title')}>{categories.filter((c) => c.cleaning_area).map(categoryOption)}</optgroup>
+            ) : null}
+          </select>
         </div>
-        {errors.dueOn ? (
-          <p id={`${id}-due-error`} className="text-sm font-medium text-destructive">
-            {t('tasks.field.dueInvalid')}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          {[
-            { value: today, label: t('day.today') },
-            { value: addDays(today, 1), label: t('day.tomorrow') },
-            ...(form.freq ? [] : [{ value: '', label: t('tasks.field.noDate') }]),
-          ].map((option) => (
-            <button
-              key={option.label}
-              type="button"
-              aria-pressed={form.dueOn === option.value}
-              onClick={() => setDate(option.value)}
-              className={cn(chip, form.dueOn === option.value ? chipOn : chipOff)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      ) : null}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-repeat`} className="text-[15px]">
             {t('tasks.field.repeat')}
@@ -239,8 +293,7 @@ function TaskFormFields({
             value={form.freq}
             onChange={(e) => {
               const freq = e.target.value as Frequency | '';
-              setForm((prev) => withFrequency(prev, freq, today));
-              setErrors({});
+              change((prev) => withFrequency(prev, freq, earliest, inCleaningPlan));
             }}
             className={selectClass}
           >
@@ -252,9 +305,33 @@ function TaskFormFields({
             ))}
           </select>
         </div>
+
         {form.freq ? (
           <>
-            {form.freq === 'WEEKLY' ? (
+            <fieldset>
+              <legend className="pb-2 text-[15px] font-medium">{t('tasks.field.mode')}</legend>
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+                {[false, true].map((afterDone) => (
+                  <button
+                    key={String(afterDone)}
+                    type="button"
+                    aria-pressed={form.afterDone === afterDone}
+                    onClick={() => change((prev) => withRhythm(prev, { afterDone, modeChosen: true }, earliest))}
+                    className={cn(
+                      'min-h-11 rounded-lg px-2 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                      form.afterDone === afterDone ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {t(afterDone ? 'tasks.field.mode.afterDone' : 'tasks.field.mode.fixed')}
+                  </button>
+                ))}
+              </div>
+              <p className="pt-2 text-sm text-muted-foreground">
+                {t(form.afterDone ? 'tasks.field.mode.afterDoneHint' : 'tasks.field.mode.fixedHint')}
+              </p>
+            </fieldset>
+
+            {form.freq === 'WEEKLY' && !form.afterDone ? (
               <fieldset>
                 <legend className="pb-2 text-[15px] font-medium">{t('tasks.field.weekdays')}</legend>
                 <div className="grid grid-cols-7 gap-1">
@@ -273,6 +350,110 @@ function TaskFormFields({
                 </div>
               </fieldset>
             ) : null}
+
+            {(form.freq === 'MONTHLY' || form.freq === 'YEARLY') && !form.afterDone ? (
+              <div className="flex flex-col gap-2">
+                <div className={cn('grid gap-3', form.freq === 'YEARLY' && 'grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]')}>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`${id}-monthday`} className="text-[15px]">
+                      {t(form.freq === 'MONTHLY' ? 'tasks.field.monthDay' : 'tasks.field.yearDay')}
+                    </Label>
+                    <select
+                      id={`${id}-monthday`}
+                      value={form.monthDay}
+                      onChange={(e) => {
+                        const monthDay = Number(e.target.value);
+                        change((prev) => withRhythm(prev, { monthDay }, earliest));
+                      }}
+                      className={selectClass}
+                    >
+                      {Array.from({ length: form.freq === 'YEARLY' ? longestMonth(form.month) : 31 }, (_, i) => (
+                        <option key={i} value={i + 1}>
+                          {t('tasks.field.dayNumber', { day: i + 1 })}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {form.freq === 'YEARLY' ? (
+                    <div className="flex flex-col gap-2">
+                      <Label htmlFor={`${id}-month`} className="text-[15px]">
+                        {t('tasks.field.month')}
+                      </Label>
+                      <select
+                        id={`${id}-month`}
+                        value={form.month}
+                        onChange={(e) => {
+                          const month = Number(e.target.value);
+                          change((prev) => withRhythm(prev, { month }, earliest));
+                        }}
+                        className={selectClass}
+                      >
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <option key={i} value={i + 1}>
+                            {monthName.format(new Date(2024, i, 1))}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+                </div>
+                {form.freq === 'MONTHLY' && form.monthDay > 28 ? (
+                  <p className="text-sm text-muted-foreground">{t('tasks.field.monthDayHint')}</p>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {form.freq ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex min-h-11 flex-wrap items-center gap-x-2 rounded-xl bg-muted py-1 pr-1 pl-4">
+              <p className="flex-1 basis-40" role="status">
+                {t(task?.recurrence ? 'tasks.field.nextDate' : 'tasks.field.firstDate')}{' '}
+                <span className="font-semibold">{isDay(form.dueOn) ? dayLabel(form.dueOn, today) : t('tasks.field.dateMissing')}</span>
+              </p>
+              {!dateOpen && !errors.dueOn ? (
+                <Button type="button" variant="ghost" onClick={() => setDateOpen(true)} aria-label={t('tasks.field.changeDateLabel')}>
+                  {t('tasks.field.changeDate')}
+                </Button>
+              ) : null}
+            </div>
+            {dateOpen || errors.dueOn ? dateInput : null}
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-2">
+          {form.freq ? (
+            timeInput
+          ) : (
+            <>
+              <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
+                {dateInput}
+                {timeInput}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { value: today, label: t('day.today') },
+                  { value: addDays(today, 1), label: t('day.tomorrow') },
+                  { value: '', label: t('tasks.field.noDate') },
+                ].map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={form.dueOn === option.value}
+                    onClick={() => change((prev) => withDate(prev, option.value))}
+                    className={cn(chip, form.dueOn === option.value ? chipOn : chipOff)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {form.freq ? (
+          <>
             <div className="grid grid-cols-2 items-end gap-3">
               <FormField
                 id={`${id}-interval`}
@@ -297,7 +478,7 @@ function TaskFormFields({
             </div>
             {rule ? (
               <p role="status" className="text-sm text-muted-foreground">
-                {describeRecurrence(rule)}
+                {describeRepeat(rule, form.afterDone)}
               </p>
             ) : null}
           </>
@@ -311,17 +492,35 @@ function TaskFormFields({
           </Label>
           <select
             id={`${id}-assigned`}
-            value={form.assignedTo}
-            onChange={(e) => patch({ assignedTo: e.target.value })}
+            value={rotating ? ROTATE : form.assignedTo}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value !== ROTATE) return patch({ assignedTo: value, rotating: false });
+              // Vorschlag: alle, und wer bisher zuständig war, ist zuerst dran
+              const all = members.map((m) => m.id);
+              patch({ rotating: true, rotation: form.rotation.length > 1 ? form.rotation : startingWith(all, form.assignedTo) });
+            }}
             className={selectClass}
           >
             <option value="">{t('tasks.field.assigned.none')}</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.isMe ? t('members.youSuffix', { name: m.name ?? t('members.unnamed') }) : (m.name ?? t('members.unnamed'))}
+                {memberName(m)}
               </option>
             ))}
+            {form.freq && members.length > 1 ? <option value={ROTATE}>{t('tasks.field.rotation')}</option> : null}
           </select>
+          {rotating ? (
+            <RotationFields
+              id={id}
+              members={members}
+              rotation={form.rotation}
+              onDuty={form.assignedTo}
+              isNew={!task?.rotation}
+              invalid={Boolean(errors.rotation)}
+              onChange={(rotation, assignedTo) => patch({ rotation, assignedTo })}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -354,5 +553,66 @@ function TaskFormFields({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Reihum: Personen in der Reihenfolge antippen, in der sie dran sind; darunter, wer gerade dran ist */
+function RotationFields({
+  id,
+  members,
+  rotation,
+  onDuty,
+  isNew,
+  invalid,
+  onChange,
+}: {
+  id: string;
+  members: readonly HouseholdMember[];
+  rotation: readonly string[];
+  onDuty: string;
+  /** neu eingerichtet: „Fängt an“ statt „Gerade dran“ */
+  isNew: boolean;
+  invalid: boolean;
+  onChange: (rotation: string[], onDuty: string) => void;
+}) {
+  const person = rotation.includes(onDuty) ? onDuty : (rotation[0] ?? '');
+  const chosen = rotation.map((r) => members.find((m) => m.id === r)).filter((m) => m !== undefined);
+  return (
+    <fieldset className="flex flex-col gap-2 pt-2" aria-describedby={`${id}-rotation-hint`}>
+      <legend className="pb-2 text-[15px] font-medium">{t('tasks.field.rotationOrder')}</legend>
+      <div className="flex flex-wrap gap-2">
+        {members.map((m) => {
+          const place = rotation.indexOf(m.id);
+          return (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={place >= 0}
+              onClick={() => onChange(place >= 0 ? rotation.filter((r) => r !== m.id) : [...rotation, m.id], onDuty)}
+              className={cn(chip, 'h-auto min-h-11 max-w-full px-4 py-2 [overflow-wrap:anywhere]', place >= 0 ? chipOn : chipOff)}
+            >
+              {place >= 0 ? `${place + 1}. ${memberName(m)}` : memberName(m)}
+            </button>
+          );
+        })}
+      </div>
+      <p id={`${id}-rotation-hint`} className={cn('text-sm', invalid ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+        {t(invalid ? 'tasks.field.rotationTooFew' : 'tasks.field.rotationHint')}
+      </p>
+      {chosen.length > 1 ? (
+        <div className="flex flex-col gap-2 pt-1">
+          <Label htmlFor={`${id}-duty`} className="text-[15px]">
+            {t(isNew ? 'tasks.field.rotationFirst' : 'tasks.field.rotationNow')}
+          </Label>
+          <select id={`${id}-duty`} value={person} onChange={(e) => onChange([...rotation], e.target.value)} className={selectClass}>
+            {chosen.map((m) => (
+              <option key={m.id} value={m.id}>
+                {memberName(m)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+    </fieldset>
   );
 }

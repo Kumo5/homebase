@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { Check, ListTodo, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Check, ListTodo, Plus, Search, SlidersHorizontal, Tags, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
@@ -14,9 +14,12 @@ import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
+import { CategoryFilter } from '../components/CategoryFilter';
+import { CategoryManager } from '../components/CategoryManager';
+import { CleaningPlan } from '../components/CleaningPlan';
 import { DoneItem, TaskItem } from '../components/TaskItem';
 import { TaskSheet, type SheetTarget } from '../components/TaskSheet';
-import { useMineFilter, useTasks } from '../data/hooks';
+import { useCategorySetup, useMineFilter, useTasks } from '../data/hooks';
 import {
   canMakePrivate,
   completeTask,
@@ -28,14 +31,19 @@ import {
   updateTask,
   type TaskInput,
 } from '../data/repository';
-import { TASK_TITLE_MAX } from '../data/tables';
+import { TASK_TITLE_MAX, type CategoryRow } from '../data/tables';
 import {
   assignableMembers,
+  cleaningPlan,
   doneDay,
+  earliestDue,
   doneViews,
   groupTasks,
+  matchesCategory,
   matchesSearch,
   TASK_VIEWS,
+  validCategoryFilter,
+  type CategoryFilter as Filter,
   type DoneView,
   type TaskView,
   type TaskViewName,
@@ -58,6 +66,7 @@ function TasksContent() {
   const { db, userId, householdId, households, canWrite } = useData();
   const ctx = { userId, householdId };
   const data = useTasks();
+  useCategorySetup();
   const today = useToday();
   const [params, setParams] = useSearchParams();
   const [onlyMine, setOnlyMine] = useMineFilter(householdId);
@@ -65,13 +74,19 @@ function TasksContent() {
   const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
 
-  const wanted = params.get('ansicht') as TaskViewName | null;
-  const view: TaskViewName = wanted && TASK_VIEWS.includes(wanted) ? wanted : 'heute';
+  const wanted = params.get('ansicht');
+  const plan = wanted === 'putzplan';
+  const view: TaskViewName = TASK_VIEWS.find((name) => name === wanted) ?? 'heute';
+  const category = plan ? null : validCategoryFilter(params.get('kategorie'), data?.categories ?? []);
   const members = useMemo(() => assignableMembers(data?.members ?? []), [data?.members]);
   const others = Boolean(data?.members.some((m) => !m.former && !m.isMe));
   // Gäste können nichts zugeteilt bekommen, für sie wäre der Filter immer leer
   const canFilterMine = others && canWrite;
   const mineActive = canFilterMine && onlyMine;
+
+  /** Ansicht und Kategorie-Filter stehen in der Adresse; „Heute“ und „Alle“ sind die Vorgabe */
+  const show = (name: TaskViewName | 'putzplan' | 'kategorien', filter: Filter = category, replace = true) =>
+    setParams({ ...(name === 'heute' ? {} : { ansicht: name }), ...(filter ? { kategorie: filter } : {}) }, { replace });
 
   /** Vorbelegung für Neues, passend zur Ansicht: So taucht es dort auf, wo man gerade ist */
   const startValues = (title = ''): TaskInput => ({
@@ -79,7 +94,13 @@ function TasksContent() {
     title,
     due_on: view === 'heute' ? today : view === 'demnaechst' ? addDays(today, 1) : null,
     assigned_to: mineActive ? (data?.myMembershipId ?? null) : null,
+    category_id: category === 'ohne' ? null : category,
   });
+  const newCleaning = (area: CategoryRow) =>
+    setSheet({
+      task: null,
+      start: { ...EMPTY_TASK, due_on: today, recurrence: 'FREQ=WEEKLY', repeat_mode: 'after_done', category_id: area.id },
+    });
 
   // Einmalige Adressen von der Startseite: ?aufgabe=<id> öffnet sie, ?neu=aufgabe das leere Blatt
   const openId = params.get('aufgabe');
@@ -88,7 +109,7 @@ function TasksContent() {
     if (!data || (!openId && !wantsNew)) return;
     if (canWrite) {
       const task = openId ? data.views.find((v) => v.id === openId) : null;
-      if (task) setSheet({ task, start: toInput(task) });
+      if (task) setSheet({ task, start: toInput(task, new Set(members.map((m) => m.id))) });
       else if (wantsNew) setSheet({ task: null, start: { ...EMPTY_TASK, due_on: today } });
     }
     setParams(
@@ -100,17 +121,21 @@ function TasksContent() {
       },
       { replace: true },
     );
-  }, [data, openId, wantsNew, canWrite, today, setParams]);
+  }, [data, members, openId, wantsNew, canWrite, today, setParams]);
 
   if (!data) return <LoadingScreen label={t('module.tasks')} />;
 
+  if (wanted === 'kategorien' && canWrite) {
+    return <CategoryManager categories={data.categories} tasks={data.views} shared={others} onBack={() => show('heute', null)} />;
+  }
+
   const search = view === 'alle' || view === 'erledigt' ? query.trim() : '';
-  const open = data.open.filter((v) => (!mineActive || v.mine) && matchesSearch(v, search));
+  const open = data.open.filter((v) => (!mineActive || v.mine) && matchesCategory(v, category) && matchesSearch(v, search));
   const done = doneViews(data.views, data.completions, data.names, data.myMembershipId).filter(
-    (d) => (!mineActive || d.byMe) && matchesSearch(d.task, search),
+    (d) => (!mineActive || plan || d.byMe) && matchesCategory(d.task, category) && matchesSearch(d.task, search),
   );
-  const doneToday = done.filter((d) => doneDay(d) === today);
-  const groups = view === 'erledigt' ? [] : groupTasks(open, view, today);
+  const doneToday = done.filter((d) => doneDay(d) === today && (!plan || d.task.category?.cleaning_area));
+  const groups = plan || view === 'erledigt' ? [] : groupTasks(open, view, today);
   const nothingYet = !data.views.length;
 
   const complete = (task: TaskView) => {
@@ -119,12 +144,12 @@ function TasksContent() {
   const reopen = (d: DoneView) => {
     reopenTask(db, ctx, d.completion.id).catch((e: unknown) => showError(e, 'Aufgabe wieder öffnen'));
   };
-  const edit = (task: TaskView) => setSheet({ task, start: toInput(task) });
+  const edit = (task: TaskView) => setSheet({ task, start: toInput(task, new Set(members.map((m) => m.id))) });
 
-  async function save(input: TaskInput) {
+  async function save(input: TaskInput, base: TaskInput, autoDate: boolean) {
     if (!sheet) return;
     try {
-      if (sheet.task) await updateTask(db, ctx, sheet.task.id, input, new Date(), sheet.start);
+      if (sheet.task) await updateTask(db, ctx, sheet.task.id, input, new Date(), base, autoDate);
       else await createTask(db, ctx, input);
       setSheet(null);
     } catch (error) {
@@ -146,24 +171,34 @@ function TasksContent() {
 
   const doneList = view === 'erledigt' ? done.slice(0, doneLimit) : [];
   const doneDays = [...new Set(doneList.map(doneDay))];
-  const isEmpty = view === 'erledigt' ? !done.length : !groups.length;
+  const isEmpty = plan ? false : view === 'erledigt' ? !done.length : !groups.length;
   const creatorId = sheet?.task?.created_by;
   const creator = !creatorId ? null : creatorId === userId ? t('tasks.by.me') : (data.creators.get(creatorId) ?? null);
 
   return (
     <>
-      <PageHeader title={t('module.tasks')} />
+      <PageHeader
+        title={t('module.tasks')}
+        actions={
+          canWrite ? (
+            <Button variant="ghost" className="-mr-2 text-muted-foreground" onClick={() => show('kategorien', null, false)}>
+              <Tags />
+              {t('tasks.category.title')}
+            </Button>
+          ) : undefined
+        }
+      />
       <div className="flex max-w-3xl flex-col gap-4">
         <div role="group" aria-label={t('tasks.view.label')} className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
           {TASK_VIEWS.map((name) => (
             <button
               key={name}
               type="button"
-              aria-pressed={view === name}
-              onClick={() => setParams(name === 'heute' ? {} : { ansicht: name }, { replace: true })}
+              aria-pressed={!plan && view === name}
+              onClick={() => show(name)}
               className={cn(
                 'min-h-11 rounded-lg px-1 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                view === name ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                !plan && view === name ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {t(`tasks.view.${name}`)}
@@ -173,7 +208,7 @@ function TasksContent() {
 
         {!canWrite ? (
           <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} />
-        ) : view !== 'erledigt' ? (
+        ) : view !== 'erledigt' && !plan ? (
           <AddBar
             placeholder={t(`tasks.add.placeholder.${view}`)}
             onAdd={async (title) => {
@@ -183,7 +218,17 @@ function TasksContent() {
           />
         ) : null}
 
-        {!nothingYet && (canFilterMine || view === 'alle' || view === 'erledigt') ? (
+        {data.categories.length ? (
+          <CategoryFilter
+            categories={data.categories}
+            value={category}
+            plan={plan}
+            onPlan={() => show('putzplan', null)}
+            onChange={(filter) => show(plan ? 'alle' : view, filter)}
+          />
+        ) : null}
+
+        {!plan && !nothingYet && (canFilterMine || view === 'alle' || view === 'erledigt') ? (
           <div className="flex items-center gap-2">
             {view === 'alle' || view === 'erledigt' ? <SearchField value={query} onChange={setQuery} /> : null}
             {canFilterMine ? (
@@ -201,6 +246,20 @@ function TasksContent() {
               </button>
             ) : null}
           </div>
+        ) : null}
+
+        {plan ? (
+          <CleaningPlan
+            areas={cleaningPlan(data.open, data.completions, data.categories)}
+            today={today}
+            names={data.names}
+            myMembershipId={data.myMembershipId}
+            showAssignee={others}
+            readOnly={!canWrite}
+            onComplete={complete}
+            onEdit={edit}
+            onNew={newCleaning}
+          />
         ) : null}
 
         {groups.map((group) => (
@@ -231,15 +290,16 @@ function TasksContent() {
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
               <p className="flex-1 basis-48 text-muted-foreground">
-                {search ? t('tasks.search.nothing', { query: search }) : mineActive ? t('tasks.empty.mine') : t(`tasks.empty.${view}`)}
+                {search ? t('tasks.search.nothing', { query: search }) : mineActive ? t('tasks.empty.mine') : category ? t('tasks.empty.category') : t(`tasks.empty.${view}`)}
               </p>
-              {search || mineActive ? (
+              {search || mineActive || category ? (
                 <Button
                   variant="ghost"
                   className="-mr-2"
                   onClick={() => {
                     setQuery('');
                     setOnlyMine(false);
+                    show(view, null);
                   }}
                 >
                   {t('tasks.empty.showAll')}
@@ -249,7 +309,7 @@ function TasksContent() {
           )
         ) : null}
 
-        {view === 'heute' && doneToday.length ? (
+        {(plan || view === 'heute') && doneToday.length ? (
           <Section title={t('tasks.group.doneToday')}>
             {doneToday.map((d) => (
               <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
@@ -276,7 +336,9 @@ function TasksContent() {
       <TaskSheet
         target={sheet}
         today={today}
+        earliest={earliestDue(sheet?.task ?? null, data.completions, today)}
         members={members}
+        categories={data.categories}
         creatorName={others ? creator : null}
         shared={others}
         mayMakePrivate={sheet?.task ? canMakePrivate(sheet.task, userId) : true}
@@ -288,7 +350,8 @@ function TasksContent() {
   );
 }
 
-function toInput(task: TaskView): TaskInput {
+function toInput(task: TaskView, active: ReadonlySet<string>): TaskInput {
+  const rotation = (task.rotation ?? []).filter((id) => active.has(id));
   return {
     title: task.title,
     notes: task.notes,
@@ -298,6 +361,10 @@ function toInput(task: TaskView): TaskInput {
     // Wer nicht mehr dabei ist, zählt als „niemand“
     assigned_to: task.assignee?.id ?? null,
     visibility: task.visibility,
+    category_id: task.category?.id ?? null,
+    repeat_mode: task.repeat_mode ?? null,
+    // Nur wer noch dabei ist; bleibt höchstens einer übrig, ist es keine Runde mehr
+    rotation: rotation.length > 1 ? rotation : null,
   };
 }
 

@@ -380,5 +380,11 @@ anwendet (LWW, `server_updated_at`), plus `fake-indexeddb` für Dexie.
 | Elternzeile (Kategorie) scheitert vorübergehend | Artikel und Eintrag warten ohne Fehlversuch, der nächste Lauf lädt alles hoch |
 | Aufgabe privat gestellt, Upload scheitert, jemand anderes hat sie neuer geändert | Markierung überlebt den Download, Aufgabe ist danach für alle gelöscht, Neues steht nur in der privaten Kopie (`tasks/data/tasks.test.ts`) |
 | zwei Geräte haken offline dieselbe Fälligkeit ab | genau ein Erledigt-Eintrag |
+| Gerät mit altem Stand ändert nur die Notiz einer abgehakten „reihum“-Aufgabe | Termin und Person werden überall gleich weitergezählt (`effectiveDue`) |
+| zwei Geräte legen offline die Kategorie-Vorlagen an | feste IDs, ein Satz; Gelöschtes kommt nicht zurück |
 | Kontowechsel in einem anderen Tab mitten im Lauf | keine Anfrage unter dem falschen Konto |
 | falsche Reihenfolge in der Registrierung | wird beim Start erkannt (Fehler), geprüft auch für die echten App-Tabellen (`src/app/modules.test.ts`) |
+
+Grenze (5b): Eine App-Fassung von vor 5b zählt „ab Erledigung“ im festen Rhythmus und „reihum“ nicht weiter; dort gewählte
+Wochentage fallen bei solchen Aufgaben weg. Nach dem Aktualisieren der App stimmt es wieder.
+Wird ein Termin von Hand vor einen schon erledigten gelegt, kann reihum dieselbe Person zweimal hintereinander dran sein.

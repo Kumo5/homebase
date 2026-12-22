@@ -2,7 +2,7 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
 import type { SyncRow } from '@/shared/sync/types';
-import { completionDue, completionId, effectiveDue, liveCompletions, type LiveCompletions } from './due';
+import { completionDue, completionId, effectiveDue, liveCompletions, type ActiveMembers, type EffectiveDue, type LiveCompletions } from './due';
 import { taskWriteSchema, TASK_TITLE_MAX, type CompletionRow, type TaskRow } from './tables';
 
 /**
@@ -19,6 +19,11 @@ export type TaskInput = {
   recurrence: string | null;
   assigned_to: string | null;
   visibility: 'household' | 'private';
+  category_id: string | null;
+  /** nur mit Wiederholung; leer = fester Rhythmus */
+  repeat_mode: 'after_done' | null;
+  /** reihum (mindestens zwei Mitgliedschaften); dran ist assigned_to */
+  rotation: string[] | null;
 };
 
 export const EMPTY_TASK: TaskInput = {
@@ -29,20 +34,36 @@ export const EMPTY_TASK: TaskInput = {
   recurrence: null,
   assigned_to: null,
   visibility: 'household',
+  category_id: null,
+  repeat_mode: null,
+  rotation: null,
 };
 
-/** Räumt Eingaben auf und hält die Regeln ein: Uhrzeit und Wiederholung nur mit Datum, privat ohne Zuständige */
+/**
+ * Räumt Eingaben auf und hält dieselben Regeln ein wie die Datenbank: Uhrzeit und Wiederholung nur mit Datum, privat
+ * ohne Zuständige, „ab Erledigung“ ohne feste Tage, „reihum“ nur gemeinsam, mit Wiederholung und ab zwei Personen.
+ */
 export function cleanInput(input: TaskInput): TaskInput {
   const title = [...input.title.replace(/\s+/g, ' ').trim()].slice(0, TASK_TITLE_MAX).join('');
   if (!title) throw new AppError('validation.required');
+  const isPrivate = input.visibility === 'private';
+  const recurrence = input.due_on ? input.recurrence || null : null;
+  const repeatMode = recurrence ? input.repeat_mode || null : null;
+  const people = [...new Set(input.rotation ?? [])];
+  const rotation = recurrence && !isPrivate && people.length > 1 ? people : null;
+  const person = isPrivate ? null : input.assigned_to || null;
   return {
     title,
     notes: input.notes?.trim() || null,
     due_on: input.due_on || null,
     due_time: input.due_on ? input.due_time || null : null,
-    recurrence: input.due_on ? input.recurrence || null : null,
-    assigned_to: input.visibility === 'private' ? null : input.assigned_to || null,
+    recurrence: recurrence && repeatMode ? recurrence.replace(/;(BYDAY|BYMONTHDAY)=[^;]*/g, '') : recurrence,
+    // Reihum ist immer jemand aus der Runde dran
+    assigned_to: rotation && !(person && rotation.includes(person)) ? rotation[0]! : person,
     visibility: input.visibility,
+    category_id: input.category_id || null,
+    repeat_mode: repeatMode,
+    rotation,
   };
 }
 
@@ -81,6 +102,7 @@ export function canMakePrivate(task: Pick<TaskRow, 'created_by'>, userId: string
  * den Inhalt, den die anderen schon kennen; alles Neue steht nur in einer privaten Kopie mit neuer ID.
  * `base`: der Stand beim Öffnen des Formulars. Was dort nicht angefasst wurde, bleibt, wie es jetzt ist. Sonst nähme
  * das Speichern einer Notiz zurück, dass jemand anderes die Aufgabe inzwischen abgehakt hat.
+ * `autoDate`: Der Termin kommt aus dem Rhythmus, niemand hat ihn gewählt. Er nimmt deshalb nie ein Häkchen weg.
  */
 export function updateTask(
   db: HomebaseDB,
@@ -89,20 +111,38 @@ export function updateTask(
   input: TaskInput,
   now = new Date(),
   base?: TaskInput,
+  autoDate = false,
 ): Promise<TaskRow> {
   return inTransaction(db, async () => {
     const task = await openTask(db, ctx, id);
-    const { due_on, done } = effectiveDue(task, await liveFor(db, task.id));
+    const { due_on, assigned_to, done } = await effectiveFor(db, task);
     // Vom Server kommt „18:30:00“, das Formular liefert „18:30“
-    const current = { ...task, due_on, due_time: task.due_time?.slice(0, 5) ?? null };
-    const data = cleanInput(base ? keepUntouched(current, cleanInput(base), cleanInput(input)) : input);
+    const current = {
+      ...task,
+      due_on,
+      assigned_to,
+      due_time: task.due_time?.slice(0, 5) ?? null,
+      category_id: task.category_id ?? null,
+      repeat_mode: task.repeat_mode ?? null,
+      rotation: task.rotation ?? null,
+    };
+    const merged = base ? keepUntouched(current, cleanInput(base), cleanInput(input)) : input;
+    // Jemand außerhalb der Runde gewählt (sie ist nicht zu sehen, wenn nur noch eine Person davon dabei ist): Runde endet
+    if (base && merged.rotation && !same(merged.assigned_to, current.assigned_to) && !merged.rotation.includes(merged.assigned_to ?? '')) {
+      merged.rotation = null;
+    }
+    const data = cleanInput(merged);
+    if (autoDate && data.recurrence) {
+      const free = effectiveDue({ ...data, id }, await liveFor(db, id), await activeMembers(db, task.household_id));
+      if (!free.done) data.due_on = free.due_on;
+    }
     if (task.visibility === 'household' && data.visibility === 'private') return moveToPrivate(db, ctx, task, data, now);
-    if (!(Object.keys(data) as (keyof TaskInput)[]).some((key) => data[key] !== current[key])) return task;
+    if (!(Object.keys(data) as (keyof TaskInput)[]).some((key) => !same(data[key], current[key]))) return task;
     check({ ...task, ...data });
     const updated = (await updateRow(db, 'tasks', id, data, now)) as TaskRow;
     // Von Hand auf einen schon abgehakten Termin gestellt (oder wieder einmalig): Dann soll sie wieder offen sein.
     // Wurde nur etwas anderes geändert, bleibt das Häkchen; der wirksame Termin springt weiter (due.ts).
-    if (!done && (data.due_on !== due_on || !data.recurrence)) {
+    if (!done && ((data.due_on !== due_on && !autoDate) || !data.recurrence)) {
       const old = (await liveFor(db, id)).get(completionId(id, completionDue(updated)));
       if (old) await softDeleteRow(db, 'task_completions', old.id, now);
     }
@@ -110,10 +150,14 @@ export function updateTask(
   });
 }
 
+function same(a: TaskInput[keyof TaskInput], b: TaskInput[keyof TaskInput]): boolean {
+  return Array.isArray(a) && Array.isArray(b) ? a.join() === b.join() : a === b;
+}
+
 function keepUntouched(current: TaskInput, base: TaskInput, input: TaskInput): TaskInput {
   const result = { ...input };
   const keep = <K extends keyof TaskInput>(key: K) => {
-    if (input[key] === base[key]) result[key] = current[key];
+    if (same(input[key], base[key])) result[key] = current[key];
   };
   (Object.keys(input) as (keyof TaskInput)[]).forEach(keep);
   return result;
@@ -122,7 +166,7 @@ function keepUntouched(current: TaskInput, base: TaskInput, input: TaskInput): T
 async function moveToPrivate(db: HomebaseDB, ctx: TaskContext, task: TaskRow, data: TaskInput, now: Date): Promise<TaskRow> {
   if (!canMakePrivate(task, ctx.userId)) throw new AppError('tasks.error.notCreator');
   const live = await liveFor(db, task.id);
-  const { due_on, done: isDone } = effectiveDue(task, live);
+  const { due_on, done: isDone } = await effectiveFor(db, task);
   const done = isDone ? live.get(completionId(task.id, completionDue({ ...task, due_on }))) : undefined;
   await updateRow(db, 'tasks', task.id, { deleted_at: now.toISOString(), moved_to_private: true }, now);
   const copy = await createTask(db, ctx, data, now);
@@ -151,6 +195,16 @@ async function liveFor(db: HomebaseDB, taskId: string): Promise<LiveCompletions>
   return liveCompletions((await db.rows('task_completions').where('task_id').equals(taskId).toArray()) as CompletionRow[]);
 }
 
+/** Aktive Mitgliedschaften ohne Gäste: Nur sie können an der Reihe sein */
+async function activeMembers(db: HomebaseDB, householdId: string): Promise<ActiveMembers> {
+  const rows = await db.rows('household_members').where('household_id').equals(householdId).toArray();
+  return new Set(rows.filter((m) => !m.deleted_at && m.role !== 'guest').map((m) => m.id));
+}
+
+async function effectiveFor(db: HomebaseDB, task: TaskRow): Promise<EffectiveDue> {
+  return effectiveDue(task, await liveFor(db, task.id), await activeMembers(db, task.household_id));
+}
+
 async function putCompletion(
   db: HomebaseDB,
   ctx: TaskContext,
@@ -161,7 +215,8 @@ async function putCompletion(
 ): Promise<SyncRow> {
   const dueOn = completionDue(task);
   const id = completionId(task.id, dueOn);
-  const values = { completed_at: completedAt, completed_by: completedBy };
+  // Wer dran war, zählt nur reihum: fürs Weiterreichen, fürs Zurücknehmen und im Verlauf
+  const values = { completed_at: completedAt, completed_by: completedBy, assigned_to: task.rotation ? task.assigned_to : null };
   if (await db.rows('task_completions').get(id)) {
     return (await updateRow(db, 'task_completions', id, { ...values, deleted_at: null }, now))!;
   }
@@ -179,7 +234,7 @@ async function myMembership(db: HomebaseDB, ctx: TaskContext): Promise<string> {
 /**
  * Abhaken. `shownDue` ist die Fälligkeit, die auf dem Bildschirm stand: Ein doppelter Tipp (oder ein Abgleich
  * dazwischen) hakt so nie gleich den nächsten Termin mit ab. Wiederkehrende Aufgaben rücken auf den nächsten Termin
- * nach heute im festen Rhythmus; ist die Wiederholung zu Ende, bleiben sie erledigt.
+ * (fester Rhythmus oder ab heute), reihum mit der nächsten Person; ist die Wiederholung zu Ende, bleiben sie erledigt.
  */
 export function completeTask(
   db: HomebaseDB,
@@ -190,26 +245,34 @@ export function completeTask(
 ): Promise<boolean> {
   return inTransaction(db, async () => {
     const task = await openTask(db, ctx, id);
-    const { due_on, done } = effectiveDue(task, await liveFor(db, id));
+    const { due_on, assigned_to, done } = await effectiveFor(db, task);
     if (done || due_on !== shownDue) return false;
-    await putCompletion(db, ctx, { ...task, due_on }, await myMembership(db, ctx), now.toISOString(), now);
-    const next = effectiveDue({ ...task, due_on }, await liveFor(db, id));
-    if (next.due_on !== task.due_on) await updateRow(db, 'tasks', id, { due_on: next.due_on }, now);
+    const current = { ...task, due_on, assigned_to };
+    await putCompletion(db, ctx, current, await myMembership(db, ctx), now.toISOString(), now);
+    const next = await effectiveFor(db, current);
+    if (next.due_on !== task.due_on || next.assigned_to !== task.assigned_to) {
+      await updateRow(db, 'tasks', id, { due_on: next.due_on, assigned_to: next.assigned_to }, now);
+    }
     return true;
   });
 }
 
-/** Häkchen wegnehmen: Die Aufgabe ist wieder offen, eine wiederkehrende steht wieder auf dem abgehakten Termin. */
+/**
+ * Häkchen wegnehmen: Die Aufgabe ist wieder offen, eine wiederkehrende steht wieder auf dem abgehakten Termin
+ * (reihum mit der Person, die da dran war).
+ */
 export function reopenTask(db: HomebaseDB, ctx: TaskContext, completion: string, now = new Date()): Promise<void> {
   return inTransaction(db, async () => {
     const row = (await db.rows('task_completions').get(completion)) as CompletionRow | undefined;
     if (!row || row.deleted_at) return;
     const task = await openTask(db, ctx, row.task_id);
-    const current = effectiveDue(task, await liveFor(db, task.id)).due_on;
+    const current = await effectiveFor(db, task);
     await softDeleteRow(db, 'task_completions', row.id, now);
     // Nur zurück, nie vor: Ist schon ein früherer Termin offen, bleibt er stehen
-    if (row.due_on && task.recurrence && current && row.due_on < current && task.due_on !== row.due_on) {
-      await updateRow(db, 'tasks', task.id, { due_on: row.due_on }, now);
+    if (!row.due_on || !task.recurrence || !current.due_on || row.due_on >= current.due_on) return;
+    const person = (task.rotation && row.assigned_to) || current.assigned_to;
+    if (task.due_on !== row.due_on || task.assigned_to !== person) {
+      await updateRow(db, 'tasks', task.id, { due_on: row.due_on, assigned_to: person }, now);
     }
   });
 }

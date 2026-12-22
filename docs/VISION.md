@@ -59,6 +59,8 @@ löschen“ sind gebaut. Offen geblieben:
 - Gelöst in Phase 5a: „gemeinsam → nur für mich“ ist ein Umzug auf eine private Kopie (`SYNC.md` 4b).
 - **Aufgaben (Phase 5a):** gemeinsam, auf Wunsch je Aufgabe „Nur für mich“. Zuständig und „erledigt von“ verweisen auf die
   Mitgliedschaft. Die Kachel zeigt eigenes Privates nur der Person selbst.
+- **Kategorien und Putzplan (Phase 5b):** Kategorien gehören dem Haushalt, alle sehen ihre Namen (die App weist darauf hin).
+  „Reihum“ gibt es nur bei gemeinsamen Aufgaben.
 
 ## 2. Abhängigkeiten
 

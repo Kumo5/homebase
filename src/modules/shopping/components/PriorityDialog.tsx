@@ -1,13 +1,14 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Check, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
+import { ColorPicker } from '@/shared/ui/color-picker';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
 import type { PriorityInput } from '../data/priorities';
 import { PRIORITY_NAME_MAX, type PriorityColor, type PriorityRow } from '../data/tables';
-import { colorClasses, PRIORITY_COLOR_CHOICES, PRIORITY_ICON_CHOICES } from './priorityStyle';
+import { colorClasses, PRIORITY_ICON_CHOICES } from './priorityStyle';
 
 /** Dialog „Neue Priorität“ bzw. „Priorität bearbeiten“: Name, Farbe, Symbol, ggf. löschen („Normal“ nie) */
 export function PriorityDialog({
@@ -102,32 +103,7 @@ function PriorityForm({
           setError(undefined);
         }}
       />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="pb-2 text-[15px] font-medium">{t('shopping.priorities.color')}</legend>
-        <div className="flex flex-wrap gap-1">
-          {PRIORITY_COLOR_CHOICES.map((choice) => {
-            const active = color === choice.key;
-            return (
-              <button
-                key={choice.key}
-                type="button"
-                aria-pressed={active}
-                aria-label={t(choice.label)}
-                title={t(choice.label)}
-                onClick={() => setColor(choice.key)}
-                className={cn(
-                  'flex size-11 items-center justify-center rounded-full border-2 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                  active ? 'border-foreground' : 'border-transparent',
-                )}
-              >
-                <span aria-hidden className={cn('flex size-7 items-center justify-center rounded-full text-on-accent', choice.swatch)}>
-                  {active ? <Check className="size-4" strokeWidth={2.5} /> : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      <ColorPicker label={t('shopping.priorities.color')} value={color} onChange={setColor} />
       <fieldset className="flex flex-col gap-2">
         <legend className="pb-2 text-[15px] font-medium">{t('shopping.priorities.icon')}</legend>
         <div className="grid grid-cols-5 gap-1">

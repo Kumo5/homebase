@@ -19,6 +19,7 @@ describe('Modul-Registry: Einkauf, Aufgaben und Vorrat', () => {
       'shopping_lists',
       'shopping_priorities',
       'shopping_list_entries',
+      'task_categories',
       'tasks',
       'task_completions',
       'storage_locations',

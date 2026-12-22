@@ -174,6 +174,9 @@ etwas abgelaufen ist oder in höchstens 3 Tagen abläuft; „Alle Lagerorte“ n
 die Lagerort-Übersicht (`?lagerorte=alle`).
 Aufgaben-Kachel (`tasks/components/TasksTile.tsx`, seit 5a): bis zu 5 fällige Aufgaben (überfällig + heute), die mir oder
 niemandem zugeteilt sind, direkt abhakbar; Tipp auf den Titel öffnet das Blatt. Roter Punkt = überfällig, Schloss = nur für mich.
+Aufgaben-Kategorien (5b): Symbol in der Kategoriefarbe (`shared/ui/colors.ts`), immer mit Namen daneben, nie nur Farbe. Filter als
+runde Knöpfe wie im Einkauf: auf dem Handy eine waagrecht scrollende Zeile, ab `md` mit Umbruch. Bei Wiederholungen steht der Termin als
+kleine Zeile mit „Ändern“, nicht als Pflichtfeld.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
+import { COLOR_NAMES } from '@/shared/ui/colors';
 
 /** Tabellen des Einkaufs (Migration 0004_einkauf). Katalog-Tabellen: src/shared/catalog/tables.ts */
 
@@ -18,7 +19,7 @@ export const LIST_NAME_MAX = 60;
 export const PRIORITY_NAME_MAX = 30;
 
 /** Farbnamen einer Priorität (feste Liste wie in der Datenbank; Design-Farben: src/styles/tokens.css --prio-…) */
-export const PRIORITY_COLORS = ['rot', 'orange', 'gelb', 'gruen', 'blau', 'lila', 'grau'] as const;
+export const PRIORITY_COLORS = COLOR_NAMES;
 export type PriorityColor = (typeof PRIORITY_COLORS)[number];
 
 /** Prioritäten (Migration 0006): eigene Stufen des Haushalts, Vorlagen Dringend/Normal/Optional */

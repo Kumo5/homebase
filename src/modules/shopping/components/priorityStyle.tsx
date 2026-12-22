@@ -13,28 +13,12 @@ import {
 } from 'lucide-react';
 import { t, type TextKey } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
+import { colorClasses } from '@/shared/ui/colors';
 import type { PriorityLevel } from '../data/priorities';
-import { PRIORITY_COLORS, type PriorityColor, type PriorityRow } from '../data/tables';
+import type { PriorityRow } from '../data/tables';
 
-/**
- * Aussehen der Prioritäten: Farbe (Design-Tokens --prio-…, keine festen Werte) und Symbol.
- * Tailwind braucht vollständige Klassennamen im Code, deshalb die festen Tabellen hier.
- */
-export const PRIORITY_COLOR_CLASSES: Record<PriorityColor, { text: string; soft: string; border: string; swatch: string }> = {
-  rot: { text: 'text-prio-rot', soft: 'bg-prio-rot/12', border: 'border-l-prio-rot', swatch: 'bg-prio-rot' },
-  orange: { text: 'text-prio-orange', soft: 'bg-prio-orange/12', border: 'border-l-prio-orange', swatch: 'bg-prio-orange' },
-  gelb: { text: 'text-prio-gelb', soft: 'bg-prio-gelb/14', border: 'border-l-prio-gelb', swatch: 'bg-prio-gelb' },
-  gruen: { text: 'text-prio-gruen', soft: 'bg-prio-gruen/12', border: 'border-l-prio-gruen', swatch: 'bg-prio-gruen' },
-  blau: { text: 'text-prio-blau', soft: 'bg-prio-blau/12', border: 'border-l-prio-blau', swatch: 'bg-prio-blau' },
-  lila: { text: 'text-prio-lila', soft: 'bg-prio-lila/12', border: 'border-l-prio-lila', swatch: 'bg-prio-lila' },
-  grau: { text: 'text-prio-grau', soft: 'bg-prio-grau/12', border: 'border-l-prio-grau', swatch: 'bg-prio-grau' },
-};
-
-export const PRIORITY_COLOR_CHOICES = PRIORITY_COLORS.map((key) => ({
-  key,
-  label: `shopping.color.${key}` as TextKey,
-  ...PRIORITY_COLOR_CLASSES[key],
-}));
+/** Aussehen der Prioritäten: Farbe (gemeinsame Tabelle in shared/ui/colors.ts) und Symbol. */
+export { colorClasses };
 
 const ICONS: Record<string, LucideIcon> = {
   flame: Flame,
@@ -57,10 +41,6 @@ export const PRIORITY_ICON_CHOICES = Object.entries(ICONS).map(([key, Icon]) => 
 
 export function priorityIcon(name: string | null | undefined): LucideIcon {
   return (name && ICONS[name]) || Circle;
-}
-
-export function colorClasses(color: string | null | undefined) {
-  return PRIORITY_COLOR_CLASSES[color as PriorityColor] ?? PRIORITY_COLOR_CLASSES.grau;
 }
 
 /**

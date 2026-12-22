@@ -1,7 +1,7 @@
 import { v5 } from 'uuid';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
-import { localToday } from '@/shared/lib/days';
-import { nextOccurrence, parseRecurrence } from '@/shared/recurrence/recurrence';
+import { addDays, localToday, MAX_DAY } from '@/shared/lib/days';
+import { nextOccurrence, parseRecurrence, type Recurrence } from '@/shared/recurrence/recurrence';
 import type { CompletionRow, TaskRow } from './tables';
 
 /** Feste ID: Haken zwei Geräte offline dieselbe Fälligkeit ab, entsteht trotzdem nur ein Eintrag. */
@@ -21,27 +21,72 @@ export function liveCompletions(rows: readonly CompletionRow[]): LiveCompletions
   return new Map(rows.filter((c) => !c.deleted_at).map((c) => [c.id, c]));
 }
 
-const MAX_STEPS = 5000;
+/** Wer kann zuständig sein? IDs der aktiven Mitgliedschaften ohne Gäste */
+export type ActiveMembers = ReadonlySet<string>;
 
 /**
- * Wirksamer Termin. Meist steht er einfach in der Zeile. Hat aber ein Gerät mit altem Stand die Aufgabe bearbeitet,
- * steht dort wieder ein schon abgehakter Termin: Dann gilt der nächste, sonst verschwände die Aufgabe aus allen Listen.
- * `done` = erledigt (einmalig abgehakt oder die Wiederholung ist zu Ende).
+ * Reihum: die nächste Person nach `current`, Gäste und Ausgetretene werden übersprungen.
+ * `current` unbekannt oder nicht (mehr) in der Runde: die erste aktive. Niemand mehr aktiv: null.
+ */
+export function nextInRotation(rotation: readonly string[], current: string | null, active: ActiveMembers): string | null {
+  const start = current ? rotation.indexOf(current) : -1;
+  for (let i = 1; i <= rotation.length; i++) {
+    const candidate = rotation[(start + i) % rotation.length]!;
+    if (active.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+function personOnDuty(rotation: readonly string[], person: string | null, active: ActiveMembers): string | null {
+  return person && rotation.includes(person) && active.has(person) ? person : nextInRotation(rotation, person, active);
+}
+
+/** Termin nach dem Abhaken von `due` am Tag `doneOn`; null = Die Wiederholung ist zu Ende. */
+function dueAfter(rule: Recurrence, afterDone: boolean, due: string, doneOn: string): string | null {
+  // Fester Rhythmus, aber nach dem Tag des Abhakens: Überfälliges holt man nicht Termin für Termin nach
+  if (!afterDone) return nextOccurrence(rule, due, doneOn);
+  // Ab Erledigung: Abstand zählt ab dem Tag des Abhakens. Immer nach dem abgehakten Termin, auch wenn man früh dran war
+  const next = nextOccurrence({ ...rule, byDay: [], byMonthDay: null }, doneOn, doneOn);
+  if (!next || next > due) return next;
+  const dayAfter = addDays(due, 1);
+  return dayAfter > MAX_DAY || (rule.until && dayAfter > rule.until) ? null : dayAfter;
+}
+
+const MAX_STEPS = 5000;
+
+export type EffectiveDue = {
+  due_on: string | null;
+  /** zuständig für genau diesen Termin */
+  assigned_to: string | null;
+  /** erledigt: einmalig abgehakt oder die Wiederholung ist zu Ende */
+  done: boolean;
+};
+
+/**
+ * Wirksamer Termin UND wer dann dran ist (gehört immer zusammen). Meist steht beides einfach in der Zeile. Hat aber
+ * ein Gerät mit altem Stand die Aufgabe bearbeitet, steht dort wieder ein schon abgehakter Termin: Dann gilt der
+ * nächste, sonst verschwände die Aufgabe aus allen Listen, und reihum wäre dieselbe Person zweimal dran.
  */
 export function effectiveDue(
-  task: Pick<TaskRow, 'id' | 'due_on' | 'recurrence'>,
+  task: Pick<TaskRow, 'id' | 'due_on' | 'recurrence' | 'repeat_mode' | 'rotation' | 'assigned_to'>,
   live: LiveCompletions,
-): { due_on: string | null; done: boolean } {
+  active: ActiveMembers,
+): EffectiveDue {
   const rule = parseRecurrence(task.recurrence);
-  if (!rule || !task.due_on) return { due_on: task.due_on, done: live.has(completionId(task.id, null)) };
+  if (!rule || !task.due_on) {
+    return { due_on: task.due_on, assigned_to: task.assigned_to, done: live.has(completionId(task.id, null)) };
+  }
+  const rotation = task.rotation ?? null;
   let due = task.due_on;
+  let person = rotation ? personOnDuty(rotation, task.assigned_to, active) : task.assigned_to;
   for (let i = 0; i < MAX_STEPS; i++) {
     const completion = live.get(completionId(task.id, due));
-    if (!completion) return { due_on: due, done: false };
-    // Fester Rhythmus, aber nach dem Tag des Abhakens: Überfälliges holt man nicht Termin für Termin nach
-    const next = nextOccurrence(rule, due, localToday(new Date(completion.completed_at)));
-    if (!next) return { due_on: due, done: true };
+    if (!completion) return { due_on: due, assigned_to: person, done: false };
+    const next = dueAfter(rule, task.repeat_mode === 'after_done', due, localToday(new Date(completion.completed_at)));
+    if (!next) return { due_on: due, assigned_to: person, done: true };
+    // Einspringen zählt für die eingeteilte Person: weiter geht es nach ihr, nicht nach der, die abgehakt hat
+    if (rotation) person = nextInRotation(rotation, completion.assigned_to ?? person, active);
     due = next;
   }
-  return { due_on: due, done: false };
+  return { due_on: due, assigned_to: person, done: false };
 }
