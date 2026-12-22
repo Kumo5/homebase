@@ -127,8 +127,8 @@ du eine neue Phase beginnst.
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
   **▶ HIER WEITERMACHEN: 5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
-  **5b + zwei Wünsche (2026-12-22): Plan dem Nutzer vorgelegt, OK offen.** `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244**)
-  geschrieben, **nicht ausgeführt** (auch kein Probelauf). Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
+  **5b + zwei Wünsche (2026-12-22): Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe.** `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244**)
+  geschrieben; **Probelauf 244/244 grün** (2026-12-22, zurückgenommen), **noch nicht angewendet** (vorher fragen). Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
   (`cleaning_area` = gehört zum Putzplan); `tasks`: `category_id`, `repeat_mode` ('after_done'), `rotation`; `task_completions.assigned_to`.
   Wichtig für die App (Prüfagent): Termin UND Person immer gemeinsam aus `effectiveDue` (speichern, abhaken, privat stellen, Kachel);
   bei „ab Erledigung“ kein BYDAY/BYMONTHDAY, nächster Termin mindestens 1 Tag nach dem abgehakten; neue Felder lokal `nullish`;
