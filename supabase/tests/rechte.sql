@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben und Notizen (Phase 1b, erweitert um 0003 bis 0019)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen und Kalender (Phase 1b, erweitert um 0003 bis 0020)
 -- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -42,7 +42,7 @@ declare
 begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
     'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
-    'tasks', 'task_completions', 'task_categories', 'notes'] loop
+    'tasks', 'task_completions', 'task_categories', 'notes', 'calendar_events', 'calendar_event_changes'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -148,6 +148,21 @@ declare
   we    text;   -- privates Notizfoto von E in hg (0019)
   wu    text;   -- privates Notizfoto von E in hu, wo E entfernt wird (0019)
   ziel  text;   -- Pfad eines verbotenen Uploads (0019)
+  zg    uuid := gen_random_uuid();   -- gemeinsame Terminserie von D in hg (0020)
+  zp    uuid := gen_random_uuid();   -- private Terminserie von D in hg, bleibt privat (0020)
+  zw    uuid := gen_random_uuid();   -- private Terminserie von D in hg, wird gemeinsam (0020)
+  zm    uuid := gen_random_uuid();   -- gemeinsamer Termin von D, der privat gestellt wird (0020)
+  zn    uuid := gen_random_uuid();   -- privat gestellt, bevor er je hochgeladen war (0020)
+  zv    uuid := gen_random_uuid();   -- privater Termin von D, offline gemeinsam und wieder privat (0020)
+  ze    uuid := gen_random_uuid();   -- privater Termin von E in hg (0020)
+  zu    uuid := gen_random_uuid();   -- privater Termin von E in hu, wo E entfernt wird (0020)
+  zq    uuid := gen_random_uuid();   -- Termin in hq, verschwindet mit D's Konto (0020)
+  xg    uuid := gen_random_uuid();   -- geänderter Tag von zg (0020)
+  xs    uuid := gen_random_uuid();   -- privat gemeinter Tag zu zg (0020)
+  xp    uuid := gen_random_uuid();   -- geänderter Tag von zp (0020)
+  xw    uuid := gen_random_uuid();   -- geänderter Tag von zw (0020)
+  xm    uuid := gen_random_uuid();   -- abgesagter Tag von zm (0020)
+  xn    uuid := gen_random_uuid();   -- geänderter Tag von zn (0020)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1396,6 +1411,9 @@ begin
   perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = tu), '201a E sieht die eigene private Aufgabe');
   insert into homebase.notes (id, household_id, title, visibility) values (nu, hu, 'Privat E in hu', 'private');
   perform pg_temp.pruefe(exists (select 1 from homebase.notes where id = nu), '245a E sieht die eigene private Notiz');
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, visibility)
+    values (zu, hu, 'Privat E in hu', '2027-01-01', '2027-01-01', 'private');
+  perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where id = zu), '303a E sieht den eigenen privaten Termin');
   wu := hu::text || '/privat/' || e::text || '/' || gen_random_uuid()::text || '.webp';
   insert into storage.objects (bucket_id, name) values ('homebase-files', wu);
   perform pg_temp.pruefe(exists (select 1 from storage.objects where name = wu), '264a E sieht das eigene private Foto');
@@ -1417,6 +1435,8 @@ begin
     '245 und auch die eigene private Notiz nicht mehr');
   perform pg_temp.pruefe(not exists (select 1 from storage.objects where name = wu),
     '264 und auch das eigene private Notizfoto nicht mehr');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id = zu),
+    '303b und auch den eigenen privaten Termin nicht mehr');
 
   -- Signale: gemeinsam eines, privat keines
   execute 'reset role';
@@ -2143,6 +2163,378 @@ begin
   end;
   perform pg_temp.als(d);
 
+  -- ================================================================ 0020: Kalender (D Eigentümer, E Mitglied in hg)
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, start_time, ends_on, end_time, recurrence, participants)
+    values (zg, hg, 'Training', '2027-01-05', '18:00', '2027-01-05', '19:30', 'FREQ=WEEKLY;BYDAY=TU', array[me1, ma2, md1, me1]);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1
+      and (select topic = 'homebase:household:' || hg and payload ->> 't' = 'calendar_events' from signale),
+    '278a ein gemeinsamer Termin sendet genau ein Signal');
+  perform pg_temp.pruefe((select participants = array[me1, md1] from homebase.calendar_events where id = zg),
+    '278b Teilnehmer: Fremde und Doppelte fallen weg, die Reihenfolge bleibt');
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, recurrence, participants, visibility)
+    values (zp, hg, 'Überraschung für E', '2027-02-01', '2027-02-02', 'FREQ=YEARLY', array[me1], 'private'),
+           (zw, hg, 'Erst privat', '2027-02-01', '2027-02-01', 'FREQ=DAILY', '{}', 'private');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, participants, visibility)
+    values (xp, hg, zp, '2028-02-01', 'Geheimer Tag', '2028-02-03', '2028-02-03', array[me1], 'private'),
+           (xw, hg, zw, '2027-02-02', 'Verschoben', '2027-02-03', '2027-02-03', '{}', 'household');
+  update homebase.calendar_events set notes = 'geheim', updated_at = '2100-01-01' where id = zp;
+  update homebase.calendar_event_changes set notes = 'geheim', updated_at = '2100-01-01' where id = xp;
+  get diagnostics n = row_count;
+  execute 'reset role';
+  perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0, '279a private Termine und ihre einzelnen Tage senden kein Signal');
+  perform pg_temp.pruefe((select participants = '{}' from homebase.calendar_events where id = zp)
+      and (select participants = '{}' from homebase.calendar_event_changes where id = xp)
+      and (select visibility = 'private' from homebase.calendar_event_changes where id = xw),
+    '279b private Termine haben keine Teilnehmer, einzelne Tage folgen der Sichtbarkeit des Termins');
+
+  -- E: gemeinsam sehen und ändern, privat weder sehen noch ändern
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select created_by = d and start_time = '18:00' from homebase.calendar_events where id = zg),
+    '280a E sieht den gemeinsamen Termin');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id in (zp, zw))
+      and not exists (select 1 from homebase.calendar_event_changes where event_id in (zp, zw)),
+    '280b privat bleibt privat: E sieht weder D''s private Termine noch deren einzelne Tage');
+  update homebase.calendar_events set location = 'Halle 2', created_by = e, household_id = hu, updated_at = '2100-01-02' where id = zg;
+  perform pg_temp.pruefe((select location = 'Halle 2' and created_by = d and household_id = hg from homebase.calendar_events where id = zg),
+    '281a E darf den gemeinsamen Termin ändern; Haushalt und Ersteller stehen fest');
+  update homebase.calendar_events set location = 'zu alt', updated_at = '2100-01-01' where id = zg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select location = 'Halle 2' from homebase.calendar_events where id = zg), '281b eine ältere Fassung wird verworfen');
+  update homebase.calendar_events set title = 'gekapert', updated_at = '2100-02-01' where id = zp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '282a E kann D''s privaten Termin nicht ändern');
+  update homebase.calendar_event_changes set title = 'gekapert', updated_at = '2100-02-01' where id = xp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '282b und auch dessen einzelne Tage nicht');
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, updated_at)
+      values (zp, hg, 'gekapert', '2027-02-01', '2027-02-01', '2100-02-01')
+      on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 282c E darf D''s privaten Termin nicht per Upsert übernehmen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled)
+      values (gen_random_uuid(), hg, zp, '2027-02-01', true);
+    raise exception 'FEHLER: 282d E darf an D''s privatem Termin keinen Tag absagen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled, updated_at)
+      values (xp, hg, zg, '2027-01-26', true, '2100-02-01')
+      on conflict (id) do update set cancelled = excluded.cancelled, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 282f auch nicht über die Nummer eines privaten Tages und einen gemeinsamen Termin';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, created_by)
+      values (gen_random_uuid(), hg, 'untergeschoben', '2027-02-01', '2027-02-01', d);
+    raise exception 'FEHLER: 282e E darf keinen Termin im Namen von D anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, visibility)
+    values (ze, hg, 'Privat E', '2027-02-01', '2027-02-01', 'private');
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id = ze),
+    '283a auch der Eigentümer sieht private Termine anderer nicht');
+  update homebase.calendar_events set title = 'gekapert', updated_at = '2100-02-01' where id = ze;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '283b und kann sie nicht ändern');
+
+  -- Ein einzelner Tag der Serie: ändern, absagen, zurücknehmen
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(e);
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, start_time, ends_on, participants)
+    values (xg, hg, zg, '2027-01-12', 'Training (später)', '2027-01-13', '20:00', '2027-01-13', array[me1, ma2]);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1 and (select payload ->> 't' = 'calendar_event_changes' from signale),
+    '284a ein geänderter Tag eines gemeinsamen Termins sendet genau ein Signal');
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe((select title = 'Training (später)' and created_by = e and participants = array[me1]
+                            from homebase.calendar_event_changes where id = xg), '284b D sieht den geänderten Tag, fremde Teilnehmer fallen weg');
+  update homebase.calendar_event_changes set cancelled = true, event_id = zp, original_on = '2027-03-01', created_by = d,
+         household_id = hq, updated_at = '2100-01-01' where id = xg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select cancelled and event_id = zg and original_on = '2027-01-12' and created_by = e and household_id = hg
+                                      and visibility = 'household' from homebase.calendar_event_changes where id = xg),
+    '284c jedes Mitglied darf den Tag absagen; Termin, Tag, Haushalt und Ersteller stehen fest');
+  update homebase.calendar_event_changes set cancelled = false, title = 'zu alt', updated_at = '2099-01-01' where id = xg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select cancelled from homebase.calendar_event_changes where id = xg), '284d eine ältere Fassung wird verworfen');
+  update homebase.calendar_event_changes set deleted_at = now(), updated_at = '2100-01-02' where id = xg;
+  update homebase.calendar_event_changes set deleted_at = null, cancelled = false, updated_at = '2100-01-03' where id = xg;
+  perform pg_temp.pruefe((select deleted_at is null and not cancelled and title = 'Training (später)' from homebase.calendar_event_changes where id = xg),
+    '284e absagen und wieder zurücknehmen verliert nichts');
+
+  -- Gemeinsam → privat direkt (Gerät mit altem Stand): Privat Gemeintes wird nie für alle sichtbar
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, notes, visibility, updated_at)
+    values (zg, hg, 'geheimer Titel', '2027-05-05', '2027-05-05', 'geheim', 'private', '2100-01-03')
+    on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on,
+      notes = excluded.notes, visibility = excluded.visibility, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select title = 'Training' and starts_on = '2027-01-05' and notes is null and visibility = 'household'
+                                      and participants = array[me1, md1] and deleted_at is null from homebase.calendar_events where id = zg),
+    '285a ein gemeinsamer Termin wird nicht direkt privat; der privat gemeinte Inhalt wird verworfen, der Upload hängt nicht');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, notes, visibility, updated_at)
+    values (xg, hg, zg, '2027-01-12', 'geheimer Tag', '2027-01-12', '2027-01-12', 'geheim', 'private', '2100-01-04')
+    on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on, notes = excluded.notes,
+      cancelled = excluded.cancelled, deleted_at = excluded.deleted_at, visibility = excluded.visibility, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select title = 'Training (später)' and starts_on = '2027-01-13' and notes is null and not cancelled
+                                      and deleted_at is null and visibility = 'household' from homebase.calendar_event_changes where id = xg),
+    '285b ebenso ein einzelner Tag, den es schon gibt');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, location, notes, visibility)
+    values (xs, hg, zg, '2027-01-19', 'geheimer Tag', '2027-01-20', '2027-01-20', 'geheim', 'geheim', 'private');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select title is null and starts_on is null and location is null and notes is null and deleted_at is not null
+                            from homebase.calendar_event_changes where id = xs),
+    '285c und bei einem neuen Tag bleibt nur eine leere, gelöschte Zeile');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled, updated_at)
+    values (xs, hg, zg, '2027-01-19', true, '2100-01-01')
+    on conflict (id) do update set cancelled = excluded.cancelled, visibility = excluded.visibility, deleted_at = excluded.deleted_at,
+      updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select cancelled and deleted_at is null and visibility = 'household' and original_on = '2027-01-19'
+                                      from homebase.calendar_event_changes where id = xs),
+    '285d die leere Zeile blockiert niemanden: E kann denselben Tag danach absagen');
+
+  -- Privat → gemeinsam geht direkt, die einzelnen Tage kommen mit
+  execute 'reset role';
+  delete from signale;
+  select server_updated_at into t1 from homebase.calendar_event_changes where id = xw;
+  perform pg_temp.als(d);
+  update homebase.calendar_events set visibility = 'household', updated_at = '2100-01-01' where id = zw;
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'calendar_events') = 1, '286a ein Termin wird gemeinsam: ein Signal');
+  perform pg_temp.pruefe((select server_updated_at > t1 from homebase.calendar_event_changes where id = xw),
+    '286b seine einzelnen Tage sind neu gestempelt, damit die anderen sie herunterladen');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where id = zw)
+      and (select title = 'Verschoben' and visibility = 'household' from homebase.calendar_event_changes where id = xw), '286c und E sieht beides');
+
+  -- Privat stellen (Zeile mit Markierung löschen): taucht nie wieder gemeinsam auf
+  perform pg_temp.als(d);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, recurrence)
+    values (zm, hg, 'Arzt', '2027-03-01', '2027-03-01', 'FREQ=WEEKLY');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled) values (xm, hg, zm, '2027-03-08', true);
+  perform pg_temp.als(e);
+  update homebase.calendar_events set notes = 'E war schneller', updated_at = '2100-02-01' where id = zm;
+  perform pg_temp.als(d);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, notes, moved_to_private, deleted_at, updated_at)
+    values (zm, hg, 'geheimer Titel', '2027-03-02', '2027-03-02', 'geheim', true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on, notes = excluded.notes,
+      visibility = excluded.visibility, moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Arzt' and starts_on = '2027-03-01'
+                                      and notes = 'E war schneller' and updated_at = '2100-02-01' from homebase.calendar_events where id = zm),
+    '287a privat stellen gewinnt auch gegen eine neuere Änderung; der private Inhalt landet nicht in der alten Zeile');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, notes, updated_at)
+    values (xm, hg, zm, '2027-03-08', 'geheimer Tag', '2027-03-09', '2027-03-09', 'geheim', '2100-03-01')
+    on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on, notes = excluded.notes,
+      cancelled = excluded.cancelled, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select cancelled and title is null and notes is null from homebase.calendar_event_changes where id = xm),
+    '287b danach ändert sich auch kein einzelner Tag der alten Zeile mehr, und der Upload hängt nicht');
+  perform pg_temp.als(e);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, moved_to_private, deleted_at, updated_at)
+    values (zm, hg, 'offline von E', '2027-03-01', '2027-03-01', false, null, '2100-03-01')
+    on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, moved_to_private = excluded.moved_to_private,
+      deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Arzt' from homebase.calendar_events where id = zm),
+    '287c eine spätere Offline-Änderung von E holt den Termin nicht zurück, und E''s Upload hängt nicht');
+  update homebase.calendar_events set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = '2100-01-05' where id = zw;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and created_by = d from homebase.calendar_events where id = zw),
+    '287d E kann D''s gemeinsamen Termin nicht privat stellen');
+  perform pg_temp.als(d);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, start_time, ends_on, end_time, location, notes, color, recurrence,
+      participants, moved_to_private, deleted_at)
+    values (zn, hg, 'geheimer Titel', '2027-03-01', '10:00', '2027-03-01', '11:00', 'geheim', 'geheim', 'rot', 'FREQ=DAILY', array[me1], true, null);
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, start_time, ends_on, end_time, location, notes)
+    values (xn, hg, zn, '2027-03-02', 'geheimer Tag', '2027-03-02', '10:00', '2027-03-02', '11:00', 'geheim', 'geheim');
+  perform pg_temp.pruefe((select title = '–' and starts_on = '2000-01-01' and ends_on = '2000-01-01' and start_time is null and end_time is null
+                                 and location is null and notes is null and recurrence is null and participants = '{}' and color = 'grau'
+                                 and deleted_at is not null from homebase.calendar_events where id = zn)
+      and (select title is null and original_on = '2000-01-01' and starts_on is null and start_time is null and ends_on is null and end_time is null
+                  and location is null and notes is null and deleted_at is not null from homebase.calendar_event_changes where id = xn),
+    '287e nie gemeinsam gewesen: von Termin und einzelnen Tagen bleibt für die anderen kein Inhalt');
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, visibility)
+    values (zv, hg, 'Nur D', '2027-03-01', '2027-03-01', 'private');
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, moved_to_private, deleted_at, updated_at)
+    values (zv, hg, 'geheimer Titel', '2027-03-01', '2027-03-01', true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select visibility = 'private' and not moved_to_private and deleted_at is not null and title = 'Nur D'
+                            from homebase.calendar_events where id = zv), '287f offline gemeinsam und wieder privat: die Zeile bleibt privat');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 0, '287g dabei entsteht kein Signal');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id = zv), '287h und E bekommt sie nie zu sehen');
+  update homebase.calendar_events set deleted_at = now(), updated_at = '2100-04-01' where id = zw;
+  update homebase.calendar_events set deleted_at = null, updated_at = '2100-04-02' where id = zw;
+  perform pg_temp.pruefe((select deleted_at is null from homebase.calendar_events where id = zw),
+    '288 jedes Mitglied darf gemeinsame Termine löschen, und das lässt sich rückgängig machen');
+
+  -- E als Gast: nur lesen
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'guest');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where id = zg)
+      and exists (select 1 from homebase.calendar_event_changes where id = xg)
+      and not exists (select 1 from homebase.calendar_events where id = zp), '289a ein Gast sieht gemeinsame Termine, private anderer nicht');
+  update homebase.calendar_events set title = 'vom Gast', updated_at = '2100-05-01' where id in (zg, ze);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '289b ein Gast kann keinen Termin ändern');
+  update homebase.calendar_event_changes set cancelled = true, updated_at = '2100-05-01' where id = xg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '289c und keinen einzelnen Tag');
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on) values (gen_random_uuid(), hg, 'Gast', '2027-01-01', '2027-01-01');
+    raise exception 'FEHLER: 289d ein Gast darf keinen Termin anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled) values (gen_random_uuid(), hg, zg, '2027-01-26', true);
+    raise exception 'FEHLER: 289e ein Gast darf keinen Tag absagen';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'member');
+
+  -- Unsinnige Werte
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on) values (gen_random_uuid(), hg, 'x', '2027-01-02', '2027-01-01');
+    raise exception 'FEHLER: 290a das Ende darf nicht vor dem Anfang liegen';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, start_time, ends_on, end_time)
+      values (gen_random_uuid(), hg, 'x', '2027-01-01', '18:00', '2027-01-01', '17:00');
+    raise exception 'FEHLER: 290b am selben Tag darf die Endzeit nicht vor der Anfangszeit liegen';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, end_time) values (gen_random_uuid(), hg, 'x', '2027-01-01', '2027-01-01', '17:00');
+    raise exception 'FEHLER: 290c eine Endzeit braucht eine Anfangszeit';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, recurrence)
+      values (gen_random_uuid(), hg, 'x', '2027-01-01', '2027-01-01', 'FREQ=MONTHLY;BYDAY=TU');
+    raise exception 'FEHLER: 290d Wochentage gibt es nur bei wöchentlich';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, color) values (gen_random_uuid(), hg, 'x', '2027-01-01', '2027-01-01', '#ff0000');
+    raise exception 'FEHLER: 290e nur Farben aus der festen Auswahl';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.calendar_event_changes (id, household_id, event_id, original_on) values (gen_random_uuid(), hg, zg, '2027-01-26');
+    raise exception 'FEHLER: 290f ein geänderter Tag braucht Titel und Datum, wenn er nicht abgesagt ist';
+  exception when check_violation then null;
+  end;
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, recurrence)
+    values (gen_random_uuid(), hg, 'Geburtstag Kim', '1955-02-28', '1955-02-28', 'FREQ=YEARLY');
+  perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where household_id = hg and starts_on = '1955-02-28'),
+    '290h auch weit zurückliegende Geburtstage gehen');
+  insert into homebase.calendar_events (id, household_id, title, starts_on, start_time, ends_on, end_time)
+    values (gen_random_uuid(), hg, 'Über Mitternacht', '2027-12-31', '20:00', '2028-01-01', '02:00');
+  update homebase.calendar_events set participants = null, updated_at = '2100-01-01' where household_id = hg and title = 'Über Mitternacht';
+  perform pg_temp.pruefe((select participants = '{}' from homebase.calendar_events where household_id = hg and title = 'Über Mitternacht'),
+    '290g über Mitternacht geht, gar keine Teilnehmer ist eine leere Liste');
+
+  -- Verweise bleiben im Haushalt, echtes Löschen verboten, Fremde sehen und schreiben nichts
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on) values (zq, hq, 'Allein', '2027-01-01', '2027-01-01');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled) values (gen_random_uuid(), hq, zq, '2027-01-01', true);
+  begin
+    insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled) values (gen_random_uuid(), hg, zq, '2027-01-02', true);
+    raise exception 'FEHLER: 291 ein einzelner Tag muss zu einem Termin desselben Haushalts gehören';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    delete from homebase.calendar_events where id = zg;
+    raise exception 'FEHLER: 292a echtes Löschen von Terminen muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from homebase.calendar_event_changes where id = xg;
+    raise exception 'FEHLER: 292b echtes Löschen einzelner Tage muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where household_id = hg)
+      and not exists (select 1 from homebase.calendar_event_changes where household_id = hg), '293a ein fremdes Konto sieht keine Termine');
+  begin
+    insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on) values (gen_random_uuid(), hg, 'fremd', '2027-01-01', '2027-01-01');
+    raise exception 'FEHLER: 293b ein fremdes Konto darf hier keinen Termin anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled) values (gen_random_uuid(), hg, zg, '2027-01-26', true);
+    raise exception 'FEHLER: 293c und keinen Tag absagen';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Bundesland für die Feiertage
+  begin
+    perform homebase.set_holiday_region(hg, 'BY');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner', '294a ein fremdes Konto kann das Bundesland nicht ändern');
+  perform pg_temp.als(e);
+  begin
+    perform homebase.set_holiday_region(hg, 'BY');
+    msg := 'ok';
+  exception when others then msg := sqlerrm;
+  end;
+  perform pg_temp.pruefe(msg = 'not_owner' and (select holiday_region is null from homebase.households where id = hg),
+    '294b ein Mitglied ohne Eigentümer-Rolle auch nicht; ohne Auswahl sind keine Feiertage eingestellt');
+  execute 'reset role';
+  delete from signale;
+  select server_updated_at into t1 from homebase.households where id = hg;
+  perform pg_temp.als(d);
+  perform homebase.set_holiday_region(hg, 'NW');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where topic = 'homebase:household:' || hg and payload ->> 't' = 'households') = 1
+      and (select server_updated_at > t1 from homebase.households where id = hg), '295a der Eigentümer stellt das Bundesland ein, die Geräte erfahren es');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select holiday_region = 'NW' and name = 'Gemeinsam 7e' from homebase.households where id = hg),
+    '295b alle im Haushalt sehen es, der Name bleibt');
+  perform pg_temp.als(d);
+  begin
+    perform homebase.set_holiday_region(hg, 'XX');
+    raise exception 'FEHLER: 295c nur die 16 Bundesländer';
+  exception when check_violation then null;
+  end;
+  update homebase.households set holiday_region = 'BY', updated_at = '2100-01-01' where id = hd;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select holiday_region = 'BY' from homebase.households where id = hd),
+    '296a im persönlichen Haushalt geht es über die Synchronisation, also auch offline');
+  insert into homebase.households (id, name, updated_at) values (hd, 'Haushalt D', '2100-01-02')
+    on conflict (id) do update set name = excluded.name, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select holiday_region = 'BY' from homebase.households where id = hd),
+    '296b eine ältere App, die das Feld nicht kennt, löscht es nicht');
+  foreach ziel in array array['BW', 'BY', 'BE', 'BB', 'HB', 'HH', 'HE', 'MV', 'NI', 'NW', 'RP', 'SL', 'SN', 'ST', 'SH', 'TH'] loop
+    perform homebase.set_holiday_region(hg, ziel);
+    perform pg_temp.pruefe((select holiday_region = ziel from homebase.households where id = hg), '295d jedes der 16 Bundesländer geht: ' || ziel);
+  end loop;
+  perform homebase.set_holiday_region(hg, null);
+  perform pg_temp.pruefe((select holiday_region is null from homebase.households where id = hg), '296c „Keine Feiertage anzeigen“ ist wieder leer');
+
+  perform pg_temp.als(d);
   res := homebase.account_deletion_overview();
   perform pg_temp.pruefe(res -> 'blocked' = '["Gemeinsam 7e"]'
       and res -> 'delete' = '["Allein 7e", "Früher geteilt 7e", "Haushalt D"]' and res -> 'keep' = '[]',
@@ -2241,6 +2633,17 @@ begin
       and (select count(*) from homebase.notes where id in (nm, nn) and created_by = e and deleted_at is not null) = 2
       and exists (select 1 from homebase.notes where id = ne and created_by = e and visibility = 'private'),
     '262 gemeinsame Notizen bleiben mit Text und gehören jetzt E, E''s private bleibt privat');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id in (zp, zv, zu, zq))
+      and not exists (select 1 from homebase.calendar_event_changes where id = xp)
+      and not exists (select 1 from homebase.calendar_events where household_id in (hd, hq, hu))
+      and not exists (select 1 from homebase.calendar_event_changes where household_id in (hd, hq, hu)),
+    '297 private Termine des gelöschten Kontos sind samt einzelnen Tagen endgültig weg, nicht übergeben');
+  perform pg_temp.pruefe((select created_by = e and participants = array[me1, md1] and location = 'Halle 2' from homebase.calendar_events where id = zg)
+      and (select title = 'Training (später)' and created_by = e from homebase.calendar_event_changes where id = xg)
+      and (select created_by = e and title = 'Verschoben' from homebase.calendar_event_changes where id = xw)
+      and (select count(*) from homebase.calendar_events where id in (zm, zn) and created_by = e and deleted_at is not null) = 2
+      and exists (select 1 from homebase.calendar_events where id = ze and created_by = e and visibility = 'private'),
+    '298 gemeinsame Termine und einzelne Tage bleiben und gehören jetzt E, E''s private bleiben privat');
   perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations
                    where household_id = hg and used_at is null and revoked_at is null),
     '194 offene Einladungen des Kontos sind zurückgezogen');
@@ -2272,6 +2675,10 @@ begin
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select rotation = array[md1, me1] from homebase.tasks where id = tr),
     '243 verspätete Änderung mit ehemaligem Mitglied in der Reihenfolge bleibt nicht hängen');
+  update homebase.calendar_events set participants = array[md1, me1], updated_at = '2100-06-01' where id = zg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select participants = array[md1, me1] from homebase.calendar_events where id = zg),
+    '299 verspätete Änderung mit ehemaligem Mitglied als Teilnehmer bleibt nicht hängen');
   -- Noch gültiger Anmelde-Schein eines gelöschten Kontos (läuft erst nach bis zu 1 Stunde ab)
   perform pg_temp.als(d);
   perform pg_temp.pruefe(not exists (select 1 from homebase.households)
@@ -2332,6 +2739,21 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.calendar_events;
+    raise exception 'FEHLER: 300 Nicht angemeldete Besucher dürfen keine Termine lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from homebase.calendar_event_changes;
+    raise exception 'FEHLER: 301 Nicht angemeldete Besucher dürfen keine einzelnen Tage lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform homebase.set_holiday_region(ha, 'BY');
+    raise exception 'FEHLER: 302 Nicht angemeldete Besucher dürfen kein Bundesland einstellen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     select count(*) into n from storage.objects where bucket_id = 'homebase-files';
     perform pg_temp.pruefe(n = 0, '72 Nicht angemeldete Besucher dürfen keine Bilder sehen');
   exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
@@ -2382,9 +2804,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 277 Rechte-Tests bestanden.';
+  raise notice 'Alle 303 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 277 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 303 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

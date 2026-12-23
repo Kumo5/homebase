@@ -122,7 +122,7 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **4** ✅ | Vorrat: 4a Lagerorte, Posten, Ablaufdatum, Kachel · 4b Mindestbestand → Einkaufsliste, Einbuchen · 4c Lagerorte wie Listen, Suche, Sortierung, Auswahl, Teilmengen, fehlende Menge · 4d Mehrzahl, Bearbeiten-Blatt wie im Einkauf, Verbrauch, Weggeworfen, Gesamtbild, Haltbarkeit, Kachel mit Lagerorten · Korrektur Nachkaufen | abgeschlossen 2026-12-20, **Phase 4 fertig** |
 | **5** ✅ | 5a Aufgaben (fällig, Wiederholung, zuständig, privat) · 5b Kategorien, Putzplan mit Bereichen, „ab Erledigung“, reihum · Umbau: Reiter To-dos/Putzplan, Suche · 5c Notizen (Markdown, Abhak-Listen, Stichwörter, angeheftet) | abgeschlossen 2026-12-22, Handy-Checkliste für 5b, Umbau und 5c beim Nutzer |
 | **5d** | Kleiner Schritt: Einstellungen in Gruppen, Begrüßung mit Namen, Tabellen in Notizen (6.7) | als Nächstes |
-| **6** | Kalender: 6a Termine und Ansichten · 6b Aufgaben und Putzplan im Kalender, Kachel „Heute und morgen“ · 6c globale Suche, „Schnell hinzufügen“, Export-Erinnerung (6.2, 6.6) | |
+| **6** | Kalender: 6a Termine, Agenda, Kachel „Heute und morgen“ · 6b Woche, Monat, Aufgaben, Putzplan, Feiertage · 6c globale Suche, „Schnell hinzufügen“, Export-Erinnerung (6.2, 6.6) | |
 | **7** ✅ | Haushaltsmitglieder: 7a mehrere Haushalte + Wechseln · 7b/7c Einladungen, Rollen · 7d Realtime · 7e Konto löschen (vor Phase 5 gebaut) | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a); abgeschlossen 2026-12-22 |
 | **9** | Finanz- und Budgetplaner (6.3); kommt vor Phase 8, die Nummern bleiben, weil andere Dokumente darauf verweisen | |
 | **8** | Rezepte und Essensplan (6.4) | |
@@ -199,11 +199,19 @@ in den vorhandenen Bereichen schon weitgehend:
 Teilnehmern aus dem Haushalt, „Für alle“ oder „Nur für mich“ · Filter nach Person · fällige Aufgaben und Putzplan-Termine erscheinen und
 lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „Heute und morgen“.
 
-**Vorschläge:**
+**Plan bestätigt (2026-12-23), drei Teile mit je eigenem Handytest:**
+- **6a Termine:** anlegen und ändern, Agenda, Wiederholung, Teilnehmer, „Für alle“/„Nur für mich“, Kachel „Heute und morgen“. Kalender in der
+  unteren Leiste (angepasste Leisten bleiben, wie sie sind).
+- **6b Übersicht:** Woche und Monat, Filter nach Person, Aufgaben und Putzplan sichtbar und abhakbar, Feiertage.
+- **6c Ganze App:** globale Suche, „Schnell hinzufügen“, monatliche Export-Erinnerung (6.6).
+- Neue Termine stehen auf „Für alle“ (umschaltbar) · Farbe je Termin aus der festen Farbliste, keine Kategorien · die Kachel zeigt nur
+  Termine · alle Mitglieder (keine Gäste) dürfen gemeinsame Termine ändern und löschen · Geburtstage sind jährliche, ganztägige Termine ·
+  wird der Rhythmus einer Serie geändert, fallen einzeln geänderte Tage weg, mit Warnung vorher.
+- **Feiertage:** kein festes Bundesland, sondern in den Einstellungen je Haushalt wählbar (alle 16 Bundesländer oder „Keine Feiertage
+  anzeigen“); die Feiertage passen sich automatisch an und werden ohne Internetdienst berechnet.
+- Nicht dabei: Verschieben per Ziehen, Zeitzonen, Abgleich mit Google/Apple. Erinnerungen kommen mit Push.
 - Abhaken geht nur beim nächsten Termin einer wiederkehrenden Aufgabe; spätere erscheinen blass als Vorschau. Bei „ab Erledigung“ gibt es
   keine Vorschau, weil der nächste Termin erst nach dem Abhaken feststeht.
-
-**Bestätigt (2026-12-23):**
 - Wiederkehrende Termine erst einfach: „nur diesen“ ändern oder absagen oder „alle“. „Dieser und alle folgenden“ erst, wenn es fehlt.
 - Die Benachrichtigungsübersicht aus dem Auftrag entfällt: Agenda, Kacheln und später Push zeigen dasselbe.
 

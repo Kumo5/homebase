@@ -410,9 +410,16 @@ Aufgaben (`notes_guard`), nur durch die Person, die die Notiz angelegt hat.
 Fotos (`0019_notizen_fotos`, angewendet am 2026-12-23) stehen als Verweis in `body_md`, ohne eigene Tabelle (Abschnitt 6).
 
 ### Kalender (Phase 6)
-> Früher Entwurf. Er wird im Plan für Phase 6 an `VISION.md` 6.2 angepasst (u. a. Farbe, Teilnehmer).
+> `0020_kalender` ist geschrieben, aber **noch nicht angewendet** (wartet auf OK).
 
-| `calendar_events` | `title`, `starts_at`, `ends_at`, `all_day`, `location`, `notes`, `recurrence`, `visibility` |
+| Tabelle | Zusätzliche Spalten |
+|---|---|
+| `calendar_events` | `title`, `starts_on`, `start_time` (leer = ganztägig), `ends_on`, `end_time`, `location`, `notes`, `color`, `recurrence`, `participants uuid[]` (Mitgliedschaften), `visibility`, `moved_to_private` |
+| `calendar_event_changes` | ein einzelner Tag einer Serie: `event_id`, `original_on`, `cancelled` oder der vollständige Termin für diesen Tag, `visibility` (folgt dem Termin) |
+
+Tag und Uhrzeit ohne Zeitzonen. Schutz von „Nur für mich“ wie bei den Notizen (`calendar_events_guard`); einzelne Tage folgen immer ihrem
+Termin (`calendar_event_changes_guard`). `households.holiday_region` = Bundesland für die Feiertage (leer = keine), geändert über
+`homebase.set_holiday_region` (nur Eigentümer), im persönlichen Haushalt über die Sync-Engine.
 
 Fälligkeiten anderer Module (Aufgaben, Rechnungen, Ablaufdaten) werden **nicht kopiert**, sondern über
 deren `api.ts` gelesen und im Kalender eingeblendet.
