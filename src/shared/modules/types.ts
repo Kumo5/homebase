@@ -18,7 +18,7 @@ export type ModuleAccent =
 
 /**
  * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
- * Die App baut daraus Routen, Navigation und die „Mehr“-Übersicht.
+ * Die App baut daraus Routen und Navigation (Seitenleiste, Handy-Leiste, Blatt „Alle Bereiche“).
  * Weitere Felder (Suche, Dashboard-Kachel …) kommen dazu, sobald sie gebraucht werden.
  */
 export type ModuleManifest = {
@@ -30,10 +30,12 @@ export type ModuleManifest = {
   /** Pfad hinter dem #, z. B. '/einkauf'. Das Dashboard hat '/'. */
   path: string;
   /**
-   * 'primary' = feste Plätze in der unteren Leiste auf dem Handy (Start, Einkauf, Aufgaben, Kalender),
-   * 'more' = erscheint unter „Mehr“.
+   * 'start' = die Startseite (überall fest an erster Stelle),
+   * 'primary' = steht auf dem Handy von Anfang an in der unteren Leiste (selbst änderbar, siehe layout.ts),
+   * 'more' = von Anfang an nur in Seitenleiste und Blatt „Alle Bereiche“,
+   * 'home' = nur über die Startseite erreichbar (Einstellungen, Zahnrad).
    */
-  nav: 'primary' | 'more';
+  nav: 'start' | 'primary' | 'more' | 'home';
   /** Reihenfolge innerhalb von 'primary' bzw. 'more' (kleiner = weiter vorn) */
   order: number;
   /** Kann in den Einstellungen ausgeblendet werden? (Start und Einstellungen nicht) */
@@ -44,7 +46,7 @@ export type ModuleManifest = {
   syncTables?: SyncTableConfig[];
   /**
    * Kachel für die Startseite (ab Phase 3c), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
-   * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der Reihenfolge von `order`.
+   * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der selbst gewählten Reihenfolge (sonst nach `order`).
    * Wichtig: Eine Kachel zeigt nur, was alle im aktiven Haushalt sehen dürfen (nichts Privates).
    * Eigenes Privates („Nur für mich“) darf bei der Person selbst erscheinen, mit Schloss gekennzeichnet.
    */

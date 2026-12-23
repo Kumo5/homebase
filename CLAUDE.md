@@ -125,16 +125,18 @@ du eine neue Phase beginnst.
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
 - **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
   5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
-  **▶ HIER WEITERMACHEN: Wünsche vom 2026-12-23, erst Auswahl des Nutzers abwarten, noch NICHTS umgebaut** (die übrigen Punkte der
-  gesammelten Handy-Checkliste hat er noch nicht einzeln bestätigt):
-  1) Notizen: Formatierung direkt beim Schreiben sehen, ohne Markdown-Zeichen. Leseansicht geprüft: einfache Fälle richtig, falsch ist
-     Fett über mehrere Listenpunkte/Absätze/eine ganze Überschrift und `**Wort:**text` ohne Leerzeichen. Vorschlag: Tiptap (MIT, neue Pakete
-     → vorher fragen), gespeichert wird weiter Markdown, keine DB-Änderung.
-  2) Startseite direkt dort bearbeiten (Kacheln verschieben, ein-/ausblenden), auf Handy, iPad und PC. Vorschlag: je Konto in
-     `profiles.settings` (gibt es schon, nur man selbst kann sie lesen, keine DB-Änderung).
-  3) Einstellungen raus aus „Mehr“, als Zahnrad oben auf der Startseite.
-  4) Nur Handy: Leiste selbst belegen, Übersicht mit ALLEN Bereichen. PC und iPad bleiben, wie sie sind.
-  Entwürfe für 2–4: `docs/vorschau-startseite.html` (je Thema 2–3, mit Empfehlung). Danach erst Plan für Phase 6 (Kalender).
+**▶ HIER WEITERMACHEN (Stand 2026-12-23):**
+  1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, committet, NICHT hochgeladen** (Freigabe und Handy-Checkliste beim Nutzer offen).
+     Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
+     Einstellungen überall nur über das Zahnrad auf der Startseite; Handy-Leiste = „Start“, 0–3 frei gewählte Bereiche, „Alle“
+     (Blatt mit allen Bereichen, dort „Leiste anpassen“). Gespeichert je Konto in `profiles.settings.layout`, keine DB-Änderung,
+     `LOCAL_DB_VERSION` bleibt 10. Code: `shared/modules/layout.ts`, `LayoutProvider.tsx`, `app/layout/AreasSheet.tsx`,
+     `dashboard/components/TilesEditor.tsx`; Zusammenführen zweier Geräte je Feld (SYNC.md 4g). 407 Tests, Browser-Test
+     (360 px, 820 px, 1280 px) und Prüfagent ok. „Bereiche“ in den Einstellungen schaltet weiter je Gerät ganz ab.
+  2) **Notizen: Formatierung direkt beim Schreiben sehen.** Vorschlag Tiptap (5 neue Pakete, keine DB-Änderung, gespeichert wird weiter
+     Markdown), **Zustimmung des Nutzers steht noch aus, nichts installiert.** Leseansicht geprüft: einfache Fälle richtig, falsch ist
+     Fett über mehrere Listenpunkte/Absätze/eine ganze Überschrift und `**Wort:**text` ohne Leerzeichen.
+  Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt. Danach Plan für Phase 6 (Kalender).
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).

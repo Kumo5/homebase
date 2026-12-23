@@ -85,7 +85,7 @@ Konto nie bestätigt). Dann gibt es dazu noch keine HOMEBASE-Daten. Löschen geh
 Dashboard → **Authentication → Users** → beim Nutzer auf **⋯** → **Delete user**.
 
 **Fall 2: Du hast dich mit dem Konto schon in HOMEBASE angemeldet.** Dann lösche es **in der App**:
-**Mehr → Einstellungen → Konto → Konto löschen**. Im Dashboard schlägt das Löschen mit einer Meldung wie
+**Startseite → Zahnrad → Konto → Konto löschen**. Im Dashboard schlägt das Löschen mit einer Meldung wie
 „violates foreign key constraint households_created_by_fkey“ fehl. Das ist **Absicht**: So verschwinden nie
 stillschweigend Daten, die auch anderen gehören.
 
@@ -119,7 +119,7 @@ npm run dev
   den Offline-Modus in den Entwicklertools: Die Anzeige „Offline“ am Sync-Symbol lässt sich hier prüfen,
   aber **nicht neu laden**, denn ohne Service Worker findet der Browser die App dann nicht. Den echten
   Offline-Start testest du mit `npm run preview` (3b) oder mit der veröffentlichten App.
-- Nur hier gibt es unter **Mehr → Designübersicht** alle Bausteine auf einen Blick.
+- Nur hier gibt es in der Seitenleiste (Handy: „Alle“) die **Designübersicht** mit allen Bausteinen auf einen Blick.
 - Beenden: im PowerShell-Fenster **Strg + C**.
 
 ### 3b. Wie die echte App (installieren, offline): `npm run build` + `npm run preview`
@@ -146,7 +146,7 @@ npm run preview
 1. Im PowerShell-Fenster mit `npm run preview` **Strg + C** drücken. Damit ist der Server weg, und es ist
    so, als gäbe es kein Internet.
 2. Die installierte HOMEBASE-App schließen und neu öffnen (oder im Browser-Tab **F5** drücken).
-3. Erwartung: Die App startet trotzdem vollständig. Start, Mehr, Einstellungen und Anmelden lassen sich öffnen.
+3. Erwartung: Die App startet trotzdem vollständig. Start, „Alle“, Einstellungen (Zahnrad) und Anmelden lassen sich öffnen.
    Alternativ in Chrome: **F12 → Reiter „Network“ / „Netzwerk“ → „Offline“** auswählen und neu laden.
 
 **„Neue Version“-Hinweis testen (optional):**

@@ -21,7 +21,7 @@ import { cn } from '@/shared/lib/utils';
 /**
  * Sortieren per Drag & Drop (Phase 3b, @dnd-kit).
  * - Gezogen wird nur am Griff (44 px): Scrollen und Antippen der Zeile bleiben zuverlässig, auch auf dem Handy.
- * - Nur senkrecht; Tastatur geht auch (Leertaste aufnehmen, Pfeile bewegen, Leertaste ablegen).
+ * - Nur senkrecht (außer `freeDirection`); Tastatur geht auch (Leertaste aufnehmen, Pfeile bewegen, Leertaste ablegen).
  * - IDs haben die Form „<bereich>:<id>“. Ein Element kann nur innerhalb seines Bereichs abgelegt werden
  *   (z. B. ein Artikel nur in seiner Kategorie, eine Kategorie nur zwischen Kategorien).
  */
@@ -75,8 +75,11 @@ const announcements: Announcements = {
 export function SortableRoot({
   children,
   onMove,
+  freeDirection = false,
 }: {
   children: ReactNode;
+  /** für mehrspaltige Listen: auch seitlich ziehen */
+  freeDirection?: boolean;
   onMove: (scope: string, activeKey: string, overKey: string) => void;
 }) {
   const sensors = useSensors(
@@ -93,7 +96,7 @@ export function SortableRoot({
     <DndContext
       sensors={sensors}
       collisionDetection={sameScope}
-      modifiers={[verticalOnly]}
+      modifiers={freeDirection ? [] : [verticalOnly]}
       onDragEnd={handleEnd}
       accessibility={{ announcements, screenReaderInstructions: { draggable: t('sort.a11y.instructions') } }}
     >

@@ -4,6 +4,7 @@ import { AuthProvider } from '@/shared/auth/AuthProvider';
 import { RequireAuth } from '@/shared/auth/RequireAuth';
 import { ModuleErrorBoundary } from '@/shared/errors/ModuleErrorBoundary';
 import { readPendingInvite } from '@/shared/household/invitations';
+import { LayoutProvider } from '@/shared/modules/LayoutProvider';
 import { ModulesProvider } from '@/shared/modules/ModulesContext';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
@@ -38,7 +39,9 @@ function ProtectedApp() {
       {(user) => (
         <DataProvider key={user.id} userId={user.id} email={user.email} tables={syncTables}>
           <PendingInviteRedirect />
-          <AppShell />
+          <LayoutProvider>
+            <AppShell />
+          </LayoutProvider>
         </DataProvider>
       )}
     </RequireAuth>
@@ -84,14 +87,7 @@ export function App() {
                         </ModuleErrorBoundary>
                       }
                     />
-                    <Route
-                      path="/mehr"
-                      element={
-                        <ModuleErrorBoundary key="more" name="more">
-                          <MorePage />
-                        </ModuleErrorBoundary>
-                      }
-                    />
+                    <Route path="/mehr" element={<MorePage />} />
                     <Route
                       path="*"
                       element={

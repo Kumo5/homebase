@@ -9,7 +9,7 @@ export const settingsModule: ModuleManifest = {
   icon: Settings,
   accent: 'default',
   path: '/einstellungen',
-  nav: 'more',
+  nav: 'home',
   order: 1000,
   hideable: false,
   page: lazy(() => import('./pages/SettingsPage')),

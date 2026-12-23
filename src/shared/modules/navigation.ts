@@ -1,38 +1,32 @@
+import { barAreas } from './layout';
 import type { ModuleManifest } from './types';
 
-/** Auf dem Handy passen höchstens 4 Bereiche + „Mehr“ in die untere Leiste. */
-export const MAX_BOTTOM_ITEMS = 4;
+type NavModule = Pick<ModuleManifest, 'id' | 'nav' | 'order' | 'hideable'>;
 
-export type Navigation<M extends Pick<ModuleManifest, 'id' | 'nav' | 'order' | 'hideable'>> = {
-  /** untere Leiste (Handy), ohne den festen Punkt „Mehr“ */
-  bottom: M[];
-  /** Inhalt der „Mehr“-Übersicht */
-  more: M[];
-  /** Seitenleiste (Tablet/PC): alles Sichtbare, Hauptbereiche zuerst */
-  sidebar: M[];
+export type Navigation<M extends NavModule> = {
+  /** fester erster Punkt überall */
+  start: M | undefined;
+  /** alle Bereiche außer Start: Seitenleiste (Tablet/PC) und Blatt „Alle Bereiche“ (Handy) */
+  areas: M[];
+  /** selbst gewählte Plätze der unteren Leiste (Handy), ohne die festen Punkte „Start“ und „Alle“ */
+  bar: M[];
+  /** nur über die Startseite erreichbar (Einstellungen, Zahnrad) */
+  fromHome: M[];
 };
 
 /**
- * Baut die Navigation aus der Modulliste:
- * - ausgeblendete Module fallen weg (nicht ausblendbare bleiben immer),
- * - 'primary'-Module kommen in die untere Leiste; passen es nicht alle hinein, rutschen die übrigen nach „Mehr“.
+ * Baut die Navigation aus der Modulliste. In den Einstellungen ausgeblendete Module fallen auf diesem Gerät weg
+ * (nicht ausblendbare bleiben immer). `bar`: Belegung der Leiste aus dem Konto, null = Standard ('primary').
  */
-export function buildNavigation<M extends Pick<ModuleManifest, 'id' | 'nav' | 'order' | 'hideable'>>(
+export function buildNavigation<M extends NavModule>(
   modules: readonly M[],
   hiddenIds: ReadonlySet<string>,
+  bar: readonly string[] | null,
 ): Navigation<M> {
   const visible = modules.filter((m) => !m.hideable || !hiddenIds.has(m.id));
   const byOrder = (a: M, b: M) => a.order - b.order;
+  const of = (nav: M['nav']) => visible.filter((m) => m.nav === nav).sort(byOrder);
 
-  const primary = visible.filter((m) => m.nav === 'primary').sort(byOrder);
-  const secondary = visible.filter((m) => m.nav === 'more').sort(byOrder);
-
-  const bottom = primary.slice(0, MAX_BOTTOM_ITEMS);
-  const overflow = primary.slice(MAX_BOTTOM_ITEMS);
-
-  return {
-    bottom,
-    more: [...overflow, ...secondary],
-    sidebar: [...primary, ...secondary],
-  };
+  const areas = [...of('primary'), ...of('more')];
+  return { start: of('start')[0], areas, bar: barAreas(areas, bar), fromHome: of('home') };
 }

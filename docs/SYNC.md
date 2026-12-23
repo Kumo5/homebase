@@ -236,6 +236,15 @@ Auch bei Notizen gilt die neuere Fassung. Weil hier ganze Texte verloren gehen k
   zwischen Nachsehen und Hochladen (Millisekunden) eine ältere fremde Fassung oder eine Freigabe an, geht die ältere bzw. die eigene Fassung ohne Kopie verloren.
   In einer Kopie werden Titel über 170 Zeichen gekürzt und höchstens 10 Stichwörter behalten.
 
+### 4g. Profil: Anordnung wird je Feld zusammengeführt (2026-12-23)
+Im Profil ändert die App nur `settings.layout` (Kacheln, Ausgeblendetes, Handy-Leiste), jedes Feld mit eigener Änderungszeit
+in `layout.at`. Hat das andere Gerät inzwischen etwas geändert, das dieses nicht kennt, gilt je Feld die neuere Änderung,
+alles Übrige (Name, Standard-Haushalt, andere Einstellungen) kommt vom Server (`mergeProfiles` in `shared/modules/layout.ts`,
+über `onCollision`; `keepPending` lässt eine wartende Änderung bis zum Upload stehen). Damit kann auch ein Ersatzprofil, das ein
+neues Gerät ohne Verbindung angelegt hat, das echte nicht überschreiben. Grenze: Blenden zwei Geräte innerhalb etwa einer
+Minute verschiedene Kacheln aus, gilt die neuere Liste. Wie in 4f bleibt ein Fenster von einer Serveranfrage, in dem eine
+der beiden Änderungen verloren gehen kann.
+
 ### 4b. Bekannte Grenze: Daten, die man nicht mehr sehen darf
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde

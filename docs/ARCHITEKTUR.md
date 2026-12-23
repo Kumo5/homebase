@@ -83,13 +83,13 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    ├─ app/
    │  ├─ App.tsx                 Provider, HashRouter, Routen (aus der Modul-Registry erzeugt)
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
-   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), Logo
-   │  ├─ pages/                  „Mehr“-Übersicht, 404, Einladung (`/einladung`, öffentlich), Beitreten (`/haushalt-beitreten`)
+   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), AreasSheet („Alle“ und „Leiste anpassen“), Logo
+   │  ├─ pages/                  404, alte Adresse `/mehr` (leitet zur Startseite), Einladung (`/einladung`, öffentlich), Beitreten (`/haushalt-beitreten`)
    │  ├─ auth/                   Seite Anmelden/Registrieren
    │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
    ├─ shared/
    │  ├─ ui/                     shadcn/ui-Komponenten + eigene Bausteine (EmptyState, ConfirmDialog, FormField, ModuleIcon …)
-   │  ├─ modules/                Manifest-Typ, Navigation aus der Registry, ausgeblendete Bereiche, Akzent-Klassen
+   │  ├─ modules/                Manifest-Typ, Navigation aus der Registry, ausgeblendete Bereiche, eigene Anordnung (`layout.ts`), Akzent-Klassen
    │  ├─ theme/                  Hell/Dunkel (System, manuell)
    │  ├─ pwa/                    Update-Hinweis, iPhone-Installationshinweis, dauerhafter Speicher (persist)
    │  ├─ db/                     Dexie-Datenbank je Konto, Basis-Repository (createRow, updateRow, softDeleteRow)
@@ -172,11 +172,11 @@ Jedes Modul beschreibt sich selbst in `src/modules/<modul>/index.ts`:
 export const notesModule: ModuleManifest = {
   id: 'notes',
   title: 'module.notes',         // Text-Schlüssel aus i18n/de.ts
-  description: 'module.notes.description', // optional, für die „Mehr“-Übersicht
+  description: 'module.notes.description', // optional, Kurzbeschreibung
   icon: NotebookPen,             // lucide-react
   accent: 'notes',               // Akzentfarbe aus dem Designsystem (--mod-notes)
   path: '/notizen',
-  nav: 'more',                   // 'primary' (untere Leiste: Start, Einkauf, Aufgaben, Kalender) oder 'more'
+  nav: 'more',                   // 'primary' = von Anfang an in der Handy-Leiste, 'more' = nicht ('start'/'home' nur für Start und Einstellungen)
   order: 10,                     // Reihenfolge
   hideable: true,                // in den Einstellungen ausblendbar?
   page: lazy(() => import('./pages/NotesPage')),
@@ -189,7 +189,7 @@ export const notesModule: ModuleManifest = {
 ```
 
 **Startseiten-Kachel (ab 3c):** Die Startseite zeigt die `dashboardTile` aller Bereiche, die auf diesem Gerät
-nicht ausgeblendet sind (Reihenfolge nach `order`), sonst den Leerzustand. Eine Kachel liest selbst lokal (Dexie)
+nicht ausgeblendet sind, in der selbst gewählten Reihenfolge (sonst nach `order`), sonst den Leerzustand. Eine Kachel liest selbst lokal (Dexie)
 und zeigt **nur, was alle im aktiven Haushalt sehen dürfen** (keine privaten Zeilen anderer zählen).
 Erste Kachel: `shopping/components/ShoppingTile.tsx` (Inhalt aus `shopping/data/tile.ts`). Eine Kachel darf auf
 einmalige Adressen ihres Moduls verlinken (Einkauf: `?listen=alle`, `?neu=liste`), die die Seite nach dem Öffnen
@@ -214,7 +214,7 @@ Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`. Aufgaben 
 (`tabOf` in `data/views.ts`); die Suche (`searchTab`) durchsucht den ganzen Reiter: Titel, Notiz und Name des Bereichs.
 **Wiederholungen** liegen in `shared/recurrence/` (date-fns), Kalendertage in `shared/lib/days.ts` und `useToday.ts`.
 
-**Notizen (ab 5c, `src/modules/notes/`, `/notizen`, unter „Mehr“):** Adressen `?notiz=<id>` (lesen), `&modus=bearbeiten`, `&modus=neu`
+**Notizen (ab 5c, `src/modules/notes/`, `/notizen`):** Adressen `?notiz=<id>` (lesen), `&modus=bearbeiten`, `&modus=neu`
 (die ID steht schon fest, angelegt wird erst beim ersten Zeichen), `?stichwort=<tag>`, einmalig `?neu=notiz` (Kachel).
 `data/repository.ts`: anlegen (Sichtbarkeit ist Pflicht), speichern, abhaken, anheften, Sichtbarkeit (Umzug), löschen.
 `data/copies.ts`: „andere Fassung“ bei gleichzeitiger Änderung (SYNC.md 4f) und Vorgabe „Nur für mich“. `data/markdown.ts`: Häkchen im Text,
@@ -229,8 +229,20 @@ Private Einträge („Nur für mich“) kommen nur mit, wenn man es ankreuzt (di
 Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Kein Import.
 
 Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
-zeigt die `primary`-Module, die es schon gibt (höchstens 4), plus „Mehr“. Solange Einkauf, Aufgaben und
-Kalender noch nicht gebaut sind, besteht sie nur aus **Start** und **Mehr**. Leere Platzhalterseiten gibt es nicht.
+zeigt „Start“, höchstens drei Bereiche und „Alle“. Solange jemand sie nicht angepasst hat, sind das die `primary`-Module.
+Leere Platzhalterseiten gibt es nicht.
+
+**Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, at }` (nur Modul-IDs; `bar: null`/fehlend = Standard, `[]` = nur
+„Start“ und „Alle“). Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
+lesbar; auch Gäste dürfen ihre Anordnung ändern. Geändert wird immer über `useLayout().change(…)`: liest, ändert und
+speichert in einer Transaktion, andere Einstellungen und unbekannte IDs (neuere App-Version) bleiben erhalten. Neue Module
+erscheinen von selbst am Ende der Startseite. Ändern zwei Geräte kurz nacheinander, wird je Feld zusammengeführt
+(`at` = Änderungszeit je Feld, `mergeProfiles`, SYNC.md 4g); nur beim selben Feld gilt die neuere Änderung.
+Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchstens etwa eine Minute, solange die App offen ist).
+
+**Zurück-Taste:** Blätter „Alle Bereiche“ und „Startseite bearbeiten“ sind ein eigener Verlaufsschritt
+(`shared/lib/useHistoryOverlay.ts`), Zurück schließt sie.
 
 Schritte (Checkliste):
 1. Migration `supabase/migrations/00NN_<modul>.sql` mit Tabellen nach dem Standardmuster

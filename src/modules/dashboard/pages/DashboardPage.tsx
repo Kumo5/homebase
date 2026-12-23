@@ -1,34 +1,90 @@
-import { Suspense, useState } from 'react';
-import { Sprout } from 'lucide-react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { EyeOff, Pencil, Settings, Sprout } from 'lucide-react';
+import { Link } from 'react-router';
 import { t } from '@/shared/i18n';
 import { formatLongDate, partOfDay } from '@/shared/i18n/format';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
+import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
+import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
+import { sortBySaved } from '@/shared/modules/layout';
+import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
+import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageHeader } from '@/shared/ui/page-header';
+import { TILE_GRID, TilesList, TilesSheet } from '../components/TilesEditor';
 
 /**
- * Startseite: Begrüßung und die Kacheln der Bereiche (Manifest `dashboardTile`), die auf diesem Gerät
- * nicht ausgeblendet sind. Ohne Kacheln bleibt der freundliche Leerzustand.
+ * Startseite: Begrüßung, Zahnrad zu den Einstellungen und die Kacheln der Bereiche (Manifest `dashboardTile`) in der
+ * eigenen Reihenfolge. „Startseite bearbeiten“ öffnet auf dem Handy ein Blatt mit Schaltern, sonst eine kompakte Liste.
  */
 export default function DashboardPage() {
   const [now] = useState(() => new Date());
   const greeting = t(`dashboard.greeting.${partOfDay(now)}`);
   const modules = useModules();
   const { hidden } = useHiddenModules();
-  const tiles = modules
-    .filter((m) => m.dashboardTile && !hidden.has(m.id))
-    .sort((a, b) => a.order - b.order);
+  const { layout } = useLayout();
+  const isPhone = useIsPhone();
+  const edit = useHistoryOverlay('home-edit');
+
+  // PC/Tablet: Beim Umschalten verschwindet der gedrückte Knopf, der Fokus wandert zum Gegenstück
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(edit.open);
+  useEffect(() => {
+    if (wasOpen.current === edit.open) return;
+    wasOpen.current = edit.open;
+    if (!isPhone) (edit.open ? doneRef : openerRef).current?.focus({ preventScroll: true });
+  }, [edit.open, isPhone]);
+
+  // Alle Kacheln der Bereiche, die auf diesem Gerät nicht ganz ausgeblendet sind
+  const tiles = useMemo(
+    () =>
+      sortBySaved(
+        modules.filter((m) => m.dashboardTile && !hidden.has(m.id)).sort((a, b) => a.order - b.order),
+        layout.tileOrder,
+      ),
+    [modules, hidden, layout.tileOrder],
+  );
+  const shown = tiles.filter((m) => !layout.hiddenTiles.includes(m.id));
+
+  if (edit.open && !isPhone) {
+    return (
+      <div className="max-w-4xl">
+        <PageHeader
+          title={t('home.edit')}
+          actions={
+            <Button ref={doneRef} onClick={edit.hide}>
+              {t('common.done')}
+            </Button>
+          }
+        />
+        <TilesList tiles={tiles} />
+      </div>
+    );
+  }
 
   return (
-    <>
-      <PageHeader kicker={formatLongDate(now)} title={greeting} />
+    <div className="max-w-4xl">
+      <PageHeader
+        kicker={formatLongDate(now)}
+        title={greeting}
+        topActions
+        actions={
+          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+            <Link to="/einstellungen" aria-label={t('module.settings')} title={t('module.settings')}>
+              <Settings aria-hidden />
+            </Link>
+          </Button>
+        }
+      />
       {/* Handy und Tablet: Wechsler hier; am PC steht er in der Seitenleiste */}
       <HouseholdSwitcher className="mb-5 lg:hidden" />
-      {tiles.length ? (
-        <section aria-label={t('dashboard.tiles')} className="grid max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {tiles.map((m) => {
+      {shown.length ? (
+        <section aria-label={t('dashboard.tiles')} className={cn('grid gap-4', TILE_GRID)}>
+          {shown.map((m) => {
             const Tile = m.dashboardTile!;
             return (
               <Suspense key={m.id} fallback={<div className="h-32 rounded-2xl border border-border bg-card" aria-hidden />}>
@@ -37,9 +93,27 @@ export default function DashboardPage() {
             );
           })}
         </section>
+      ) : tiles.length ? (
+        <EmptyState icon={EyeOff} title={t('dashboard.allHidden.title')} text={t('dashboard.allHidden.text')} />
       ) : (
         <EmptyState icon={Sprout} title={t('dashboard.empty.title')} text={t('dashboard.empty.text')} />
       )}
-    </>
+      {tiles.length ? (
+        <Button
+          ref={openerRef}
+          variant="ghost"
+          className="mx-auto mt-5 flex text-muted-foreground"
+          onClick={() => {
+            // Handy: Der Knopf steht ganz unten; nach oben, damit man die Kacheln über dem Blatt sieht
+            if (isPhone) window.scrollTo({ top: 0 });
+            edit.show();
+          }}
+        >
+          <Pencil aria-hidden />
+          {t('home.edit')}
+        </Button>
+      ) : null}
+      <TilesSheet tiles={tiles} open={edit.open && isPhone} onClose={edit.hide} openerRef={openerRef} />
+    </div>
   );
 }

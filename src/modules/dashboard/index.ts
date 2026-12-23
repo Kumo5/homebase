@@ -8,7 +8,7 @@ export const dashboardModule: ModuleManifest = {
   icon: House,
   accent: 'default',
   path: '/',
-  nav: 'primary',
+  nav: 'start',
   order: 0,
   hideable: false,
   page: lazy(() => import('./pages/DashboardPage')),

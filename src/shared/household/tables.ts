@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { onProfileCollision } from '@/shared/modules/layout';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import { personalHouseholdId, personalMembershipId } from './ids';
 
@@ -84,5 +85,12 @@ export const foundationTables: SyncTableConfig[] = [
     indexes: ['household_id', 'user_id'],
     uploadable: isUploadableMembership,
   },
-  { name: 'profiles', schema: profileSchema as z.ZodType<SyncRow>, scope: 'user' },
+  {
+    name: 'profiles',
+    schema: profileSchema as z.ZodType<SyncRow>,
+    scope: 'user',
+    // Wartet hier eine Änderung, führt erst der nächste Upload beide Fassungen zusammen (Anordnung, je Feld)
+    keepPending: () => true,
+    onCollision: onProfileCollision,
+  },
 ];

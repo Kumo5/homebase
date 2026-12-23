@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Bell, BellMinus, BellOff, Monitor, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, BellMinus, BellOff, Monitor, Moon, Sun } from 'lucide-react';
+import { Link } from 'react-router';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
@@ -7,6 +8,7 @@ import { useModules } from '@/shared/modules/ModulesContext';
 import { useData } from '@/shared/sync/DataProvider';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import type { ThemePreference } from '@/shared/theme/theme';
+import { Button } from '@/shared/ui/button';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { type NoticeLevel, useNoticeLevel } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -90,7 +92,13 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={t('module.settings')} />
+      <Button asChild variant="ghost" className="-ml-3 mb-2 text-muted-foreground">
+        <Link to="/">
+          <ArrowLeft aria-hidden />
+          {t('settings.back')}
+        </Link>
+      </Button>
+      <PageHeader notFirst title={t('module.settings')} />
       <div className="flex max-w-2xl flex-col gap-10">
         <Section title={t('households.title')} hint={t('households.hint')}>
           <HouseholdsSection />

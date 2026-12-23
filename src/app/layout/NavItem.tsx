@@ -1,5 +1,5 @@
-import { NavLink } from 'react-router';
-import { Ellipsis, type LucideIcon } from 'lucide-react';
+import { NavLink, useLocation } from 'react-router';
+import { LayoutGrid, type LucideIcon } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { accentClasses } from '@/shared/modules/accent';
@@ -11,49 +11,79 @@ export function toItem(m: ModuleManifest): Item {
   return { path: m.path, label: t(m.title), icon: m.icon, accent: m.accent };
 }
 
-export const moreItem: Item = { path: '/mehr', label: t('nav.more'), icon: Ellipsis, accent: 'default' };
+/** Gehört die offene Adresse zu diesem Bereich? */
+export function isInside(pathname: string, path: string): boolean {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+const bottomItem = (active: boolean, accent: ModuleAccent) =>
+  cn(
+    'flex min-h-14 min-w-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium transition-colors',
+    active ? cn('font-bold', accentClasses[accent].text) : 'text-muted-foreground hover:text-foreground',
+  );
+
+function BottomIcon({ icon: Icon, active, accent }: { icon: LucideIcon; active: boolean; accent: ModuleAccent }) {
+  return (
+    <span
+      className={cn(
+        'flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200',
+        active && accentClasses[accent].soft,
+      )}
+    >
+      <Icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+    </span>
+  );
+}
 
 /**
  * Punkt in der unteren Leiste (Handy): Symbol über kurzer Beschriftung.
- * `forceActive`: „Mehr“ leuchtet auch, wenn gerade ein Bereich aus der Mehr-Übersicht offen ist (nur optisch;
- * für Screenreader bleibt die tatsächlich offene Seite „aktuell“).
+ * `active` überschreibt die Hervorhebung (nur optisch; für Screenreader bleibt die tatsächlich offene Seite „aktuell“).
+ * `sheet`: Das Blatt „Alle Bereiche“ ist offen. Der Tipp ersetzt dann dessen Verlaufsschritt; ist man schon genau dort,
+ * schließt er nur das Blatt.
  */
-export function BottomNavItem({ item, forceActive = false }: { item: Item; forceActive?: boolean }) {
-  const Icon = item.icon;
+export function BottomNavItem({ item, active, sheet }: { item: Item; active?: boolean; sheet?: { close: () => void } }) {
+  const { pathname, search } = useLocation();
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
-      className={({ isActive: routeActive }) => {
-        const isActive = routeActive || forceActive;
-        return cn(
-          'flex min-h-14 min-w-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium transition-colors',
-          isActive ? cn('font-bold', accentClasses[item.accent].text) : 'text-muted-foreground hover:text-foreground',
-        );
+      // Ohne Blatt undefined, nicht false: Dann ersetzt der Router beim erneuten Tippen auf die offene Seite von selbst
+      replace={sheet ? true : undefined}
+      onClick={(event) => {
+        if (!sheet || pathname + search !== item.path) return;
+        event.preventDefault();
+        sheet.close();
       }}
+      className={({ isActive }) => bottomItem(active ?? isActive, item.accent)}
     >
-      {({ isActive: routeActive }) => {
-        const isActive = routeActive || forceActive;
-        return (
+      {({ isActive }) => (
         <>
-          <span
-            className={cn(
-              'flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200',
-              isActive && accentClasses[item.accent].soft,
-            )}
-          >
-            <Icon className="size-[22px]" strokeWidth={isActive ? 2.2 : 1.8} aria-hidden />
-          </span>
+          <BottomIcon icon={item.icon} active={active ?? isActive} accent={item.accent} />
           {item.label}
         </>
-        );
-      }}
+      )}
     </NavLink>
   );
 }
 
-/** Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). */
-export function SideNavItem({ item, compact }: { item: Item; compact: boolean }) {
+/** Fester letzter Punkt der Leiste: öffnet und schließt das Blatt „Alle Bereiche“ */
+export function AllAreasButton({ active, open, onClick }: { active: boolean; open: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      className={bottomItem(active, 'default')}
+    >
+      <BottomIcon icon={LayoutGrid} active={active} accent="default" />
+      {t('nav.all')}
+    </button>
+  );
+}
+
+/** Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` wie bei BottomNavItem. */
+export function SideNavItem({ item, compact, active }: { item: Item; compact: boolean; active?: boolean }) {
   const Icon = item.icon;
   return (
     <NavLink
@@ -61,21 +91,22 @@ export function SideNavItem({ item, compact }: { item: Item; compact: boolean })
       end={item.path === '/'}
       title={compact ? item.label : undefined}
       aria-label={compact ? item.label : undefined}
-      className={({ isActive }) =>
-        cn(
+      className={({ isActive: routeActive }) => {
+        const isActive = active ?? routeActive;
+        return cn(
           'flex min-h-11 items-center gap-3 rounded-lg text-[15px] font-medium transition-colors',
           compact ? 'justify-center px-0' : 'px-3',
           isActive
             ? cn(accentClasses[item.accent].soft, 'text-foreground')
             : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-        )
-      }
+        );
+      }}
     >
       {({ isActive }) => (
         <>
           <Icon
-            className={cn('size-5 shrink-0', isActive && accentClasses[item.accent].text)}
-            strokeWidth={isActive ? 2.2 : 1.8}
+            className={cn('size-5 shrink-0', (active ?? isActive) && accentClasses[item.accent].text)}
+            strokeWidth={(active ?? isActive) ? 2.2 : 1.8}
             aria-hidden
           />
           {compact ? null : <span className="truncate">{item.label}</span>}

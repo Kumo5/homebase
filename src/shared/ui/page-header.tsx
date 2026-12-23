@@ -15,11 +15,14 @@ export function PageHeader({
   kicker,
   actions,
   notFirst = false,
+  topActions = false,
 }: {
   title: string;
   kicker?: ReactNode;
   actions?: ReactNode;
   notFirst?: boolean;
+  /** Aktionen oben, auf dem Handy auf einer Höhe mit dem Sync-Symbol (Zahnrad der Startseite) */
+  topActions?: boolean;
 }) {
   return (
     <header className={cn('flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-5', !notFirst && 'max-md:pr-10')}>
@@ -29,7 +32,9 @@ export function PageHeader({
           {title}
         </h1>
       </div>
-      {actions ? <div className="ml-auto flex shrink-0 gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className={cn('ml-auto flex shrink-0 gap-2', topActions && 'self-start max-md:-mt-3')}>{actions}</div>
+      ) : null}
     </header>
   );
 }

@@ -11,20 +11,20 @@ Zusatzfunktionen kommen erst danach. Externe Integrationen sind nie Voraussetzun
 
 ## 1. Module
 
-| Nr. | Modul | Ordner | Prio | Phase | Navigation (Handy) | Offline |
+| Nr. | Modul | Ordner | Prio | Phase | Navigation (Handy, Vorgabe; Leiste selbst belegbar) | Offline |
 |---|---|---|---|---|---|---|
 | 1 | Dashboard | `dashboard` | A | 3 (Grundversion), wächst mit | unten: Start | voll |
 | 2 | Einkauf | `shopping` | A | 3 | unten | voll |
-| 3 | Vorrat | `pantry` | B | 4 | Mehr | voll |
+| 3 | Vorrat | `pantry` | B | 4 | über „Alle“ | voll |
 | 4 | Aufgaben und Putzplan | `tasks` | B | 5 | unten | voll |
 | 5 | Kalender | `calendar` | B | 6 | unten | voll |
-| 6 | Rezepte und Essensplan | `recipes` | C | 8 | Mehr | voll |
-| 7 | Finanzen und Budget | `finance` | C | 9 | Mehr | lesen, Warteschlange |
-| 8 | Verträge und Rechnungen | `contracts` | C | 9 | Mehr | lesen, Warteschlange |
-| 9 | Dokumente | `documents` | C | 10 | Mehr | Metadaten, Dateien bei Bedarf |
-| 10 | Haushalt und Mitglieder | `household` | B (Datenmodell A) | 1 (Datenmodell), 7 (Einladungen) | Mehr | lesen |
-| 11 | Notizen und Wissen | `notes` | B | 5 | Mehr | voll |
-| 12 | Einstellungen und Integrationen | `settings` | A / E | 1 (Grundlagen), 11 (Integrationen) | Mehr | voll |
+| 6 | Rezepte und Essensplan | `recipes` | C | 8 | über „Alle“ | voll |
+| 7 | Finanzen und Budget | `finance` | C | 9 | über „Alle“ | lesen, Warteschlange |
+| 8 | Verträge und Rechnungen | `contracts` | C | 9 | über „Alle“ | lesen, Warteschlange |
+| 9 | Dokumente | `documents` | C | 10 | über „Alle“ | Metadaten, Dateien bei Bedarf |
+| 10 | Haushalt und Mitglieder | `household` | B (Datenmodell A) | 1 (Datenmodell), 7 (Einladungen) | über „Alle“ | lesen |
+| 11 | Notizen und Wissen | `notes` | B | 5 | über „Alle“ | voll |
+| 12 | Einstellungen und Integrationen | `settings` | A / E | 1 (Grundlagen), 11 (Integrationen) | Zahnrad auf Start | voll |
 
 Bis ein Modul gebaut ist, erscheint es nicht in der Navigation. Es gibt keine leeren „Bald verfügbar“-Seiten.
 

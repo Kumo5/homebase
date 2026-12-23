@@ -105,7 +105,7 @@ Ein Eintrag je Nutzer.
 | `id` | uuid PK → `auth.users.id` (on delete cascade) | |
 | `display_name` | text | |
 | `default_household_id` | uuid → households | Haushalt, der nach dem Login geöffnet wird |
-| `settings` | jsonb | z. B. ausgeblendete Module, Design hell/dunkel/System |
+| `settings` | jsonb | `layout` = eigene Anordnung von Startseite und Handy-Leiste (ARCHITEKTUR.md Abschnitt 4) |
 | `created_at`, `updated_at`, `server_updated_at` | timestamptz | |
 
 ### `homebase.households`

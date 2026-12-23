@@ -1,27 +1,46 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { t } from '@/shared/i18n';
+import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
+import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { cn } from '@/shared/lib/utils';
+import { useLayout } from '@/shared/modules/LayoutProvider';
 import { buildNavigation } from '@/shared/modules/navigation';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { SessionBanner, SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
-import { BottomNavItem, SideNavItem, moreItem, toItem } from './NavItem';
+import { AreasSheet } from './AreasSheet';
+import { AllAreasButton, BottomNavItem, isInside, SideNavItem, toItem } from './NavItem';
 import { Logo } from './Logo';
 
 /**
  * App-Rahmen:
- * - Handy (< 768 px): Inhalt + untere Leiste (Hauptbereiche + „Mehr“)
+ * - Handy (< 768 px): Inhalt + untere Leiste („Start“, bis zu drei selbst gewählte Bereiche, „Alle“)
  * - Tablet (768–1023 px): schmale Seitenleiste nur mit Symbolen
  * - PC (≥ 1024 px): Seitenleiste mit Symbol und Namen
  */
 export function AppShell() {
   const modules = useModules();
   const { hidden } = useHiddenModules();
-  const nav = buildNavigation(modules, hidden);
-  const sidebarItems = nav.sidebar.map(toItem);
+  const { layout } = useLayout();
+  const nav = useMemo(() => buildNavigation(modules, hidden, layout.bar), [modules, hidden, layout.bar]);
   const { pathname } = useLocation();
-  const inMoreSection = nav.more.some((m) => pathname === m.path || pathname.startsWith(`${m.path}/`));
+  // Die Einstellungen gehören zur Startseite (Zahnrad dort), also leuchtet währenddessen „Start“
+  const atHome = pathname === '/' || nav.fromHome.some((m) => isInside(pathname, m.path));
+  const sidebar = [...(nav.start ? [nav.start] : []), ...nav.areas];
+  const activeFor = (id: string) => (id === nav.start?.id ? atHome : undefined);
+
+  const isPhone = useIsPhone();
+  const overlay = useHistoryOverlay('areas');
+  const sheetOpen = overlay.open && isPhone;
+  const barRef = useRef<HTMLElement>(null);
+  // Gedreht oder Fenster vergrößert: Das Blatt gibt es dort nicht, also auch seinen Verlaufsschritt zurücknehmen
+  const { open: overlayOpen, hide: hideOverlay } = overlay;
+  useEffect(() => {
+    if (overlayOpen && !isPhone) hideOverlay();
+  }, [overlayOpen, isPhone, hideOverlay]);
+  const inOtherArea = nav.areas.some((m) => isInside(pathname, m.path) && !nav.bar.includes(m));
 
   return (
     <div className="min-h-dvh md:flex">
@@ -44,13 +63,13 @@ export function AppShell() {
         </div>
         <HouseholdSwitcher className="hidden w-full lg:flex" />
         <nav aria-label={t('nav.main')} className="flex flex-1 flex-col gap-1">
-          {sidebarItems.map((item) => (
-            <div key={item.path}>
+          {sidebar.map((m) => (
+            <div key={m.id}>
               <div className="lg:hidden">
-                <SideNavItem item={item} compact />
+                <SideNavItem item={toItem(m)} compact active={activeFor(m.id)} />
               </div>
               <div className="hidden lg:block">
-                <SideNavItem item={item} compact={false} />
+                <SideNavItem item={toItem(m)} compact={false} active={activeFor(m.id)} />
               </div>
             </div>
           ))}
@@ -78,18 +97,32 @@ export function AppShell() {
 
       <SyncAnnouncer />
 
-      {/* Untere Leiste auf dem Handy */}
+      {/* Untere Leiste auf dem Handy. Bei offenem Blatt liegt sie darüber und bleibt bedienbar */}
       <nav
+        ref={barRef}
         aria-label={t('nav.main')}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+        className={cn(
+          'fixed inset-x-0 bottom-0 border-t border-border pb-[env(safe-area-inset-bottom)] md:hidden',
+          sheetOpen ? 'pointer-events-auto z-60 bg-card' : 'z-40 bg-card/95 backdrop-blur-md',
+        )}
       >
         <div className="mx-auto flex max-w-lg justify-around px-2 pt-1.5 pb-1.5">
-          {nav.bottom.map((m) => (
-            <BottomNavItem key={m.id} item={toItem(m)} />
+          {[...(nav.start ? [nav.start] : []), ...nav.bar].map((m) => (
+            <BottomNavItem
+              key={m.id}
+              item={toItem(m)}
+              active={sheetOpen ? false : activeFor(m.id)}
+              sheet={sheetOpen ? { close: overlay.hide } : undefined}
+            />
           ))}
-          <BottomNavItem item={moreItem} forceActive={inMoreSection} />
+          <AllAreasButton
+            active={sheetOpen || inOtherArea}
+            open={sheetOpen}
+            onClick={sheetOpen ? overlay.hide : overlay.show}
+          />
         </div>
       </nav>
+      <AreasSheet open={sheetOpen} onClose={overlay.hide} areas={nav.areas} bar={nav.bar} barRef={barRef} />
     </div>
   );
 }

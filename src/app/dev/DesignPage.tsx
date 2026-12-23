@@ -24,7 +24,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import type { ModuleAccent } from '@/shared/modules/types';
 
 /**
- * Designübersicht – nur in der lokalen Entwicklung erreichbar (npm run dev → Mehr → Designübersicht).
+ * Designübersicht – nur in der lokalen Entwicklung erreichbar (npm run dev → Seitenleiste bzw. „Alle“ → Designübersicht).
  * Zeigt alle Bausteine, damit man Farben, Größen und Zustände auf einen Blick prüfen kann.
  * Texte hier sind Beispiele.
  */
