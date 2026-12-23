@@ -302,14 +302,14 @@ Seit `0019` (264–277): Notizfotos (Gast, Fremde, fremder privater Ordner, Lös
 Zusammen **277 Prüfungen** (Probelauf 2026-12-23: alle grün).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 5e, nach `0019_notizen_fotos`: keine neuen Befundarten)
+### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 8× nach 0019) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 13× nach 0020) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -410,7 +410,7 @@ Aufgaben (`notes_guard`), nur durch die Person, die die Notiz angelegt hat.
 Fotos (`0019_notizen_fotos`, angewendet am 2026-12-23) stehen als Verweis in `body_md`, ohne eigene Tabelle (Abschnitt 6).
 
 ### Kalender (Phase 6)
-> `0020_kalender` ist geschrieben, aber **noch nicht angewendet** (wartet auf OK).
+> `0020_kalender` ist seit 2026-12-24 **angewendet** (Rechte-Test 303/303 im Probelauf).
 
 | Tabelle | Zusätzliche Spalten |
 |---|---|

@@ -150,14 +150,14 @@ du eine neue Phase beginnst.
      Austritt aus dem neuen Blatt mit Testkonten durchgespielt (Mitglied, einzige Eigentümerin). **Wunsch: keine Kaffee-Sprüche in der Begrüßung.**
   5) **5e (Fotos in Notizen): umgesetzt und hochgeladen** (2026-12-23). Handy-Checklisten 5d und 5e ok, danach Korrektur:
      Der Foto-Knopf bietet „Foto aufnehmen“ (`capture`) und „Aus Galerie wählen“ an wie bei den Artikelfotos (hochgeladen, Test auf Samsung und iPad offen).
-     Platzhaltertext „Schreib einfach los …“ verschwindet jetzt bei jedem Inhalt (`isUntouched`, 561 Tests; **noch nicht hochgeladen**).
+     Platzhaltertext „Schreib einfach los …“ verschwindet jetzt bei jedem Inhalt (`isUntouched`, 561 Tests, hochgeladen).
      `0019_notizen_fotos` **angewendet**
      (Rechte-Test **277/277** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 8× Unused Index). Keine neue Tabelle,
      `LOCAL_DB_VERSION` bleibt 10, keine neuen Pakete. Code: `notes/data/photos.ts`, `photoText.ts`, `notes/rich/photo.ts`, `shared/files` (`textColumns`); Verhalten in
      SYNC.md 7a. 560 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent.
-  6) **Phase 6 (Kalender): Plan bestätigt** (2026-12-23, Entscheidungen in `docs/VISION.md` 6.2, Teile 6a/6b/6c). **6a begonnen:** `0020_kalender.sql` und
-     Rechte-Test (bis Nr. 303) sind geschrieben, aber **weder ausgeführt noch angewendet**. Als Nächstes: OK des Nutzers → Probelauf mit Rücknahme →
-     nur wenn alles grün ist anwenden → 6a bauen (`LOCAL_DB_VERSION` 11). Bundesland je Haushalt ändern nur Eigentümer.
+  6) **Phase 6 (Kalender): Plan bestätigt** (2026-12-23, Entscheidungen in `docs/VISION.md` 6.2, Teile 6a/6b/6c). **6a begonnen:** `0020_kalender` am
+     2026-12-24 **angewendet** (Rechte-Test **303/303** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts,
+     13× Unused Index). Als Nächstes: App-Teil von 6a (`LOCAL_DB_VERSION` 11), Hochladen erst nach Freigabe. Bundesland je Haushalt ändern nur Eigentümer.
      Für die App (Prüfagent): Wird ein privater Termin gemeinsam, seine lokalen einzelnen Tage in derselben Transaktion auf `household` stellen (mit Test), sonst verwirft sie der Server.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
