@@ -265,11 +265,13 @@ Haushalts-Ereignisse.
   bedienbar. Vorhandene Notizen bleiben unverändert.
 - **Notizen: Unterstreichen** als weiterer Knopf.
 
-### 6.8 Anhänge in Notizen (5e, vor dem Kalender; erst geplant, noch nichts gebaut)
+### 6.8 Anhänge in Notizen (5e, vor dem Kalender; Plan bestätigt 2026-12-23, noch nichts gebaut)
 **Wunsch (2026-12-23):** Fotos aus der Galerie und direkt mit der Kamera, verkleinert, im Text oder als Anhang darunter · Videos nur als
 Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
 
-**Vorschlag:**
+**Ausdrücklich bestätigt:** 1600 px, keine PDFs, Videos nur als Link, eigener privater Ordner je Person. Vor dem Bauen zeigt Claude das SQL.
+
+**Einzelheiten:**
 - **Fotos im Text**, jedes auf einer eigenen Zeile, dort, wo man gerade schreibt. Kein zweiter Bereich darunter: Wer Fotos unten haben
   möchte, setzt sie ans Ende. Ein Knopf „Foto“; das Handy fragt selbst nach Kamera oder Galerie. Höchstens 20 Fotos je Notiz.
 - **Größe:** längste Seite 1600 px statt 800 px wie bei den Artikelfotos, damit Schrift auf dem Foto lesbar bleibt. Aufnahmeort und andere

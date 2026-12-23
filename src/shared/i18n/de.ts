@@ -28,7 +28,7 @@ export const de = {
   'module.settings.description': 'Darstellung, Bereiche, Sync, Konto',
 
   // Sprüche mit | getrennt, höchstens drei Wörter; der Name kommt dahinter (shared/lib/greeting.ts)
-  'greeting.morning': 'Guten Morgen|Moin moin|Frisch ans Werk|Ausgeschlafen?|Gut geschlafen?|Kaffee schon fertig?|Auf geht’s|Schönen guten Morgen',
+  'greeting.morning': 'Guten Morgen|Moin moin|Frisch ans Werk|Ausgeschlafen?|Gut geschlafen?|Auf geht’s|Schönen guten Morgen',
   'greeting.day': 'Hallo|Na, alles klar?|Mahlzeit|Läuft bei dir?|Schönen Tag|Alles im Griff?|Hallöchen|Schon was geschafft?',
   'greeting.evening': 'Guten Abend|Feierabend in Sicht?|Schönen Abend|Couch wartet schon|Füße hoch!|Was gibt’s Leckeres?|Gemütlichen Abend',
   'greeting.night': 'Noch wach?|Nachteule unterwegs|Ab ins Bett!|Psst, leise!|Sterne schon gezählt?|Noch nicht müde?',

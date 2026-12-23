@@ -140,14 +140,14 @@ du eine neue Phase beginnst.
      erfundenen Konten auf dem Testserver, Prüfagent ok (Befunde behoben).
   Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt.
   3) **Ziele für die nächsten Bausteine (Wunsch 2026-12-23): festgehalten in `docs/VISION.md` Abschnitt 6**, gilt vor dem `PROJEKTAUFTRAG.txt`.
-     Reihenfolge: **5d** (umgesetzt) → **5e** Anhänge in Notizen (nur geplant, VISION.md 6.8, wartet auf OK) → 6 Kalender → Import, der nie überschreibt → 9 Finanzplaner → 8 Rezepte → 11 Push.
+     Reihenfolge: **5d** (umgesetzt) → **5e** Anhänge in Notizen (Plan bestätigt 2026-12-23, VISION.md 6.8; zuerst dem Nutzer das SQL zeigen, nichts anwenden ohne OK) → 6 Kalender → Import, der nie überschreibt → 9 Finanzplaner → 8 Rezepte → 11 Push.
      Dokumente (10) und ein eigener Bereich für Verträge entfallen. Keine Verbindung zwischen Einkauf und Finanzen. Mit „Vorschlag“ Markiertes ist unbestätigt.
-  4) **5d: umgesetzt, lokal gesichert, NICHT hochgeladen** (2026-12-23; wartet auf Freigabe, danach Handy-Checkliste). Einstellungen nach
+  4) **5d: umgesetzt und hochgeladen** (2026-12-23, Handy-Checkliste beim Nutzer offen). Einstellungen nach
      Entwurf A (`settings/components/SettingsGroup.tsx`), Begrüßung mit Namen und Sprüchen (`shared/lib/greeting.ts`, Texte `greeting.*`;
      Name in `profiles.settings.layout.name`, sonst Anzeigename aus dem Haushalt, nie aus der E-Mail), Tabellen und Unterstreichen in Notizen
      (`notes/rich/table.ts`, `TableBar.tsx`, ARCHITEKTUR.md). Paket `@tiptap/extension-table` installiert (freigegeben). Keine DB-Änderung,
      `LOCAL_DB_VERSION` bleibt 10. 525 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent (Befunde behoben).
-     Nicht im Browser getestet: Austritt aus einem Haushalt aus dem neuen Blatt heraus.
+     Austritt aus dem neuen Blatt mit Testkonten durchgespielt (Mitglied, einzige Eigentümerin). **Wunsch: keine Kaffee-Sprüche in der Begrüßung.**
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
