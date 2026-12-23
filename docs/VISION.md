@@ -1,7 +1,7 @@
 # Vision, Module und Roadmap
 
 **HOMEBASE** ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben,
-Termine, Finanzen, Verträge, Dokumente und Notizen an einem Ort. Die App ist offline nutzbar, auf allen
+Termine, Finanzen und Notizen an einem Ort. Die App ist offline nutzbar, auf allen
 Geräten synchron und später gemeinsam mit anderen Haushaltsmitgliedern nutzbar.
 
 **Vorrang:** Zuverlässigkeit · keine Datenverluste · Datenschutz · Offline-Fähigkeit · einfache Bedienung.
@@ -19,12 +19,12 @@ Zusatzfunktionen kommen erst danach. Externe Integrationen sind nie Voraussetzun
 | 4 | Aufgaben und Putzplan | `tasks` | B | 5 | unten | voll |
 | 5 | Kalender | `calendar` | B | 6 | unten | voll |
 | 6 | Rezepte und Essensplan | `recipes` | C | 8 | über „Alle“ | voll |
-| 7 | Finanzen und Budget | `finance` | C | 9 | über „Alle“ | lesen, Warteschlange |
-| 8 | Verträge und Rechnungen | `contracts` | C | 9 | über „Alle“ | lesen, Warteschlange |
-| 9 | Dokumente | `documents` | C | 10 | über „Alle“ | Metadaten, Dateien bei Bedarf |
+| 7 | Finanz- und Budgetplaner | `finance` | C | 9 | über „Alle“ | voll |
+| 8 | Verträge und Rechnungen | – | – | – | geht im Finanzplaner auf (Feld „kündbar bis“) | – |
+| 9 | Dokumente | – | – | – | entfällt (Wunsch 2026-12-23: keine Datei-Uploads) | – |
 | 10 | Haushalt und Mitglieder | `household` | B (Datenmodell A) | 1 (Datenmodell), 7 (Einladungen) | über „Alle“ | lesen |
 | 11 | Notizen und Wissen | `notes` | B | 5 | über „Alle“ | voll |
-| 12 | Einstellungen und Integrationen | `settings` | A / E | 1 (Grundlagen), 11 (Integrationen) | Zahnrad auf Start | voll |
+| 12 | Einstellungen und Push | `settings` | A / E | 1 (Grundlagen), 11 (Push) | Zahnrad auf Start | voll |
 
 Bis ein Modul gebaut ist, erscheint es nicht in der Navigation. Es gibt keine leeren „Bald verfügbar“-Seiten.
 
@@ -71,37 +71,36 @@ löschen“ sind gebaut. Offen geblieben:
               ┌──────────────────────────┼───────────────────────────┐
               ▼                          ▼                           ▼
    shared/catalog (bekannte Artikel,   Wiederholungs-Logik        Dateien (Storage)
-   Kategorien, Geschäfte)              (shared/lib/recurrence)     (shared/files)
+   Kategorien, Geschäfte)              (shared/recurrence)         (shared/files)
      │        │         │                │         │                 │
      ▼        ▼         ▼                ▼         ▼                 ▼
-  Einkauf ◄─ Vorrat   Rezepte ──►    Aufgaben   Kalender ◄──── Dokumente
-     ▲         ▲         │  (Zutaten → Einkauf,      ▲   ▲           │
-     │         └─────────┘   abzüglich Vorrat)       │   │           │
-     │                                               │   └── Verträge/Rechnungen (Fristen)
-     └─────────────── Finanzen (Einkäufe fließen ein) ◄──── Verträge/Rechnungen (Kosten)
+  Einkauf ◄─ Vorrat   Rezepte ──►    Aufgaben ─► Kalender        (nur Bilder)
+     ▲         ▲         │  (Zutaten → Einkauf,      ▲   ▲
+     │         │         │   abzüglich Vorrat)       │   └── Finanzplaner (Abbuchungen, „kündbar bis“)
+     └─────────┴─────────┴───────────────────────────┘ Essensplan
 
-  Dashboard, globale Suche, Benachrichtigungsübersicht: lesen bei allen Modulen über deren api.ts mit
-  (Manifest-Felder `dashboard`, `search`, `notifications`), ohne feste Abhängigkeit.
+  Startseite, Kalender, globale Suche, „Schnell hinzufügen“ und Push fragen alle Module über deren Manifest
+  (Abschnitt 6.1), ohne feste Abhängigkeit.
 ```
 
 Pfeil „A ◄─ B“ heißt: B benutzt A (über `api.ts`).
 - **Vorrat** → Einkauf: Mindestbestand unterschritten → Eintrag auf die Einkaufsliste.
 - **Rezepte** → Vorrat + Einkauf: Zutaten abzüglich Vorrat auf die Einkaufsliste.
-- **Finanzen** ← Einkauf: Laut Auftrag fließen Einkäufe automatisch ein. Offene Frage für Phase 9: Die
-  Einkaufsliste kennt keine Preise. Vorschlag: Beim Abschließen eines Einkaufs fragt die App kurz nach dem
-  Gesamtbetrag und legt daraus automatisch eine Ausgabe an.
-- **Kalender** ← Aufgaben, Verträge/Rechnungen, Vorrat: zeigt deren Fälligkeiten an (keine Kopien).
-- **Dokumente** ↔ Verträge/Rechnungen: Verknüpfung über `linked_table`/`linked_id`.
+- **Finanzplaner:** keine Verbindung zum Einkauf (Wunsch 2026-12-23, ersetzt die Vorgabe im Auftrag). Nach „Einkauf abschließen“
+  fragt die App nicht nach einem Betrag.
+- **Kalender** ← Aufgaben, Putzplan, Finanzplaner, Essensplan: zeigt deren Einträge an (keine Kopien).
 
 ## 3. Gemeinsame Funktionen
 
 | Funktion | Ab Phase | Umsetzung |
 |---|---|---|
-| Globale Suche | 4 oder 5 (sobald es mehr als ein Modul gibt; entschieden 2026-12-13), wächst | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter. Im Einkauf sucht das Eingabefeld selbst |
-| Benachrichtigungsübersicht | 6 | Liste in der App (fällige Aufgaben, Fristen, ablaufende Vorräte) |
+| Globale Suche | 6c, wächst mit | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter. Im Einkauf sucht das Eingabefeld selbst |
+| „Schnell hinzufügen“ auf der Startseite | 6c | Einkauf, Aufgabe, Termin, Notiz |
+| Monatliche Erinnerung an den Export | 6c | Hinweis auf der Startseite (6.6) |
 | Export / Backup | 3c (nur JSON-Export), Import und CSV je Modul später | JSON-Export aller Daten des aktiven Haushalts; Import erst später (kann Daten überschreiben, Supabase ist ohnehin die Sicherung) |
 | Konto löschen | 7 (bevor weitere Mitglieder dazukommen) | doppelte Bestätigung, Edge Function |
-| Push-Nachrichten | 11 | Integration, optional |
+| Benachrichtigungsübersicht | 6 | soll entfallen (Vorschlag, siehe 6.2) |
+| Push-Benachrichtigungen | 11 | ganz und je Art abschaltbar (6.5) |
 
 ---
 
@@ -122,12 +121,14 @@ Nach jeder Phase: anhalten, Zusammenfassung, Testanleitung, Commit, auf OK warte
 | **3d** ✅ | Bilder (Supabase Storage, privater Bucket): Fotos für Artikel, eigene Kategorie-Bilder, Vergrößern per eigenem Knopf; danach Einkauf-Kachel Variante B (Listen direkt auf der Startseite) | abgeschlossen 2026-12-16, **Phase 3 fertig** |
 | **4** ✅ | Vorrat: 4a Lagerorte, Posten, Ablaufdatum, Kachel · 4b Mindestbestand → Einkaufsliste, Einbuchen · 4c Lagerorte wie Listen, Suche, Sortierung, Auswahl, Teilmengen, fehlende Menge · 4d Mehrzahl, Bearbeiten-Blatt wie im Einkauf, Verbrauch, Weggeworfen, Gesamtbild, Haltbarkeit, Kachel mit Lagerorten · Korrektur Nachkaufen | abgeschlossen 2026-12-20, **Phase 4 fertig** |
 | **5** ✅ | 5a Aufgaben (fällig, Wiederholung, zuständig, privat) · 5b Kategorien, Putzplan mit Bereichen, „ab Erledigung“, reihum · Umbau: Reiter To-dos/Putzplan, Suche · 5c Notizen (Markdown, Abhak-Listen, Stichwörter, angeheftet) | abgeschlossen 2026-12-22, Handy-Checkliste für 5b, Umbau und 5c beim Nutzer |
-| 6 | Kalender, Benachrichtigungsübersicht | |
+| **5d** | Kleiner Schritt: Einstellungen in Gruppen, Begrüßung mit Namen, Tabellen in Notizen (6.7) | als Nächstes |
+| **6** | Kalender: 6a Termine und Ansichten · 6b Aufgaben und Putzplan im Kalender, Kachel „Heute und morgen“ · 6c globale Suche, „Schnell hinzufügen“, Export-Erinnerung (6.2, 6.6) | |
 | **7** ✅ | Haushaltsmitglieder: 7a mehrere Haushalte + Wechseln · 7b/7c Einladungen, Rollen · 7d Realtime · 7e Konto löschen (vor Phase 5 gebaut) | gemeinsamer Familienhaushalt + eigener Bereich je Person (Abschnitt 1a); abgeschlossen 2026-12-22 |
-| 8 | Rezepte und Essensplan | |
-| 9 | Finanzen, Verträge und Rechnungen | |
-| 10 | Dokumente (Storage) | |
-| 11 | Integrationen (einzeln nach Absprache) | |
+| **9** | Finanz- und Budgetplaner (6.3); kommt vor Phase 8, die Nummern bleiben, weil andere Dokumente darauf verweisen | |
+| **8** | Rezepte und Essensplan (6.4) | |
+| **11** | Push-Benachrichtigungen (6.5) | |
+| ~~10~~ | Dokumente: entfällt | |
+| offen | Kalender-Sync, Barcode-Datenbank, Wetter: nur auf ausdrücklichen Wunsch | |
 
 Die Reihenfolge ab Phase 4 kann sich ändern.
 
@@ -173,3 +174,86 @@ Phase 1 ist groß. Vorschlag: zwei Teilschritte mit je eigenem Halt.
 - Design funktioniert auf Handy und großem Monitor.
 - Weitere Module lassen sich nach dem Muster in `ARCHITEKTUR.md` ergänzen.
 - Dokumentation ist vorhanden und verständlich.
+
+## 6. Die nächsten vier Bausteine (Wunsch des Nutzers, 2026-12-23)
+
+**Das ist das Ziel, nicht alles auf einmal.** Vor jedem Baustein gibt es einen eigenen Plan, in dem Einzelheiten bestätigt werden.
+Reihenfolge: 5d → Kalender → Finanzplaner → Rezepte → Push. Wo dieser Abschnitt vom `PROJEKTAUFTRAG.txt` abweicht, gilt dieser Abschnitt.
+Mit **Vorschlag** Markiertes ist die Empfehlung von Claude und noch nicht bestätigt, ebenso die Aufteilung in 6a, 6b und 6c.
+Was unnötig oder zu aufwendig ist, benennt Claude in jedem Plan.
+
+### 6.1 Damit alles zusammenpasst
+Gewünscht sind gutes Zusammenpassen und überall gleiche Regeln. Der technische Weg dorthin ist ein **Vorschlag**, die Regeln gelten
+in den vorhandenen Bereichen schon weitgehend:
+- **Ein gemeinsamer Anschluss für „Was steht an Tag X an?“:** Jedes Modul liefert seine datierten Einträge (Titel, Tag, Uhrzeit, Person,
+  privat ja/nein, Adresse, abhakbar ja/nein). Kalender, Kachel „Heute und morgen“ und der tägliche Push-Überblick benutzen denselben
+  Anschluss. Ein neues Modul erscheint dadurch überall, ohne dass der Kalender umgebaut wird. Es werden nie Kopien angelegt.
+- Genauso liefert jedes Modul Treffer für die globale Suche und seinen Punkt für „Schnell hinzufügen“.
+- **Überall gleiche Regeln:** „Für alle“ / „Nur für mich“, Kategorien mit Farbe aus derselben festen Farbliste, Rückgängig beim Löschen,
+  voll offline, Echtzeit über das vorhandene Signal, Gäste lesen nur, Personen sind Mitgliedschaften (nicht Konten).
+- **Eine Wiederholungs-Logik** für alles (`shared/recurrence`), auch auf dem Server für Push.
+- Privates erscheint nur bei der eigenen Person, auch in Kalender, Suche, Kacheln und Push.
+
+### 6.2 Kalender (Phase 6)
+**Ziel:** Ansichten Agenda (Standard am Handy), Woche, Monat · Termine mit Uhrzeit oder ganztägig, Ort, Notiz, Wiederholung, Farbe,
+Teilnehmern aus dem Haushalt, „Für alle“ oder „Nur für mich“ · Filter nach Person · fällige Aufgaben und Putzplan-Termine erscheinen und
+lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „Heute und morgen“.
+
+**Vorschläge:**
+- Abhaken geht nur beim nächsten Termin einer wiederkehrenden Aufgabe; spätere erscheinen blass als Vorschau. Bei „ab Erledigung“ gibt es
+  keine Vorschau, weil der nächste Termin erst nach dem Abhaken feststeht.
+- Wiederkehrende Termine: „nur diesen“ ändern oder absagen oder „alle“. „Dieser und alle folgenden“ erst, wenn es fehlt.
+- Die Benachrichtigungsübersicht aus dem Auftrag entfällt: Agenda, Kacheln und später Push zeigen dasselbe.
+
+### 6.3 Finanz- und Budgetplaner (Phase 9; ersetzt die alten Phasen 9 und 10)
+**Grundsatz:** Übersicht und feste Kosten, kein Haushaltsbuch. Niemand muss einzelne Einkäufe eintragen. Keine Datei-Uploads, keine IBAN
+oder Kontonummern, **keine** Verbindung zum Einkauf.
+
+**Ziel:** Einnahmen und Fixkosten/Abos mit Betrag, Rhythmus (monatlich, vierteljährlich, jährlich), Kategorie, Abbuchungstag ·
+„frei verfügbar pro Monat“ = Einnahmen minus Fixkosten, jährliche Kosten auf den Monat umgerechnet · auf Wunsch einfache Budgets für Bereiche
+(z. B. Lebensmittel) ohne Einzelausgaben · größere Ausgaben bei Bedarf von Hand · Diagramme: feste Kosten nach Kategorie, Verlauf übers
+Jahr · Hinweise auf auslaufende Verträge und Kündigungsfristen (einfaches Feld „kündbar bis“) · Abbuchungen im Kalender · Standard „Nur für mich“, auf Wunsch für den Haushalt ·
+Kachel „Frei verfügbar diesen Monat“ und nächste Abbuchungen.
+
+**Vorschläge:**
+- Zusätzlich „halbjährlich“ (häufig bei Versicherungen).
+- Ein Budget ist eine Rücklage: Es wird vom frei verfügbaren Betrag abgezogen. Eine von Hand eingetragene Ausgabe in diesem Bereich
+  zählt nicht doppelt; nur was über das Budget hinausgeht, verringert den Betrag weiter.
+- Beträge bekommen „gilt ab“. Sonst würde eine Preiserhöhung rückwirkend auch die alten Monate im Jahresverlauf ändern.
+- „Nur für mich“ schützt vor den anderen Mitgliedern. Wer das Supabase-Projekt verwaltet, kann technisch alles lesen.
+
+### 6.4 Rezepte und Essensplan (Phase 8)
+**Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten
+so gut wie möglich erkennen · Kochmodus (große Schrift, Bildschirm bleibt an, Schritte abhaken) · Wochenplan mit Mahlzeiten · Zutaten auf
+die Einkaufsliste, abzüglich Vorrat, mit den bestehenden Artikeln · „Was kann ich kochen?“, bald Ablaufendes bevorzugt · „Gekocht“ zieht
+auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heute gibt es …“.
+
+**Vorschläge:**
+- Beim Einfügen zeigt die App immer erst, was sie erkannt hat, zum Korrigieren. Sie arbeitet auf dem Gerät, ohne KI-Dienst.
+- g/kg und ml/l lassen sich umrechnen, „2 EL“ oder „1 Packung“ nicht. Dort fragt die App nach, statt still falsch zu rechnen.
+- „Was kann ich kochen?“ sortiert nach fehlenden Zutaten („alles da“, „2 fehlen“).
+
+### 6.5 Push-Benachrichtigungen (Phase 11)
+**Ziel:** ganz abschaltbar und einzeln je Art (Aufgaben, Putzplan, Kalender, Vorrat, Fixkosten/Kündigungsfristen, Essensplan, Haushalt) ·
+täglicher Überblick zu einstellbarer Uhrzeit statt vieler Einzelmeldungen · Ruhezeiten · Termin-Erinnerungen mit Vorlauf ·
+Haushalts-Ereignisse (z. B. Aufgabe zugeteilt) · Tipp öffnet den passenden Eintrag · Privates nur bei der eigenen Person.
+
+**Vorschläge:**
+- Zuerst der tägliche Überblick mit Ruhezeiten, danach Termin-Erinnerungen und Haushalts-Ereignisse.
+- Schalter „Inhalt auf dem Sperrbildschirm zeigen“, denn dort kann jeder mitlesen.
+- Grenzen: braucht neue Teile auf dem Server und Internet; auf dem iPad nur, wenn die App auf dem Home-Bildschirm liegt; Meldungen können
+  ein paar Minuten später kommen; was nur offline auf einem Gerät eingetragen ist, kennt der Server noch nicht.
+
+### 6.6 Für die ganze App (Vorschlag: mit Phase 6c)
+- **Globale Suche** über alle Bereiche, auf dem Gerät, auch offline.
+- **„Schnell hinzufügen“** (Plus) auf der Startseite: Einkauf, Aufgabe, Termin, Notiz.
+- **Monatliche Erinnerung an einen Export.** Zu bedenken: Der Export lässt sich bisher nicht wieder einlesen und enthält keine Fotos.
+  **Vorschlag:** ein Import, der nur ergänzt und nie überschreibt, vor oder zusammen mit dem Finanzplaner.
+
+### 6.7 Kleiner Schritt vor dem Kalender (5d)
+- **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,
+  Startseite & Leiste, Benachrichtigungen, Daten & Export, Über die App. Entwurf: `docs/vorschau-einstellungen.html`.
+- **Begrüßung** unter dem Datum nach Tageszeit und mit Anzeigenamen („Guten Morgen, Alex“); ohne Namen nur „Guten Morgen“.
+  **Vorschlag:** tagsüber „Hallo“, abends „Guten Abend“ (so wie jetzt schon), ebenfalls mit Namen.
+- **Notizen: einfache Tabellen** anlegen und ausfüllen, Zeilen und Spalten hinzufügen und löschen, am Handy seitlich wischbar und gut
+  bedienbar. Vorhandene Notizen bleiben unverändert.

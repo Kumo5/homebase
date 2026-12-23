@@ -41,8 +41,8 @@ Hell = Wert unten. Dunkel = automatisch aufgehellt (`color-mix(in oklab, <farbe>
 | Finanzen | `#3B7570` Petrol | |
 | Notizen | `#86704F` Walnuss | |
 | Rezepte | `#7A5A3A` Zimt | neu, Kontrast 6,3 : 1 |
-| Verträge | `#5B5F7A` Graublau | neu, Kontrast 6,2 : 1 |
-| Dokumente | `#6A6560` Stein | neu, Kontrast 5,8 : 1 |
+| Verträge | `#5B5F7A` Graublau | nicht mehr gebraucht (Bereich entfällt) |
+| Dokumente | `#6A6560` Stein | nicht mehr gebraucht (Bereich entfällt) |
 | Dashboard, Haushalt, Einstellungen | `primary` | |
 
 Akzentfarben markieren nur, **wo man ist**: aktiver Navigationspunkt, Abhak-Kästchen, aktive Liste,

@@ -139,7 +139,12 @@ du eine neue Phase beginnst.
      `notes/rich/`, `notes/components/RichTextField.tsx` (ARCHITEKTUR.md „Notizen schreiben“). Öffnen speichert nie, Unberührtes bleibt
      Zeichen für Zeichen; Tabellen, Bilder, Fußnoten öffnen im einfachen Textfeld. 505 Tests, Browser-Test (360, 820, 1280 px) mit
      erfundenen Konten auf dem Testserver, Prüfagent ok (Befunde behoben).
-  Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt. Danach Plan für Phase 6 (Kalender).
+  Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt.
+  3) **Ziele für die nächsten Bausteine (Wunsch 2026-12-23): festgehalten in `docs/VISION.md` Abschnitt 6**, gilt vor dem `PROJEKTAUFTRAG.txt`.
+     Reihenfolge: **5d** (Einstellungen in Gruppen, Begrüßung mit Namen, Tabellen in Notizen) → 6 Kalender → 9 Finanzplaner → 8 Rezepte → 11 Push.
+     Dokumente (10) und ein eigener Bereich für Verträge entfallen. Keine Verbindung zwischen Einkauf und Finanzen. Mit „Vorschlag“ Markiertes ist unbestätigt.
+     **5d: Plan und Entwurf (`docs/vorschau-einstellungen.html`) gezeigt, wartet auf OK**, noch nichts gebaut. Offen: Entwurf A oder B,
+     Paket `@tiptap/extension-table` (nicht freigegeben, nicht installiert).
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
@@ -372,6 +377,5 @@ sehen alles. Zusätzlich behält **jede Person einen eigenen Bereich**, den die 
 - Details und offene Punkte für Phase 7: `docs/VISION.md` Abschnitt 1a.
 
 Für spätere Phasen vorgemerkt: Teilen einzelner Listen mit bestimmten Personen ist vorerst über mehrere Haushalte
-gelöst, Teilen pro Liste eventuell später nachrüsten. Phase 7,
-Verhalten von „Konto löschen“ bei gemeinsamen Daten. Phase 9, wie Einkäufe automatisch in die Finanzen
-einfließen, obwohl die Liste keine Preise kennt (Vorschlag in `VISION.md`).
+gelöst, Teilen pro Liste eventuell später nachrüsten. Einkäufe fließen
+**nicht** in die Finanzen ein (Wunsch 2026-12-23).

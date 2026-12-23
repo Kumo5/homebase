@@ -326,4 +326,4 @@ Schritte (Checkliste):
 - Im Frontend nur Projekt-URL und publishable key (`.env`, nicht im Git). Der Service-Role-Key kommt nie ins Projekt.
 - RLS auf jeder Tabelle; zentrale Rechte-Funktionen; Advisors nach jeder Datenbankphase prüfen.
 - Login per E-Mail + Passwort; nach Anlegen des eigenen Kontos Registrierung abschalten.
-- Sensible Module (Finanzen, Verträge, Dokumente) standardmäßig `visibility = 'private'`.
+- Sensible Module (Finanzplaner) standardmäßig `visibility = 'private'`.

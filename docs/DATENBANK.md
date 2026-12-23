@@ -211,7 +211,7 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
 - `visibility = 'household'`: alle Mitglieder des Haushalts sehen es (je nach Rolle bearbeiten).
 - `visibility = 'private'`: **nur** `created_by` sieht und bearbeitet es, egal welche Rolle andere haben.
 - Standard: `household` für Einkauf, Vorrat, Aufgaben, Kalender, Rezepte, Notizen.
-  `private` für Finanzen, Verträge/Rechnungen, Dokumente (Vorgabe Sicherheit).
+  `private` für den Finanzplaner (Vorgabe Sicherheit).
 - Wunsch des Nutzers (2026-12-13): gemeinsamer Familienhaushalt **plus** eigener Bereich je Person (eigener Haushalt
   und/oder private Einträge). Jeder Modul-Plan legt ab Phase 3 fest, was gemeinsam und was privat ist, siehe
   `VISION.md` Abschnitt 1a.
@@ -408,6 +408,8 @@ Die Vorgabe der Datenbank für `visibility` ist `household`. **Die App schickt i
 Aufgaben (`notes_guard`), nur durch die Person, die die Notiz angelegt hat.
 
 ### Kalender (Phase 6)
+> Früher Entwurf. Er wird im Plan für Phase 6 an `VISION.md` 6.2 angepasst (u. a. Farbe, Teilnehmer).
+
 | `calendar_events` | `title`, `starts_at`, `ends_at`, `all_day`, `location`, `notes`, `recurrence`, `visibility` |
 
 Fälligkeiten anderer Module (Aufgaben, Rechnungen, Ablaufdaten) werden **nicht kopiert**, sondern über
@@ -424,6 +426,9 @@ Berechnung mit date-fns, mit Tests.
 | `recipes` | `title`, `servings`, `instructions_md`, `prep_minutes`, `image_path`, `tags text[]` |
 | `recipe_ingredients` | `recipe_id`, `item_id`, `quantity`, `unit`, `note`, `sort_order` |
 | `meal_plan_entries` | `date`, `slot` (`'breakfast' \| 'lunch' \| 'dinner' \| 'snack'`), `recipe_id` oder `title`, `servings` |
+
+> **Überholt seit 2026-12-23:** Die folgenden drei Entwürfe (Finanzen, Verträge und Rechnungen, Dokumente) gelten nicht mehr. Neues Ziel:
+> `VISION.md` 6.3 (Fixkosten und Budgets, keine Verbindung zum Einkauf, keine Dateien). Die Tabellen werden im Plan für Phase 9 neu festgelegt.
 
 ### Finanzen (Phase 9), Standard `visibility = 'private'`
 | Tabelle | Zusätzliche Spalten |
@@ -458,8 +463,6 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
   falsch geformter Pfad nicht durchrutscht).
 - Bucket-Limits: max. **2 MB** je Datei, erlaubte Typen: WebP, JPEG, PNG. Bilder werden vorher im Browser auf
   max. **800 px** verkleinert (WebP, in Safari JPEG) und sind meist nur 5–80 KB groß.
-  Für Dokumente (Phase 10) werden Limit und Typen (PDF) mit einer eigenen Migration erweitert.
-- Private Dokumente (Phase 10): Zugriff zusätzlich über die `documents`-Zeile (`created_by`) prüfen.
 - Free Plan: insgesamt 1 GB Speicher, deshalb sparsam. Ersetzte/entfernte Bilder löscht die App nach
   7 Tagen selbst, wenn keine Zeile mehr darauf zeigt (`docs/SYNC.md` Abschnitt 7a).
 

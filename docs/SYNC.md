@@ -291,13 +291,12 @@ Auf Hintergrund-Sync des Browsers verlassen wir uns nicht.
 
 ## 7. Offline-Umfang je Modul
 
+Die frühere Stufe `queued` (Finanzen, Verträge) wird seit 2026-12-23 nicht mehr gebraucht; den Typ gibt es im Code noch.
+
 | Stufe | Module | Verhalten |
 |---|---|---|
-| `full` | Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Rezepte | lesen + schreiben offline |
-| `queued` | Finanzen, Verträge und Rechnungen | offline lesbar; Änderungen gehen in die Warteschlange und sind mit „wird übertragen“ markiert |
-| Dateien | Dokumente, Bilder | Metadaten wie oben; Dateien bei Bedarf laden; „offline verfügbar“ legt eine Kopie im Cache des Geräts ab |
-
-Technisch nutzen beide Stufen dieselbe Engine. `queued` zeigt nur deutlicher an, was noch nicht übertragen ist.
+| `full` | alle Module, seit 2026-12-23 auch der Finanzplaner | lesen + schreiben offline |
+| Dateien | Bilder | Metadaten wie oben; Dateien bei Bedarf laden; „offline verfügbar“ legt eine Kopie im Cache des Geräts ab |
 
 ## 7a. Bilder (seit Phase 3d, `src/shared/files/`)
 
