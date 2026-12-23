@@ -125,8 +125,16 @@ du eine neue Phase beginnst.
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
 - **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
   5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
-  **▶ HIER WEITERMACHEN: Der Nutzer macht die gesammelte Handy-Checkliste (5b, Umbau, 5c) und meldet das Ergebnis. Bis dahin NICHTS
-  Neues anfangen.** Danach Korrekturen, falls nötig, sonst Plan für Phase 6 (Kalender) zeigen.
+  **▶ HIER WEITERMACHEN: Wünsche vom 2026-12-23, erst Auswahl des Nutzers abwarten, noch NICHTS umgebaut** (die übrigen Punkte der
+  gesammelten Handy-Checkliste hat er noch nicht einzeln bestätigt):
+  1) Notizen: Formatierung direkt beim Schreiben sehen, ohne Markdown-Zeichen. Leseansicht geprüft: einfache Fälle richtig, falsch ist
+     Fett über mehrere Listenpunkte/Absätze/eine ganze Überschrift und `**Wort:**text` ohne Leerzeichen. Vorschlag: Tiptap (MIT, neue Pakete
+     → vorher fragen), gespeichert wird weiter Markdown, keine DB-Änderung.
+  2) Startseite direkt dort bearbeiten (Kacheln verschieben, ein-/ausblenden), auf Handy, iPad und PC. Vorschlag: je Konto in
+     `profiles.settings` (gibt es schon, nur man selbst kann sie lesen, keine DB-Änderung).
+  3) Einstellungen raus aus „Mehr“, als Zahnrad oben auf der Startseite.
+  4) Nur Handy: Leiste selbst belegen, Übersicht mit ALLEN Bereichen. PC und iPad bleiben, wie sie sind.
+  Entwürfe für 2–4: `docs/vorschau-startseite.html` (je Thema 2–3, mit Empfehlung). Danach erst Plan für Phase 6 (Kalender).
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
