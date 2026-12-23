@@ -148,8 +148,9 @@ du eine neue Phase beginnst.
      (`notes/rich/table.ts`, `TableBar.tsx`, ARCHITEKTUR.md). Paket `@tiptap/extension-table` installiert (freigegeben). Keine DB-Änderung,
      `LOCAL_DB_VERSION` bleibt 10. 525 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent (Befunde behoben).
      Austritt aus dem neuen Blatt mit Testkonten durchgespielt (Mitglied, einzige Eigentümerin). **Wunsch: keine Kaffee-Sprüche in der Begrüßung.**
-  5) **5e (Fotos in Notizen): umgesetzt und hochgeladen** (2026-12-23). Der Nutzer macht die Handy-Checklisten 5d und 5e zusammen und meldet sich;
-     **bis dahin nichts Neues anfangen**, danach Phase 6 (Kalender). `0019_notizen_fotos` **angewendet**
+  5) **5e (Fotos in Notizen): umgesetzt und hochgeladen** (2026-12-23). Handy-Checklisten 5d und 5e ok, danach Korrektur:
+     Der Foto-Knopf bietet „Foto aufnehmen“ (`capture`) und „Aus Galerie wählen“ an wie bei den Artikelfotos (Handytest offen).
+     **Als Nächstes: Plan für Phase 6 (Kalender) vorlegen und auf OK warten.** `0019_notizen_fotos` **angewendet**
      (Rechte-Test **277/277** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 8× Unused Index). Keine neue Tabelle,
      `LOCAL_DB_VERSION` bleibt 10, keine neuen Pakete. Code: `notes/data/photos.ts`, `photoText.ts`, `notes/rich/photo.ts`, `shared/files` (`textColumns`); Verhalten in
      SYNC.md 7a. 560 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent.

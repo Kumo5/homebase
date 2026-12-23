@@ -51,7 +51,8 @@ function Rich({ id, labelId, onChange, autoFocus, onAddPhoto, onPreparing, onLat
   );
   /** Noch nie in den Text getippt: Dann gehört ein Foto ans Ende und nicht unter die erste Zeile */
   const entered = useRef(autoFocus);
-  const picker = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
   const [preparing, setPreparing] = useState(false);
 
   const editor = useEditor({
@@ -137,9 +138,10 @@ function Rich({ id, labelId, onChange, autoFocus, onAddPhoto, onPreparing, onLat
 
   return (
     <>
-      <FormatBar active={active} onFormat={format} onTable={table} onPhoto={() => picker.current?.click()} photoBusy={preparing} tableBar={active.table ? <TableBar editor={editor} /> : null} />
-      {/* ohne capture: Das Handy fragt selbst, ob Kamera oder Galerie */}
-      <input ref={picker} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={choosePhotos} />
+      <FormatBar active={active} onFormat={format} onTable={table} onPhoto={(from) => (from === 'camera' ? camera : gallery).current?.click()} photoBusy={preparing} tableBar={active.table ? <TableBar editor={editor} /> : null} />
+      {/* Wie bei den Artikelfotos (ImagePicker): Ohne capture bieten manche Handys nur die Galerie an */}
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden onChange={choosePhotos} />
+      <input ref={gallery} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={choosePhotos} />
       {preparing ? (
         <p role="status" className="text-sm text-muted-foreground">
           {t('notes.photo.preparing')}

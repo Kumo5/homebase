@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Bold, Heading, ImagePlus, List, ListChecks, Table, Underline, type LucideIcon } from 'lucide-react';
+import { Bold, Camera, Heading, ImageIcon, ImagePlus, List, ListChecks, Table, Underline, type LucideIcon } from 'lucide-react';
 import { t, type TextKey } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import type { Format } from '../data/markdown';
 
 const FORMATS: { format: Format; icon: LucideIcon; label: TextKey }[] = [
@@ -30,7 +31,7 @@ export function FormatBar({
   active?: Record<Format, boolean>;
   onFormat: (format: Format) => void;
   onTable?: () => void;
-  onPhoto?: () => void;
+  onPhoto?: (from: 'camera' | 'gallery') => void;
   photoBusy?: boolean;
   tableBar?: ReactNode;
 }) {
@@ -72,9 +73,23 @@ export function FormatBar({
           </Button>
         ) : null}
         {onPhoto ? (
-          <Button type="button" variant="outline" size="icon" aria-label={t('notes.format.photo')} title={t('notes.format.photo')} disabled={photoBusy} onClick={onPhoto}>
-            <ImagePlus />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" size="icon" aria-label={t('notes.format.photo')} title={t('notes.format.photo')} disabled={photoBusy}>
+                <ImagePlus />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onPhoto('camera')}>
+                <Camera aria-hidden />
+                {t('files.take')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onPhoto('gallery')}>
+                <ImageIcon aria-hidden />
+                {t('files.choose')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
       </div>
       {tableBar}

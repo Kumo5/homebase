@@ -273,7 +273,7 @@ Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
 
 **Einzelheiten:**
 - **Fotos im Text**, jedes auf einer eigenen Zeile, dort, wo man gerade schreibt. Kein zweiter Bereich darunter: Wer Fotos unten haben
-  möchte, setzt sie ans Ende. Ein Knopf „Foto“; das Handy fragt selbst nach Kamera oder Galerie. Höchstens 20 Fotos je Notiz.
+  möchte, setzt sie ans Ende. Ein Knopf „Foto“ mit „Foto aufnehmen“ und „Aus Galerie wählen“ (Korrektur 2026-12-23: Das Handy bot sonst nur die Galerie an). Höchstens 20 Fotos je Notiz.
 - **Größe:** längste Seite 1600 px statt 800 px wie bei den Artikelfotos, damit Schrift auf dem Foto lesbar bleibt. Aufnahmeort und andere
   Zusatzdaten fallen beim Verkleinern weg.
 - **Speicher (geschätzt, 1 GB kostenlos):** 1600 px rund 200–400 KB, also etwa 2.500–5.000 Fotos; 800 px rund 50–100 KB, also etwa
