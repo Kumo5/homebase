@@ -5,7 +5,7 @@ import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, CellSelection, ta
 import { describe, expect, it } from 'vitest';
 import { cleanContent, hasChanges, toDraft } from '../data/content';
 import { plainText, withoutTitleLine } from '../data/markdown';
-import { loadNote, pastedContent } from './editor';
+import { isUntouched, loadNote, pastedContent } from './editor';
 import { parseNote } from './parse';
 import { extensions } from './schema';
 import { countPhotos, insertPhotos, selectPhotoAbove } from './photo';
@@ -136,6 +136,25 @@ describe('Öffnen verändert nichts', () => {
       state = state.apply(state.tr.delete(at, at + 1));
       expect(write(state.doc)).toBe(note);
     }
+  });
+});
+
+describe('Platzhaltertext', () => {
+  it('erscheint nur, solange gar nichts dasteht', () => {
+    expect(isUntouched(read(''))).toBe(true);
+    const blank = schema.nodes.paragraph!.create();
+    const blocks = [
+      schema.nodes.taskList!.create(null, schema.nodes.taskItem!.create(null, blank)),
+      schema.nodes.bulletList!.create(null, schema.nodes.listItem!.create(null, blank)),
+      schema.nodes.heading!.create({ level: 2 }),
+      schema.nodes.blockquote!.create(null, blank),
+      schema.nodes.horizontalRule!.create(),
+    ];
+    for (const block of blocks) expect(isUntouched(schema.nodes.doc!.create(null, block)), block.type.name).toBe(false);
+    expect(isUntouched(schema.nodes.doc!.create(null, [blank, blank]))).toBe(false);
+    expect(isUntouched(read('| a | b |\n| --- | --- |\n|  |  |'))).toBe(false);
+    expect(isUntouched(read(A!))).toBe(false);
+    expect(isUntouched(read('Text'))).toBe(false);
   });
 });
 

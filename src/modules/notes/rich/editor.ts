@@ -1,5 +1,5 @@
 import { Extension, getSchema, type Editor, type JSONContent } from '@tiptap/react';
-import { Fragment, Slice, type Schema } from '@tiptap/pm/model';
+import { Fragment, Slice, type Node, type Schema } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { NOTE_BODY_MAX } from '../data/tables';
 import { PHOTOS_MAX } from '../data/photoText';
@@ -104,6 +104,15 @@ export const NoteText = Extension.create<{ loaded: Loaded | null; onFull: () => 
 });
 
 const storageOf = (editor: Editor) => (editor.storage as unknown as { noteText: { writer: Writer | null; loaded: Loaded | null } }).noteText;
+
+/**
+ * Steht noch gar nichts da? Nur dann erscheint der Platzhaltertext. Auch eine leere Tabelle, ein Abhak-Punkt, ein Foto
+ * oder eine zweite Zeile zählen als Inhalt (Tiptaps isEmpty sieht das anders).
+ */
+export function isUntouched(doc: Node): boolean {
+  const only = doc.childCount === 1 ? doc.firstChild : null;
+  return only?.type.name === 'paragraph' && only.content.size === 0;
+}
 
 /** Der Text, wie er gespeichert wird. Ohne Änderung ist es genau der geladene. */
 export function noteText(editor: Editor): string {

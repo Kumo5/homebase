@@ -7,7 +7,7 @@ import { notify } from '@/shared/ui/notify';
 import { showError } from '../data/hooks';
 import type { Format } from '../data/markdown';
 import { PHOTOS_MAX } from '../data/photoText';
-import { loadNote, noteText, NoteText, replaceNote, type Loaded } from '../rich/editor';
+import { isUntouched, loadNote, noteText, NoteText, replaceNote, type Loaded } from '../rich/editor';
 import { countPhotos, insertPhotos } from '../rich/photo';
 import { extensions } from '../rich/schema';
 import { insertTable, NoteTables, tableAt } from '../rich/table';
@@ -91,7 +91,7 @@ function Rich({ id, labelId, onChange, autoFocus, onAddPhoto, onPreparing, onLat
       list: e.isFocused && e.isActive('listItem') && e.isActive('bulletList'),
       check: e.isFocused && e.isActive('taskItem'),
       table: e.isFocused && tableAt(e.state.selection.$from) !== null,
-      empty: e.isEmpty,
+      empty: isUntouched(e.state.doc),
     }),
   });
 
