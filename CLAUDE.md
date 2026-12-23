@@ -125,17 +125,20 @@ du eine neue Phase beginnst.
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
 - **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
   5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
-**▶ HIER WEITERMACHEN (Stand 2026-12-23):**
-  1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, committet, NICHT hochgeladen** (Freigabe und Handy-Checkliste beim Nutzer offen).
+  **▶ HIER WEITERMACHEN (Stand 2026-12-23):**
+  1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste macht der Nutzer zusammen mit den Notizen).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
      Einstellungen überall nur über das Zahnrad auf der Startseite; Handy-Leiste = „Start“, 0–3 frei gewählte Bereiche, „Alle“
      (Blatt mit allen Bereichen, dort „Leiste anpassen“). Gespeichert je Konto in `profiles.settings.layout`, keine DB-Änderung,
      `LOCAL_DB_VERSION` bleibt 10. Code: `shared/modules/layout.ts`, `LayoutProvider.tsx`, `app/layout/AreasSheet.tsx`,
      `dashboard/components/TilesEditor.tsx`; Zusammenführen zweier Geräte je Feld (SYNC.md 4g). 407 Tests, Browser-Test
      (360 px, 820 px, 1280 px) und Prüfagent ok. „Bereiche“ in den Einstellungen schaltet weiter je Gerät ganz ab.
-  2) **Notizen: Formatierung direkt beim Schreiben sehen.** Vorschlag Tiptap (5 neue Pakete, keine DB-Änderung, gespeichert wird weiter
-     Markdown), **Zustimmung des Nutzers steht noch aus, nichts installiert.** Leseansicht geprüft: einfache Fälle richtig, falsch ist
-     Fett über mehrere Listenpunkte/Absätze/eine ganze Überschrift und `**Wort:**text` ohne Leerzeichen.
+  2) **Notizen: Formatierung direkt beim Schreiben sehen: umgesetzt, committet, NICHT hochgeladen** (2026-12-23; Freigabe offen, danach
+     Handy-Checkliste zusammen mit 1). Tiptap (`@tiptap/react`, `pm`, `starter-kit`, `extension-list`; `@tiptap/markdown` war freigegeben,
+     wird aber nicht gebraucht). Keine DB-Änderung, `LOCAL_DB_VERSION` bleibt 10, gespeichert wird weiter Markdown. Code:
+     `notes/rich/`, `notes/components/RichTextField.tsx` (ARCHITEKTUR.md „Notizen schreiben“). Öffnen speichert nie, Unberührtes bleibt
+     Zeichen für Zeichen; Tabellen, Bilder, Fußnoten öffnen im einfachen Textfeld. 505 Tests, Browser-Test (360, 820, 1280 px) mit
+     erfundenen Konten auf dem Testserver, Prüfagent ok (Befunde behoben).
   Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt. Danach Plan für Phase 6 (Kalender).
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
@@ -286,6 +289,11 @@ du eine neue Phase beginnst.
   „Aufräumen“). Getestet wird nur in eigenen Test-Haushalten (Name z. B. „Probe …“/„Test …“) und mit Testkonten.
   Aufgeräumt wird nur, was eindeutig von Claude oder dem Nutzer zum Testen angelegt wurde. Im Zweifel, ob etwas
   echt ist: **vorher fragen**.
+- **Feste Regel (2026-12-23, gilt dauerhaft): Alles, was schon existiert, bleibt unangetastet.** Das betrifft **alle** Haushalte
+  des Nutzers (auch „Kernstübchen“), alle Mitglieder und Konten und alle vorhandenen Daten: Einkaufslisten, Vorrat, Aufgaben,
+  Putzplan, Notizen, Kategorien und Fotos. Keine Änderung, keine Umwandlung und kein Aufräumen an echten Daten. Getestet
+  wird nur mit Testkonten in Test-Haushalten oder auf dem Testserver. Auch neuer Code darf Vorhandenes nicht nebenbei
+  umwandeln: Öffnen oder Ansehen speichert nie etwas, gespeichert wird nur, was der Nutzer selbst ändert.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 
 ## Festgelegte Entscheidungen (Phase 0)

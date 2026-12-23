@@ -1,0 +1,274 @@
+import { getSchema } from '@tiptap/react';
+import type { Node } from '@tiptap/pm/model';
+import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { describe, expect, it } from 'vitest';
+import { cleanContent, hasChanges, toDraft } from '../data/content';
+import { plainText, withoutTitleLine } from '../data/markdown';
+import { loadNote, pastedContent } from './editor';
+import { parseNote } from './parse';
+import { extensions } from './schema';
+import { createWriter, outline } from './write';
+
+const schema = getSchema(extensions);
+
+function load(text: string) {
+  const parsed = parseNote(text);
+  if (!parsed) throw new Error(`Der Editor kann das nicht: ${text.slice(0, 80)}`);
+  const doc = schema.nodeFromJSON(parsed.doc);
+  doc.check();
+  return { doc, write: createWriter(text, parsed, doc) };
+}
+const read = (text: string) => load(text).doc;
+/** Schreibt alles neu, als hätte man jede Stelle angefasst */
+function rewrite(text: string): string {
+  const { doc } = load(text);
+  const other = load('anderer Text');
+  return other.write(doc);
+}
+function edit(text: string, change: (tr: Transaction, doc: Node) => Transaction): string {
+  const { doc, write } = load(text);
+  const state = EditorState.create({ doc });
+  return write(state.apply(change(state.tr, doc)).doc);
+}
+function find(doc: Node, text: string): number {
+  let at = -1;
+  doc.descendants((node, pos) => {
+    if (at < 0 && node.isText && node.text!.includes(text)) at = pos + node.text!.indexOf(text);
+  });
+  if (at < 0) throw new Error(`nicht gefunden: ${text}`);
+  return at;
+}
+const insert = (where: string, what: string) => (tr: Transaction, doc: Node) => tr.insertText(what, find(doc, where) + where.length);
+
+const NOTES = [
+  'Eine Zeile',
+  'eins\nzwei\n\ndrei\n\n\nvier',
+  '\n\nbeginnt mit Leerzeilen\n\n',
+  '# Titel\ndirekt darunter\n\n## Zweite\n\nText',
+  'Titel\n=====\n\nText',
+  '* a\n* b\n\n+ c\n+ d',
+  '- a\n\n- b\n\n- c',
+  '- a\n  weiter\n  - b\n    - c\n- d',
+  '- [ ] Milch\n- [x] Brot\n  - [ ] dunkel\n- [X] **Käse** 200 g\n\nEnde',
+  '- [ ] \n- [ ] a\n- [ ]\n- [x] ',
+  '- a\n- [ ] b\n- c',
+  '- a\n* b\n- c',
+  '- 2024. gut\n- # Titel\n- - a\n- [ ] \n  - b',
+  '9. a\n10. b\n11. c\n\n1) x\n2) y',
+  '- "https://x.de/a*\n  - b\n\n  c www.x.de/*\n- (kim@probe.test)',
+  '2024. gut\n\n- 2024 gut',
+  '**fett** *kursiv* _auch_ ~~weg~~ `code` **`beides`** ***alles***',
+  '**fett\nüber zwei Zeilen**',
+  '**Wort:**text und **Wort:** Text',
+  '**offen bleibt offen\n- **eins\n- zwei**',
+  '5 * 3 = 15 und a_b_c, 100 % & <b>nicht fett</b> <3',
+  '\\*kein Kursiv\\* C:\\Ordner\\neu 1\\. x',
+  'https://x.de/a_b_c?x=1&y=2 und www.x.de, kim@probe.test',
+  '[Seite](https://x.de "Titel") <https://y.de> [ä](https://x.de/ä)',
+  '> Zitat\n> zweite\n>\n> - a\n> - b\n\ndanach',
+  '```js\nconst a = 1;\n\n  b();\n```\ndanach',
+  '```\noffen',
+  '    eingerückt',
+  'a\n\n---\n\nb\n***\nc',
+  'a  \nb\\\nc',
+  '  - eingerückt\n  - Liste\n\nText',
+  '- a\n\n  zweiter Absatz\n\n  ```\n  code\n\n  mehr\n  ```\n- b',
+  'Einkauf:\n- Milch\n- Eier\nweiter im Punkt\n\nFertig 👍🏽',
+  '#kein Titel\n#### Titel ####\n1.kein Punkt',
+  '- \\--\n- \\[ ] kein Kästchen\n- [x\\] a',
+  '```\n[x]: kein Verweis\n```',
+  '',
+  '   ',
+];
+
+const LONG_LIST = Array.from({ length: 400 }, (_, i) => `${i % 7 === 3 ? '  ' : ''}- [${i % 3 ? ' ' : 'x'}] Punkt ${i} mit **fett ${i}** & 2 * 3`).join('\n');
+const LONG_TEXT = Array.from({ length: 60 }, (_, i) => `${NOTES[i % 22]}\n\n${LONG_LIST.split('\n').slice(i * 3, i * 3 + 9).join('\n')}`).join('\n\n');
+
+describe('Öffnen verändert nichts', () => {
+  it.each([...NOTES, LONG_LIST, LONG_TEXT].map((n) => [n.slice(0, 40), n]))('%j', (_name, note) => {
+    const { doc, write } = load(note);
+    expect(write(doc)).toBe(note);
+    // auch ein gleiches, neu gebautes Dokument und eine reine Cursorbewegung
+    expect(write(schema.nodeFromJSON(doc.toJSON()))).toBe(note);
+    const state = EditorState.create({ doc });
+    expect(write(state.apply(state.tr.setSelection(TextSelection.atEnd(state.doc))).doc)).toBe(note);
+  });
+
+  it('ohne Änderung wird nie gespeichert, auch bei Text, den die App heute anders bereinigen würde', () => {
+    for (const body of [...NOTES, LONG_LIST, LONG_TEXT, 'alt\r\nWindows', 'mit \u0000 Null', 'x'.repeat(60_000), '| a | b |\n|---|---|\n| 1 | 2 |']) {
+      const stored = { title: '  Mein  Titel ', body_md: body, tags: ['#a', 'A'] };
+      const opened = toDraft(stored);
+      const loaded = loadNote(body);
+      const text = loaded ? createWriter(body, loaded.parsed, schema.nodeFromJSON(loaded.parsed.doc))(schema.nodeFromJSON(loaded.parsed.doc)) : body;
+      expect(hasChanges({ ...opened, body_md: text }, opened, stored)).toBe(false);
+      expect(hasChanges({ ...opened, body_md: `${text}!` }, opened, stored)).toBe(true);
+    }
+    const saved = cleanContent({ title: '', body_md: 'a', tags: [] });
+    // geändert, gespeichert und zurück auf den ersten Stand: das ist wieder eine Änderung
+    expect(hasChanges(toDraft(saved), { title: '', body_md: 'b', tags: [] }, { ...saved, title: 'b', body_md: 'b' })).toBe(true);
+  });
+
+  it('getippt und wieder gelöscht: wieder genau der alte Text', () => {
+    for (const note of NOTES.filter((n) => /[a-z]/i.test(n))) {
+      const { doc, write } = load(note);
+      let state = EditorState.create({ doc });
+      const at = TextSelection.atEnd(doc).from;
+      state = state.apply(state.tr.insertText('x', at));
+      expect(write(state.doc)).not.toBe(note);
+      state = state.apply(state.tr.delete(at, at + 1));
+      expect(write(state.doc)).toBe(note);
+    }
+  });
+});
+
+describe('Neu geschrieben bedeutet es dasselbe', () => {
+  it.each([...NOTES, LONG_LIST, LONG_TEXT].map((n) => [n.slice(0, 40), n]))('%j', (_name, note) => {
+    expect(outline(read(rewrite(note)))).toEqual(outline(read(note)));
+  });
+
+  it('schlichter Text bekommt keine Rückstriche', () => {
+    for (const text of ['5 * 3 = 15', 'a_b_c & d', '100 % <3', 'https://x.de/a_b_c?x=1&y=2', 'z. B. so - oder so', '[ ] kein Punkt', '#hashtag']) {
+      expect(rewrite(text)).toBe(text);
+    }
+  });
+});
+
+it('ein früher abgeleiteter Titel mit Rückstrich gilt weiter als abgeleitet', () => {
+  const note = { title: '1\\. Januar', body_md: '1\\. Januar\nText', tags: [] };
+  expect(toDraft(note).title).toBe('');
+  expect(hasChanges(toDraft(note), toDraft(note), note)).toBe(false);
+  expect(withoutTitleLine(note.title, note.body_md).trim()).toBe('Text');
+});
+
+it('Übersicht und Titel zeigen geschützte Zeichen ohne Rückstrich', () => {
+  expect(plainText('a\n\\- kein \\*Punkt\\* C:\\Ordner **Wort:**&#116;ext')).toBe('a\n- kein *Punkt* C:\\Ordner Wort:text');
+});
+
+describe('Nur die geänderte Stelle wird neu geschrieben', () => {
+  it('Text in einer Notiz mit eigenwilliger Schreibweise', () => {
+    const note = 'Titel\n=====\n* eins\n* zwei\n\n\n__fett__ und _kursiv_\nletzte Zeile\n***\nEnde\n';
+    expect(edit(note, insert('letzte Zeile', '!'))).toBe(note.replace('letzte Zeile\n', 'letzte Zeile!\n\n'));
+    expect(edit(note, insert('eins', '!'))).toBe(note.replace('eins', 'eins!'));
+    expect(edit(note, insert('Ende', '!')).trimEnd()).toBe(note.replace('Ende', 'Ende!').trimEnd());
+  });
+
+  it('ein Häkchen in einer langen Liste ändert genau eine Zeile', () => {
+    const note = LONG_LIST.replaceAll('- [', '* [');
+    const { doc, write } = load(note);
+    let pos = -1;
+    doc.descendants((node, at) => {
+      if (pos < 0 && node.type.name === 'taskItem' && node.textContent.startsWith('Punkt 200 ')) pos = at;
+    });
+    const state = EditorState.create({ doc });
+    const text = write(state.apply(state.tr.setNodeMarkup(pos, undefined, { checked: true })).doc);
+    const [before, after] = [note.split('\n'), text.split('\n')];
+    expect(after.length).toBe(before.length);
+    const changed = after.flatMap((line, i) => (line === before[i] ? [] : [line]));
+    // Punkt 199 ist ein Unterpunkt davor, 200 steht für sich
+    expect(changed).toEqual(['* [x] Punkt 200 mit **fett 200** & 2 * 3']);
+  });
+
+  it('neue Zeilen und Leerzeilen', () => {
+    const split = (text: string, after: string, more: string) =>
+      edit(text, (tr, doc) => {
+        const at = find(doc, after) + after.length;
+        tr.split(at);
+        return tr.insertText(more, at + 2);
+      });
+    expect(split('a\nb', 'a', 'neu')).toBe('a\nneu\nb');
+    expect(split('a', 'a', '- kein Punkt')).toBe('a\n\\- kein Punkt');
+    expect(split('a', 'a', '===')).toBe('a\n\\===');
+  });
+});
+
+it('eingefügter Text behält Leerzeichen am Rand und wird durch Einrücken nicht zu Code', () => {
+  const lines = (text: string) => pastedContent(text).map((n) => `${n.type}:${(n.content ?? []).map((c) => c.text ?? '').join('')}`);
+  expect(lines(' Welt ')).toEqual(['paragraph: Welt ']);
+  expect(lines(' ')).toEqual(['paragraph: ']);
+  expect(lines('    Text')).toEqual(['paragraph:Text'.replace(':', ':    ')]);
+  expect(lines('a\n\n    b')).toEqual(['paragraph:a', 'paragraph:', 'paragraph:    b']);
+  expect(pastedContent('- [ ] a\r\n- [x] b')[0]!.type).toBe('taskList');
+  expect(lines('```\ncode\n```')[0]).toMatch(/^codeBlock/);
+});
+
+it('eine Linie, die in einen Listenpunkt wandert, bleibt ein Punkt', () => {
+  const { doc, write } = load('a\n\n---\nb');
+  const nodes: Node[] = [];
+  doc.forEach((n) => void nodes.push(n));
+  const item = schema.nodes.listItem!.create(null, [schema.nodes.paragraph!.create(), nodes[1]!]);
+  const next = schema.nodes.doc!.create(null, [nodes[0]!, schema.nodes.bulletList!.create(null, item), nodes[2]!]);
+  expect(outline(read(write(next)))).toEqual(outline(next));
+});
+
+describe('Was der Editor nicht darstellen kann, bleibt im einfachen Textfeld', () => {
+  it.each(['| a | b |\n|---|---|\n| 1 | 2 |', '![Bild](https://x.de/a.png)', 'Text[^1]\n\n[^1]: Fußnote', '<div>\nHTML\n</div>', '[x]\n\n[x]: https://x.de', '1. [ ] a'])(
+    '%j',
+    (note) => expect(parseNote(note)).toBeNull(),
+  );
+});
+
+describe('Zufällige Änderungen', () => {
+  /** immer dieselbe Folge, damit ein Fehler wiederholbar ist */
+  function random(seed: number) {
+    let s = seed;
+    return (max: number) => {
+      s = (s * 1103515245 + 12345) % 2147483648;
+      return Math.floor((s / 2147483648) * max);
+    };
+  }
+  const SNIPPETS = ['x', ' ', '*', '_', '**', '# ', '- ', '1. ', '[ ] ', '`', '~', '<b>', '&amp;', '\\', '|', '---', '===', 'https://x.de/_a_', '👍', '> ', ']', '(', ':', '!', 'Wort'];
+
+  // Ohne eingerückten Code: Danach liest auch die Leseansicht „- 2024. x“ anders als sonst
+  const START = NOTES.filter((n) => !n.startsWith('    '));
+
+  it('das Gespeicherte bedeutet immer genau das, was im Editor steht', () => {
+    // Mehr davon: FUZZ_FROM=1000 FUZZ_COUNT=2000 npx --no-install vitest run src/modules/notes/rich
+    const from = Number(import.meta.env.FUZZ_FROM ?? 1);
+    const count = Number(import.meta.env.FUZZ_COUNT ?? 300);
+    for (let seed = from; seed < from + count; seed++) {
+      const next = random(seed);
+      const note = [START[next(START.length)], START[next(START.length)]].join('\n\n');
+      const parsed = parseNote(note);
+      if (!parsed) continue;
+      const { doc, write } = load(note);
+      let state = EditorState.create({ doc });
+      const steps: string[] = [];
+      for (let n = 0; n < 6; n++) {
+        const places: number[] = [];
+        state.doc.descendants((node, pos) => {
+          if (!node.isTextblock) return;
+          // nicht mitten in ein Emoji: das kann im Editor niemand
+          const text = node.textBetween(0, node.content.size, '', ' ');
+          for (let k = 0; k <= node.content.size; k++) if (!/[\uDC00-\uDFFF]/.test(text[k] ?? '')) places.push(pos + 1 + k);
+        });
+        const at = places[next(places.length)]!;
+        const to = places[Math.min(places.length - 1, places.indexOf(at) + next(5))]!;
+        const tr = state.tr;
+        const kind = next(6);
+        try {
+          if (kind <= 1) tr.insertText(SNIPPETS[next(SNIPPETS.length)]!, at);
+          else if (kind === 2) tr.split(at);
+          else if (kind === 3) tr.delete(at, to);
+          else if (kind === 4) tr.addMark(at, to, schema.marks[['bold', 'italic', 'strike', 'code'][next(4)]!]!.create());
+          else if (next(3) === 0) tr.insert(at, schema.nodes.hardBreak!.create());
+          else tr.setBlockType(at, at, schema.nodes[next(2) ? 'heading' : 'paragraph']!, null);
+          state = state.apply(tr);
+          state.doc.check();
+        } catch {
+          continue;
+        }
+        steps.push(`${kind}@${at}-${to}`);
+        const text = write(state.doc);
+        const back = parseNote(text);
+        const info = JSON.stringify({ seed, note, steps, text });
+        expect(back, info).not.toBeNull();
+        const again = schema.nodeFromJSON(back!.doc);
+        expect(outline(again, false), info).toEqual(outline(state.doc, false));
+        // Mitten im Wort verschränkte Auszeichnungen kann Markdown nicht immer ausdrücken; der Text stimmt trotzdem
+        const used = new Set<string>();
+        state.doc.descendants((node) => void node.marks.forEach((m) => used.add(m.type.name)));
+        if (used.size < 2) expect(outline(again), info).toEqual(outline(state.doc));
+      }
+    }
+  });
+});

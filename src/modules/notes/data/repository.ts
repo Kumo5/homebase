@@ -1,7 +1,7 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
-import { cleanContent, equalContent, sameText, type NoteContent } from './content';
+import { cleanContent, equalContent, sameText, toDraft, type NoteContent } from './content';
 import { keepCopy } from './copies';
 import { setCheck } from './markdown';
 import { noteWriteSchema, type NoteRow } from './tables';
@@ -118,7 +118,9 @@ export function setVisibility(
     if (note.visibility === visibility) return note;
     if (visibility === 'household') {
       noteWriteSchema.parse({ ...note, ...data, visibility });
-      return (await updateRow(db, 'notes', id, { ...data, visibility }, now)) as NoteRow;
+      // Text nicht geändert: Dann bleibt er auch beim Freigeben Zeichen für Zeichen stehen
+      const changes = equalContent(draft, toDraft(note)) ? { visibility } : { ...data, visibility };
+      return (await updateRow(db, 'notes', id, changes, now)) as NoteRow;
     }
     if (!canMakePrivate(note, ctx.userId)) throw new AppError('notes.field.notCreator');
     await updateRow(db, 'notes', id, { deleted_at: now.toISOString(), moved_to_private: true }, now);

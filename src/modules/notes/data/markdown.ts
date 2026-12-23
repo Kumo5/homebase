@@ -6,17 +6,21 @@ const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)(?:\[([ xX])\](\s+|$))?/;
 const lineStart = (text: string, at: number) => (at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0);
 
 /** Lesbarer Text ohne Markdown-Zeichen, für Übersicht, Suche und Titel */
-export function plainText(body: string): string {
+export function plainText(body: string, unescape = true): string {
   return body
     .split('\n')
     .filter((line) => !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*\|?\s*:?-{3,}[-|:\s]*$/.test(line))
     .map((line) =>
       line
+        .replace(/\\([!-/:-@[-`{-~])/g, (all, c: string) => (!unescape ? all : `\uE000${c.charCodeAt(0)};`))
         .replace(/^\s*(?:>\s*)*(?:#{1,6}\s+)?/, '')
         .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/, '')
         .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/(\*\*|__|~~|`)/g, '')
         .replace(/(^|\W)[*_](\S[^*_]*)[*_](?=\W|$)/g, '$1$2')
+        // Mit Rückstrich geschützte Zeichen und verschlüsselte Buchstaben, wie sie der Editor schreibt
+        .replace(/\uE000(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+        .replace(/&#(\d{1,6});/g, (_, code: string) => String.fromCodePoint(Number(code)))
         .trim(),
     )
     .join('\n')
@@ -30,7 +34,7 @@ export function plainText(body: string): string {
  */
 export function withoutTitleLine(title: string, body: string): string {
   const [line] = /[^\n]*\S[^\n]*/.exec(body) ?? [];
-  if (!line || ITEM.test(line) || /^\s*[`~|>]/.test(line) || plainText(line) !== title) return body;
+  if (!line || ITEM.test(line) || /^\s*[`~|>]/.test(line) || (plainText(line) !== title && plainText(line, false) !== title)) return body;
   // Die Zeile darunter macht sie zur Überschrift oder zum Tabellenkopf: dann lieber doppelt als kaputt
   if (/^[\s|:=-]*[=-][\s|:=-]*$/.test(body.slice(body.indexOf(line) + line.length + 1).split('\n')[0]!)) return body;
   return body.replace(line, () => ' '.repeat(line.length));

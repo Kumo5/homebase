@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { ArrowLeft, Bold, Heading, List, ListChecks, Lock, Plus, Trash2, Users, X, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowLeft, Lock, Plus, Trash2, Users, X, type LucideIcon } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t, type TextKey } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -10,16 +10,11 @@ import { Label } from '@/shared/ui/label';
 import { cleanTags, deriveTitle } from '../data/content';
 import { defaultVisibility } from '../data/copies';
 import { showError, useNoteDraft, type SaveState } from '../data/hooks';
-import { applyFormat, continueList, type Edit, type Format } from '../data/markdown';
 import { canMakePrivate, setVisibility, type Visibility } from '../data/repository';
-import { NOTE_BODY_MAX, NOTE_TITLE_MAX, TAG_MAX, TAGS_MAX, type NoteRow } from '../data/tables';
+import { NOTE_TITLE_MAX, TAG_MAX, TAGS_MAX, type NoteRow } from '../data/tables';
 
-const FORMATS: { format: Format; icon: LucideIcon; label: TextKey }[] = [
-  { format: 'heading', icon: Heading, label: 'notes.format.heading' },
-  { format: 'bold', icon: Bold, label: 'notes.format.bold' },
-  { format: 'list', icon: List, label: 'notes.format.list' },
-  { format: 'check', icon: ListChecks, label: 'notes.format.check' },
-];
+/** Erst mit dem Öffnen geladen: Der Editor ist groß, die Übersicht braucht ihn nicht */
+const RichTextField = lazy(() => import('./RichTextField'));
 
 const STATE_TEXT: Record<SaveState, TextKey> = {
   idle: 'notes.save.auto',
@@ -54,44 +49,7 @@ export function NoteEditor({
   const [asking, setAsking] = useState<Visibility | null>(null);
   const titleId = useId();
   const bodyId = useId();
-  const area = useRef<HTMLTextAreaElement>(null);
-  /** Auswahl, die nach dem nächsten Zeichnen gelten soll */
-  const selection = useRef<Edit | null>(null);
-
-  useLayoutEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    // Wächst mit dem Text; wo der Browser das selbst kann, übernimmt er es (field-sizing)
-    if (!CSS.supports('field-sizing', 'content')) {
-      el.style.height = 'auto';
-      el.style.height = `${el.scrollHeight + 2}px`;
-    }
-    if (selection.current) {
-      el.setSelectionRange(selection.current.start, selection.current.end);
-      selection.current = null;
-    }
-  }, [draft.body_md]);
-
-  function apply(edit: Edit) {
-    selection.current = edit;
-    change({ body_md: edit.text });
-  }
-
-  function onBody(event: ChangeEvent<HTMLTextAreaElement>) {
-    const { value, selectionStart } = event.target;
-    // Genau ein Umbruch dazugekommen: Eingabetaste, also eine Liste weiterführen
-    const pressedEnter = value.length === draft.body_md.length + 1 && value[selectionStart - 1] === '\n';
-    const edit = pressedEnter ? continueList(value, selectionStart) : null;
-    if (edit) apply(edit);
-    else change({ body_md: value });
-  }
-
-  function format(kind: Format) {
-    const el = area.current;
-    if (!el) return;
-    el.focus();
-    apply(applyFormat({ text: draft.body_md, start: el.selectionStart, end: el.selectionEnd }, kind));
-  }
+  const body = useRef<{ focus: () => void }>(null);
 
   async function finish() {
     if ((await editor.flush()) && !editor.movedAway()) onDone(!editor.leavesNothing());
@@ -147,7 +105,7 @@ export function NoteEditor({
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            area.current?.focus();
+            body.current?.focus();
           }}
           className={cn(selectClass, 'font-semibold')}
         />
@@ -166,42 +124,19 @@ export function NoteEditor({
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor={bodyId} className="text-[15px]">
+        <Label id={`${bodyId}-label`} htmlFor={bodyId} className="text-[15px]" onClick={() => body.current?.focus()}>
           {t('notes.field.body')}
         </Label>
-        <div role="toolbar" aria-label={t('notes.format.label')} className="sticky top-0 z-10 -mx-1 flex gap-1 bg-background px-1 py-1">
-          {FORMATS.map(({ format: kind, icon: Icon, label }) => (
-            <Button
-              key={kind}
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={t(label)}
-              title={t(label)}
-              // Das Textfeld behält den Fokus, sonst klappt am Handy die Tastatur zu
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => format(kind)}
-            >
-              <Icon />
-            </Button>
-          ))}
-        </div>
-        <textarea
-          id={bodyId}
-          ref={area}
-          value={draft.body_md}
-          onChange={onBody}
-          maxLength={NOTE_BODY_MAX}
-          autoFocus={!note}
-          placeholder={t('notes.field.bodyPlaceholder')}
-          className={cn(selectClass, 'field-sizing-content h-auto min-h-56 resize-none py-3 leading-relaxed')}
-        />
-        {draft.body_md.length >= NOTE_BODY_MAX ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {t('notes.save.tooLong')}
-          </p>
-        ) : null}
+        <Suspense fallback={<div className="h-68" aria-busy="true" />}>
+          <RichTextField
+            ref={body}
+            id={bodyId}
+            labelId={`${bodyId}-label`}
+            value={draft.body_md}
+            onChange={(body_md) => change({ body_md })}
+            autoFocus={!note}
+          />
+        </Suspense>
       </div>
 
       <TagField tags={draft.tags} known={knownTags} onChange={(tags) => change({ tags })} />

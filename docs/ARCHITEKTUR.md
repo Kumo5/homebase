@@ -222,6 +222,19 @@ Gestaltungsknöpfe, Listen weiterführen. `data/hooks.ts`: `useNoteDraft` speich
 Hintergrund geht. `components/NoteBody.tsx` (react-markdown + remark-gfm) wird erst beim Öffnen einer Notiz geladen: kein HTML, keine Bilder
 von fremden Servern, Verweise nur zu http(s), E-Mail und Telefon.
 
+**Notizen schreiben (seit 2026-12-23, `src/modules/notes/rich/`, Tiptap):** Die Gestaltung ist beim Schreiben sofort sichtbar, gespeichert
+wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie die Leseansicht (react-markdown), `write.ts` schreibt zurück;
+`@tiptap/markdown` (Beta) wird bewusst nicht benutzt.
+- **Öffnen speichert nie:** `hasChanges` vergleicht mit dem Entwurf, wie er geladen wurde. Ohne Änderung liefert der Editor genau den alten Text.
+- **Unberührtes bleibt Zeichen für Zeichen**, neu geschrieben wird nur der geänderte Absatz oder Listenpunkt (auch `*` statt `-`, `__fett__` usw.).
+- Neu Geschriebenes wird sofort wieder gelesen und verglichen; `\` kommt nur davor, wo der Text sonst etwas anderes bedeutete.
+- Jede Zeile ist im Editor ein eigener Absatz, jede Leerzeile ein leerer.
+- Tabellen, Bilder, Fußnoten, Verweis-Definitionen und eigene HTML-Blöcke kann der Editor nicht: Solche Notizen öffnen im einfachen
+  Textfeld (`PlainTextField`). Dasselbe gilt, falls beim Einlesen auch nur ein Zeichen fehlen würde.
+- Bekannte Grenzen: Leerzeichen am Zeilenanfang werden nicht gespeichert (die Leseansicht zeigte sie nie); in einem Textblock mit rund
+  1000 Zeilen ohne eine einzige Leerzeile wird das Tippen träge. Abhak-Listen sind davon nicht betroffen.
+- Tests: `rich.test.ts` (Öffnen, lange Notizen und Abhak-Listen, zufällige Änderungen; mehr davon mit `FUZZ_FROM`/`FUZZ_COUNT`).
+
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen
 Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,
 und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.

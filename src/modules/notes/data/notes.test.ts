@@ -454,3 +454,13 @@ describe('Notizen: Inhalt', () => {
     expect((await get(db, before.id)).updated_at).toBe(before.updated_at);
   });
 });
+
+it('Freigeben ohne Textänderung lässt den Text Zeichen für Zeichen stehen', async () => {
+  const db = new HomebaseDB(`share-${crypto.randomUUID()}`, tables);
+  const ctx = { userId: ME, householdId: HOUSEHOLD };
+  const { id } = await createNote(db, ctx, { title: 'T', body_md: 'x', tags: [], visibility: 'private' }, NOW);
+  await db.rows('notes').update(id, { body_md: 'a\r\nb' });
+  const shared = await setVisibility(db, ctx, id, 'household', { title: 'T', body_md: 'a\r\nb', tags: [] }, later(1));
+  expect([shared.visibility, shared.body_md]).toEqual(['household', 'a\r\nb']);
+  await db.delete();
+});

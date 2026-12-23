@@ -5,7 +5,7 @@ import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { compareTs } from '@/shared/sync/time';
 import { notify } from '@/shared/ui/notify';
-import { cleanContent, EMPTY_NOTE, equalContent, isBlank, toDraft, type NoteContent } from './content';
+import { EMPTY_NOTE, hasChanges, isBlank, toDraft, type NoteContent } from './content';
 import { createNote, deleteNote, saveContent, type Visibility } from './repository';
 import type { NoteRow } from './tables';
 import { activeNotes } from './views';
@@ -74,6 +74,8 @@ export function useNoteDraft({
     /** ändert sich, wenn der Text in eine eigene Notiz umziehen musste */
     id,
     draft,
+    /** Entwurf beim letzten Laden oder Speichern: Ohne Unterschied dazu wird nichts gespeichert */
+    opened: draft,
     visibility,
     /** gespeicherter Stand, auf dem der Entwurf beruht; null = noch nicht angelegt */
     base: note ? (note as NoteContent) : null,
@@ -88,8 +90,8 @@ export function useNoteDraft({
   moved.current = onMoved;
 
   const isDirty = useCallback(() => {
-    const { draft: d, base } = live.current;
-    return base ? !equalContent(cleanContent(d), base) : !isBlank(d);
+    const l = live.current;
+    return hasChanges(l.draft, l.opened, l.base);
   }, []);
 
   /** Speichert sofort; nacheinander, nie zwei zugleich. false = hat nicht geklappt */
@@ -115,6 +117,7 @@ export function useNoteDraft({
           }
         }
         l.base = { title: saved.title, body_md: saved.body_md, tags: saved.tags };
+        l.opened = content;
         l.savedAt = saved.updated_at;
         if (l.mounted) setState(isDirty() ? 'pending' : 'saved');
         return true;
@@ -174,6 +177,7 @@ export function useNoteDraft({
     l.base = { title: note.title, body_md: note.body_md, tags: note.tags };
     l.savedAt = note.updated_at;
     l.draft = toDraft(note);
+    l.opened = l.draft;
     setDraft(l.draft);
   }, [note, isDirty]);
 

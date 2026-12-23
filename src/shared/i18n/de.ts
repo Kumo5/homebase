@@ -1127,6 +1127,7 @@ export const de = {
   'notes.field.titlePlaceholder': 'Titel (freiwillig)',
   'notes.field.body': 'Text',
   'notes.field.bodyPlaceholder': 'Schreib einfach los …',
+  'notes.field.plainHint': 'Diese Notiz enthält eine Tabelle, ein Bild oder Ähnliches. Deshalb siehst du hier die Zeichen für die Gestaltung.',
   'notes.field.tags': 'Stichwörter',
   'notes.field.tagsHint': 'Zum Wiederfinden, zum Beispiel „Technik“. Höchstens 10.',
   'notes.field.tagsAdd': 'Hinzufügen',

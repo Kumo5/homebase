@@ -31,8 +31,8 @@ export function cleanTags(tags: readonly string[]): string[] {
 }
 
 /** Titel aus der ersten Textzeile, wenn man keinen eingibt */
-export function deriveTitle(body: string): string {
-  const line = plainText(body).split('\n').find((l) => l.trim());
+export function deriveTitle(body: string, unescape = true): string {
+  const line = plainText(body, unescape).split('\n').find((l) => l.trim());
   if (!line) return t('notes.untitled');
   const chars = [...line.trim()];
   return chars.length <= DERIVED_TITLE_MAX ? chars.join('') : `${chars.slice(0, DERIVED_TITLE_MAX - 1).join('').trimEnd()}…`;
@@ -50,11 +50,22 @@ export function cleanContent(content: NoteContent): NoteContent {
 
 /** Fürs Bearbeiten: Ein Titel, der nur die erste Zeile wiederholt, bleibt leer und folgt weiter dem Text */
 export function toDraft(note: NoteContent): NoteContent {
-  return { title: note.title === deriveTitle(note.body_md) ? '' : note.title, body_md: note.body_md, tags: note.tags };
+  // Bis 2026-12-23 blieben Rückstriche im Titel stehen
+  const derived = note.title === deriveTitle(note.body_md) || note.title === deriveTitle(note.body_md, false);
+  return { title: derived ? '' : note.title, body_md: note.body_md, tags: note.tags };
 }
 
 export function equalContent(a: NoteContent, b: NoteContent): boolean {
   return a.title === b.title && a.body_md === b.body_md && a.tags.length === b.tags.length && a.tags.every((tag, i) => tag === b.tags[i]);
+}
+
+/**
+ * Gibt es etwas zu speichern? `opened` ist der Entwurf, wie er zuletzt geladen oder gespeichert wurde: Solange niemand etwas
+ * ändert, wird nie gespeichert, auch wenn der gespeicherte Text heute anders bereinigt würde. `base` null = neue Notiz.
+ */
+export function hasChanges(draft: NoteContent, opened: NoteContent, base: NoteContent | null): boolean {
+  if (!base) return !isBlank(draft);
+  return !equalContent(draft, opened) && !equalContent(cleanContent(draft), base);
 }
 
 /** Gleicher Inhalt, wenn man von Häkchen absieht: Nur deswegen soll keine zweite Fassung entstehen */
