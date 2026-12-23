@@ -133,8 +133,8 @@ du eine neue Phase beginnst.
      `LOCAL_DB_VERSION` bleibt 10. Code: `shared/modules/layout.ts`, `LayoutProvider.tsx`, `app/layout/AreasSheet.tsx`,
      `dashboard/components/TilesEditor.tsx`; Zusammenführen zweier Geräte je Feld (SYNC.md 4g). 407 Tests, Browser-Test
      (360 px, 820 px, 1280 px) und Prüfagent ok. „Bereiche“ in den Einstellungen schaltet weiter je Gerät ganz ab.
-  2) **Notizen: Formatierung direkt beim Schreiben sehen: umgesetzt, committet, NICHT hochgeladen** (2026-12-23; Freigabe offen, danach
-     Handy-Checkliste zusammen mit 1). Tiptap (`@tiptap/react`, `pm`, `starter-kit`, `extension-list`; `@tiptap/markdown` war freigegeben,
+  2) **Notizen: Formatierung direkt beim Schreiben sehen: umgesetzt und hochgeladen** (2026-12-23; offen:
+     Handy-Checkliste zusammen mit 1, der Nutzer meldet sich; bis dahin nichts Neues anfangen). Tiptap (`@tiptap/react`, `pm`, `starter-kit`, `extension-list`; `@tiptap/markdown` war freigegeben,
      wird aber nicht gebraucht). Keine DB-Änderung, `LOCAL_DB_VERSION` bleibt 10, gespeichert wird weiter Markdown. Code:
      `notes/rich/`, `notes/components/RichTextField.tsx` (ARCHITEKTUR.md „Notizen schreiben“). Öffnen speichert nie, Unberührtes bleibt
      Zeichen für Zeichen; Tabellen, Bilder, Fußnoten öffnen im einfachen Textfeld. 505 Tests, Browser-Test (360, 820, 1280 px) mit
