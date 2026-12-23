@@ -1,12 +1,14 @@
 import { getSchema } from '@tiptap/react';
 import type { Node } from '@tiptap/pm/model';
-import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { EditorState, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, CellSelection, tableEditing } from '@tiptap/pm/tables';
 import { describe, expect, it } from 'vitest';
 import { cleanContent, hasChanges, toDraft } from '../data/content';
 import { plainText, withoutTitleLine } from '../data/markdown';
 import { loadNote, pastedContent } from './editor';
 import { parseNote } from './parse';
 import { extensions } from './schema';
+import { fixHeaders, insertTable, removalAt, tableAt } from './table';
 import { createWriter, outline } from './write';
 
 const schema = getSchema(extensions);
@@ -77,6 +79,10 @@ const NOTES = [
   '#kein Titel\n#### Titel ####\n1.kein Punkt',
   '- \\--\n- \\[ ] kein Kästchen\n- [x\\] a',
   '```\n[x]: kein Verweis\n```',
+  '<u>unter</u> und **<u>beides</u>** x<u>mitten</u>drin <u>offen, </u>zu <u>*a* b</u>',
+  '| a | b |\n|---|---|\n| 1 | 2 |',
+  'davor\n\n| Zimmer | **Farbe** |  |\n| :-- | --: | :-: |\n| Flur | 2,5 \\| 3 | `x\\|y` |\n| Bad |\n\ndanach',
+  'a | b\n- | -\n1 | <u>2</u>\n\n- x\n\n  | c |\n  | --- |\n  | - d |',
   '',
   '   ',
 ];
@@ -95,7 +101,7 @@ describe('Öffnen verändert nichts', () => {
   });
 
   it('ohne Änderung wird nie gespeichert, auch bei Text, den die App heute anders bereinigen würde', () => {
-    for (const body of [...NOTES, LONG_LIST, LONG_TEXT, 'alt\r\nWindows', 'mit \u0000 Null', 'x'.repeat(60_000), '| a | b |\n|---|---|\n| 1 | 2 |']) {
+    for (const body of [...NOTES, LONG_LIST, LONG_TEXT, 'alt\r\nWindows', 'mit \u0000 Null', 'x'.repeat(60_000), '![b](https://x.de/a.png)']) {
       const stored = { title: '  Mein  Titel ', body_md: body, tags: ['#a', 'A'] };
       const opened = toDraft(stored);
       const loaded = loadNote(body);
@@ -200,8 +206,63 @@ it('eine Linie, die in einen Listenpunkt wandert, bleibt ein Punkt', () => {
   expect(outline(read(write(next)))).toEqual(outline(next));
 });
 
+describe('Tabellen', () => {
+  const note = 'davor\n\n|Zimmer|Farbe  |\n|:-|-|\n|Flur|Grau   |\n|Bad | Weiß|\ndanach'.replace('\ndanach', '\n\ndanach');
+  const spot = (doc: Node, text: string) => EditorState.create({ doc, selection: TextSelection.create(doc, find(doc, text)) });
+
+  it('eine geänderte Zelle schreibt nur ihre Zeile neu', () => {
+    expect(edit(note, insert('Grau', ' | hell'))).toBe(note.replace('|Flur|Grau   |', '| Flur | Grau \\| hell |'));
+    expect(edit(note, insert('danach', '!'))).toBe(note + '!');
+  });
+
+  it('Zeilen und Spalten dazu und weg', () => {
+    const run = (text: string, command: typeof addRowAfter) => {
+      const { doc, write } = load(note);
+      let state = spot(doc, text);
+      command(state, (tr) => (state = state.apply(tr)));
+      return write(state.doc);
+    };
+    expect(run('Flur', addRowAfter)).toBe(note.replace('|Grau   |\n', '|Grau   |\n|  |  |\n'));
+    expect(run('Flur', deleteRow)).toBe(note.replace('|Flur|Grau   |\n', ''));
+    expect(run('Bad', addColumnAfter)).toBe('davor\n\n| Zimmer |  | Farbe |\n| :--- | --- | --- |\n| Flur |  | Grau |\n| Bad |  | Weiß |\n\ndanach');
+    expect(run('Weiß', deleteColumn)).toBe('davor\n\n| Zimmer |\n| :--- |\n| Flur |\n| Bad |\n\ndanach');
+  });
+
+  it('Löschen berücksichtigt alle markierten Zellen', () => {
+    const doc = read('| a |  |\n| --- | --- |\n|  |  |\n|  | x |');
+    const cells: number[] = [];
+    doc.descendants((node, pos) => void (/^table(Cell|Header)$/.test(node.type.name) && cells.push(pos)));
+    const marked = (from: number, to: number) => EditorState.create({ doc, selection: CellSelection.create(doc, cells[from]!, cells[to]!) });
+    expect(removalAt(marked(2, 2), 'row')).toEqual({ whole: false, text: '' });
+    expect(removalAt(marked(2, 4), 'row')).toEqual({ whole: false, text: 'x' });
+    expect(removalAt(marked(0, 4), 'row')).toEqual({ whole: true, text: 'ax' });
+    expect(removalAt(marked(0, 4), 'column')).toEqual({ whole: false, text: 'a' });
+    expect(removalAt(marked(2, 3), 'column')).toEqual({ whole: true, text: 'ax' });
+  });
+
+  it('eine neue Tabelle steht für sich und bekommt eine Zeile darunter', () => {
+    for (const start of ['', 'Text', '- a\n- b', '> Zitat', 'oben\n\nText']) {
+      const { doc, write } = load(start);
+      const state = EditorState.create({ doc, selection: TextSelection.atEnd(doc) });
+      const next = state.apply(insertTable(state));
+      next.doc.check();
+      expect(tableAt(next.selection.$from)).toMatchObject({ row: 0, column: 0 });
+      expect(next.doc.lastChild!.type.name).toBe('paragraph');
+      const text = write(next.apply(next.tr.insertText('Kopf')).doc);
+      expect(text).toBe(`${start}${start && '\n\n'}| Kopf |  |\n| --- | --- |\n|  |  |\n|  |  |`);
+      expect(outline(read(text))).toEqual(outline(next.apply(next.tr.insertText('Kopf')).doc));
+    }
+  });
+});
+
+it('Übersicht und Titel zeigen Tabellen und Unterstrichenes lesbar', () => {
+  expect(plainText('| Zimmer | <u>Farbe</u> |  |\n| --- | --- | --- |\n| Flur | 2 \\| 3 |  |')).toBe('Zimmer, Farbe\nFlur, 2 | 3');
+  // Titel, die die App vorher so gespeichert hat, gelten weiter als abgeleitet
+  expect(toDraft({ title: '| a | b |', body_md: '| a | b |\n|---|---|', tags: [] }).title).toBe('');
+});
+
 describe('Was der Editor nicht darstellen kann, bleibt im einfachen Textfeld', () => {
-  it.each(['| a | b |\n|---|---|\n| 1 | 2 |', '![Bild](https://x.de/a.png)', 'Text[^1]\n\n[^1]: Fußnote', '<div>\nHTML\n</div>', '[x]\n\n[x]: https://x.de', '1. [ ] a'])(
+  it.each(['| a |\n| --- |\n| 1 | versteckt |', '| a |\n| --- |\n| ![b](https://x.de/a.png) |', '![Bild](https://x.de/a.png)', 'Text[^1]\n\n[^1]: Fußnote', '<div>\nHTML\n</div>', '[x]\n\n[x]: https://x.de', '1. [ ] a'])(
     '%j',
     (note) => expect(parseNote(note)).toBeNull(),
   );
@@ -221,6 +282,9 @@ describe('Zufällige Änderungen', () => {
   // Ohne eingerückten Code: Danach liest auch die Leseansicht „- 2024. x“ anders als sonst
   const START = NOTES.filter((n) => !n.startsWith('    '));
 
+  // Wie im Editor: Nach jedem Schritt bekommen Tabellen fehlende Zellen und die Kopfzeile zurück
+  const plugins = [tableEditing(), new Plugin({ appendTransaction: (_trs, _old, state) => fixHeaders(state) })];
+
   it('das Gespeicherte bedeutet immer genau das, was im Editor steht', () => {
     // Mehr davon: FUZZ_FROM=1000 FUZZ_COUNT=2000 npx --no-install vitest run src/modules/notes/rich
     const from = Number(import.meta.env.FUZZ_FROM ?? 1);
@@ -231,7 +295,7 @@ describe('Zufällige Änderungen', () => {
       const parsed = parseNote(note);
       if (!parsed) continue;
       const { doc, write } = load(note);
-      let state = EditorState.create({ doc });
+      let state = EditorState.create({ doc, plugins });
       const steps: string[] = [];
       for (let n = 0; n < 6; n++) {
         const places: number[] = [];
@@ -249,7 +313,7 @@ describe('Zufällige Änderungen', () => {
           if (kind <= 1) tr.insertText(SNIPPETS[next(SNIPPETS.length)]!, at);
           else if (kind === 2) tr.split(at);
           else if (kind === 3) tr.delete(at, to);
-          else if (kind === 4) tr.addMark(at, to, schema.marks[['bold', 'italic', 'strike', 'code'][next(4)]!]!.create());
+          else if (kind === 4) tr.addMark(at, to, schema.marks[['bold', 'italic', 'strike', 'code', 'underline'][next(5)]!]!.create());
           else if (next(3) === 0) tr.insert(at, schema.nodes.hardBreak!.create());
           else tr.setBlockType(at, at, schema.nodes[next(2) ? 'heading' : 'paragraph']!, null);
           state = state.apply(tr);

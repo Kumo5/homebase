@@ -3,9 +3,10 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { rehypeUnderline } from '../data/markdown';
 
 /**
- * Zeigt den Markdown-Text einer Notiz. HTML im Text bleibt Text, Bilder werden nicht geladen (sie verrieten fremden
+ * Zeigt den Markdown-Text einer Notiz. HTML im Text bleibt Text (außer `<u>` zum Unterstreichen), Bilder werden nicht geladen (sie verrieten fremden
  * Servern, wann jemand die Notiz liest), Verweise gehen nur zu Webseiten, E-Mail und Telefon.
  * Wird erst geladen, wenn man eine Notiz öffnet.
  */
@@ -84,7 +85,7 @@ const components: Components = {
   img: ({ alt }) => <span className="text-muted-foreground">[{t('notes.image', { alt: alt || t('notes.image.unnamed') })}]</span>,
   table: ({ children }) => (
     <div className="overflow-x-auto" tabIndex={0}>
-      <table>{children}</table>
+      <table className="[&_:is(td,th)]:min-w-26">{children}</table>
     </div>
   ),
   li: ({ node, className, children, id }) => {
@@ -99,12 +100,13 @@ const components: Components = {
 };
 
 const plugins = [remarkGfm, remarkLineBreaks];
+const htmlPlugins = [rehypeUnderline];
 const footnotes = { footnoteLabel: t('notes.footnotes'), footnoteBackLabel: t('notes.footnotes.back') };
 const safeUrl = (url: string) => (/^(?:https?:|mailto:|tel:|#)/i.test(url) ? url : '');
 
 const Rendered = memo(function Rendered({ text }: { text: string }) {
   return (
-    <Markdown remarkPlugins={plugins} remarkRehypeOptions={footnotes} components={components} urlTransform={safeUrl}>
+    <Markdown remarkPlugins={plugins} rehypePlugins={htmlPlugins} remarkRehypeOptions={footnotes} components={components} urlTransform={safeUrl}>
       {text}
     </Markdown>
   );
@@ -121,7 +123,7 @@ const prose = [
   '[&_blockquote]:border-l-2 [&_blockquote]:border-mod-notes [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground',
   '[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[15px]',
   '[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:p-0 [&_pre_code]:[overflow-wrap:normal]',
-  '[&_hr]:border-border [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-1.5 [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left',
+  '[&_hr]:border-border [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-1.5 [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:bg-muted [&_table]:[overflow-wrap:break-word] [&_u]:underline-offset-2',
 ].join(' ');
 
 export default function NoteBody({

@@ -1,10 +1,12 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { EyeOff, Pencil, Settings, Sprout } from 'lucide-react';
 import { Link } from 'react-router';
 import { t } from '@/shared/i18n';
-import { formatLongDate, partOfDay } from '@/shared/i18n/format';
+import { formatLongDate } from '@/shared/i18n/format';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
+import { greeting } from '@/shared/lib/greeting';
 import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
@@ -12,17 +14,35 @@ import { sortBySaved } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { Button } from '@/shared/ui/button';
+import { ownDisplayName } from '@/shared/household/households';
+import { useData } from '@/shared/sync/DataProvider';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageHeader } from '@/shared/ui/page-header';
 import { TILE_GRID, TilesList, TilesSheet } from '../components/TilesEditor';
+
+/** Uhrzeit, die mitläuft: Die App bleibt am Handy oft tagelang offen */
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const update = () => document.visibilityState === 'visible' && setNow(new Date());
+    const timer = setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
+  return now;
+}
 
 /**
  * Startseite: Begrüßung, Zahnrad zu den Einstellungen und die Kacheln der Bereiche (Manifest `dashboardTile`) in der
  * eigenen Reihenfolge. „Startseite bearbeiten“ öffnet auf dem Handy ein Blatt mit Schaltern, sonst eine kompakte Liste.
  */
 export default function DashboardPage() {
-  const [now] = useState(() => new Date());
-  const greeting = t(`dashboard.greeting.${partOfDay(now)}`);
+  const now = useNow();
+  const { db, userId, householdId } = useData();
+  const displayName = useLiveQuery(() => ownDisplayName(db, householdId, userId), [db, householdId, userId]);
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const { layout } = useLayout();
@@ -70,7 +90,8 @@ export default function DashboardPage() {
     <div className="max-w-4xl">
       <PageHeader
         kicker={formatLongDate(now)}
-        title={greeting}
+        // Solange der Name noch gelesen wird, bleibt der Platz frei, sonst spränge die Zeile
+        title={layout.name || displayName !== undefined ? greeting(now, layout.name ?? displayName ?? null) : '\u00a0'}
         topActions
         actions={
           <Button asChild variant="ghost" size="icon" className="text-muted-foreground">

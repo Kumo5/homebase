@@ -8,6 +8,7 @@ import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
+import { SettingsSheetRow } from './SettingsGroup';
 
 /** „Daten exportieren“: JSON-Datei mit den Daten des aktiven Haushalts, direkt aus der lokalen Datenbank */
 export function ExportSection() {
@@ -33,17 +34,19 @@ export function ExportSection() {
   }
 
   return (
-    <div className="flex flex-col items-start gap-2">
-      {hasPrivate ? (
-        <label className="flex min-h-11 cursor-pointer items-center gap-3">
-          <Checkbox checked={includePrivate} onCheckedChange={(v) => setIncludePrivate(v === true)} />
-          <span>{t('settings.export.private')}</span>
-        </label>
-      ) : null}
-      <Button variant="outline" disabled={busy} onClick={() => void handleExport()}>
-        <Download />
-        {t('settings.export.button')}
-      </Button>
-    </div>
+    <SettingsSheetRow name="export" icon={Download} title={t('settings.export')} text={t('settings.export.short')} hint={t('settings.export.hint')}>
+      <div className="flex flex-col items-start gap-2">
+        {hasPrivate ? (
+          <label className="flex min-h-11 cursor-pointer items-center gap-3">
+            <Checkbox checked={includePrivate} onCheckedChange={(v) => setIncludePrivate(v === true)} />
+            <span>{t('settings.export.private')}</span>
+          </label>
+        ) : null}
+        <Button variant="outline" disabled={busy} onClick={() => void handleExport()}>
+          <Download />
+          {t('settings.export.button')}
+        </Button>
+      </div>
+    </SettingsSheetRow>
   );
 }

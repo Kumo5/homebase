@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { rehypeUnderline } from '../data/markdown';
 
 /**
  * Markdown → Editor. Gelesen wird mit demselben Baustein wie in der Leseansicht, damit beide dasselbe zeigen.
@@ -35,20 +36,27 @@ type Piece = { nodes: JSONContent[]; start: Point; end: Point; items?: { start: 
 
 class Unsupported extends Error {}
 
-const MARKS: Record<string, string> = { strong: 'bold', em: 'italic', del: 'strike', code: 'code' };
-const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote', 'pre', 'hr']);
+const MARKS: Record<string, string> = { strong: 'bold', em: 'italic', del: 'strike', code: 'code', u: 'underline' };
+const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote', 'pre', 'hr', 'table']);
 
 /** `[name]: adresse` und Fußnoten zeigt die Leseansicht woanders oder gar nicht; im Editor ginge das verloren */
 const hasDefinition = (node: Tree): boolean => /efinition$/.test(node.type) || Boolean(node.children?.some(hasDefinition));
+
+/** Zellen rechts neben der letzten Spalte zeigt die Leseansicht nicht; im Editor ginge ihr Text verloren */
+const hasHiddenCells = (node: Tree): boolean =>
+  node.type === 'table'
+    ? node.children!.some((row) => row.children!.length > node.children![0]!.children!.length)
+    : Boolean(node.children?.some(hasHiddenCells));
 
 function toTree(text: string): Tree {
   let tree: Tree | undefined;
   let defines = false;
   Markdown({
     children: text,
-    remarkPlugins: [remarkGfm, () => (root: unknown) => void (defines = hasDefinition(root as Tree))],
+    remarkPlugins: [remarkGfm, () => (root: unknown) => void (defines = hasDefinition(root as Tree) || hasHiddenCells(root as Tree))],
     // Vor der Weiterverarbeitung abgreifen: react-markdown baut diesen Baum danach um
     rehypePlugins: [
+      rehypeUnderline,
       () => (root: unknown) => {
         tree = structuredClone(root) as Tree;
       },
@@ -193,6 +201,21 @@ function parse(source: string): Parsed {
         const value = (code ? plain(code) : '').replace(/\n$/, '');
         return one({ type: 'codeBlock', attrs: { language: name?.slice(9) ?? null }, ...(value ? { content: [{ type: 'text', text: value }] } : {}) });
       }
+      case 'table': {
+        const rows = children.flatMap((part) => (part.children ?? []).filter((c) => c.tagName === 'tr'));
+        const cells = (row: Tree) => (row.children ?? []).filter((c) => c.tagName === 'th' || c.tagName === 'td');
+        return one({
+          type: 'table',
+          content: rows.map((row) => ({
+            type: 'tableRow',
+            content: cells(row).map((cell) => ({
+              type: cell.tagName === 'th' ? 'tableHeader' : 'tableCell',
+              attrs: { align: cell.properties?.align ?? null },
+              content: [paragraph(toLines(cell.children ?? []).flat())],
+            })),
+          })),
+        });
+      }
       case 'ul':
       case 'ol': {
         const pieces: Piece[] = [];
@@ -242,7 +265,7 @@ function parse(source: string): Parsed {
     const itemsFlush = flush && piece.items?.every((item) => item.start.column === 1);
     return {
       size: piece.nodes.length,
-      raw: type === 'paragraph' || (flush && !open && (!piece.items || itemsFlush)) ? raw : null,
+      raw: type === 'paragraph' || type === 'table' || (flush && !open && (!piece.items || itemsFlush)) ? raw : null,
       gap,
       empty: empty[i]!,
       items: itemsFlush

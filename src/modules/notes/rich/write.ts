@@ -126,7 +126,8 @@ function writeLine(source: Line, style: Style): string {
     if (last && last.marks.length === marks.length && marks.every((m) => last.marks.includes(m))) last.text += c;
     else runs.push({ text: c, marks });
   }
-  const token = (mark: string) => (mark === 'bold' ? '**' : mark === 'italic' ? style.italic : '~~');
+  const token = (mark: string, end = false) =>
+    mark === 'bold' ? '**' : mark === 'italic' ? style.italic : mark === 'underline' ? (end ? '</u>' : '<u>') : '~~';
   const reach = (mark: string, from: number) => {
     let n = from;
     while (runs[n]?.marks.includes(mark)) n++;
@@ -135,7 +136,7 @@ function writeLine(source: Line, style: Style): string {
   let out = '';
   const open: string[] = [];
   const close = (mark: string) => {
-    if (!mark.startsWith(LINK)) return void (out += token(mark));
+    if (!mark.startsWith(LINK)) return void (out += token(mark, true));
     const [href, title] = JSON.parse(mark.slice(LINK.length)) as [string, string | null];
     const target = /[\s()<>]/.test(href) || !href ? `<${href.replace(/[<>]/g, encodeURIComponent)}>` : href;
     out += `](${target}${title ? ` "${title.replace(/[\\"]/g, '\\$&')}"` : ''})`;
@@ -187,6 +188,9 @@ function reads(text: string, key: string, count: number, prefix: string, toNode:
   return nodes.every((n) => n.type.name === wanted) && keyOf(nodes.map(lineOf)) === key;
 }
 
+/** Spaltenzahl und Ausrichtung einer Tabelle, abgelesen an der ersten Zeile */
+const shapeOf = (head: Node) => childrenOf(head).map((cell) => (cell.attrs.align as string | null) ?? '-').join();
+
 export type Writer = (doc: Node) => string;
 
 /** `initial` ist das Dokument, das aus `parsed` entstanden ist, `original` der gespeicherte Text dazu. */
@@ -195,6 +199,9 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
   const sources = new WeakMap<Node, Source>();
   const itemSources = new WeakMap<Node, { raw: string; gap: string; next: Node | null }>();
   const lineSources = new WeakMap<Node, string>();
+  /** Tabellenzeilen im Quelltext; `shape` = Spalten und Ausrichtung, zu denen sie passen */
+  const rowSources = new WeakMap<Node, { line: string; delimiter: string; shape: string }>();
+  const cellTexts = new WeakMap<Node, string>();
   const docs = new WeakMap<Node, string>();
   const groups = new WeakMap<Node, { nodes: Node[]; text: string }>();
   const bodies = new WeakMap<Node, string>();
@@ -210,6 +217,12 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
     if (nodes[0]!.type.name === 'paragraph') {
       const lines = block.raw?.split('\n') ?? [];
       if (lines.length === nodes.length) nodes.forEach((n, k) => lineSources.set(n, lines[k]!));
+    }
+    if (nodes[0]!.type.name === 'table') {
+      const rows = childrenOf(nodes[0]!);
+      const [head, delimiter, ...rest] = block.raw?.split('\n') ?? [];
+      const lines = [head!, ...rest];
+      if (lines.length === rows.length) rows.forEach((row, k) => rowSources.set(row, { line: lines[k]!, delimiter: delimiter!, shape: shapeOf(rows[0]!) }));
     }
     if (block.items) {
       const items = childrenOf(nodes[0]!);
@@ -286,6 +299,38 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
       if (i < items.length - 1) text += same && source!.next === items[i + 1] ? source!.gap : '\n';
     });
     return { text, mark };
+  }
+
+  /** Inhalt einer Zelle: `|` trennt Spalten und braucht immer einen Rückstrich */
+  function writeCell(cell: Node): string {
+    let text = cellTexts.get(cell);
+    if (text !== undefined) return text;
+    const line = lineOf(cell.firstChild!);
+    const plainWords = line.map((x) => x.c).join('');
+    const write = (style: Style) => writeLine(line, style).replace(/(\\*)\|/g, (all, before: string) => (before.length % 2 ? all : `${before}\\|`));
+    const fits = (written: string, style: Style) => {
+      const table = parseNote(`| ${written} |\n| --- |`)?.doc;
+      const back = table?.content?.length === 1 && table.content[0]!.type === 'table' ? toNode(table).firstChild!.firstChild! : null;
+      return back?.childCount === 1 && keyOf([lineOf(back.firstChild!.firstChild!)]) === keyOf([reduce(line, style)]);
+    };
+    if (line.every((x) => !x.marks.length) && harmless(plainWords)) text = plainWords;
+    else text = write(STYLES.find((style) => fits(write(style), style)) ?? STYLES.at(-1)!);
+    cellTexts.set(cell, text);
+    return text;
+  }
+
+  function writeTable(table: Node): string {
+    const rows = childrenOf(table);
+    const shape = shapeOf(rows[0]!);
+    const known = rows.map((row) => rowSources.get(row)).find((x) => x?.shape === shape);
+    const join = (cells: string[]) => `| ${cells.join(' | ')} |`;
+    const lines = rows.map((row) => {
+      const source = rowSources.get(row);
+      return source?.shape === shape ? source.line : join(childrenOf(row).map(writeCell));
+    });
+    const marks: Record<string, string> = { left: ':---', center: ':---:', right: '---:' };
+    lines.splice(1, 0, known?.delimiter ?? join(childrenOf(rows[0]!).map((cell) => marks[cell.attrs.align as string] ?? '---')));
+    return lines.join('\n');
   }
 
   function writeBlocks(nodes: Node[], inItem = false): string {
@@ -371,6 +416,8 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
         const fence = '`'.repeat(longest + 1);
         return `${fence}${node.attrs.language ?? ''}\n${text}${text ? '\n' : ''}${fence}`;
       }
+      case 'table':
+        return writeTable(node);
       case 'blockquote':
         return writeBlocks(childrenOf(node))
           .split('\n')
@@ -405,6 +452,7 @@ export function outline(node: Node, withMarks = true): unknown {
     const line = keyOf([withMarks ? lineOf(node) : lineOf(node).map((x) => ({ c: x.c, marks: [] }))]);
     return node.type.name === 'heading' ? ['h', node.attrs.level, line] : line;
   }
+  if (/^table(?:Cell|Header)$/.test(node.type.name)) return [node.type.name, node.attrs.align ?? null, outline(node.firstChild!, withMarks)];
   const children = childrenOf(node);
   // Leerzeilen am Ende, in Listenpunkten und Zitaten auch am Anfang, trägt der Text nicht
   while (children.length > 1 && isBlankLine(children.at(-1)!)) children.pop();

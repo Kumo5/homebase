@@ -25,7 +25,7 @@ export function AppShell() {
   const { hidden } = useHiddenModules();
   const { layout } = useLayout();
   const nav = useMemo(() => buildNavigation(modules, hidden, layout.bar), [modules, hidden, layout.bar]);
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   // Die Einstellungen gehören zur Startseite (Zahnrad dort), also leuchtet währenddessen „Start“
   const atHome = pathname === '/' || nav.fromHome.some((m) => isInside(pathname, m.path));
   const sidebar = [...(nav.start ? [nav.start] : []), ...nav.areas];
@@ -122,7 +122,7 @@ export function AppShell() {
           />
         </div>
       </nav>
-      <AreasSheet open={sheetOpen} onClose={overlay.hide} areas={nav.areas} bar={nav.bar} barRef={barRef} />
+      <AreasSheet open={sheetOpen} adapt={Boolean((state as { adapt?: boolean } | null)?.adapt)} onClose={overlay.hide} areas={nav.areas} bar={nav.bar} barRef={barRef} />
     </div>
   );
 }

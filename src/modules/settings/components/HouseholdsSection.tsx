@@ -1,17 +1,32 @@
 import { useState } from 'react';
-import { Check, Pencil, Plus } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Check, House, KeyRound, Lock, Pencil, Plus, UserPlus, Users } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { notify } from '@/shared/ui/notify';
 import { createHousehold, deleteHousehold, householdErrorMessage, renameHousehold } from '@/shared/household/actions';
 import { HouseholdDialog } from '@/shared/household/HouseholdDialog';
-import type { MyHousehold } from '@/shared/household/households';
+import { householdMembers, type MyHousehold } from '@/shared/household/households';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import { InviteDialog } from './InviteDialog';
+import { MembersSection } from './MembersSection';
+import { SettingsRow, SettingsSheetRow } from './SettingsGroup';
 
-/** Einstellungen → Haushalte (Phase 7a): Liste, wechseln, anlegen, umbenennen, löschen. */
+/** Einstellungen → Haushalte & Mitglieder: Liste, wechseln, anlegen, umbenennen, löschen, Mitglieder, einladen, beitreten. */
 export function HouseholdsSection() {
-  const { db, households, householdId, switchHousehold, syncNow } = useData();
+  const { db, userId, role, households, householdId, switchHousehold, syncNow } = useData();
+  const navigate = useNavigate();
+  const active = households.find((h) => h.id === householdId);
+  const members = useLiveQuery(() => householdMembers(db, householdId, userId), [db, householdId, userId]);
+  const memberNames = (members ?? [])
+    .filter((m) => !m.former)
+    .map((m) => {
+      const name = m.name ?? t('members.unnamed');
+      return m.isMe ? t('members.youSuffix', { name }) : name;
+    });
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [dialog, setDialog] = useState<{ open: boolean; household: MyHousehold | null }>({ open: false, household: null });
   const [toDelete, setToDelete] = useState<MyHousehold | null>(null);
 
@@ -62,59 +77,72 @@ export function HouseholdsSection() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-        {households.map((h) => {
-          const active = h.id === householdId;
-          const canEdit = h.role === 'owner';
-          return (
-            <li key={h.id} className="flex min-h-16 items-center gap-3 px-4 py-2">
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium [overflow-wrap:anywhere]">{h.name}</span>
-                <span className="text-sm text-muted-foreground">
-                  {h.personal ? t('households.personal') : t(`households.role.${h.role}`)}
-                </span>
-              </div>
-              {active ? (
-                <span className="flex items-center gap-1 text-sm font-medium text-primary">
-                  <Check className="size-4" aria-hidden />
-                  {t('households.active')}
-                </span>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-11"
-                  aria-label={t('households.switchToLabel', { name: h.name })}
-                  onClick={() => {
-                    switchHousehold(h.id);
-                    notify.info(t('households.switched', { name: h.name }));
-                  }}
-                >
-                  {t('households.switchTo')}
-                </Button>
-              )}
-              {canEdit ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('households.editLabel', { name: h.name })}
-                  onClick={() => setDialog({ open: true, household: h })}
-                >
-                  <Pencil aria-hidden />
-                </Button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-sm text-muted-foreground">{t('households.personalHint')}</p>
-      <div>
-        <Button variant="outline" onClick={() => setDialog({ open: true, household: null })}>
-          <Plus data-icon="inline-start" aria-hidden />
-          {t('households.new')}
-        </Button>
-      </div>
+    <>
+      {households.map((h) => {
+        const isActive = h.id === householdId;
+        const canEdit = h.role === 'owner';
+        return (
+          <SettingsRow
+            key={h.id}
+            icon={h.personal ? Lock : House}
+            title={h.name}
+            text={h.personal ? t('households.personal') : t(`households.role.${h.role}`)}
+            end={
+              <>
+                {isActive ? (
+                  <span className="flex items-center gap-1 text-sm font-medium text-primary">
+                    <Check className="size-4" aria-hidden />
+                    {t('households.active')}
+                  </span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-11"
+                    aria-label={t('households.switchToLabel', { name: h.name })}
+                    onClick={() => {
+                      switchHousehold(h.id);
+                      notify.info(t('households.switched', { name: h.name }));
+                    }}
+                  >
+                    {t('households.switchTo')}
+                  </Button>
+                )}
+                {canEdit ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('households.editLabel', { name: h.name })}
+                    onClick={() => setDialog({ open: true, household: h })}
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                ) : null}
+              </>
+            }
+          />
+        );
+      })}
+      {active && !active.personal ? (
+        <>
+          <SettingsSheetRow
+            // Eigener Name je Haushalt: Nach einem Austritt öffnet sich nicht das Blatt eines anderen
+            name={`members-${active.id}`}
+            icon={Users}
+            title={t('settings.members.of', { name: active.name })}
+            text={memberNames.join(', ')}
+          >
+            <MembersSection />
+          </SettingsSheetRow>
+          {role === 'owner' ? <SettingsRow icon={UserPlus} title={t('invite.button')} onClick={() => setInviteOpen(true)} /> : null}
+        </>
+      ) : null}
+      <SettingsRow icon={Plus} title={t('households.new')} onClick={() => setDialog({ open: true, household: null })} />
+      <SettingsRow icon={KeyRound} title={t('invite.enterCode')} onClick={() => void navigate('/haushalt-beitreten')} />
+      {active?.personal ? <p className="px-4 py-3 text-sm text-muted-foreground">{t('members.personal')}</p> : null}
+      {active ? (
+        <InviteDialog open={inviteOpen} householdId={active.id} householdName={active.name} onOpenChange={setInviteOpen} onCreated={() => undefined} />
+      ) : null}
       <HouseholdDialog
         open={dialog.open}
         household={dialog.household}
@@ -135,6 +163,6 @@ export function HouseholdsSection() {
         destructive
         onConfirm={() => void confirmDelete()}
       />
-    </div>
+    </>
   );
 }

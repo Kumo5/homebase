@@ -5,8 +5,33 @@ const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)(?:\[([ xX])\](\s+|$))?/;
 /** Anfang der Zeile, in der `at` liegt (lastIndexOf sucht mit -1 trotzdem an Stelle 0) */
 const lineStart = (text: string, at: number) => (at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0);
 
+type HtmlNode = { type: string; value?: string; tagName?: string; properties?: object; children?: HtmlNode[]; position?: { start: unknown; end: unknown } };
+
+/**
+ * Unterstrichen (`<u>Wort</u>`) kennt Markdown nicht. Nur dieses eine Paar wird erkannt, alles andere HTML bleibt Text.
+ * Für die Leseansicht und den Editor, damit beide dasselbe zeigen.
+ */
+export function rehypeUnderline() {
+  const walk = (node: HtmlNode) => {
+    const list = node.children ?? [];
+    for (let end = 0; end < list.length; end++) {
+      if (list[end]!.type !== 'raw' || list[end]!.value !== '</u>') continue;
+      const start = list.slice(0, end).findLastIndex((n) => n.type === 'raw' && n.value === '<u>');
+      if (start < 0) continue;
+      const [from, to] = [list[start]!.position, list[end]!.position];
+      const inner = list.slice(start + 1, end);
+      const u: HtmlNode = { type: 'element', tagName: 'u', properties: {}, children: inner, position: from && to && { start: from.start, end: to.end } };
+      list.splice(start, end - start + 1, u);
+      end = start;
+    }
+    list.forEach(walk);
+  };
+  return (tree: unknown) => walk(tree as HtmlNode);
+}
+
 /** Lesbarer Text ohne Markdown-Zeichen, für Übersicht, Suche und Titel */
 export function plainText(body: string, unescape = true): string {
+  const cells = (line: string) => line.split('|').map((x) => x.trim()).filter(Boolean).join(', ');
   return body
     .split('\n')
     .filter((line) => !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*\|?\s*:?-{3,}[-|:\s]*$/.test(line))
@@ -17,6 +42,8 @@ export function plainText(body: string, unescape = true): string {
         .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/, '')
         .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/(\*\*|__|~~|`)/g, '')
+        .replace(/<\/?u>/g, (all) => (unescape ? '' : all))
+        .replace(/^\s*\|.*\|\s*$/, (all) => (unescape ? cells(all) : all))
         .replace(/(^|\W)[*_](\S[^*_]*)[*_](?=\W|$)/g, '$1$2')
         // Mit Rückstrich geschützte Zeichen und verschlüsselte Buchstaben, wie sie der Editor schreibt
         .replace(/\uE000(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
@@ -65,19 +92,21 @@ export function setCheck(current: string, shown: string, offset: number, checked
 }
 
 export type Edit = { text: string; start: number; end: number };
-export type Format = 'heading' | 'bold' | 'list' | 'check';
+export type Format = 'heading' | 'bold' | 'underline' | 'list' | 'check';
 
 /** Knöpfe über dem Textfeld. Ein zweiter Tipp nimmt die Gestaltung wieder weg. */
 export function applyFormat({ text, start, end }: Edit, format: Format): Edit {
-  if (format === 'bold') {
+  if (format === 'bold' || format === 'underline') {
+    const [open, close] = format === 'bold' ? ['**', '**'] : ['<u>', '</u>'];
+    const [before, after] = [open.length, close.length];
     const chosen = text.slice(start, end);
-    if (text.slice(start - 2, start) === '**' && text.slice(end, end + 2) === '**') {
-      return { text: text.slice(0, start - 2) + chosen + text.slice(end + 2), start: start - 2, end: end - 2 };
+    if (text.slice(Math.max(0, start - before), start) === open && text.slice(end, end + after) === close) {
+      return { text: text.slice(0, start - before) + chosen + text.slice(end + after), start: start - before, end: end - before };
     }
     // Leerzeichen am Rand gehören nicht zwischen die Sternchen, sonst bleibt es kein Fettdruck
     const from = start + (chosen.length - chosen.trimStart().length);
     const to = Math.max(from, start + chosen.trimEnd().length);
-    return { text: `${text.slice(0, from)}**${text.slice(from, to)}**${text.slice(to)}`, start: from + 2, end: to + 2 };
+    return { text: text.slice(0, from) + open + text.slice(from, to) + close + text.slice(to), start: from + before, end: to + before };
   }
   const first = lineStart(text, start);
   const stop = end > start && text[end - 1] === '\n' ? end - 1 : end;

@@ -229,7 +229,12 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
 - **Unberührtes bleibt Zeichen für Zeichen**, neu geschrieben wird nur der geänderte Absatz oder Listenpunkt (auch `*` statt `-`, `__fett__` usw.).
 - Neu Geschriebenes wird sofort wieder gelesen und verglichen; `\` kommt nur davor, wo der Text sonst etwas anderes bedeutete.
 - Jede Zeile ist im Editor ein eigener Absatz, jede Leerzeile ein leerer.
-- Tabellen, Bilder, Fußnoten, Verweis-Definitionen und eigene HTML-Blöcke kann der Editor nicht: Solche Notizen öffnen im einfachen
+- **Unterstreichen** kennt Markdown nicht, gespeichert wird `<u>…</u>`. Nur dieses eine Paar wird erkannt (`rehypeUnderline`), anderes HTML
+  bleibt sichtbarer Text und wird nie ausgeführt.
+- **Tabellen** (`table.ts`, `@tiptap/extension-table`): übliche Markdown-Tabellen, in jeder Zelle eine Zeile Text. Neu geschrieben wird nur
+  die geänderte Zeile, bei neuen oder gelöschten Spalten die ganze Tabelle. Eingabetaste: nächste Zelle, am Ende neue Zeile, in einer
+  leeren letzten Zeile geht es darunter weiter. Hat eine Zeile mehr Zellen als der Kopf, öffnet die Notiz im einfachen Textfeld.
+- Bilder, Fußnoten, Verweis-Definitionen und eigene HTML-Blöcke kann der Editor nicht: Solche Notizen öffnen im einfachen
   Textfeld (`PlainTextField`). Dasselbe gilt, falls beim Einlesen auch nur ein Zeichen fehlen würde.
 - Bekannte Grenzen: Leerzeichen am Zeilenanfang werden nicht gespeichert (die Leseansicht zeigte sie nie); in einem Textblock mit rund
   1000 Zeilen ohne eine einzige Leerzeile wird das Tippen träge. Abhak-Listen sind davon nicht betroffen.
@@ -246,7 +251,7 @@ zeigt „Start“, höchstens drei Bereiche und „Alle“. Solange jemand sie n
 Leere Platzhalterseiten gibt es nicht.
 
 **Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
-`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, at }` (nur Modul-IDs; `bar: null`/fehlend = Standard, `[]` = nur
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
 „Start“ und „Alle“). Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
 lesbar; auch Gäste dürfen ihre Anordnung ändern. Geändert wird immer über `useLayout().change(…)`: liest, ändert und
 speichert in einer Transaktion, andere Einstellungen und unbekannte IDs (neuere App-Version) bleiben erhalten. Neue Module

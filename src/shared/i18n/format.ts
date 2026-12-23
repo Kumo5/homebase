@@ -25,13 +25,6 @@ export function formatShortDate(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
 }
 
-/** Tageszeit für die Begrüßung: bis 11 Uhr Morgen, ab 18 Uhr Abend. */
-export function partOfDay(date: Date): 'morning' | 'day' | 'evening' {
-  const hour = date.getHours();
-  if (hour >= 4 && hour < 11) return 'morning';
-  if (hour >= 18 || hour < 4) return 'evening';
-  return 'day';
-}
 
 /** „11.12.2026, 14:05“ */
 export function formatDateTime(date: Date): string {

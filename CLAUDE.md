@@ -126,30 +126,33 @@ du eine neue Phase beginnst.
 - **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
   5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
   **▶ HIER WEITERMACHEN (Stand 2026-12-23):**
-  1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste macht der Nutzer zusammen mit den Notizen).
+  1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
      Einstellungen überall nur über das Zahnrad auf der Startseite; Handy-Leiste = „Start“, 0–3 frei gewählte Bereiche, „Alle“
      (Blatt mit allen Bereichen, dort „Leiste anpassen“). Gespeichert je Konto in `profiles.settings.layout`, keine DB-Änderung,
      `LOCAL_DB_VERSION` bleibt 10. Code: `shared/modules/layout.ts`, `LayoutProvider.tsx`, `app/layout/AreasSheet.tsx`,
      `dashboard/components/TilesEditor.tsx`; Zusammenführen zweier Geräte je Feld (SYNC.md 4g). 407 Tests, Browser-Test
      (360 px, 820 px, 1280 px) und Prüfagent ok. „Bereiche“ in den Einstellungen schaltet weiter je Gerät ganz ab.
-  2) **Notizen: Formatierung direkt beim Schreiben sehen: umgesetzt und hochgeladen** (2026-12-23; offen:
-     Handy-Checkliste zusammen mit 1, der Nutzer meldet sich; bis dahin nichts Neues anfangen). Tiptap (`@tiptap/react`, `pm`, `starter-kit`, `extension-list`; `@tiptap/markdown` war freigegeben,
+  2) **Notizen: Formatierung direkt beim Schreiben sehen: umgesetzt und hochgeladen** (2026-12-23, Handy-Checkliste ok). Tiptap (`@tiptap/react`, `pm`, `starter-kit`, `extension-list`; `@tiptap/markdown` war freigegeben,
      wird aber nicht gebraucht). Keine DB-Änderung, `LOCAL_DB_VERSION` bleibt 10, gespeichert wird weiter Markdown. Code:
      `notes/rich/`, `notes/components/RichTextField.tsx` (ARCHITEKTUR.md „Notizen schreiben“). Öffnen speichert nie, Unberührtes bleibt
-     Zeichen für Zeichen; Tabellen, Bilder, Fußnoten öffnen im einfachen Textfeld. 505 Tests, Browser-Test (360, 820, 1280 px) mit
+     Zeichen für Zeichen; Bilder und Fußnoten öffnen im einfachen Textfeld. 505 Tests, Browser-Test (360, 820, 1280 px) mit
      erfundenen Konten auf dem Testserver, Prüfagent ok (Befunde behoben).
   Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt.
   3) **Ziele für die nächsten Bausteine (Wunsch 2026-12-23): festgehalten in `docs/VISION.md` Abschnitt 6**, gilt vor dem `PROJEKTAUFTRAG.txt`.
-     Reihenfolge: **5d** (Einstellungen in Gruppen, Begrüßung mit Namen, Tabellen in Notizen) → 6 Kalender → 9 Finanzplaner → 8 Rezepte → 11 Push.
+     Reihenfolge: **5d** (umgesetzt) → **5e** Anhänge in Notizen (nur geplant, VISION.md 6.8, wartet auf OK) → 6 Kalender → Import, der nie überschreibt → 9 Finanzplaner → 8 Rezepte → 11 Push.
      Dokumente (10) und ein eigener Bereich für Verträge entfallen. Keine Verbindung zwischen Einkauf und Finanzen. Mit „Vorschlag“ Markiertes ist unbestätigt.
-     **5d: Plan und Entwurf (`docs/vorschau-einstellungen.html`) gezeigt, wartet auf OK**, noch nichts gebaut. Offen: Entwurf A oder B,
-     Paket `@tiptap/extension-table` (nicht freigegeben, nicht installiert).
+  4) **5d: umgesetzt, lokal gesichert, NICHT hochgeladen** (2026-12-23; wartet auf Freigabe, danach Handy-Checkliste). Einstellungen nach
+     Entwurf A (`settings/components/SettingsGroup.tsx`), Begrüßung mit Namen und Sprüchen (`shared/lib/greeting.ts`, Texte `greeting.*`;
+     Name in `profiles.settings.layout.name`, sonst Anzeigename aus dem Haushalt, nie aus der E-Mail), Tabellen und Unterstreichen in Notizen
+     (`notes/rich/table.ts`, `TableBar.tsx`, ARCHITEKTUR.md). Paket `@tiptap/extension-table` installiert (freigegeben). Keine DB-Änderung,
+     `LOCAL_DB_VERSION` bleibt 10. 525 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent (Befunde behoben).
+     Nicht im Browser getestet: Austritt aus einem Haushalt aus dem neuen Blatt heraus.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
   **5a (Aufgaben) ist umgesetzt und hochgeladen** (2026-12-22, `769029e`), Handy-Checkliste 2026-12-22 ok.
-  **5b ist umgesetzt und hochgeladen** (2026-12-22, `20f5874`), Handy-Checkliste beim Nutzer offen. Vorlagen in „Kernstübchen“ vom Nutzer erlaubt (legt die App an). Danach 5c (Notizen). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
+  **5b ist umgesetzt und hochgeladen** (2026-12-22, `20f5874`), Handy-Checkliste beim Nutzer offen. Vorlagen im echten gemeinsamen Haushalt vom Nutzer erlaubt (legt die App an). Danach 5c (Notizen). Plan bestätigt, Vorgaben: Einspringen zählt für die eingeteilte Person; „ab Erledigung“/„reihum“ für alle wiederkehrenden Aufgaben; eine Kategorie je Aufgabe. `0017_aufgaben_kategorien_putzplan.sql` und Rechte-Test (**244/244** grün)
   am 2026-12-22 **angewendet** (Advisors: Leaked Password, INFO invitation_attempts, 12× Unused Index). `LOCAL_DB_VERSION` = 9, 363 Tests. Kern: EINE Tabelle `task_categories` für Kategorien und Bereiche
   (`cleaning_area` = gehört zum Putzplan); `tasks`: `category_id`, `repeat_mode` ('after_done'), `rotation`; `task_completions.assigned_to`.
   Wichtig für die App (Prüfagent): Termin UND Person immer gemeinsam aus `effectiveDue` (speichern, abhaken, privat stellen, Kachel);
@@ -295,10 +298,12 @@ du eine neue Phase beginnst.
   Aufgeräumt wird nur, was eindeutig von Claude oder dem Nutzer zum Testen angelegt wurde. Im Zweifel, ob etwas
   echt ist: **vorher fragen**.
 - **Feste Regel (2026-12-23, gilt dauerhaft): Alles, was schon existiert, bleibt unangetastet.** Das betrifft **alle** Haushalte
-  des Nutzers (auch „Kernstübchen“), alle Mitglieder und Konten und alle vorhandenen Daten: Einkaufslisten, Vorrat, Aufgaben,
+  des Nutzers (auch den echten gemeinsamen), alle Mitglieder und Konten und alle vorhandenen Daten: Einkaufslisten, Vorrat, Aufgaben,
   Putzplan, Notizen, Kategorien und Fotos. Keine Änderung, keine Umwandlung und kein Aufräumen an echten Daten. Getestet
   wird nur mit Testkonten in Test-Haushalten oder auf dem Testserver. Auch neuer Code darf Vorhandenes nicht nebenbei
   umwandeln: Öffnen oder Ansehen speichert nie etwas, gespeichert wird nur, was der Nutzer selbst ändert.
+- **Feste Regel (2026-12-23): Keine echten Namen ins Repo** (es ist öffentlich): keine Haushalts- oder Personennamen, E-Mail-Adressen o. Ä. in
+  Code, Tests, Doku, Entwürfen und Commit-Nachrichten. Beispiele heißen Alex, Kim, Robin, „Familie“, `…@example.com`.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 
 ## Festgelegte Entscheidungen (Phase 0)

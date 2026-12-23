@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCents, formatNumber, formatShortDate, formatLongDate, partOfDay } from './format';
+import { formatCents, formatNumber, formatShortDate, formatLongDate } from './format';
 import { t } from './index';
 
 // Intl setzt bei Euro ein geschütztes Leerzeichen (U+00A0) vor das €-Zeichen.
@@ -22,13 +22,6 @@ describe('Formatierung de-DE', () => {
     const d = new Date(2026, 11, 11, 9, 0);
     expect(formatShortDate(d)).toBe('11.12.2026');
     expect(formatLongDate(d)).toBe('Freitag, 11. Dezember');
-  });
-
-  it('erkennt die Tageszeit', () => {
-    expect(partOfDay(new Date(2026, 0, 1, 7))).toBe('morning');
-    expect(partOfDay(new Date(2026, 0, 1, 13))).toBe('day');
-    expect(partOfDay(new Date(2026, 0, 1, 21))).toBe('evening');
-    expect(partOfDay(new Date(2026, 0, 1, 2))).toBe('evening');
   });
 });
 

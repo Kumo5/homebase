@@ -6,7 +6,9 @@ import { cn } from '@/shared/lib/utils';
 import type { Format } from '../data/markdown';
 import { loadNote, noteText, NoteText, replaceNote, type Loaded } from '../rich/editor';
 import { extensions } from '../rich/schema';
+import { insertTable, NoteTables, tableAt } from '../rich/table';
 import { FormatBar } from './FormatBar';
+import { TableBar } from './TableBar';
 import { PlainTextField, TooLong, type BodyFieldProps } from './PlainTextField';
 
 /**
@@ -34,7 +36,7 @@ function Rich({ id, labelId, onChange, autoFocus, ref, loaded }: BodyFieldProps 
   const report = useRef(onChange);
   report.current = onChange;
   const first = useRef(loaded);
-  const all = useMemo(() => [...extensions, NoteText.configure({ loaded: first.current, onFull: () => setFull(true) })], []);
+  const all = useMemo(() => [...extensions, NoteTables, NoteText.configure({ loaded: first.current, onFull: () => setFull(true) })], []);
 
   const editor = useEditor({
     extensions: all,
@@ -65,8 +67,10 @@ function Rich({ id, labelId, onChange, autoFocus, ref, loaded }: BodyFieldProps 
       // Vor dem ersten Tippen in den Text ist noch nichts ausgewählt
       heading: e.isFocused && e.isActive('heading'),
       bold: e.isFocused && e.isActive('bold'),
+      underline: e.isFocused && e.isActive('underline'),
       list: e.isFocused && e.isActive('listItem') && e.isActive('bulletList'),
       check: e.isFocused && e.isActive('taskItem'),
+      table: e.isFocused && tableAt(e.state.selection.$from) !== null,
       empty: e.isEmpty,
     }),
   });
@@ -74,14 +78,20 @@ function Rich({ id, labelId, onChange, autoFocus, ref, loaded }: BodyFieldProps 
   function format(kind: Format) {
     const chain = editor.chain().focus();
     if (kind === 'bold') chain.toggleBold().run();
+    else if (kind === 'underline') chain.toggleUnderline().run();
     else if (kind === 'heading') (editor.isActive('heading') ? chain.setParagraph() : chain.toggleHeading({ level: 2 })).run();
     else if (kind === 'list') chain.toggleBulletList().run();
     else chain.toggleTaskList().run();
   }
 
+  function table() {
+    editor.commands.focus();
+    if (!tableAt(editor.state.selection.$from)) editor.view.dispatch(insertTable(editor.state));
+  }
+
   return (
     <>
-      <FormatBar active={active} onFormat={format} />
+      <FormatBar active={active} onFormat={format} onTable={table} tableBar={active.table ? <TableBar editor={editor} /> : null} />
       <div className="relative">
         <EditorContent editor={editor} />
         {active.empty ? (
@@ -110,5 +120,9 @@ const prose = [
   '[&_blockquote]:my-1.5 [&_blockquote]:border-l-2 [&_blockquote]:border-mod-notes [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground',
   '[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[15px]',
   '[&_pre]:my-1.5 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:p-0 [&_pre_code]:[overflow-wrap:normal]',
-  '[&_hr]:my-3 [&_hr]:border-border',
+  '[&_hr]:my-3 [&_hr]:border-border [&_u]:underline-offset-2',
+  // Tabellen: breite wischt man seitlich; darunter bleibt Platz zum Antippen
+  '[&_.tableWrapper]:my-2 [&_.tableWrapper]:overflow-x-auto [&_.tableWrapper]:overscroll-x-contain [&:has(>.tableWrapper:last-child)]:pb-12',
+  '[&_table]:border-collapse [&_:is(td,th)]:h-11 [&_:is(td,th)]:border [&_:is(td,th)]:border-border [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-1.5 [&_:is(td,th)]:text-left [&_:is(td,th)]:align-top',
+  '[&_table]:[overflow-wrap:break-word] [&_th]:bg-muted [&_th]:font-bold [&_:is(td,th):focus-within]:bg-accent [&_.selectedCell]:bg-accent',
 ].join(' ');

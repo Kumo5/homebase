@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { LogOut, UserX } from 'lucide-react';
+import { LogOut, Mail, UserX } from 'lucide-react';
 import { countPending } from '@/shared/db/database';
 import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
-import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { GreetingName } from './GreetingName';
+import { SettingsRow } from './SettingsGroup';
 
 /**
  * Konto: angemeldete Adresse, Abmelden und Konto löschen. Vor dem Abmelden wird noch einmal synchronisiert.
@@ -35,22 +36,11 @@ export function AccountSection() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-muted-foreground">{t('settings.account.text', { email: email ?? '' })}</p>
-      <p className="text-sm text-muted-foreground">{t('settings.account.logoutHint')}</p>
-      <div>
-        <Button variant="outline" onClick={() => void onLogout()} disabled={busy}>
-          <LogOut data-icon="inline-start" aria-hidden />
-          {t('settings.account.logout')}
-        </Button>
-      </div>
-      <p className="pt-3 text-sm text-muted-foreground">{t('deleteAccount.hint')}</p>
-      <div>
-        <Button variant="outline" className="text-destructive" onClick={() => setDeleteOpen(true)} disabled={busy}>
-          <UserX data-icon="inline-start" aria-hidden />
-          {t('deleteAccount.open')}
-        </Button>
-      </div>
+    <>
+      <GreetingName />
+      <SettingsRow icon={Mail} title={t('settings.account.email')} text={email ?? ''} />
+      <SettingsRow icon={LogOut} title={t('settings.account.logout')} text={t('settings.account.logoutHint')} onClick={() => void onLogout()} disabled={busy} />
+      <SettingsRow icon={UserX} title={t('deleteAccount.open')} text={t('deleteAccount.hint')} destructive onClick={() => setDeleteOpen(true)} disabled={busy} />
       <DeleteAccountDialog open={deleteOpen} onOpenChange={setDeleteOpen} />
       <ConfirmDialog
         open={confirmOpen}
@@ -61,6 +51,6 @@ export function AccountSection() {
         destructive
         onConfirm={() => void logout()}
       />
-    </div>
+    </>
   );
 }

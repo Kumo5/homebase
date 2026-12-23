@@ -90,6 +90,17 @@ export type HouseholdMember = {
 const ROLE_ORDER: Record<HouseholdRole, number> = { owner: 0, member: 1, guest: 2 };
 
 /**
+ * Eigener Anzeigename für die Begrüßung: aus dem aktiven Haushalt, sonst aus einem anderen. Der Name im Profil zählt
+ * nicht, er ist nur der vordere Teil der E-Mail-Adresse.
+ */
+export async function ownDisplayName(db: HomebaseDB, householdId: string, userId: string): Promise<string | null> {
+  const mine = (await db.rows('household_members').toArray()).filter((m) => m.user_id === userId && !m.deleted_at);
+  mine.sort((a, b) => Number(b.household_id === householdId) - Number(a.household_id === householdId) || a.id.localeCompare(b.id));
+  const names = mine.map((m) => (typeof m.display_name === 'string' ? m.display_name.trim() : ''));
+  return names.find(Boolean) ?? null;
+}
+
+/**
  * Mitglieder eines Haushalts: du zuerst, dann nach Rolle und Namen, zuletzt Ehemalige (Konto gelöscht).
  * Ausgetretene und Entfernte erscheinen nicht. Für dich gilt ohne eigenen
  * Anzeigenamen der Name aus deinem Profil (sieht nur du; die anderen sehen „Ohne Namen“).

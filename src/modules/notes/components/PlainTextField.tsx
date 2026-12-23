@@ -16,7 +16,7 @@ export type BodyFieldProps = {
   ref?: Ref<{ focus: () => void }>;
 };
 
-/** Einfaches Textfeld mit sichtbaren Markdown-Zeichen, für Notizen mit Tabellen, Bildern oder Fußnoten */
+/** Einfaches Textfeld mit sichtbaren Markdown-Zeichen, für Notizen mit Bildern oder Fußnoten */
 export function PlainTextField({ id, value, onChange, autoFocus, ref }: BodyFieldProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   /** Auswahl, die nach dem nächsten Zeichnen gelten soll */

@@ -9,7 +9,7 @@ import { FakeServer } from '@/shared/sync/testing/fakeServer';
 import { changeLayout, defaultBar, fullOrder, mergeOrder, nextBar, readLayout, sortBySaved, toggleId } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
-const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null };
+const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, name: null };
 
 let counter = 0;
 const open: HomebaseDB[] = [];
@@ -42,6 +42,7 @@ describe('readLayout', () => {
       tileOrder: ['a', 'b'],
       hiddenTiles: [],
       bar: [],
+      name: null,
     });
   });
 });
@@ -152,11 +153,23 @@ describe('Zwei Geräte desselben Kontos', () => {
     await pc.engine.sync();
     expect((await phone.engine.sync()).ok).toBe(true);
     await pc.engine.sync();
-    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'] };
+    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], name: null };
     expect(await phone.layout()).toEqual(expected);
     expect(await pc.layout()).toEqual(expected);
     expect(readLayout(server.table('profiles').get(ME)!.settings)).toEqual(expected);
     expect((await phone.db._outbox.count()) + (await pc.db._outbox.count())).toBe(0);
+  });
+
+  it('der Name für die Begrüßung bleibt, wenn das andere Gerät die Leiste ändert; Leeres gilt als keiner', async () => {
+    const { pc, phone } = await two();
+    await changeLayout(pc.db, ME, () => ({ name: 'Alex' }), at('10:00:00'));
+    await changeLayout(phone.db, ME, () => ({ bar: ['notes'] }), at('10:01:00'));
+    await pc.engine.sync();
+    await phone.engine.sync();
+    await pc.engine.sync();
+    expect(await phone.layout()).toMatchObject({ bar: ['notes'], name: 'Alex' });
+    expect(await pc.layout()).toMatchObject({ bar: ['notes'], name: 'Alex' });
+    expect(readLayout({ layout: { name: '  ' } }).name).toBeNull();
   });
 
   it('dasselbe Feld auf beiden: die neuere Änderung gilt überall', async () => {
@@ -184,6 +197,6 @@ describe('Zwei Geräte desselben Kontos', () => {
     await late.engine.sync();
     const row = server.table('profiles').get(ME)!;
     expect(row.display_name).toBe('Kim echt');
-    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'] });
+    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], name: null });
   });
 });

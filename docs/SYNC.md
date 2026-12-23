@@ -18,7 +18,7 @@ Stand: Phase 1b, umgesetzt in `src/shared/sync/` (Engine, Transport, Status, Aus
 - Lokale Änderungen bekommen `updated_at` = jetzt, mindestens aber 1 ms nach der bisherigen Fassung
   (falls diese von einem Gerät mit vorgehender Uhr stammt).
 - Der Sync-Knopf sitzt als Symbol in der Seitenleiste (Tablet/PC) bzw. oben rechts (Handy); die
-  „Sync-Details“ stehen unter Einstellungen → Synchronisation.
+  „Sync-Details“ stehen unter Einstellungen → Daten & Export.
 
 ---
 
@@ -127,7 +127,7 @@ Konflikte fallen also an **zwei** Stellen auf, und beide werden protokolliert: b
 hat die eigene, ältere Fassung verworfen) und beim Download (eine noch wartende eigene Änderung wird von
 einer neueren Server-Fassung überholt).
 
-Protokollierte Konflikte sind in den Einstellungen unter „Sync-Details“ einsehbar. Eine aufwendigere
+Protokollierte Konflikte sind in den Einstellungen unter „Überschriebene Änderungen“ einsehbar. Eine aufwendigere
 Konfliktlösung (z. B. pro Feld zusammenführen) ist bewusst nicht geplant.
 
 **Bekannte Grenze:** Geht die Uhr eines Geräts stark falsch, gewinnen dessen Änderungen zu oft bzw. zu
@@ -237,7 +237,7 @@ Auch bei Notizen gilt die neuere Fassung. Weil hier ganze Texte verloren gehen k
   In einer Kopie werden Titel über 170 Zeichen gekürzt und höchstens 10 Stichwörter behalten.
 
 ### 4g. Profil: Anordnung wird je Feld zusammengeführt (2026-12-23)
-Im Profil ändert die App nur `settings.layout` (Kacheln, Ausgeblendetes, Handy-Leiste), jedes Feld mit eigener Änderungszeit
+Im Profil ändert die App nur `settings.layout` (Kacheln, Ausgeblendetes, Handy-Leiste, Name für die Begrüßung), jedes Feld mit eigener Änderungszeit
 in `layout.at`. Hat das andere Gerät inzwischen etwas geändert, das dieses nicht kennt, gilt je Feld die neuere Änderung,
 alles Übrige (Name, Standard-Haushalt, andere Einstellungen) kommt vom Server (`mergeProfiles` in `shared/modules/layout.ts`,
 über `onCollision`; `keepPending` lässt eine wartende Änderung bis zum Upload stehen). Damit kann auch ein Ersatzprofil, das ein
@@ -324,7 +324,7 @@ normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gi
   Sonst wird die Vormerkung gestrichen und die Datei bleibt. Erst dann Server und lokale Kopie weg.
 - **Anzeigen:** fehlt ein Bild auf dem Gerät, wird es beim ersten Anzeigen geladen und in `_files` behalten
   (offline weiter sichtbar). Fehlt es auch auf dem Server (Zeile kam vor der Datei), neuer Versuch nach 60 s.
-- **Anzeige „wartet“:** Sync-Symbol zählt Zeilen + wartende Bilder; Einstellungen → Synchronisation zeigt
+- **Anzeige „wartet“:** Sync-Symbol zählt Zeilen + wartende Bilder; Einstellungen → Daten & Export zeigt
   „x Bilder warten auf das Hochladen“. Beim Abmelden zählen wartende Bilder mit (Warnung, Abschnitt 8).
 - **Bekannte Grenzen (akzeptiert):** HEIC-Fotos kann Firefox nicht öffnen (Meldung erscheint), der JSON-Export
   enthält keine Bilder, und in seltenen Fällen bleibt eine Datei auf dem Server liegen, die keine Zeile mehr nutzt

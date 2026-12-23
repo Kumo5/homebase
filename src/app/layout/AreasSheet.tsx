@@ -19,12 +19,15 @@ import { isInside } from './NavItem';
  */
 export function AreasSheet({
   open,
+  adapt,
   onClose,
   areas,
   bar,
   barRef,
 }: {
   open: boolean;
+  /** gleich mit „Leiste anpassen“ beginnen (aus den Einstellungen) */
+  adapt: boolean;
   onClose: () => void;
   /** alle Bereiche außer Start */
   areas: ModuleManifest[];
@@ -32,9 +35,10 @@ export function AreasSheet({
   bar: ModuleManifest[];
   barRef: React.RefObject<HTMLElement | null>;
 }) {
-  const [adapting, setAdapting] = useState(false);
+  const [chosen, setAdapting] = useState(false);
   // Beim nächsten Öffnen wieder mit dem Raster beginnen
-  if (!open && adapting) setAdapting(false);
+  if (!open && chosen) setAdapting(false);
+  const adapting = chosen || adapt;
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
@@ -58,7 +62,7 @@ export function AreasSheet({
       >
         <SheetHeader className="min-h-[68px] flex-row items-center justify-between gap-3 py-3">
           <SheetTitle>{adapting ? t('bar.adapt') : t('nav.allTitle')}</SheetTitle>
-          {adapting ? <Button onClick={() => setAdapting(false)}>{t('common.done')}</Button> : null}
+          {adapting ? <Button onClick={() => (adapt ? onClose() : setAdapting(false))}>{t('common.done')}</Button> : null}
         </SheetHeader>
         <div className="overflow-y-auto overscroll-contain px-4 pb-4">
           {adapting ? (

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { RefreshCw } from 'lucide-react';
+import { History } from 'lucide-react';
 import { t, type TextKey } from '@/shared/i18n';
 import { de } from '@/shared/i18n/de';
 import { formatDateTime } from '@/shared/i18n/format';
@@ -8,6 +8,7 @@ import { indicatorView } from '@/shared/sync/indicator';
 import { usePendingCounts } from '@/shared/sync/pending';
 import { useSyncStatusStore } from '@/shared/sync/status';
 import { Button } from '@/shared/ui/button';
+import { SettingsRow, SettingsSheetRow } from './SettingsGroup';
 
 /** Lesbarer Name einer Tabelle (Text „sync.table.<name>“), sonst der technische Name */
 function tableLabel(table: string): string {
@@ -23,51 +24,39 @@ export function SyncSection() {
   const pending = counts.rows;
   const conflicts = useLiveQuery(() => db._conflicts.orderBy('at').reverse().limit(20).toArray(), [db], []);
   const view = indicatorView(state.phase, counts.total);
-  const Icon = view.icon;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card px-4 py-3.5">
-        <p className="flex items-center gap-2 font-medium">
-          <Icon className="size-5 shrink-0 text-primary" aria-hidden />
-          {t(view.label)}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {state.lastSuccessAt
-            ? t('settings.sync.lastSuccess', { time: formatDateTime(new Date(state.lastSuccessAt)) })
-            : t('settings.sync.never')}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {pending === 0
-            ? t('settings.sync.none')
-            : pending === 1
-              ? t('settings.sync.pendingOne')
-              : t('settings.sync.pendingMany', { count: pending })}
-        </p>
-        {counts.files > 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {counts.files === 1
-              ? t('settings.sync.filesOne')
-              : t('settings.sync.filesMany', { count: counts.files })}
-          </p>
-        ) : null}
-        {state.lastErrorMessage && state.phase !== 'ok' ? (
-          <p className="text-sm text-destructive">{state.lastErrorMessage}</p>
-        ) : null}
-      </div>
-
-      <div>
-        <Button variant="outline" onClick={() => void syncNow()} disabled={state.phase === 'syncing'}>
-          <RefreshCw data-icon="inline-start" aria-hidden />
-          {t('sync.now')}
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <h3 className="font-semibold">{t('settings.sync.conflicts')}</h3>
-        <p className="text-sm text-muted-foreground">{t('settings.sync.conflicts.hint')}</p>
+    <>
+      <SettingsRow
+        icon={view.icon}
+        title={t(view.label)}
+        text={
+          <>
+            <span className="block">
+              {state.lastSuccessAt ? t('settings.sync.lastSuccess', { time: formatDateTime(new Date(state.lastSuccessAt)) }) : t('settings.sync.never')}
+            </span>
+            {pending ? <span className="block">{pending === 1 ? t('settings.sync.pendingOne') : t('settings.sync.pendingMany', { count: pending })}</span> : null}
+            {counts.files ? (
+              <span className="block">{counts.files === 1 ? t('settings.sync.filesOne') : t('settings.sync.filesMany', { count: counts.files })}</span>
+            ) : null}
+            {state.lastErrorMessage && state.phase !== 'ok' ? <span className="block text-destructive">{state.lastErrorMessage}</span> : null}
+          </>
+        }
+        end={
+          <Button variant="outline" aria-label={t('sync.now')} onClick={() => void syncNow()} disabled={state.phase === 'syncing'}>
+            {t('settings.sync.short')}
+          </Button>
+        }
+      />
+      <SettingsSheetRow
+        name="conflicts"
+        icon={History}
+        title={t('settings.sync.conflicts')}
+        text={conflicts.length ? t('settings.sync.conflicts.count', { count: conflicts.length }) : t('settings.sync.conflicts.empty')}
+        hint={t('settings.sync.conflicts.hint')}
+      >
         {conflicts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('settings.sync.conflicts.empty')}</p>
+          <p className="text-muted-foreground">{t('settings.sync.conflicts.empty')}</p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card text-sm">
             {conflicts.map((c) => (
@@ -77,7 +66,7 @@ export function SyncSection() {
             ))}
           </ul>
         )}
-      </div>
-    </div>
+      </SettingsSheetRow>
+    </>
   );
 }

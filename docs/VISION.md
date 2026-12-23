@@ -178,7 +178,7 @@ Phase 1 ist groß. Vorschlag: zwei Teilschritte mit je eigenem Halt.
 ## 6. Die nächsten vier Bausteine (Wunsch des Nutzers, 2026-12-23)
 
 **Das ist das Ziel, nicht alles auf einmal.** Vor jedem Baustein gibt es einen eigenen Plan, in dem Einzelheiten bestätigt werden.
-Reihenfolge: 5d → Kalender → Finanzplaner → Rezepte → Push. Wo dieser Abschnitt vom `PROJEKTAUFTRAG.txt` abweicht, gilt dieser Abschnitt.
+Reihenfolge: 5d → 5e (Anhänge in Notizen) → Kalender → Import → Finanzplaner → Rezepte → Push. Wo dieser Abschnitt vom `PROJEKTAUFTRAG.txt` abweicht, gilt dieser Abschnitt.
 Mit **Vorschlag** Markiertes ist die Empfehlung von Claude und noch nicht bestätigt, ebenso die Aufteilung in 6a, 6b und 6c.
 Was unnötig oder zu aufwendig ist, benennt Claude in jedem Plan.
 
@@ -202,7 +202,9 @@ lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „H
 **Vorschläge:**
 - Abhaken geht nur beim nächsten Termin einer wiederkehrenden Aufgabe; spätere erscheinen blass als Vorschau. Bei „ab Erledigung“ gibt es
   keine Vorschau, weil der nächste Termin erst nach dem Abhaken feststeht.
-- Wiederkehrende Termine: „nur diesen“ ändern oder absagen oder „alle“. „Dieser und alle folgenden“ erst, wenn es fehlt.
+
+**Bestätigt (2026-12-23):**
+- Wiederkehrende Termine erst einfach: „nur diesen“ ändern oder absagen oder „alle“. „Dieser und alle folgenden“ erst, wenn es fehlt.
 - Die Benachrichtigungsübersicht aus dem Auftrag entfällt: Agenda, Kacheln und später Push zeigen dasselbe.
 
 ### 6.3 Finanz- und Budgetplaner (Phase 9; ersetzt die alten Phasen 9 und 10)
@@ -219,8 +221,10 @@ Kachel „Frei verfügbar diesen Monat“ und nächste Abbuchungen.
 - Zusätzlich „halbjährlich“ (häufig bei Versicherungen).
 - Ein Budget ist eine Rücklage: Es wird vom frei verfügbaren Betrag abgezogen. Eine von Hand eingetragene Ausgabe in diesem Bereich
   zählt nicht doppelt; nur was über das Budget hinausgeht, verringert den Betrag weiter.
-- Beträge bekommen „gilt ab“. Sonst würde eine Preiserhöhung rückwirkend auch die alten Monate im Jahresverlauf ändern.
 - „Nur für mich“ schützt vor den anderen Mitgliedern. Wer das Supabase-Projekt verwaltet, kann technisch alles lesen.
+
+**Bestätigt (2026-12-23):** Beträge bekommen „gilt ab“. Sonst würde eine Preiserhöhung rückwirkend auch die alten Monate im
+Jahresverlauf ändern. Vorher gibt es einen Import, der nie etwas überschreibt (6.6).
 
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten
@@ -238,8 +242,10 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 täglicher Überblick zu einstellbarer Uhrzeit statt vieler Einzelmeldungen · Ruhezeiten · Termin-Erinnerungen mit Vorlauf ·
 Haushalts-Ereignisse (z. B. Aufgabe zugeteilt) · Tipp öffnet den passenden Eintrag · Privates nur bei der eigenen Person.
 
+**Bestätigt (2026-12-23):** Push fängt einfach an: zuerst der tägliche Überblick mit Ruhezeiten, danach Termin-Erinnerungen und
+Haushalts-Ereignisse.
+
 **Vorschläge:**
-- Zuerst der tägliche Überblick mit Ruhezeiten, danach Termin-Erinnerungen und Haushalts-Ereignisse.
 - Schalter „Inhalt auf dem Sperrbildschirm zeigen“, denn dort kann jeder mitlesen.
 - Grenzen: braucht neue Teile auf dem Server und Internet; auf dem iPad nur, wenn die App auf dem Home-Bildschirm liegt; Meldungen können
   ein paar Minuten später kommen; was nur offline auf einem Gerät eingetragen ist, kennt der Server noch nicht.
@@ -248,12 +254,36 @@ Haushalts-Ereignisse (z. B. Aufgabe zugeteilt) · Tipp öffnet den passenden Ein
 - **Globale Suche** über alle Bereiche, auf dem Gerät, auch offline.
 - **„Schnell hinzufügen“** (Plus) auf der Startseite: Einkauf, Aufgabe, Termin, Notiz.
 - **Monatliche Erinnerung an einen Export.** Zu bedenken: Der Export lässt sich bisher nicht wieder einlesen und enthält keine Fotos.
-  **Vorschlag:** ein Import, der nur ergänzt und nie überschreibt, vor oder zusammen mit dem Finanzplaner.
+  **Bestätigt (2026-12-23):** ein Import, der nur ergänzt und nie überschreibt, **vor** dem Finanzplaner.
 
-### 6.7 Kleiner Schritt vor dem Kalender (5d)
+### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)
 - **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,
-  Startseite & Leiste, Benachrichtigungen, Daten & Export, Über die App. Entwurf: `docs/vorschau-einstellungen.html`.
-- **Begrüßung** unter dem Datum nach Tageszeit und mit Anzeigenamen („Guten Morgen, Alex“); ohne Namen nur „Guten Morgen“.
-  **Vorschlag:** tagsüber „Hallo“, abends „Guten Abend“ (so wie jetzt schon), ebenfalls mit Namen.
+  Startseite & Leiste, Benachrichtigungen, Daten & Export, Über die App. Gewählt: Entwurf A in `docs/vorschau-einstellungen.html`.
+- **Begrüßung** unter dem Datum mit Namen und lockeren Sprüchen, höchstens drei Wörter vor dem Namen. Tageszeiten: 5–11, 11–17, 17–22
+  und 22–5 Uhr. Der Spruch wechselt einmal je Tageszeit, nicht beim Neuladen. Neue Sprüche: `greeting.*` in `de.ts`, mit `|` getrennt.
 - **Notizen: einfache Tabellen** anlegen und ausfüllen, Zeilen und Spalten hinzufügen und löschen, am Handy seitlich wischbar und gut
   bedienbar. Vorhandene Notizen bleiben unverändert.
+- **Notizen: Unterstreichen** als weiterer Knopf.
+
+### 6.8 Anhänge in Notizen (5e, vor dem Kalender; erst geplant, noch nichts gebaut)
+**Wunsch (2026-12-23):** Fotos aus der Galerie und direkt mit der Kamera, verkleinert, im Text oder als Anhang darunter · Videos nur als
+Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
+
+**Vorschlag:**
+- **Fotos im Text**, jedes auf einer eigenen Zeile, dort, wo man gerade schreibt. Kein zweiter Bereich darunter: Wer Fotos unten haben
+  möchte, setzt sie ans Ende. Ein Knopf „Foto“; das Handy fragt selbst nach Kamera oder Galerie. Höchstens 20 Fotos je Notiz.
+- **Größe:** längste Seite 1600 px statt 800 px wie bei den Artikelfotos, damit Schrift auf dem Foto lesbar bleibt. Aufnahmeort und andere
+  Zusatzdaten fallen beim Verkleinern weg.
+- **Speicher (geschätzt, 1 GB kostenlos):** 1600 px rund 200–400 KB, also etwa 2.500–5.000 Fotos; 800 px rund 50–100 KB, also etwa
+  10.000–20.000. Dazu eine Anzeige „Fotos belegen … MB“ in den Einstellungen.
+- **Videos:** nur ein anklickbarer Link, kein eingebetteter Player (der lädt schon beim Ansehen Daten des Anbieters).
+- **PDF und andere Dateien weglassen:** Sie lassen sich nicht verkleinern (oft 1–10 MB), brauchen eine eigene Anzeige, und gerade dort
+  landen leicht Verträge und andere sensible Dokumente. Ersatz: ein Foto der Seite oder ein Link. Nachrüsten geht später.
+- **Offline:** Ein neues Foto ist sofort sichtbar und wird später hochgeladen (vorhandene Warteschlange, SYNC.md 7a). Fotos der anderen
+  sind offline da, wenn sie auf diesem Gerät schon einmal geladen wurden; sonst steht dort ein Platzhalter.
+- **„Nur für mich“:** Heute darf jedes Mitglied jede Datei des Haushalts lesen. Fotos privater Notizen bekommen deshalb einen eigenen
+  Ordner je Person mit eigener Regel auf dem Server. Umstellen auf „Für alle“ kopiert die Fotos in den gemeinsamen Ordner; zurück auf
+  „Nur für mich“ kopiert sie in den eigenen, die gemeinsamen werden gelöscht (nach 7 Tagen, wie bei allen Bildern).
+- **Konto löschen, Austritt:** private Fotos werden mitgelöscht (Serverfunktion erweitern). Der Export enthält weiter keine Fotos.
+- **Nötig:** eine Migration nur für die Ordner-Regeln (keine neue Tabelle, das Foto steht als Verweis im Text), Rechte-Test „privat bleibt
+  privat“ auch für Dateien. Vorhandene Notizen und Bilder bleiben unverändert. Ältere App-Versionen zeigen solche Notizen im einfachen Textfeld.

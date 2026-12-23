@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Ellipsis, KeyRound, LogOut, Pencil, UserPlus, UserMinus } from 'lucide-react';
+import { Ellipsis, LogOut, Pencil, UserPlus, UserMinus } from 'lucide-react';
 import { notify } from '@/shared/ui/notify';
 import { hasPrivateRows } from '@/shared/db/exportData';
 import { householdMembers, type HouseholdMember } from '@/shared/household/households';
@@ -42,6 +42,7 @@ const ROLES: HouseholdRole[] = ['owner', 'member', 'guest'];
  */
 export function MembersSection() {
   const { db, tables, userId, householdId, households, role, switchHousehold, syncNow } = useData();
+  const navigate = useNavigate();
   const household = households.find((h) => h.id === householdId);
   const members = useLiveQuery(() => householdMembers(db, householdId, userId), [db, householdId, userId]);
   const isOwner = role === 'owner';
@@ -69,14 +70,8 @@ export function MembersSection() {
 
   if (!household) return null;
 
-  if (household.personal) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-muted-foreground">{t('members.personal')}</p>
-        <JoinLink />
-      </div>
-    );
-  }
+  // Der persönliche Haushalt ist privat; die Zeile dazu gibt es dann nicht (HouseholdsSection)
+  if (household.personal) return null;
 
   const nameOf = (m: HouseholdMember) => {
     if (m.former) return t('members.former');
@@ -116,6 +111,8 @@ export function MembersSection() {
       await leaveHousehold(current.id);
       // Erst nach dem Austritt wechseln: Schlägt er fehl, bleibst du, wo du warst
       const personal = households.find((h) => h.personal);
+      // Das Blatt gehört zum verlassenen Haushalt: schließen und seinen Verlaufsschritt zurücknehmen
+      void navigate(-1);
       if (personal) switchHousehold(personal.id);
       await syncNow();
       notify.info(t('members.left', { name: current.name }));
@@ -231,7 +228,6 @@ export function MembersSection() {
       ) : null}
 
       <p className="text-sm text-muted-foreground">{t('members.onlineHint')}</p>
-      <JoinLink />
 
       <InviteDialog
         open={inviteOpen}
@@ -269,19 +265,6 @@ export function MembersSection() {
         destructive
         onConfirm={() => void confirmLeave()}
       />
-    </div>
-  );
-}
-
-function JoinLink() {
-  return (
-    <div>
-      <Button asChild variant="outline">
-        <Link to="/haushalt-beitreten">
-          <KeyRound />
-          {t('invite.enterCode')}
-        </Link>
-      </Button>
     </div>
   );
 }

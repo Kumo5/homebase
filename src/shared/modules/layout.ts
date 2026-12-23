@@ -9,7 +9,7 @@ import type { ModuleManifest } from './types';
 /**
  * Eigene Anordnung von Startseite und Handy-Leiste (Wunsch vom 2026-12-23). Gespeichert im eigenen Profil unter
  * `settings.layout`: gilt auf allen Geräten des Kontos, andere Mitglieder können es nicht lesen (RLS auf profiles).
- * Es stehen nur Modul-IDs darin. Unbekannte IDs (neuere App-Version auf einem anderen Gerät) bleiben erhalten.
+ * Seit dem kleinen Schritt danach gehört auch der Name für die Begrüßung dazu. Sonst stehen nur Modul-IDs darin. Unbekannte IDs (neuere App-Version auf einem anderen Gerät) bleiben erhalten.
  */
 export type Layout = {
   /** Reihenfolge der Kacheln; was fehlt, kommt in der Standard-Reihenfolge dahinter */
@@ -18,6 +18,8 @@ export type Layout = {
   hiddenTiles: string[];
   /** Bereiche in der unteren Leiste (Handy); null = noch nie angepasst, dann gilt der Standard */
   bar: string[] | null;
+  /** eigener Name für die Begrüßung; null = Anzeigename aus dem Haushalt */
+  name: string | null;
 };
 
 /** Zwischen „Start“ und „Alle“ passen auf dem Handy höchstens drei Bereiche */
@@ -28,6 +30,7 @@ const layoutSchema = z.object({
   tileOrder: ids.catch([]),
   hiddenTiles: ids.catch([]),
   bar: ids.nullable().catch(null),
+  name: z.string().trim().min(1).max(50).nullable().catch(null),
 });
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -59,7 +62,7 @@ export async function changeLayout(
   });
 }
 
-const FIELDS = ['tileOrder', 'hiddenTiles', 'bar'] as const;
+const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'name'] as const;
 
 /** Wann wurde dieses Feld zuletzt geändert? (`layout.at.<feld>`) */
 function changedAt(layout: Record<string, unknown>, field: string): string | undefined {

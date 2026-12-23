@@ -118,6 +118,8 @@ Schreibweise, gedämpfte Farbe.
   - Tablet/PC (≥ 1024 px): **Seitenleiste** links mit allen aktiven Modulen, Inhalt mehrspaltig, wo es
     nützt (z. B. Einkauf: Listen links, Einträge rechts; Dashboard: Kacheln im Raster).
   - Dazwischen (768–1023 px): schmale Seitenleiste nur mit Symbolen.
+- **Aufbau der Einstellungen** (Entwurf A, 2026-12-23): eine Seite, sieben Gruppen mit Überschrift und Karte (`SettingsGroup`), darin
+  Zeilen (`SettingsRow`). Selten Gebrauchtes öffnet ein Blatt (`SettingsSheetRow`, Zurück-Taste schließt es). Ab 1024 px zwei Spalten.
 - **Einstellungen** gibt es auf allen Geräten nur über das Zahnrad oben auf der Startseite, nicht in der Navigation. Auf
   der Einstellungsseite führt „← Startseite“ zurück, in der Navigation leuchtet „Start“.
 - **Startseite bearbeiten** (Knopf unter den Kacheln): Handy = Blatt von unten mit Griff und Schalter je Kachel, die Seite
@@ -168,7 +170,7 @@ So wenig wie möglich. Alle laufen über `notify` (`shared/ui/notify.ts`):
 - `notify.important` (5 s) erklärt Unerwartetes (Gast darf nichts ändern, Haushalt nicht mehr verfügbar).
 - `notify.info` (3 s) für kleine Bestätigungen, z. B. „steht schon auf der Liste“, Haushalt gewechselt.
 - `notify.error` (5 s) erscheint immer.
-Einstellungen → Hinweise, je Gerät: **Alle** (alles oben), **Weniger** (ohne `info`), **Keine** (nur Fehler und
+Einstellungen → Benachrichtigungen, je Gerät: **Alle** (alles oben), **Weniger** (ohne `info`), **Keine** (nur Fehler und
 die Frage nach einer neuen Version; auch kein „Rückgängig“). Neue Meldungen ordnen sich hier ein.
 
 ### Startseiten-Kacheln (Regel, festgelegt 2026-12-15)

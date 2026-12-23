@@ -6,7 +6,7 @@ import { createRow, putRow } from '@/shared/db/repository';
 import { AppError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { TransportError, type SyncRow, type SyncTableConfig } from '@/shared/sync/types';
-import { householdMembers } from './households';
+import { householdMembers, ownDisplayName } from './households';
 import {
   InviteError,
   clearPendingInvite,
@@ -158,6 +158,20 @@ describe('Mitgliederliste', () => {
       ['Bea', 'owner', false],
       [null, 'guest', false],
     ]);
+  });
+
+  it('Name für die Begrüßung: aktiver Haushalt, sonst ein anderer, nie aus dem Profil (E-Mail-Teil)', async () => {
+    const db = localDb();
+    const OWN = 'c0000000-0000-4000-8000-000000000001';
+    await db.rows('profiles').put({ id: ME, display_name: 'alex.muster', default_household_id: null, settings: {}, ...base });
+    await membership(db, 'a0000000-0000-4000-8000-000000000001', ME, 'owner', { household_id: OWN });
+    await membership(db, 'a0000000-0000-4000-8000-000000000002', OTHER, 'owner', { display_name: 'Kim' });
+    expect(await ownDisplayName(db, SHARED, ME)).toBeNull();
+    await membership(db, 'a0000000-0000-4000-8000-000000000003', ME, 'member', { display_name: ' Alex ' });
+    expect(await ownDisplayName(db, SHARED, ME)).toBe('Alex');
+    expect(await ownDisplayName(db, OWN, ME)).toBe('Alex');
+    await db.rows('household_members').update('a0000000-0000-4000-8000-000000000003', { deleted_at: '2026-02-01T00:00:00.000Z' });
+    expect(await ownDisplayName(db, OWN, ME)).toBeNull();
   });
 
   it('gelöschtes Konto: erscheint zuletzt als Ehemaliges Mitglied, früher Ausgetretene nicht', async () => {
