@@ -12,9 +12,9 @@ import type {
 /**
  * Version der lokalen Datenbank. **Um 1 erhöhen, sobald eine Tabelle oder ein Index dazukommt**
  * (z. B. wenn ein Modul neue Sync-Tabellen anmeldet). Dexie gleicht die Struktur dann selbst an.
- * Version 10: Notizen (0018). Version 9: Kategorien und Putzplan (0017). Version 8: Aufgaben (0016). Version 7: gleiche Struktur, lädt die Mitgliedschaften einmal neu (siehe upgrade unten).
+ * Version 11: Kalender (0020). Version 10: Notizen (0018). Version 9: Kategorien und Putzplan (0017). Version 8: Aufgaben (0016). Version 7: gleiche Struktur, lädt die Mitgliedschaften einmal neu (siehe upgrade unten).
  */
-export const LOCAL_DB_VERSION = 10;
+export const LOCAL_DB_VERSION = 11;
 
 /** Je Konto eine eigene Datenbank, damit sich auf einem geteilten Gerät nie Daten mischen. */
 export function localDbName(userId: string): string {

@@ -222,6 +222,13 @@ Gestaltungsknöpfe, Listen weiterführen. `data/hooks.ts`: `useNoteDraft` speich
 Hintergrund geht. `components/NoteBody.tsx` (react-markdown + remark-gfm) wird erst beim Öffnen einer Notiz geladen: kein HTML, keine Bilder
 von fremden Servern, Verweise nur zu http(s), E-Mail und Telefon.
 
+**Kalender (ab 6a, `src/modules/calendar/`):** `/kalender`, Agenda ab heute (92 Tage, „Spätere“/„Frühere Termine zeigen“ springen bis zum nächsten,
+den es gibt), einmalig `?termin=<id>&tag=<tag der serie>` und `?neu=termin` (Kachel). `data/occurrences.ts` berechnet die Tage einer Serie, nichts davon
+wird gespeichert; nur einzeln geänderte oder abgesagte Tage haben eine Zeile (feste ID aus Termin + Tag) und zählen nur, solange der Tag zum
+Rhythmus passt. `data/repository.ts`: „alle“ ändern übernimmt die Änderung auch in einzeln geänderte Tage, soweit sie dort nicht abweichen; ein neuer
+Rhythmus (Beginn oder Wiederholung, nicht das Ende) setzt sie zurück, die Oberfläche warnt vorher. Uhrzeiten im Code immer „SS:MM“, vom Server
+kommen Sekunden mit. Der Kalender reicht bis 1900 zurück (Geburtstage), `MIN_DAY` der Aufgaben bleibt 2000.
+
 **Notizen schreiben (seit 2026-12-23, `src/modules/notes/rich/`, Tiptap):** Die Gestaltung ist beim Schreiben sofort sichtbar, gespeichert
 wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie die Leseansicht (react-markdown), `write.ts` schreibt zurück;
 `@tiptap/markdown` (Beta) wird bewusst nicht benutzt.

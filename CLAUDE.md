@@ -157,8 +157,11 @@ du eine neue Phase beginnst.
      SYNC.md 7a. 560 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent.
   6) **Phase 6 (Kalender): Plan bestätigt** (2026-12-23, Entscheidungen in `docs/VISION.md` 6.2, Teile 6a/6b/6c). **6a begonnen:** `0020_kalender` am
      2026-12-24 **angewendet** (Rechte-Test **303/303** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts,
-     13× Unused Index). Als Nächstes: App-Teil von 6a (`LOCAL_DB_VERSION` 11), Hochladen erst nach Freigabe. Bundesland je Haushalt ändern nur Eigentümer.
-     Für die App (Prüfagent): Wird ein privater Termin gemeinsam, seine lokalen einzelnen Tage in derselben Transaktion auf `household` stellen (mit Test), sonst verwirft sie der Server.
+     13× Unused Index). **App-Teil von 6a: umgesetzt, NICHT hochgeladen**
+     (2026-12-24, wartet auf Freigabe). Modul `src/modules/calendar/` (`/kalender`, untere Leiste), `LOCAL_DB_VERSION` = 11, 590 Tests, Browser-Test
+     (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Bekannte Grenze: Sind alle übrigen Tage einer Serie
+     abgesagt, geht „Wieder eintragen“ nur noch direkt über „Rückgängig“. Verhalten in ARCHITEKTUR.md „Kalender“ und SYNC.md 4b. Keine neuen Pakete.
+     Als Nächstes nach Freigabe und Handytest: 6b. Bundesland je Haushalt ändern nur Eigentümer.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).

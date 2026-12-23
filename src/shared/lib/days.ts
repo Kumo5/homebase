@@ -32,9 +32,11 @@ export function daysBetween(from: string, day: string): number {
 
 /** Echter Kalendertag im erlaubten Bereich? (31. Februar → nein) */
 export function isDay(value: unknown): value is string {
-  return (
-    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= MIN_DAY && value <= MAX_DAY && isValid(parseISO(value))
-  );
+  return isDayBetween(value, MIN_DAY, MAX_DAY);
+}
+
+export function isDayBetween(value: unknown, min: string, max: string): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= min && value <= max && isValid(parseISO(value));
 }
 
 /** „Heute“, „Morgen“, „Gestern“, sonst „Di., 29. Dez.“ (mit Jahr, wenn es ein anderes ist) */

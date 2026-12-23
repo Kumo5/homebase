@@ -1,0 +1,209 @@
+import { v5 } from 'uuid';
+import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
+import { addDays, daysBetween, MAX_DAY } from '@/shared/lib/days';
+import { nextOccurrence, parseRecurrence } from '@/shared/recurrence/recurrence';
+import { isEventDay, MIN_EVENT_DAY, type ChangeRow, type EventRow } from './tables';
+
+/** Feste ID: Ändern zwei Geräte offline denselben Tag einer Serie, entsteht trotzdem nur eine Zeile. */
+export function changeId(eventId: string, originalOn: string): string {
+  return v5(`${eventId.toLowerCase()}:day:${originalOn}`, HOMEBASE_ID_NAMESPACE);
+}
+
+/** Was an einem Termin zu sehen ist; bei Serien kann es an einzelnen Tagen abweichen */
+export type DayContent = Pick<
+  EventRow,
+  'title' | 'starts_on' | 'start_time' | 'ends_on' | 'end_time' | 'location' | 'notes' | 'color' | 'participants'
+>;
+
+/** Ein Termin an einem bestimmten Tag */
+export type Occurrence = DayContent & {
+  /** eindeutig je Termin und Tag */
+  key: string;
+  event: EventRow;
+  /** Tag der Serie, zu dem er gehört (auch wenn er verschoben wurde); bei einmaligen der Beginn */
+  originalOn: string;
+  isSeries: boolean;
+  /** an diesem Tag anders als in der Serie */
+  changed: boolean;
+};
+
+export type CalendarRows = { events: readonly EventRow[]; changes: ReadonlyMap<string, readonly ChangeRow[]> };
+
+/** Sichtbare Termine. Fremdes Privates kommt nie vom Server; der Filter hier ist nur die zweite Sicherung. */
+export function calendarRows(events: readonly EventRow[], changes: readonly ChangeRow[], userId: string): CalendarRows {
+  const byEvent = new Map<string, ChangeRow[]>();
+  for (const change of changes) {
+    if (change.deleted_at) continue;
+    const list = byEvent.get(change.event_id);
+    if (list) list.push(change);
+    else byEvent.set(change.event_id, [change]);
+  }
+  return {
+    events: events.filter(
+      (e) => !e.deleted_at && !e.moved_to_private && (e.visibility === 'household' || e.created_by === userId),
+    ),
+    changes: byEvent,
+  };
+}
+
+const hhmm = (time: string | null) => time?.slice(0, 5) ?? null;
+
+/** Der Termin, wie ihn die Serie für diesen Tag vorsieht */
+export function plannedDay(event: EventRow, day: string): DayContent {
+  return {
+    title: event.title,
+    starts_on: day,
+    start_time: hhmm(event.start_time),
+    ends_on: addDays(day, daysBetween(event.starts_on, event.ends_on)),
+    end_time: hhmm(event.end_time),
+    location: event.location,
+    notes: event.notes,
+    color: event.color,
+    participants: event.participants,
+  };
+}
+
+/** Inhalt eines einzeln geänderten Tages; null = nur abgesagt, ohne eigenen Inhalt */
+export function changedDay(change: ChangeRow): DayContent | null {
+  if (!change.title || !change.starts_on || !change.ends_on) return null;
+  return {
+    title: change.title,
+    starts_on: change.starts_on,
+    start_time: hhmm(change.start_time),
+    ends_on: change.ends_on,
+    end_time: hhmm(change.end_time),
+    location: change.location,
+    notes: change.notes,
+    color: change.color,
+    participants: change.participants,
+  };
+}
+
+/** Findet der Termin nach seinem Rhythmus an diesem Tag statt? (Einzelne Absagen zählen hier nicht.) */
+export function isPlanned(event: Pick<EventRow, 'starts_on' | 'recurrence'>, day: string): boolean {
+  const rule = parseRecurrence(event.recurrence);
+  if (day === event.starts_on) return true;
+  return Boolean(rule) && day > event.starts_on && nextOccurrence(rule!, event.starts_on, addDays(day, -1)) === day;
+}
+
+function occurrence(event: EventRow, originalOn: string, content: DayContent, changed: boolean): Occurrence {
+  return { ...content, key: `${event.id}:${originalOn}`, event, originalOn, isSeries: Boolean(event.recurrence), changed };
+}
+
+/** Alle Tage eines Termins, die [from, to] berühren */
+function occurrencesOf(event: EventRow, changes: readonly ChangeRow[], from: string, to: string): Occurrence[] {
+  const rule = parseRecurrence(event.recurrence);
+  if (!rule) {
+    if (event.starts_on > to || event.ends_on < from) return [];
+    return [occurrence(event, event.starts_on, plannedDay(event, event.starts_on), false)];
+  }
+  const result: Occurrence[] = [];
+  const replaced = new Set<string>();
+  // Geänderte Tage zuerst: Sie können in den Zeitraum hinein oder aus ihm heraus verschoben sein
+  for (const change of changes) {
+    replaced.add(change.original_on);
+    const content = change.cancelled ? null : changedDay(change);
+    // Passt der Tag nicht mehr zum Rhythmus, zählt die Änderung nicht
+    if (!content || content.starts_on > to || content.ends_on < from || !isPlanned(event, change.original_on)) continue;
+    result.push(occurrence(event, change.original_on, content, true));
+  }
+  // Mehrtägige, die schon laufen, gehören dazu
+  const first = addDays(from, -daysBetween(event.starts_on, event.ends_on));
+  let day: string | null =
+    event.starts_on >= first ? event.starts_on : nextOccurrence(rule, event.starts_on, addDays(first, -1));
+  while (day && day <= to) {
+    if (!replaced.has(day)) result.push(occurrence(event, day, plannedDay(event, day), false));
+    day = nextOccurrence(rule, event.starts_on, day);
+  }
+  return result;
+}
+
+/** Ganztägiges zuerst, dann nach Uhrzeit, dann nach Titel */
+function compare(a: Occurrence, b: Occurrence): number {
+  return (
+    a.starts_on.localeCompare(b.starts_on) ||
+    (a.start_time ?? '').localeCompare(b.start_time ?? '') ||
+    a.title.localeCompare(b.title, 'de') ||
+    a.key.localeCompare(b.key)
+  );
+}
+
+export function occurrencesIn(rows: CalendarRows, from: string, to: string): Occurrence[] {
+  return rows.events.flatMap((e) => occurrencesOf(e, rows.changes.get(e.id) ?? [], from, to)).sort(compare);
+}
+
+/** Ein bestimmter Tag eines Termins; undefined = gelöscht, abgesagt oder nicht mehr im Rhythmus */
+export function findOccurrence(rows: CalendarRows, eventId: string, originalOn: string): Occurrence | undefined {
+  const event = rows.events.find((e) => e.id === eventId);
+  if (!event) return undefined;
+  if (!event.recurrence) return occurrence(event, event.starts_on, plannedDay(event, event.starts_on), false);
+  if (!isEventDay(originalOn) || !isPlanned(event, originalOn)) return undefined;
+  const change = rows.changes.get(eventId)?.find((c) => c.original_on === originalOn);
+  if (!change) return occurrence(event, originalOn, plannedDay(event, originalOn), false);
+  const content = change.cancelled ? null : changedDay(change);
+  return content ? occurrence(event, originalOn, content, true) : undefined;
+}
+
+/** Abgesagte Tage einer Serie, die noch zum Rhythmus passen, frühester zuerst */
+export function cancelledDays(rows: CalendarRows, event: EventRow): string[] {
+  return (rows.changes.get(event.id) ?? [])
+    .filter((c) => c.cancelled && isPlanned(event, c.original_on))
+    .map((c) => c.original_on)
+    .sort();
+}
+
+/** Hat die Serie einzeln geänderte oder abgesagte Tage, die ein neuer Rhythmus zurücksetzen würde? */
+export function hasSingleChanges(rows: CalendarRows, event: EventRow): boolean {
+  return (rows.changes.get(event.id) ?? []).some((c) => isPlanned(event, c.original_on));
+}
+
+export type AgendaDay = { day: string; items: Occurrence[] };
+
+/** Agenda: Jeder Termin steht einmal, an seinem ersten Tag. Läuft er schon, steht er am Anfang der Agenda. */
+export function agenda(rows: CalendarRows, from: string, to: string): AgendaDay[] {
+  const days = new Map<string, Occurrence[]>();
+  for (const item of occurrencesIn(rows, from, to)) {
+    const day = item.starts_on < from ? from : item.starts_on;
+    days.set(day, [...(days.get(day) ?? []), item]);
+  }
+  return [...days].map(([day, items]) => ({ day, items })).sort((a, b) => a.day.localeCompare(b.day));
+}
+
+const STEP_DAYS = 92;
+
+/** Bis wohin die Agenda reichen muss, um mindestens den nächsten Termin nach `to` zu zeigen; null = es kommt keiner mehr */
+export function laterEnd(rows: CalendarRows, to: string): string | null {
+  for (let span = STEP_DAYS, from = addDays(to, 1); from <= MAX_DAY; span *= 2) {
+    const until = addDays(from, span);
+    // Nur ein Stück ab dem gefundenen: Sonst kämen bei weit entfernten Serien Tausende Tage auf einmal
+    const next = occurrencesIn(rows, from, until).find((o) => o.starts_on >= from);
+    if (next) return addDays(next.starts_on, STEP_DAYS);
+    from = addDays(until, 1);
+  }
+  return null;
+}
+
+/** Ab wann die Agenda beginnen muss, um mindestens den letzten Termin vor `from` zu zeigen; null = davor war nichts */
+export function earlierStart(rows: CalendarRows, from: string): string | null {
+  for (let span = STEP_DAYS, to = addDays(from, -1); to >= MIN_EVENT_DAY; span *= 2) {
+    const since = addDays(to, -span);
+    const ends = occurrencesIn(rows, since, to).flatMap((o) => (o.ends_on < from ? [o.ends_on] : []));
+    if (ends.length) return addDays(ends.reduce((a, b) => (a > b ? a : b)), -STEP_DAYS);
+    to = addDays(since, -1);
+  }
+  return null;
+}
+
+export const TILE_MAX = 5;
+
+/** Kachel „Heute und morgen“: höchstens fünf Termine */
+export function tileDays(rows: CalendarRows, today: string): { days: AgendaDay[]; more: boolean } {
+  const all = agenda(rows, today, addDays(today, 1));
+  let left = TILE_MAX;
+  const days: AgendaDay[] = [];
+  for (const { day, items } of all) {
+    if (left > 0) days.push({ day, items: items.slice(0, left) });
+    left -= items.length;
+  }
+  return { days, more: left < 0 };
+}

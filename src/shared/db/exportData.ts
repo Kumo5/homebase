@@ -26,6 +26,16 @@ function belongsTo(table: string, row: SyncRow, householdId: string, userId: str
   return row.household_id === householdId;
 }
 
+/** Teile gelöschter Zeilen weglassen (`partOf`) */
+async function withoutOrphans(db: HomebaseDB, cfg: SyncTableConfig, rows: SyncRow[]): Promise<SyncRow[]> {
+  const column = cfg.partOf;
+  const parent = column ? cfg.references?.[column] : undefined;
+  if (!column || !parent || !rows.length) return rows;
+  const parents = await db.rows(parent).bulkGet([...new Set(rows.map((r) => String(r[column])))]);
+  const alive = new Set(parents.flatMap((p) => (p && !p.deleted_at ? [p.id] : [])));
+  return rows.filter((r) => alive.has(String(r[column])));
+}
+
 export async function buildExport(
   db: HomebaseDB,
   tables: readonly SyncTableConfig[],
@@ -38,7 +48,8 @@ export async function buildExport(
   /** weggelassene private Zeilen; was auf sie verweist (z. B. Erledigt-Einträge), bleibt auch weg */
   const hidden = new Set<string>();
   for (const cfg of tables) {
-    const rows = (await db.rows(cfg.name).toArray()).filter((r) => belongsTo(cfg.name, r, householdId, userId));
+    const all = (await db.rows(cfg.name).toArray()).filter((r) => belongsTo(cfg.name, r, householdId, userId));
+    const rows = await withoutOrphans(db, cfg, all);
     if (!includePrivate) {
       const links = Object.keys(cfg.references ?? {});
       for (const r of rows) {
@@ -62,13 +73,13 @@ export async function buildExport(
 export async function hasPrivateRows(db: HomebaseDB, tables: readonly SyncTableConfig[], householdId: string): Promise<boolean> {
   for (const cfg of tables) {
     if (cfg.scope !== 'household') continue;
-    const count = await db
+    const rows = await db
       .rows(cfg.name)
       .where('household_id')
       .equals(householdId)
       .filter((r) => r.visibility === 'private' && !r.deleted_at)
-      .count();
-    if (count) return true;
+      .toArray();
+    if ((await withoutOrphans(db, cfg, rows)).length) return true;
   }
   return false;
 }

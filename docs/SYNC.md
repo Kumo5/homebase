@@ -249,12 +249,14 @@ der beiden Änderungen verloren gehen kann.
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde
 stehen bleiben. Verlassene Haushalte räumt die App seit Phase 7a selbst auf (Abschnitt 4e). `household` → `private`
-gibt es deshalb nicht direkt (ab `0016` Aufgaben, ab `0018` Notizen): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
+gibt es deshalb nicht direkt (ab `0016` Aufgaben, ab `0018` Notizen, ab `0020` Termine): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
 private Kopie mit neuer ID an. Schickt ein Gerät mit altem Stand trotzdem `private`, verwirft der Server den Inhalt.
 
 **Schutz der wartenden Markierung (Phase 5a):** Solange die markierte Zeile noch in der Outbox liegt, überschreibt kein
 Download sie, auch nicht mit einer neueren Fassung (`keepPending` in der Tabellen-Konfiguration, `applyServerRows`).
-Beim Upload entscheidet dann die Datenbank (`tasks_guard`, `notes_guard`): Privat stellen gewinnt immer.
+Beim Upload entscheidet dann die Datenbank (`tasks_guard`, `notes_guard`, `calendar_events_guard`): Privat stellen gewinnt immer.
+**Einzelne Tage einer Terminserie** folgen immer ihrem Termin: Beim Privatstellen ziehen sie als Kopien mit um, beim Freigeben stellt die App
+sie im selben Schritt auf `household`. Sonst verwirft der Server spätere Änderungen daran (`calendar_event_changes_guard`).
 Akzeptierte Grenze: Wird jemand zum Gast, während so eine Markierung noch wartet, lehnt der Server sie ab; sie bleibt als
 Sync-Fehler stehen, bis die Rolle wieder passt.
 **Konto je Anfrage:** Jede Anfrage für Datenzeilen (nicht Bilder, die prüft der Lauf nur zu Beginn) läuft mit dem Zugang des Kontos, dem die lokale Datenbank gehört

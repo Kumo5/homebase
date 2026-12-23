@@ -9,8 +9,8 @@ describe('Modul-Registry', () => {
   });
 });
 
-describe('Modul-Registry: Einkauf, Aufgaben, Vorrat und Notizen', () => {
-  it('Katalog vor den Modulen, alle Tabellen der Migrationen 0004, 0006, 0008, 0009, 0016 und 0018 angemeldet', () => {
+describe('Modul-Registry: Einkauf, Aufgaben, Kalender, Vorrat und Notizen', () => {
+  it('Katalog vor den Modulen, alle Tabellen der Migrationen 0004, 0006, 0008, 0009, 0016, 0018 und 0020 angemeldet', () => {
     const names = syncTables.map((t) => t.name);
     expect(names.slice(3)).toEqual([
       'categories',
@@ -22,6 +22,8 @@ describe('Modul-Registry: Einkauf, Aufgaben, Vorrat und Notizen', () => {
       'task_categories',
       'tasks',
       'task_completions',
+      'calendar_events',
+      'calendar_event_changes',
       'storage_locations',
       'pantry_stock',
       'pantry_minimums',

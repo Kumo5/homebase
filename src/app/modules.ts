@@ -4,6 +4,7 @@ import { catalogTables } from '@/shared/catalog/tables';
 import { foundationTables } from '@/shared/household/tables';
 import type { ModuleManifest } from '@/shared/modules/types';
 import type { SyncTableConfig } from '@/shared/sync/types';
+import { calendarModule } from '@/modules/calendar';
 import { dashboardModule } from '@/modules/dashboard';
 import { notesModule } from '@/modules/notes';
 import { pantryModule } from '@/modules/pantry';
@@ -19,6 +20,7 @@ export const modules: readonly ModuleManifest[] = [
   dashboardModule,
   shoppingModule,
   tasksModule,
+  calendarModule,
   pantryModule,
   notesModule,
   settingsModule,

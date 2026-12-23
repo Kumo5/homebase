@@ -28,6 +28,11 @@ export type SyncTableConfig = {
    * (`checkUploadOrder`). household_id muss nicht eingetragen werden: das Fundament steht immer vorn.
    */
   references?: Record<string, string>;
+  /**
+   * Spalte aus `references`: Diese Zeilen sind ein Teil der Elternzeile und ohne sie bedeutungslos. Ist sie gelöscht, zählen sie
+   * für Export und „Privates vorhanden?“ nicht mehr mit.
+   */
+  partOf?: string;
   /** zusätzliche lokale Indizes, z. B. ['household_id'] */
   indexes?: string[];
   /**

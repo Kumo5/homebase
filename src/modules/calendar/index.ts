@@ -1,0 +1,20 @@
+import { lazy } from 'react';
+import { Calendar } from 'lucide-react';
+import type { ModuleManifest } from '@/shared/modules/types';
+import { calendarTables } from './data/tables';
+
+/** Kalender (Phase 6a: Termine und Agenda). Woche, Monat und Feiertage folgen in 6b. */
+export const calendarModule: ModuleManifest = {
+  id: 'calendar',
+  title: 'module.calendar',
+  description: 'module.calendar.description',
+  icon: Calendar,
+  accent: 'calendar',
+  path: '/kalender',
+  nav: 'primary',
+  order: 25,
+  hideable: true,
+  page: lazy(() => import('./pages/CalendarPage')),
+  dashboardTile: lazy(() => import('./components/CalendarTile')),
+  syncTables: calendarTables,
+};

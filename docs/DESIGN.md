@@ -194,6 +194,8 @@ Suche (sobald es Aufgaben gibt). Oranger Punkt am anderen Reiter = dort ist heut
 überall getrennt: in der Auswahl als zwei Abschnitte mit Überschrift und Trennlinie, in der Verwaltung auf zwei Seiten.
 Die Kachel zeigt Fälliges aus beiden Reitern (Putzaufgaben mit ihrem Bereich) und führt je Zeile in den passenden Reiter.
 Notizen-Kachel (`notes/components/NotesTile.tsx`, seit 5c): bis zu 5 angeheftete Notizen, Tipp öffnet sie, darunter „+ Neue Notiz“.
+Kalender-Kachel (`calendar/components/CalendarTile.tsx`, seit 6a): Termine von heute und morgen (max. 5) mit farbigem Streifen und Uhrzeit, Tipp öffnet
+die Einzelheiten, Schloss = nur für mich, darunter „+ Neuer Termin“. Die Terminfarbe ist nur Schmuck und trägt keine eigene Bedeutung.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

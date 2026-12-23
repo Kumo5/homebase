@@ -200,7 +200,7 @@ Teilnehmern aus dem Haushalt, „Für alle“ oder „Nur für mich“ · Filter
 lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „Heute und morgen“.
 
 **Plan bestätigt (2026-12-23), drei Teile mit je eigenem Handytest:**
-- **6a Termine:** anlegen und ändern, Agenda, Wiederholung, Teilnehmer, „Für alle“/„Nur für mich“, Kachel „Heute und morgen“. Kalender in der
+- **6a Termine** (umgesetzt 2026-12-24)**:** anlegen und ändern, Agenda, Wiederholung, Teilnehmer, „Für alle“/„Nur für mich“, Kachel „Heute und morgen“. Kalender in der
   unteren Leiste (angepasste Leisten bleiben, wie sie sind).
 - **6b Übersicht:** Woche und Monat, Filter nach Person, Aufgaben und Putzplan sichtbar und abhakbar, Feiertage.
 - **6c Ganze App:** globale Suche, „Schnell hinzufügen“, monatliche Export-Erinnerung (6.6).
