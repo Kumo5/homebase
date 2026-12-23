@@ -202,7 +202,8 @@ lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „H
 **Plan bestätigt (2026-12-23), drei Teile mit je eigenem Handytest:**
 - **6a Termine** (umgesetzt 2026-12-24)**:** anlegen und ändern, Agenda, Wiederholung, Teilnehmer, „Für alle“/„Nur für mich“, Kachel „Heute und morgen“. Kalender in der
   unteren Leiste (angepasste Leisten bleiben, wie sie sind).
-- **6b Übersicht:** Woche und Monat, Filter nach Person, Aufgaben und Putzplan sichtbar und abhakbar, Feiertage.
+- **6b Übersicht:** Tag (Zeitleiste), Woche, Monat, Jahr (12 kleine Monate, Tage mit Terminen markiert, Tipp öffnet den Tag) und Agenda, oben
+  umschaltbar, zuletzt gewählte Ansicht gemerkt (Wunsch 2026-12-24), Filter nach Person, Aufgaben und Putzplan sichtbar und abhakbar, Feiertage.
 - **6c Ganze App:** globale Suche, „Schnell hinzufügen“, monatliche Export-Erinnerung (6.6).
 - Neue Termine stehen auf „Für alle“ (umschaltbar) · Farbe je Termin aus der festen Farbliste, keine Kategorien · die Kachel zeigt nur
   Termine · alle Mitglieder (keine Gäste) dürfen gemeinsame Termine ändern und löschen · Geburtstage sind jährliche, ganztägige Termine ·
