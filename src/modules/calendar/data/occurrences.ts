@@ -157,12 +157,18 @@ export function hasSingleChanges(rows: CalendarRows, event: EventRow): boolean {
   return (rows.changes.get(event.id) ?? []).some((c) => isPlanned(event, c.original_on));
 }
 
+/** Letzter Tag, an dem er zu sehen ist: Endet er um Mitternacht, gehört der neue Tag nicht mehr dazu */
+export function lastShownDay(item: Pick<DayContent, 'starts_on' | 'ends_on' | 'end_time'>): string {
+  return item.end_time === '00:00' && item.ends_on > item.starts_on ? addDays(item.ends_on, -1) : item.ends_on;
+}
+
 export type AgendaDay = { day: string; items: Occurrence[] };
 
 /** Agenda: Jeder Termin steht einmal, an seinem ersten Tag. Läuft er schon, steht er am Anfang der Agenda. */
 export function agenda(rows: CalendarRows, from: string, to: string): AgendaDay[] {
   const days = new Map<string, Occurrence[]>();
   for (const item of occurrencesIn(rows, from, to)) {
+    if (lastShownDay(item) < from) continue;
     const day = item.starts_on < from ? from : item.starts_on;
     days.set(day, [...(days.get(day) ?? []), item]);
   }
@@ -187,7 +193,7 @@ export function laterEnd(rows: CalendarRows, to: string): string | null {
 export function earlierStart(rows: CalendarRows, from: string): string | null {
   for (let span = STEP_DAYS, to = addDays(from, -1); to >= MIN_EVENT_DAY; span *= 2) {
     const since = addDays(to, -span);
-    const ends = occurrencesIn(rows, since, to).flatMap((o) => (o.ends_on < from ? [o.ends_on] : []));
+    const ends = occurrencesIn(rows, since, to).map(lastShownDay).filter((day) => day < from);
     if (ends.length) return addDays(ends.reduce((a, b) => (a > b ? a : b)), -STEP_DAYS);
     to = addDays(since, -1);
   }

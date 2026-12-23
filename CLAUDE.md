@@ -161,7 +161,9 @@ du eine neue Phase beginnst.
      (2026-12-24, Handy-Checkliste macht der Nutzer später gesammelt). Modul `src/modules/calendar/` (`/kalender`, untere Leiste), `LOCAL_DB_VERSION` = 11, 590 Tests, Browser-Test
      (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Bekannte Grenze: Sind alle übrigen Tage einer Serie
      abgesagt, geht „Wieder eintragen“ nur noch direkt über „Rückgängig“. Verhalten in ARCHITEKTUR.md „Kalender“ und SYNC.md 4b. Keine neuen Pakete.
-     Als Nächstes: Plan für 6b, erst nach OK bauen (zusätzlich gewünscht: Tag und Jahr, Umschalter oben, letzte Ansicht merken; VISION 6.2). Bundesland je Haushalt ändern nur Eigentümer.
+     **6b, Schritt 1 (fünf Ansichten Tag, Woche, Monat, Jahr, Agenda): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Keine DB-Änderung,
+     keine Pakete, 604 Tests, Browser-Test (360, 820, 1024, 1280 px, auch Gast) mit erfundenen Konten, Prüfagent (Befunde behoben). Verhalten in ARCHITEKTUR.md „Ansichten“,
+     Entscheidungen A–E in VISION 6.2. Als Nächstes Schritt 2: Aufgaben/Putzplan, Personenfilter, Feiertage (Plan ist bestätigt). Bundesland je Haushalt ändern nur Eigentümer.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).

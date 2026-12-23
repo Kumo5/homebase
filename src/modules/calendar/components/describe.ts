@@ -1,16 +1,16 @@
 import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
 import { dayLabel, toDate } from '@/shared/lib/days';
-import type { DayContent } from '../data/occurrences';
+import { lastShownDay, type DayContent } from '../data/occurrences';
 
 type When = Pick<DayContent, 'starts_on' | 'start_time' | 'ends_on' | 'end_time'>;
 
 /** Kurz für Agenda und Kachel. `day` = der Tag, unter dem der Termin gerade steht. */
 export function shortWhen(item: When, day: string, today: string): string {
-  const end = item.ends_on > day ? dayLabel(item.ends_on, today) : null;
+  const end = lastShownDay(item) > day ? dayLabel(item.ends_on, today) : null;
   // Läuft schon seit einem früheren Tag
   if (item.starts_on < day) {
-    if (end) return t('calendar.until', { day: end });
+    if (end) return t('calendar.until', { day: dayLabel(lastShownDay(item), today) });
     return item.end_time ? t('calendar.until', { day: t('calendar.time', { time: item.end_time }) }) : t('calendar.since', { day: dayLabel(item.starts_on, today) });
   }
   if (!item.start_time) return end ? t('calendar.until', { day: end }) : t('calendar.allDay');
@@ -23,9 +23,11 @@ export function shortWhen(item: When, day: string, today: string): string {
     : t('calendar.time', { time: item.start_time });
 }
 
+const fullDayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
 /** „Donnerstag, 24. Dezember 2026“ */
 export function fullDay(day: string): string {
-  return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(toDate(day));
+  return fullDayFormat.format(toDate(day));
 }
 
 /** Ausführlich für die Detailansicht, je Zeile ein Eintrag */

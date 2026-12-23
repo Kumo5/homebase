@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Calendar, Plus } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
-import { addDays, dayLabel, daysBetween } from '@/shared/lib/days';
+import { addDays, dayLabel } from '@/shared/lib/days';
+import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
@@ -13,24 +14,23 @@ import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent } from '@/shared/ui/sheet';
-import { AgendaItem } from '../components/AgendaItem';
-import { fullDay } from '../components/describe';
+import { AgendaView } from '../components/AgendaView';
 import { EventDetails } from '../components/EventDetails';
 import { EventForm } from '../components/EventForm';
+import { DayView, MonthView, WeekView, YearView, type ViewProps } from '../components/PeriodViews';
 import { ScopeDialog } from '../components/ScopeDialog';
-import { newEvent } from '../data/form';
+import { PeriodBar, ViewSwitcher } from '../components/ViewBar';
+import { newEvent, newEventOn } from '../data/form';
 import { useCalendar } from '../data/hooks';
 import {
-  agenda,
   cancelledDays,
-  earlierStart,
   findOccurrence,
+  lastShownDay,
   hasSingleChanges,
-  laterEnd,
   plannedDay,
-  type AgendaDay,
   type Occurrence,
 } from '../data/occurrences';
+import { isView, lastView, periodOf, rememberView, shift, type CalendarView } from '../data/periods';
 import {
   cancelDay,
   canMakePrivate,
@@ -43,11 +43,10 @@ import {
   updateEvent,
   type EventInput,
 } from '../data/repository';
+import { isEventDay } from '../data/tables';
 
 /** So weit reicht die Agenda beim Öffnen */
 const AHEAD_DAYS = 92;
-/** Nach dem Speichern dehnt sich die Agenda höchstens so weit aus; ein vertipptes Jahr soll nicht Tausende Tage zeigen */
-const STRETCH_DAYS = 731;
 
 type Open =
   | { kind: 'details'; eventId: string; day: string }
@@ -60,7 +59,7 @@ function showError(error: unknown, context: string) {
 
 export default function CalendarPage() {
   const { householdId } = useData();
-  // Beim Haushaltswechsel beginnt die Seite frisch (offenes Blatt, gezeigter Zeitraum)
+  // Beim Haushaltswechsel beginnt die Seite frisch (offenes Blatt); Ansicht und Tag bleiben
   return <CalendarContent key={householdId} />;
 }
 
@@ -70,18 +69,34 @@ function CalendarContent() {
   const data = useCalendar();
   const today = useToday();
   const [params, setParams] = useSearchParams();
-  const [since, setSince] = useState<string | null>(null);
-  const [until, setUntil] = useState<string | null>(null);
+  const phone = useIsPhone();
   const [open, setOpen] = useState<Open | null>(null);
   const [asking, setAsking] = useState<'edit' | 'delete' | null>(null);
 
   const rows = data?.rows;
-  const from = since ?? today;
-  const horizon = addDays(today, AHEAD_DAYS);
-  const to = until && until > horizon ? until : horizon;
-  const days = useMemo(() => (rows ? agenda(rows, from, to) : []), [rows, from, to]);
-  const nextEnd = useMemo(() => (rows ? laterEnd(rows, to) : null), [rows, to]);
-  const nextStart = useMemo(() => (rows ? earlierStart(rows, from) : null), [rows, from]);
+
+  // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (untere Leiste) gilt die zuletzt gewählte, ohne Tag heute.
+  const [remembered, setRemembered] = useState(() => lastView(!phone));
+  const named = params.get('ansicht');
+  const view: CalendarView = isView(named) ? named : remembered;
+  const wantedDay = params.get('datum');
+  const day = isEventDay(wantedDay) ? wantedDay : today;
+  /** Aufgeklappte Agenda („Frühere/Spätere Termine zeigen“), gilt nur für den Tag, ab dem sie gerade zeigt */
+  const [stretched, setStretched] = useState<{ day: string; from: string; to: string } | null>(null);
+  const agendaRange = stretched?.day === day ? stretched : { from: day, to: addDays(day, AHEAD_DAYS) };
+  /** `push`: eigener Schritt im Verlauf, damit „Zurück“ vom Tag wieder zum Monat oder Jahr führt */
+  const show = (nextView: CalendarView, nextDay: string, push = false) => {
+    if (!isEventDay(nextDay)) return;
+    const address = (v: CalendarView, d: string) => ({ ansicht: v, ...(d === today ? {} : { datum: d }) });
+    // Woher man kommt, muss in der Adresse stehen, sonst zeigt „Zurück“ die inzwischen gemerkte Ansicht
+    if (push && !isView(named)) setParams(address(view, day), { replace: true });
+    setParams(address(nextView, nextDay), { replace: !push });
+  };
+  const choose = (next: CalendarView) => {
+    setRemembered(next);
+    rememberView(next);
+    show(next, day);
+  };
 
   const item = rows && open?.eventId ? findOccurrence(rows, open.eventId, open.day) : undefined;
   // Von jemand anderem gelöscht oder abgesagt, während die Einzelheiten offen sind: Blatt und Auswahl schließen. Das Formular
@@ -101,7 +116,14 @@ function CalendarContent() {
     if (!rows || (!openId && !wantsNew)) return;
     if (openId) setOpen({ kind: 'details', eventId: openId, day: openDay ?? '' });
     else if (canWrite) setOpen({ kind: 'form', mode: 'new', eventId: null, day: today, start: newEvent(today) });
-    setParams({}, { replace: true });
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const key of ['termin', 'tag', 'neu']) next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
   }, [rows, openId, openDay, wantsNew, canWrite, today, setParams]);
 
   if (!data || !rows) return <LoadingScreen label={t('module.calendar')} />;
@@ -112,7 +134,7 @@ function CalendarContent() {
   // Fürs Formular der Termin selbst: Auch wenn gerade der angetippte Tag abgesagt wird, soll die Warnung kommen
   const editing = open?.eventId ? rows.events.find((e) => e.id === open.eventId) : undefined;
 
-  const create = () => setOpen({ kind: 'form', mode: 'new', eventId: null, day: today, start: newEvent(today) });
+  const create = (start: EventInput) => setOpen({ kind: 'form', mode: 'new', eventId: null, day: start.starts_on, start });
 
   const inputOf = (o: Occurrence, scope: 'one' | 'all'): EventInput => {
     const day = scope === 'one' ? o : plannedDay(o.event, o.event.starts_on);
@@ -166,19 +188,30 @@ function CalendarContent() {
       if (!open.eventId) await createEvent(db, ctx, input);
       else if (open.mode === 'one') await updateDay(db, ctx, open.eventId, open.day, input, new Date(), base);
       else await updateEvent(db, ctx, open.eventId, input, new Date(), base);
-      // Weiter weg als gezeigt? Dann die Agenda so weit ausdehnen, sonst wirkt der Termin verschwunden
-      const later = input.starts_on > to;
-      const earlier = !input.recurrence && input.ends_on < from;
-      if ((later || earlier) && Math.abs(daysBetween(today, input.starts_on)) > STRETCH_DAYS) {
-        notify.important(t('calendar.savedFar', { title: input.title.trim(), day: fullDay(input.starts_on) }));
-      } else if (later) setUntil(input.starts_on);
-      else if (earlier) setSince(input.starts_on);
+      // Außerhalb des Gezeigten? Dann dorthin gehen, sonst wirkt der Termin verschwunden. Eine Serie, die früher begonnen
+      // hat (Geburtstag), geht hier weiter; „Alle Termine“ ändern bleibt, wo man ist.
+      const { from, to } = view === 'agenda' ? agendaRange : periodOf(view, day);
+      const outside = input.starts_on > to || (!input.recurrence && lastShownDay(input) < from);
+      const moved = input.starts_on !== base.starts_on || !open.eventId;
+      if (open.mode !== 'all' && moved && outside) show(view, input.starts_on);
       setOpen(null);
     } catch (error) {
       showError(error, 'Termin speichern');
     }
   }
 
+  const viewProps: ViewProps = {
+    rows,
+    day,
+    today,
+    members: others ? data.members : [],
+    onOpen: (o) => {
+      setAsking(null);
+      setOpen({ kind: 'details', eventId: o.event.id, day: o.originalOn });
+    },
+    onOpenDay: (d) => show('tag', d, true),
+    onCreate: canWrite ? (on, hour) => create(newEventOn(today, on, hour)) : undefined,
+  };
   const creatorName = item && others ? (item.event.created_by === userId ? t('calendar.detail.byMe') : nameLine(data.creators.get(item.event.created_by))) : null;
 
   return (
@@ -187,55 +220,39 @@ function CalendarContent() {
         title={t('module.calendar')}
         actions={
           canWrite ? (
-            <Button onClick={create}>
+            <Button onClick={() => create(newEvent(today, new Date(), day))}>
               <Plus />
               {t('calendar.new')}
             </Button>
           ) : undefined
         }
       />
-      <div className="flex max-w-3xl flex-col gap-4">
+      <div className="flex flex-col gap-4">
         {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
 
-        {rows.events.length ? (
-          <>
-            {nextStart ? (
-              <Button variant="ghost" className="self-start text-muted-foreground" onClick={() => setSince(nextStart)}>
-                {t('calendar.earlier')}
-              </Button>
-            ) : null}
-            {days.map((entry) => (
-              <DaySection
-                key={entry.day}
-                entry={entry}
-                today={today}
-                render={(o) => (
-                  <AgendaItem
-                    key={o.key}
-                    item={o}
-                    day={entry.day}
-                    today={today}
-                    members={others ? data.members : []}
-                    onOpen={() => setOpen({ kind: 'details', eventId: o.event.id, day: o.originalOn })}
-                  />
-                )}
-              />
-            ))}
-            {days.length ? null : <p className="rounded-xl bg-muted px-4 py-3 text-muted-foreground">{t('calendar.empty')}</p>}
-            {nextEnd ? (
-              <Button variant="outline" className="self-start" onClick={() => setUntil(nextEnd)}>
-                {t('calendar.later')}
-              </Button>
-            ) : null}
-          </>
-        ) : (
+        <ViewSwitcher view={view} onChange={choose} />
+        {view === 'agenda' && day === today ? null : (
+          <PeriodBar
+            view={view}
+            day={day}
+            isNow={day === today}
+            onShift={(step) => view !== 'agenda' && show(view, shift(view, day, step))}
+            onToday={() => show(view, today)}
+          />
+        )}
+        {view === 'tag' ? <DayView {...viewProps} /> : null}
+        {view === 'woche' ? <WeekView {...viewProps} /> : null}
+        {view === 'monat' ? <MonthView {...viewProps} onSelect={(d) => show('monat', d)} /> : null}
+        {view === 'jahr' ? <YearView {...viewProps} onOpenMonth={(d) => show('monat', d, true)} /> : null}
+        {view === 'agenda' && rows.events.length ? <AgendaView {...viewProps} from={agendaRange.from} to={agendaRange.to} onExtend={(range) => setStretched({ day, ...range })} /> : null}
+        {view === 'agenda' && !rows.events.length ? (
           <EmptyState
             icon={Calendar}
             accent="calendar"
             title={t('calendar.first.title')}
             text={canWrite ? t('calendar.first.text') : t('guest.emptyText')}
           />
-        )}
+        ) : null}
       </div>
 
       <Sheet
@@ -302,15 +319,3 @@ function CalendarContent() {
 }
 
 const nameLine = (name: string | undefined) => (name ? t('calendar.detail.by', { name }) : null);
-
-function DaySection({ entry, today, render }: { entry: AgendaDay; today: string; render: (item: Occurrence) => React.ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="px-1 text-sm font-semibold text-muted-foreground">
-        {dayLabel(entry.day, today)}
-      </h2>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{entry.items.map(render)}</ul>
-    </section>
-  );
-}

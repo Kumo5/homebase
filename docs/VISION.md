@@ -204,6 +204,11 @@ lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „H
   unteren Leiste (angepasste Leisten bleiben, wie sie sind).
 - **6b Übersicht:** Tag (Zeitleiste), Woche, Monat, Jahr (12 kleine Monate, Tage mit Terminen markiert, Tipp öffnet den Tag) und Agenda, oben
   umschaltbar, zuletzt gewählte Ansicht gemerkt (Wunsch 2026-12-24), Filter nach Person, Aufgaben und Putzplan sichtbar und abhakbar, Feiertage.
+- **Entscheidungen 6b (2026-12-24):** zwei Schritte mit je eigenem Handytest: 1) die fünf Ansichten, 2) Aufgaben/Putzplan, Personenfilter,
+  Feiertage. A) Ansicht je Gerät merken, Start am Handy Agenda, sonst Monat · B) Jahr markiert nur Termine und Feiertage, keine Aufgaben ·
+  C) Personenfilter lässt Termine ohne Person und Aufgaben ohne Zuständige sichtbar · D) Aufgaben im Kalender ausblendbar, je Gerät, anfangs an ·
+  E) nur in Teilen eines Bundeslands geltende Feiertage mit Zusatz „nicht überall“.
+- **Vorgemerkt (Wunsch 2026-12-24, nicht jetzt):** am Handy zwischen Tagen, Wochen und Monaten wischen; nach dem Praxistest entscheiden.
 - **6c Ganze App:** globale Suche, „Schnell hinzufügen“, monatliche Export-Erinnerung (6.6).
 - Neue Termine stehen auf „Für alle“ (umschaltbar) · Farbe je Termin aus der festen Farbliste, keine Kategorien · die Kachel zeigt nur
   Termine · alle Mitglieder (keine Gäste) dürfen gemeinsame Termine ändern und löschen · Geburtstage sind jährliche, ganztägige Termine ·

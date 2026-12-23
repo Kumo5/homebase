@@ -43,10 +43,10 @@ export type EventForm = {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Vorbelegung: heute zur nächsten vollen Stunde, spätabends morgen, nachts und an anderen Tagen 9 Uhr; jeweils eine Stunde */
-export function newEvent(today: string, now = new Date(), day = today): EventInput {
+export function newEvent(today: string, now = new Date(), day = today, atHour?: number): EventInput {
   const late = now.getHours() >= 22;
-  const hour = day === today && !late && now.getHours() >= 7 ? now.getHours() + 1 : 9;
-  const start = day === today && late ? addDays(today, 1) : day;
+  const hour = atHour ?? (day === today && !late && now.getHours() >= 7 ? now.getHours() + 1 : 9);
+  const start = atHour === undefined && day === today && late ? addDays(today, 1) : day;
   return {
     title: '',
     starts_on: start,
@@ -60,6 +60,12 @@ export function newEvent(today: string, now = new Date(), day = today): EventInp
     recurrence: null,
     visibility: 'household',
   };
+}
+
+/** Für einen ausdrücklich gewählten Tag: bleibt auch spätabends dort */
+export function newEventOn(today: string, day: string, atHour?: number, now = new Date()): EventInput {
+  const late = day === today && now.getHours() >= 22;
+  return newEvent(today, now, day, atHour ?? (late ? 23 : undefined));
 }
 
 export function formFromInput(input: EventInput): EventForm {

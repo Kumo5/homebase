@@ -228,6 +228,11 @@ wird gespeichert; nur einzeln geänderte oder abgesagte Tage haben eine Zeile (f
 Rhythmus passt. `data/repository.ts`: „alle“ ändern übernimmt die Änderung auch in einzeln geänderte Tage, soweit sie dort nicht abweichen; ein neuer
 Rhythmus (Beginn oder Wiederholung, nicht das Ende) setzt sie zurück, die Oberfläche warnt vorher. Uhrzeiten im Code immer „SS:MM“, vom Server
 kommen Sekunden mit. Der Kalender reicht bis 1900 zurück (Geburtstage), `MIN_DAY` der Aufgaben bleibt 2000.
+**Ansichten (ab 6b):** `?ansicht=tag|woche|monat|jahr|agenda` und `&datum=<tag>` (fehlt = heute). Gerechnet wird in `data/periods.ts`: Zeitraum,
+Blättern, Termine je Tag (`eventsByDay`) und Aufteilung der Zeitleiste (`dayLayout`: Ganztägiges und Durchlaufendes oben, Gleichzeitiges
+nebeneinander). Die über den Umschalter gewählte Ansicht merkt sich das Gerät (`homebase.calendar.view`), Startwert am Handy Agenda, sonst Monat.
+Einen Tag aus Woche, Monat oder Jahr zu öffnen ist ein eigener Schritt im Verlauf und ändert die gemerkte Ansicht nicht. Ein Termin, der um 0:00 Uhr
+endet, steht nicht mehr am neuen Tag (`lastShownDay`).
 
 **Notizen schreiben (seit 2026-12-23, `src/modules/notes/rich/`, Tiptap):** Die Gestaltung ist beim Schreiben sofort sichtbar, gespeichert
 wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie die Leseansicht (react-markdown), `write.ts` schreibt zurück;
