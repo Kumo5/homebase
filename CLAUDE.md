@@ -140,7 +140,7 @@ du eine neue Phase beginnst.
      erfundenen Konten auf dem Testserver, Prüfagent ok (Befunde behoben).
   Die übrigen Punkte der gesammelten Handy-Checkliste (5b, Layout, 5c) hat er noch nicht einzeln bestätigt.
   3) **Ziele für die nächsten Bausteine (Wunsch 2026-12-23): festgehalten in `docs/VISION.md` Abschnitt 6**, gilt vor dem `PROJEKTAUFTRAG.txt`.
-     Reihenfolge: **5d** (umgesetzt) → **5e** Anhänge in Notizen (Plan bestätigt 2026-12-23, VISION.md 6.8; zuerst dem Nutzer das SQL zeigen, nichts anwenden ohne OK) → 6 Kalender → Import, der nie überschreibt → 9 Finanzplaner → 8 Rezepte → 11 Push.
+     Reihenfolge: **5d** (umgesetzt) → **5e** Fotos in Notizen (umgesetzt) → 6 Kalender → Import, der nie überschreibt → 9 Finanzplaner → 8 Rezepte → 11 Push.
      Dokumente (10) und ein eigener Bereich für Verträge entfallen. Keine Verbindung zwischen Einkauf und Finanzen. Mit „Vorschlag“ Markiertes ist unbestätigt.
   4) **5d: umgesetzt und hochgeladen** (2026-12-23, Handy-Checkliste beim Nutzer offen). Einstellungen nach
      Entwurf A (`settings/components/SettingsGroup.tsx`), Begrüßung mit Namen und Sprüchen (`shared/lib/greeting.ts`, Texte `greeting.*`;
@@ -148,6 +148,10 @@ du eine neue Phase beginnst.
      (`notes/rich/table.ts`, `TableBar.tsx`, ARCHITEKTUR.md). Paket `@tiptap/extension-table` installiert (freigegeben). Keine DB-Änderung,
      `LOCAL_DB_VERSION` bleibt 10. 525 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent (Befunde behoben).
      Austritt aus dem neuen Blatt mit Testkonten durchgespielt (Mitglied, einzige Eigentümerin). **Wunsch: keine Kaffee-Sprüche in der Begrüßung.**
+  5) **5e (Fotos in Notizen): umgesetzt, lokal gesichert, NICHT hochgeladen** (2026-12-23, wartet auf die Freigabe des Nutzers). `0019_notizen_fotos` **angewendet**
+     (Rechte-Test **277/277** im Probelauf; Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 8× Unused Index). Keine neue Tabelle,
+     `LOCAL_DB_VERSION` bleibt 10, keine neuen Pakete. Code: `notes/data/photos.ts`, `photoText.ts`, `notes/rich/photo.ts`, `shared/files` (`textColumns`); Verhalten in
+     SYNC.md 7a. 560 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).
@@ -269,6 +273,8 @@ du eine neue Phase beginnst.
   `image_taken_at`, Foto-Ordner `vorrat`), „Weggeworfen“ (`pantry_stock.outcome`, Liste „oft weggeworfen“, 90 Tage),
   Haltbarkeit je Artikel (`items.shelf_life_days`, Vorschlag fürs Ablaufdatum), „Eingefroren am“ (`pantry_stock.stored_on`).
   Später: Wischgesten (nach Praxistest), Erinnerungen bei Ablauf (Push, Phase 11).
+- **Vorgemerkt, nicht jetzt (Wunsch 2026-12-23):** Aufräumen für private Notizfotos. Wird ein Haushalt gelöscht oder jemand entfernt, bleiben
+  die privaten Fotos unerreichbar im Speicher liegen (Ordner `<haushalt>/privat/<person>/`). Dafür braucht es irgendwann ein Aufräumen.
 - Vorgemerkt für später (Vorrat): „Geöffnet am“ mit Warnung, Inventur-Modus pro Lagerort.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.

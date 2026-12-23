@@ -234,7 +234,10 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
 - **Tabellen** (`table.ts`, `@tiptap/extension-table`): übliche Markdown-Tabellen, in jeder Zelle eine Zeile Text. Neu geschrieben wird nur
   die geänderte Zeile, bei neuen oder gelöschten Spalten die ganze Tabelle. Eingabetaste: nächste Zelle, am Ende neue Zeile, in einer
   leeren letzten Zeile geht es darunter weiter. Hat eine Zeile mehr Zellen als der Kopf, öffnet die Notiz im einfachen Textfeld.
-- Bilder, Fußnoten, Verweis-Definitionen und eigene HTML-Blöcke kann der Editor nicht: Solche Notizen öffnen im einfachen
+- **Fotos** (`photo.ts`, `components/PhotoView.tsx`, `NotePhoto.tsx`): `![Foto](datei:<pfad>)` allein auf einer Zeile, höchstens 20. Im Editor ein
+  eigener Baustein, der nie in Listen, Zitaten oder Tabellen steht. Nur Pfade der App gelten als Foto, fremde Bilder werden nie geladen. Ein Tipp aufs Foto
+  markiert es nicht, die Rücktaste darunter markiert zuerst. Ablage und Aufräumen: SYNC.md 7a.
+- Bilder von Webseiten, Fußnoten, Verweis-Definitionen und eigene HTML-Blöcke kann der Editor nicht: Solche Notizen öffnen im einfachen
   Textfeld (`PlainTextField`). Dasselbe gilt, falls beim Einlesen auch nur ein Zeichen fehlen würde.
 - Bekannte Grenzen: Leerzeichen am Zeilenanfang werden nicht gespeichert (die Leseansicht zeigte sie nie); in einem Textblock mit rund
   1000 Zeilen ohne eine einzige Leerzeile wird das Tippen träge. Abhak-Listen sind davon nicht betroffen.

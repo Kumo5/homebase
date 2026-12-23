@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { classifyError } from '@/shared/sync/supabaseTransport';
 import { TransportError } from '@/shared/sync/types';
+import type { TextColumns } from './fileSync';
 import type { FileTransport } from './types';
 
 /** Privater Bucket aus Migration 0007 (Regeln: nur der eigene Haushalt) */
@@ -56,14 +57,37 @@ export function createSupabaseFileTransport(client: SupabaseClient): FileTranspo
   };
 }
 
+/** Belegter Platz in Byte: alle Bilder, die dieses Konto sehen darf */
+export async function storageUsage(client: SupabaseClient, householdIds: readonly string[], userId: string): Promise<number> {
+  const folders = householdIds.flatMap((id) => ['einkauf', 'vorrat', 'notizen', `privat/${userId}`].map((folder) => `${id}/${folder}`));
+  const PAGE = 1000;
+  const sizeOf = async (folder: string) => {
+    let sum = 0;
+    for (let offset = 0; ; offset += PAGE) {
+      const { data, error } = await client.storage.from(FILES_BUCKET).list(folder, { limit: PAGE, offset });
+      if (error) throw toTransportError(error as StorageLikeError);
+      for (const file of data) sum += Number(file.metadata?.size ?? 0);
+      if (data.length < PAGE) return sum;
+    }
+  };
+  return (await Promise.all(folders.map(sizeOf))).reduce((a, b) => a + b, 0);
+}
+
 /**
  * Prüft vor dem Löschen einer Datei auf dem Server, ob noch eine Zeile (auch eine gelöschte) auf sie zeigt.
  * Liest nur, was die eigenen Rechte (RLS) erlauben: also nur Zeilen des eigenen Haushalts.
  */
-export function createSupabaseReferenceCheck(client: SupabaseClient, tables: readonly string[]) {
+export function createSupabaseReferenceCheck(client: SupabaseClient, tables: readonly string[], texts: TextColumns = {}) {
   return async (path: string): Promise<boolean> => {
-    for (const table of tables) {
-      const { data, error, status } = await client.from(table).select('id').eq('image_path', path).limit(1);
+    const checks = [
+      ...tables.map((table) => () => client.from(table).select('id').eq('image_path', path).limit(1)),
+      // im Text gesucht, gelöschte Zeilen zählen nicht (fileSync.ts)
+      ...Object.entries(texts).map(
+        ([table, column]) => () => client.from(table).select('id').is('deleted_at', null).like(column, `%${path}%`).limit(1),
+      ),
+    ];
+    for (const check of checks) {
+      const { data, error, status } = await check();
       if (error) {
         throw new TransportError(classifyError(status, error.code, error.message), error.message, {
           code: error.code,

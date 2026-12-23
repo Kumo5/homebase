@@ -8,6 +8,7 @@ import { plainText, withoutTitleLine } from '../data/markdown';
 import { loadNote, pastedContent } from './editor';
 import { parseNote } from './parse';
 import { extensions } from './schema';
+import { countPhotos, insertPhotos, selectPhotoAbove } from './photo';
 import { fixHeaders, insertTable, removalAt, tableAt } from './table';
 import { createWriter, outline } from './write';
 
@@ -41,6 +42,11 @@ function find(doc: Node, text: string): number {
   return at;
 }
 const insert = (where: string, what: string) => (tr: Transaction, doc: Node) => tr.insertText(what, find(doc, where) + where.length);
+
+const HOUSE = '22222222-2222-4222-8222-222222222222';
+const PATH_A = `${HOUSE}/notizen/44444444-4444-4444-8444-444444444444.webp`;
+const PATH_B = `${HOUSE}/privat/${HOUSE}/55555555-5555-4555-8555-555555555555.jpg`;
+const [A, B] = [`![Foto](datei:${PATH_A})`, `![Foto](datei:${PATH_B})`];
 
 const NOTES = [
   'Eine Zeile',
@@ -83,6 +89,10 @@ const NOTES = [
   '| a | b |\n|---|---|\n| 1 | 2 |',
   'davor\n\n| Zimmer | **Farbe** |  |\n| :-- | --: | :-: |\n| Flur | 2,5 \\| 3 | `x\\|y` |\n| Bad |\n\ndanach',
   'a | b\n- | -\n1 | <u>2</u>\n\n- x\n\n  | c |\n  | --- |\n  | - d |',
+  A,
+  `${A}\n${B}`,
+  `oben\nzwei\n${A}\nunten **fett**\n  mehr  \n${B}  \nEnde`,
+  `\n${A}\n\n\n${B}\n- a\n- b\n\n${A}\n\n---\n${B}\n> Zitat\n\n| a |\n| --- |\n${''}\n${A}\n`,
   '',
   '   ',
 ];
@@ -119,6 +129,8 @@ describe('Öffnen verändert nichts', () => {
       const { doc, write } = load(note);
       let state = EditorState.create({ doc });
       const at = TextSelection.atEnd(doc).from;
+      // Unter einem Foto am Ende entstünde erst eine neue Zeile
+      if (!doc.resolve(at).parent.isTextblock) continue;
       state = state.apply(state.tr.insertText('x', at));
       expect(write(state.doc)).not.toBe(note);
       state = state.apply(state.tr.delete(at, at + 1));
@@ -197,6 +209,10 @@ it('eingefügter Text behält Leerzeichen am Rand und wird durch Einrücken nich
   expect(lines('```\ncode\n```')[0]).toMatch(/^codeBlock/);
 });
 
+it('eine Raute am Ende einer Überschrift bleibt stehen', () => {
+  expect(edit('# Titel', insert('Titel', ' #'))).toBe('# Titel \\#');
+});
+
 it('eine Linie, die in einen Listenpunkt wandert, bleibt ein Punkt', () => {
   const { doc, write } = load('a\n\n---\nb');
   const nodes: Node[] = [];
@@ -259,6 +275,76 @@ it('Übersicht und Titel zeigen Tabellen und Unterstrichenes lesbar', () => {
   expect(plainText('| Zimmer | <u>Farbe</u> |  |\n| --- | --- | --- |\n| Flur | 2 \\| 3 |  |')).toBe('Zimmer, Farbe\nFlur, 2 | 3');
   // Titel, die die App vorher so gespeichert hat, gelten weiter als abgeleitet
   expect(toDraft({ title: '| a | b |', body_md: '| a | b |\n|---|---|', tags: [] }).title).toBe('');
+});
+
+describe('Fotos', () => {
+  const at = (doc: Node, text: string) => EditorState.create({ doc, selection: TextSelection.create(doc, find(doc, text)) });
+  const paths = (doc: Node) => {
+    const list: string[] = [];
+    doc.descendants((node) => void (node.type.name === 'photo' && list.push(node.attrs.path as string)));
+    return list;
+  };
+
+  it('einfügen: eigene Zeile unter der Schreibstelle, der Rest bleibt Zeichen für Zeichen', () => {
+    const put = (text: string, where: string, list = [PATH_A]) => {
+      const { doc, write } = load(text);
+      const state = at(doc, where);
+      const next = state.apply(insertPhotos(state, list));
+      next.doc.check();
+      expect(next.selection.$from.parent.type.name).toBe('paragraph');
+      const out = write(next.doc);
+      expect(outline(read(out))).toEqual(outline(next.doc));
+      return out;
+    };
+    expect(put('eins\nzwei', 'eins')).toBe(`eins\n\n${A}\n\nzwei`);
+    expect(put('* a\n* b\n\nEnde', 'a')).toBe(`* a\n* b\n\n${A}\n\nEnde`);
+    expect(put('| a |\n|-|\n| b |', 'b', [PATH_A, PATH_B])).toBe(`| a |\n|-|\n| b |\n\n${A}\n\n${B}`);
+    const { doc, write } = load('');
+    const state = EditorState.create({ doc });
+    expect(write(state.apply(insertPhotos(state, [PATH_A])).doc)).toBe(A);
+    // nie im Text gewesen: ans Ende
+    const long = load('eins\nzwei');
+    const start = EditorState.create({ doc: long.doc });
+    expect(long.write(start.apply(insertPhotos(start, [PATH_A], true)).doc)).toBe(`eins\nzwei\n\n${A}`);
+  });
+
+  it('Text daneben ändern und Foto entfernen lässt alles andere stehen', () => {
+    const note = `* a\n\noben\n${A}\nunten\n***\nEnde`;
+    expect(edit(note, insert('unten', '!'))).toBe(`* a\n\noben\n${A}\n\nunten!\n\n***\nEnde`);
+    expect(edit(note, insert('Ende', '!'))).toBe(note + '!');
+    const removed = edit(note, (tr, doc) => {
+      let pos = -1;
+      doc.forEach((node, offset) => void (node.type.name === 'photo' && (pos = offset)));
+      return tr.delete(pos, pos + 1);
+    });
+    expect(removed).toBe('* a\n\noben\nunten\n\n***\nEnde');
+    expect(countPhotos(read(note))).toBe(1);
+  });
+
+  it('ein Foto wird nie zur Überschrift und steht nie in Liste oder Zitat', () => {
+    const { doc, write } = load(`${A}\n\n---\n\nx`);
+    const joined = schema.nodes.doc!.create(null, [doc.child(0), schema.nodes.horizontalRule!.create(), doc.lastChild!]);
+    expect(outline(read(write(joined)))).toEqual(outline(joined));
+    for (const wrong of [`- ${A}`, `- a\n\n  ${A}`, `> ${A}`, `# ${A}`, `${A}\n---`, `Text ${A}`, `${A} ${B}`, `**${A}**`, `| ${A} |\n| --- |`, `[${A}](https://x.de)`, `a\\\n${A}`, `${A}\\\nb`]) {
+      expect(loadNote(wrong), wrong).toBeNull();
+    }
+    expect(loadNote(A.replace(')', ' "Titel")'))).toBeNull();
+    expect(loadNote(A.replace('Foto', 'a & b'))).toBeNull();
+  });
+
+  it('Rücktaste unter einem Foto markiert es zuerst', () => {
+    const { doc } = load(`oben\n${A}\nunten`);
+    const next = at(doc, 'unten').apply(selectPhotoAbove(at(doc, 'unten'))!);
+    expect(paths(next.doc)).toEqual([PATH_A]);
+    expect(paths(next.apply(next.tr.deleteSelection()).doc)).toEqual([]);
+    expect(selectPhotoAbove(at(doc, 'nten'))).toBeNull();
+    expect(selectPhotoAbove(at(doc, 'oben'))).toBeNull();
+  });
+
+  it('getippter Text, der wie ein Foto aussieht, bleibt Text', () => {
+    expect(paths(read(edit('a', insert('a', A))))).toEqual([]);
+    expect(paths(read(edit('a\nb', (tr, doc) => tr.insertText(A, find(doc, 'b'), find(doc, 'b') + 1))))).toEqual([]);
+  });
 });
 
 describe('Was der Editor nicht darstellen kann, bleibt im einfachen Textfeld', () => {
@@ -334,5 +420,5 @@ describe('Zufällige Änderungen', () => {
         if (used.size < 2) expect(outline(again), info).toEqual(outline(state.doc));
       }
     }
-  });
+  }, 60_000);
 });

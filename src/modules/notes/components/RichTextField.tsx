@@ -1,13 +1,18 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
+import { notify } from '@/shared/ui/notify';
+import { showError } from '../data/hooks';
 import type { Format } from '../data/markdown';
+import { PHOTOS_MAX } from '../data/photoText';
 import { loadNote, noteText, NoteText, replaceNote, type Loaded } from '../rich/editor';
+import { countPhotos, insertPhotos } from '../rich/photo';
 import { extensions } from '../rich/schema';
 import { insertTable, NoteTables, tableAt } from '../rich/table';
 import { FormatBar } from './FormatBar';
+import { PhotoWithView } from './PhotoView';
 import { TableBar } from './TableBar';
 import { PlainTextField, TooLong, type BodyFieldProps } from './PlainTextField';
 
@@ -31,12 +36,23 @@ export default function RichTextField(props: BodyFieldProps) {
   return loaded ? <Rich {...props} loaded={loaded} onChange={onChange} /> : <PlainTextField {...props} onChange={onChange} />;
 }
 
-function Rich({ id, labelId, onChange, autoFocus, ref, loaded }: BodyFieldProps & { loaded: Loaded }) {
+function Rich({ id, labelId, onChange, autoFocus, onAddPhoto, onPreparing, onLatePhoto, ref, loaded }: BodyFieldProps & { loaded: Loaded }) {
   const [full, setFull] = useState(false);
   const report = useRef(onChange);
   report.current = onChange;
   const first = useRef(loaded);
-  const all = useMemo(() => [...extensions, NoteTables, NoteText.configure({ loaded: first.current, onFull: () => setFull(true) })], []);
+  const all = useMemo(
+    () => [
+      ...extensions.map((extension) => (extension.name === 'photo' ? PhotoWithView : extension)),
+      NoteTables,
+      NoteText.configure({ loaded: first.current, onFull: () => setFull(true), onManyPhotos: () => notify.error(t('notes.photo.max')) }),
+    ],
+    [],
+  );
+  /** Noch nie in den Text getippt: Dann gehört ein Foto ans Ende und nicht unter die erste Zeile */
+  const entered = useRef(autoFocus);
+  const picker = useRef<HTMLInputElement>(null);
+  const [preparing, setPreparing] = useState(false);
 
   const editor = useEditor({
     extensions: all,
@@ -46,6 +62,9 @@ function Rich({ id, labelId, onChange, autoFocus, ref, loaded }: BodyFieldProps 
     coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: '\n' } },
     editorProps: {
       attributes: { id, role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, class: cn(selectClass, 'h-auto min-h-56 py-3', prose) },
+    },
+    onFocus: () => {
+      entered.current = true;
     },
     onUpdate: ({ editor: e }) => {
       setFull(false);
@@ -89,9 +108,43 @@ function Rich({ id, labelId, onChange, autoFocus, ref, loaded }: BodyFieldProps 
     if (!tableAt(editor.state.selection.$from)) editor.view.dispatch(insertTable(editor.state));
   }
 
+  function choosePhotos(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = [...(event.target.files ?? [])];
+    event.target.value = ''; // dieselbe Datei soll erneut wählbar sein
+    onPreparing(addPhotos(chosen));
+  }
+
+  async function addPhotos(chosen: File[]) {
+    const room = PHOTOS_MAX - countPhotos(editor.state.doc);
+    if (chosen.length > room) notify.error(t('notes.photo.max'));
+    setPreparing(true);
+    try {
+      for (const file of chosen.slice(0, Math.max(0, room))) {
+        const path = await onAddPhoto(file);
+        if (editor.isDestroyed) {
+          onLatePhoto(path);
+          continue;
+        }
+        editor.view.dispatch(insertPhotos(editor.state, [path], !entered.current));
+        entered.current = true;
+      }
+    } catch (error) {
+      showError(error, 'Foto einfügen');
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   return (
     <>
-      <FormatBar active={active} onFormat={format} onTable={table} tableBar={active.table ? <TableBar editor={editor} /> : null} />
+      <FormatBar active={active} onFormat={format} onTable={table} onPhoto={() => picker.current?.click()} photoBusy={preparing} tableBar={active.table ? <TableBar editor={editor} /> : null} />
+      {/* ohne capture: Das Handy fragt selbst, ob Kamera oder Galerie */}
+      <input ref={picker} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden onChange={choosePhotos} />
+      {preparing ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('notes.photo.preparing')}
+        </p>
+      ) : null}
       <div className="relative">
         <EditorContent editor={editor} />
         {active.empty ? (
@@ -122,7 +175,7 @@ const prose = [
   '[&_pre]:my-1.5 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:p-0 [&_pre_code]:[overflow-wrap:normal]',
   '[&_hr]:my-3 [&_hr]:border-border [&_u]:underline-offset-2',
   // Tabellen: breite wischt man seitlich; darunter bleibt Platz zum Antippen
-  '[&_.tableWrapper]:my-2 [&_.tableWrapper]:overflow-x-auto [&_.tableWrapper]:overscroll-x-contain [&:has(>.tableWrapper:last-child)]:pb-12',
+  '[&_.tableWrapper]:my-2 [&_.tableWrapper]:overflow-x-auto [&_.tableWrapper]:overscroll-x-contain [&:has(>:is(.tableWrapper,.node-photo):last-child)]:pb-12',
   '[&_table]:border-collapse [&_:is(td,th)]:h-11 [&_:is(td,th)]:border [&_:is(td,th)]:border-border [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-1.5 [&_:is(td,th)]:text-left [&_:is(td,th)]:align-top',
   '[&_table]:[overflow-wrap:break-word] [&_th]:bg-muted [&_th]:font-bold [&_:is(td,th):focus-within]:bg-accent [&_.selectedCell]:bg-accent',
 ].join(' ');

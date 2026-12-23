@@ -265,7 +265,7 @@ Haushalts-Ereignisse.
   bedienbar. Vorhandene Notizen bleiben unverändert.
 - **Notizen: Unterstreichen** als weiterer Knopf.
 
-### 6.8 Anhänge in Notizen (5e, vor dem Kalender; Plan bestätigt 2026-12-23, noch nichts gebaut)
+### 6.8 Anhänge in Notizen (5e, vor dem Kalender; Plan bestätigt und umgesetzt 2026-12-23)
 **Wunsch (2026-12-23):** Fotos aus der Galerie und direkt mit der Kamera, verkleinert, im Text oder als Anhang darunter · Videos nur als
 Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
 

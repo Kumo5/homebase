@@ -9,7 +9,7 @@ import type { ImageDraft, PreparedImage } from './types';
  * Der Abgleich mit dem Server passiert in fileSync.ts.
  */
 
-/** Ordner der Bilder je Bereich. Die Datenbank erlaubt „einkauf“ (0007) und „vorrat“ (0010). */
+/** Ordner der Bilder je Bereich. Die Datenbank erlaubt „einkauf“ (0007) und „vorrat“ (0010). Notizfotos (0019) haben eigene Pfade im Modul. */
 export type FileFolder = 'einkauf' | 'vorrat';
 
 /**
@@ -31,7 +31,7 @@ export async function storeNewFile(db: HomebaseDB, path: string, image: Prepared
   notifyLocalChange();
 }
 
-function putNewFile(db: HomebaseDB, path: string, image: PreparedImage, now: Date) {
+function putNewFile(db: HomebaseDB, path: string, image: Pick<PreparedImage, 'data' | 'type'>, now: Date) {
   return db._files.put({
     path,
     data: image.data,
@@ -43,6 +43,18 @@ function putNewFile(db: HomebaseDB, path: string, image: PreparedImage, now: Dat
   });
 }
 
+/**
+ * Kopie an einem anderen Ort, zum Hochladen vorgemerkt (liegt sie auf dem Server schon, gilt das als erledigt).
+ * false = Die Datei liegt nicht auf diesem Gerät. Gibt es nur noch das Ziel, genügt das.
+ */
+export async function copyFile(db: HomebaseDB, from: string, to: string, now = new Date()): Promise<boolean> {
+  const file = (await db._files.get(from)) ?? (await db._files.get(to));
+  if (!file) return false;
+  await putNewFile(db, to, file, now);
+  await db._files.update(to, { copied: true });
+  return true;
+}
+
 /** Datei zum Löschen vormerken (nach FILE_DELETE_DELAY_MS) */
 export async function scheduleFileDelete(db: HomebaseDB, path: string, now = Date.now(), delay = FILE_DELETE_DELAY_MS) {
   await db._file_deletes.put({ path, due_at: now + delay, attempts: 0, next_attempt_at: 0 });
@@ -51,6 +63,16 @@ export async function scheduleFileDelete(db: HomebaseDB, path: string, now = Dat
 /** Vorgemerkte Löschung zurücknehmen („Rückgängig“) */
 export async function cancelFileDelete(db: HomebaseDB, path: string) {
   await db._file_deletes.delete(path);
+}
+
+/** Noch nicht hochgeladene Datei zurückhalten: bleibt auf dem Gerät sichtbar, geht aber nicht mehr auf den Server */
+export async function holdFile(db: HomebaseDB, path: string) {
+  if ((await db._files.get(path))?.upload === 1) await db._files.update(path, { upload: 0, held: true });
+}
+
+/** Doch gebraucht: eine zurückgehaltene Datei wieder zum Hochladen vormerken */
+export async function releaseFile(db: HomebaseDB, path: string) {
+  if ((await db._files.get(path))?.held) await db._files.update(path, { upload: 1, held: false, attempts: 0, next_attempt_at: 0 });
 }
 
 /** Anzahl Dateien, die noch hochgeladen werden müssen (für das Sync-Symbol) */

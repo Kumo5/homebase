@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import { onNoteCollision } from './copies';
+import { NOTE_BODY_MAX, NOTE_TITLE_MAX } from './limits';
 
 /** Tabelle der Notizen (Migration 0018_notizen). Die Regeln hier sind dieselben wie in der Datenbank. */
 
 const timestamp = z.string().min(1);
 
-export const NOTE_TITLE_MAX = 200;
-export const NOTE_BODY_MAX = 50_000;
+export { NOTE_BODY_MAX, NOTE_TITLE_MAX };
 export const TAGS_MAX = 10;
 export const TAG_MAX = 30;
 

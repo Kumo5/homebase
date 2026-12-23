@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Bold, Heading, List, ListChecks, Table, Underline, type LucideIcon } from 'lucide-react';
+import { Bold, Heading, ImagePlus, List, ListChecks, Table, Underline, type LucideIcon } from 'lucide-react';
 import { t, type TextKey } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import type { Format } from '../data/markdown';
@@ -17,23 +17,27 @@ const INLINE: Format[] = ['bold', 'underline'];
 
 /**
  * Knöpfe über dem Text, bleiben beim Scrollen stehen. `active`: was an der Schreibstelle gerade gilt.
- * `onTable` fehlt im einfachen Textfeld; `tableBar` steht darunter, solange man in einer Tabelle schreibt.
+ * `onTable` fehlt im einfachen Textfeld; `onPhoto` ebenso; `tableBar` steht darunter, solange man in einer Tabelle schreibt.
  */
 export function FormatBar({
   active,
   onFormat,
   onTable,
+  onPhoto,
+  photoBusy,
   tableBar,
 }: {
   active?: Record<Format, boolean>;
   onFormat: (format: Format) => void;
   onTable?: () => void;
+  onPhoto?: () => void;
+  photoBusy?: boolean;
   tableBar?: ReactNode;
 }) {
   const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
   return (
     <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-1 bg-background px-1 py-1">
-      <div role="toolbar" aria-label={t('notes.format.label')} className="flex gap-1">
+      <div role="toolbar" aria-label={t('notes.format.label')} className="flex flex-wrap gap-0.5 sm:gap-1">
         {FORMATS.map(({ format, icon: Icon, label }) => (
           <Button
             key={format}
@@ -65,6 +69,11 @@ export function FormatBar({
             onClick={onTable}
           >
             <Table />
+          </Button>
+        ) : null}
+        {onPhoto ? (
+          <Button type="button" variant="outline" size="icon" aria-label={t('notes.format.photo')} title={t('notes.format.photo')} disabled={photoBusy} onClick={onPhoto}>
+            <ImagePlus />
           </Button>
         ) : null}
       </div>

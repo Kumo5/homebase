@@ -17,6 +17,7 @@ import { Switch } from '@/shared/ui/switch';
 import { AccountSection } from '../components/AccountSection';
 import { ExportSection } from '../components/ExportSection';
 import { HouseholdsSection } from '../components/HouseholdsSection';
+import { PhotoUsageRow } from '../components/PhotoUsageRow';
 import { SettingsGroup, SettingsRow, SettingsSheetRow } from '../components/SettingsGroup';
 import { SyncSection } from '../components/SyncSection';
 
@@ -160,6 +161,7 @@ export default function SettingsPage() {
         <SettingsGroup title={t('settings.group.data')}>
           <SyncSection />
           <ExportSection />
+          <PhotoUsageRow />
         </SettingsGroup>
         <SettingsGroup title={t('settings.about')}>
           <SettingsRow icon={Info} title={t('app.name')} text={t('settings.about.version', { version: __APP_VERSION__ })} />

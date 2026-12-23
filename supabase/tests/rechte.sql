@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben und Notizen (Phase 1b, erweitert um 0003 bis 0018)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben und Notizen (Phase 1b, erweitert um 0003 bis 0019)
 -- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -143,6 +143,11 @@ declare
   nv    uuid := gen_random_uuid();   -- private Notiz von D, offline gemeinsam und wieder privat (0018)
   ne    uuid := gen_random_uuid();   -- private Notiz von E in hg (0018)
   nu    uuid := gen_random_uuid();   -- private Notiz von E in hu, wo E entfernt wird (0018)
+  wg    text;   -- gemeinsames Notizfoto in hg (0019)
+  wd    text;   -- privates Notizfoto von D in hg (0019)
+  we    text;   -- privates Notizfoto von E in hg (0019)
+  wu    text;   -- privates Notizfoto von E in hu, wo E entfernt wird (0019)
+  ziel  text;   -- Pfad eines verbotenen Uploads (0019)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1391,6 +1396,9 @@ begin
   perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = tu), '201a E sieht die eigene private Aufgabe');
   insert into homebase.notes (id, household_id, title, visibility) values (nu, hu, 'Privat E in hu', 'private');
   perform pg_temp.pruefe(exists (select 1 from homebase.notes where id = nu), '245a E sieht die eigene private Notiz');
+  wu := hu::text || '/privat/' || e::text || '/' || gen_random_uuid()::text || '.webp';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', wu);
+  perform pg_temp.pruefe(exists (select 1 from storage.objects where name = wu), '264a E sieht das eigene private Foto');
   perform pg_temp.als(d);
   code2 := homebase.create_invitation(hw, 'member', 7, null) ->> 'code';
   perform pg_temp.als(e);
@@ -1407,6 +1415,8 @@ begin
     '201 nach dem Entfernen aus dem Haushalt sieht E dort auch die eigene private Aufgabe nicht mehr');
   perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id = nu),
     '245 und auch die eigene private Notiz nicht mehr');
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where name = wu),
+    '264 und auch das eigene private Notizfoto nicht mehr');
 
   -- Signale: gemeinsam eines, privat keines
   execute 'reset role';
@@ -2026,6 +2036,113 @@ begin
   end;
   perform pg_temp.als(d);
 
+  -- ================================================================ 0019: Fotos in Notizen (D Eigentümer, E Mitglied in hg)
+  wg := hg::text || '/notizen/' || gen_random_uuid()::text || '.webp';
+  wd := hg::text || '/privat/' || d::text || '/' || gen_random_uuid()::text || '.webp';
+  we := hg::text || '/privat/' || e::text || '/' || gen_random_uuid()::text || '.jpg';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', wg), ('homebase-files', wd);
+  perform pg_temp.pruefe((select count(*) from storage.objects where name in (wg, wd)) = 2,
+    '265 D lädt ein gemeinsames und ein privates Notizfoto hoch und sieht beide');
+  update storage.objects set name = hg::text || '/notizen/' || gen_random_uuid()::text || '.webp' where name = wd;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '266 ein Foto lässt sich nicht verschieben oder umbenennen, auch nicht das eigene');
+  foreach ziel in array array[
+    hg::text || '/privat/' || gen_random_uuid()::text || '.webp',                              -- ohne Person
+    hg::text || '/notizen/' || d::text || '/' || gen_random_uuid()::text || '.webp',           -- Unterordner
+    hg::text || '/privat/' || d::text || '/../' || gen_random_uuid()::text || '.webp',
+    hg::text || '/privat/' || d::text || '/' || gen_random_uuid()::text || '.pdf',
+    hg::text || '/notizen/' || gen_random_uuid()::text || '.mp4',
+    hg::text || '/Notizen/' || gen_random_uuid()::text || '.webp'] loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('homebase-files', ziel);
+      raise exception 'FEHLER: 267 Pfad in falscher Form muss abgelehnt werden: %', ziel;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+
+  -- E (Mitglied): gemeinsam ja, D's private Fotos weder sehen noch löschen noch dort etwas ablegen
+  perform pg_temp.als(e);
+  insert into storage.objects (bucket_id, name) values ('homebase-files', we);
+  perform pg_temp.pruefe(exists (select 1 from storage.objects where name = wg)
+      and exists (select 1 from storage.objects where name = we)
+      and not exists (select 1 from storage.objects where name = wd),
+    '268 E sieht das gemeinsame und das eigene private Foto, nicht das private von D');
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', hg::text || '/privat/' || d::text || '/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 269 ein Mitglied darf nichts in den privaten Ordner einer anderen Person legen';
+  exception when insufficient_privilege then null;
+  end;
+  delete from storage.objects where name = wd;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '270 E kann D''s privates Foto nicht löschen');
+  ziel := hg::text || '/notizen/' || gen_random_uuid()::text || '.webp';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', ziel);
+  delete from storage.objects where name = ziel;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1, '271 Mitglieder dürfen gemeinsame Fotos hochladen und löschen');
+
+  -- D ist Eigentümer des Haushalts und kommt trotzdem nicht an E's private Fotos
+  perform pg_temp.als(d);
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where name = we)
+      and exists (select 1 from storage.objects where name = wd),
+    '272a auch der Eigentümer sieht private Fotos anderer nicht; das eigene ist nach E''s Versuch noch da');
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', hg::text || '/privat/' || e::text || '/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 272b auch der Eigentümer darf nichts in den privaten Ordner einer anderen Person legen';
+  exception when insufficient_privilege then null;
+  end;
+  delete from storage.objects where name = we;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '272c und dort nichts löschen');
+
+  -- E als Gast: gemeinsame Fotos ansehen, sonst nichts
+  perform homebase.set_member_role(me1, 'guest');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from storage.objects where name = wg)
+      and not exists (select 1 from storage.objects where name = wd), '273a ein Gast sieht nur gemeinsame Fotos');
+  foreach ziel in array array[
+    hg::text || '/notizen/' || gen_random_uuid()::text || '.webp',
+    hg::text || '/privat/' || e::text || '/' || gen_random_uuid()::text || '.webp',
+    hg::text || '/privat/' || d::text || '/' || gen_random_uuid()::text || '.webp'] loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('homebase-files', ziel);
+      raise exception 'FEHLER: 273b ein Gast darf keine Notizfotos hochladen: %', ziel;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  delete from storage.objects where name in (wg, wd, we);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '273c ein Gast kann keine Notizfotos löschen');
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'member');
+
+  -- B gehört nicht zum Haushalt
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where name in (wg, wd, we, wu)),
+    '274a ein fremdes Konto sieht keine Notizfotos');
+  foreach ziel in array array[
+    hg::text || '/notizen/' || gen_random_uuid()::text || '.webp',
+    hg::text || '/privat/' || b::text || '/' || gen_random_uuid()::text || '.webp',
+    hg::text || '/privat/' || d::text || '/' || gen_random_uuid()::text || '.webp'] loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('homebase-files', ziel);
+      raise exception 'FEHLER: 274b ein fremdes Konto darf hier keine Notizfotos hochladen: %', ziel;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  delete from storage.objects where name in (wg, wd, we);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '274c und keine löschen');
+  begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', hb::text || '/privat/' || d::text || '/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 275 auch im eigenen Haushalt nichts in den privaten Ordner einer anderen Person';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(d);
+
   res := homebase.account_deletion_overview();
   perform pg_temp.pruefe(res -> 'blocked' = '["Gemeinsam 7e"]'
       and res -> 'delete' = '["Allein 7e", "Früher geteilt 7e", "Haushalt D"]' and res -> 'keep' = '[]',
@@ -2071,8 +2188,11 @@ begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   perform set_config('role', 'service_role', true);
   res := homebase.account_deletion_files(d);
-  perform pg_temp.pruefe(jsonb_array_length(res) = 1 and res ->> 0 like hd::text || '/%',
+  perform pg_temp.pruefe((select count(*) from jsonb_array_elements_text(res) x where x like hd::text || '/%') = 1
+      and not exists (select 1 from jsonb_array_elements_text(res) x where x like hg::text || '/%' and x <> wd),
     '190 nur Fotos aus Haushalten, die verschwinden, nicht aus dem gemeinsamen');
+  perform pg_temp.pruefe(res ? wd and res ? wu and not res ? wg and not res ? we and jsonb_array_length(res) = 3,
+    '276 dazu das eigene private Notizfoto, aber weder gemeinsame noch private Notizfotos anderer');
   perform homebase.delete_account(d);
   begin
     perform homebase.delete_account(d);
@@ -2217,6 +2337,12 @@ begin
   exception when insufficient_privilege then null;  -- gar kein Leserecht ist ebenso in Ordnung
   end;
   begin
+    insert into storage.objects (bucket_id, name)
+      values ('homebase-files', hg::text || '/notizen/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 277 Nicht angemeldete Besucher dürfen keine Notizfotos hochladen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform homebase_private.is_household_member(ha);
     raise exception 'FEHLER: 22 Nicht angemeldete Besucher dürfen die Rechte-Funktionen nicht aufrufen';
   exception when insufficient_privilege then null;
@@ -2256,9 +2382,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 263 Rechte-Tests bestanden.';
+  raise notice 'Alle 277 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 263 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 277 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

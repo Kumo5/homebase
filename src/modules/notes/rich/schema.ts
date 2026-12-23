@@ -3,6 +3,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 import { t } from '@/shared/i18n';
+import { Photo } from './photo';
 import { tableAt } from './table';
 
 /** Wie in Tiptap, darf aber auch in fettem Text stehen (Markdown erlaubt das) */
@@ -30,7 +31,9 @@ const simpleCell = {
 const Basics = StarterKit.extend({
   addExtensions() {
     return (this.parent?.() ?? []).map((extension: AnyExtension) =>
-      extension.name !== 'horizontalRule'
+      extension.name === 'doc'
+        ? extension.extend({ content: '(block | photo)+' })
+        : extension.name !== 'horizontalRule'
         ? extension
         : extension.extend({
             addInputRules() {
@@ -43,7 +46,7 @@ const Basics = StarterKit.extend({
   },
 });
 
-/** Alles, was der Editor darstellen kann. Was hier fehlt (Bilder, Fußnoten), öffnet im einfachen Textfeld. */
+/** Alles, was der Editor darstellen kann. Was hier fehlt (Bilder von Webseiten, Fußnoten), öffnet im einfachen Textfeld. */
 export const extensions: Extensions = [
   Basics.configure({
     code: false,
@@ -53,6 +56,7 @@ export const extensions: Extensions = [
     link: { openOnClick: false, autolink: false, linkOnPaste: false },
   }),
   InlineCode,
+  Photo,
   Table.configure({ cellMinWidth: 104 }),
   TableRow,
   TableHeader.extend(simpleCell),

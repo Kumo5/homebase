@@ -2,6 +2,7 @@ import { Extension, type Editor } from '@tiptap/react';
 import type { Node, ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { selectedRect } from '@tiptap/pm/tables';
+import { continueBelow } from './photo';
 
 /** Bedienung der Tabellen im Notizen-Editor: anlegen, Eingabetaste, Zeilen und Spalten, Einfügen aus anderen Programmen */
 type Spot = { table: Node; tablePos: number; row: number; column: number };
@@ -16,12 +17,6 @@ export function tableAt($pos: ResolvedPos): Spot | null {
 }
 
 const isEmpty = (node: Node) => !node.textContent.trim();
-
-/** Schreibstelle in den Absatz hinter `pos` setzen; fehlt er, kommt er dazu */
-function continueBelow(tr: Transaction, pos: number): Transaction {
-  if (tr.doc.resolve(pos).nodeAfter?.type.name !== 'paragraph') tr.insert(pos, tr.doc.type.schema.nodes.paragraph!.create());
-  return tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView();
-}
 
 /** Neue Tabelle mit zwei Spalten unter der Zeile, in der man gerade ist (nie in einer Liste oder einem Zitat) */
 export function insertTable(state: EditorState): Transaction {
@@ -141,12 +136,12 @@ export const NoteTables = Extension.create({
             if (inline.length) view.dispatch(state.tr.replaceWith(state.selection.from, state.selection.to, inline).scrollIntoView());
             return true;
           },
-          // Unter einer Tabelle am Ende der Notiz steht noch keine Zeile, in die man tippen könnte
+          // Unter einer Tabelle oder einem Foto am Ende der Notiz steht noch keine Zeile, in die man tippen könnte
           handleDOMEvents: {
             click(view, event) {
               const last = view.state.doc.lastChild;
               const box = view.dom.lastElementChild?.getBoundingClientRect();
-              if (last?.type.name !== 'table' || !box || event.clientY <= box.bottom) return false;
+              if (!/^(?:table|photo)$/.test(last?.type.name ?? '') || !box || event.clientY <= box.bottom) return false;
               view.dispatch(continueBelow(view.state.tr, view.state.doc.content.size));
               view.focus();
               return true;

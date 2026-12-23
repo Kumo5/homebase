@@ -19,6 +19,10 @@ export type LocalFile = {
   /** Zeitpunkt (ms), ab dem der nächste Versuch erlaubt ist */
   next_attempt_at: number;
   last_error?: string;
+  /** Kopie aus einem anderen Ordner: kann auf dem Server von früher schon liegen, auch wenn upload = 1 ist */
+  copied?: boolean;
+  /** Zurückgehalten: nie hochgeladen und wohl nicht mehr gebraucht (upload = 0). Wird sie doch gebraucht, holt releaseFile das nach. */
+  held?: boolean;
   created_at: string;
 };
 

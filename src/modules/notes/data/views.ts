@@ -1,4 +1,5 @@
 import { plainText } from './markdown';
+import { withoutPhotos } from './photoText';
 import type { NoteRow } from './tables';
 
 const byChange = (a: NoteRow, b: NoteRow) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id);
@@ -24,7 +25,7 @@ export function searchNotes(notes: readonly NoteRow[], query: string): NoteRow[]
   const words = query.toLowerCase().split(/\s+/).map((w) => w.replace(/^#/, '')).filter(Boolean);
   if (!words.length) return [...notes];
   return notes.filter((n) => {
-    const text = `${n.title}\n${plainText(n.body_md)}\n${n.body_md}\n${n.tags.join('\n')}`.toLowerCase();
+    const text = `${n.title}\n${plainText(n.body_md)}\n${withoutPhotos(n.body_md)}\n${n.tags.join('\n')}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }
@@ -32,7 +33,7 @@ export function searchNotes(notes: readonly NoteRow[], query: string): NoteRow[]
 /** Vorschau in der Übersicht: Anfang des Textes ohne Markdown-Zeichen, ohne den Titel zu wiederholen */
 export function preview(note: Pick<NoteRow, 'title' | 'body_md'>): string {
   // Der Anfang genügt; ein langer Text muss dafür nicht ganz durchgearbeitet werden
-  const lines = plainText(note.body_md.slice(0, 600)).split('\n').filter(Boolean);
+  const lines = plainText(withoutPhotos(note.body_md).slice(0, 600)).split('\n').filter(Boolean);
   if (lines[0] === note.title) lines.shift();
   return lines.join(' ').slice(0, 200);
 }

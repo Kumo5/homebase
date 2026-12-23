@@ -170,7 +170,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   /** Was `onCollision` zusätzlich in der Transaktion braucht */
   function collisionTables(cfg: SyncTableConfig) {
-    return cfg.onCollision ? [db.rows(cfg.name), db.rows('household_members'), db._meta] : [];
+    return cfg.onCollision ? [db.rows(cfg.name), db.rows('household_members'), db._meta, db._files, db._file_deletes] : [];
   }
 
   /**

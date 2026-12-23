@@ -3,6 +3,7 @@ import { ArrowLeft, Lock, Plus, Trash2, Users, X, type LucideIcon } from 'lucide
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t, type TextKey } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
+import { prepareImage } from '@/shared/files/resizeImage';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -10,8 +11,10 @@ import { Label } from '@/shared/ui/label';
 import { cleanTags, deriveTitle } from '../data/content';
 import { defaultVisibility } from '../data/copies';
 import { showError, useNoteDraft, type SaveState } from '../data/hooks';
+import { loadPhotos, storePhoto } from '../data/photos';
+import { PHOTO_MAX_SIDE, photoLine } from '../data/photoText';
 import { canMakePrivate, setVisibility, type Visibility } from '../data/repository';
-import { NOTE_TITLE_MAX, TAG_MAX, TAGS_MAX, type NoteRow } from '../data/tables';
+import { NOTE_BODY_MAX, NOTE_TITLE_MAX, TAG_MAX, TAGS_MAX, type NoteRow } from '../data/tables';
 
 /** Erst mit dem Öffnen geladen: Der Editor ist groß, die Übersicht braucht ihn nicht */
 const RichTextField = lazy(() => import('./RichTextField'));
@@ -43,7 +46,7 @@ export function NoteEditor({
   onMoved: (newId: string) => void;
   onDelete: (note: NoteRow) => Promise<boolean>;
 }) {
-  const { db, userId, householdId } = useData();
+  const { db, userId, householdId, files } = useData();
   const editor = useNoteDraft({ id, note, startVisibility: defaultVisibility(userId, householdId), onMoved });
   const { draft, change } = editor;
   const [asking, setAsking] = useState<Visibility | null>(null);
@@ -51,11 +54,40 @@ export function NoteEditor({
   const bodyId = useId();
   const body = useRef<{ focus: () => void }>(null);
 
+  /** Fotos, die gerade vorbereitet werden: Erst wenn sie im Text stehen, darf die Notiz zugehen oder umziehen */
+  const photos = useRef(Promise.resolve());
+  const leaving = useRef(false);
+  const visibility = useRef(editor.visibility);
+  visibility.current = editor.visibility;
+
   async function finish() {
+    if (leaving.current) return;
+    leaving.current = true;
+    await photos.current;
+    leaving.current = false;
     if ((await editor.flush()) && !editor.movedAway()) onDone(!editor.leavesNothing());
   }
 
+  async function addPhoto(file: File): Promise<string> {
+    const image = await prepareImage(file, PHOTO_MAX_SIDE);
+    return storePhoto(db, { userId, householdId, visibility: visibility.current }, image);
+  }
+
+  /** Mit der Zurück-Taste gegangen, bevor das Foto fertig war: Es kommt ans Ende der Notiz */
+  function addLatePhoto(path: string) {
+    const text = editor.current().body_md;
+    const body_md = `${text}${text.trim() ? '\n\n' : ''}${photoLine(path, t('notes.photo'))}`;
+    if ([...body_md].length <= NOTE_BODY_MAX) editor.change({ body_md });
+  }
+
   async function changeVisibility(next: Visibility) {
+    try {
+      await photos.current;
+      await loadPhotos(db, files, { userId, householdId, visibility: next }, editor.current().body_md);
+    } catch (error) {
+      return showError(error, 'Fotos umstellen');
+    }
+    await photos.current; // währenddessen gewählt
     // Freigeben: erst speichern. Privat stellen: gerade NICHT mehr speichern, sonst stünde das zuletzt Getippte noch in der
     // gemeinsamen Notiz; der Entwurf geht direkt in die private. Ein schon laufendes Speichern wird nur abgewartet.
     if (next === 'private') editor.stop();
@@ -135,6 +167,11 @@ export function NoteEditor({
             value={draft.body_md}
             onChange={(body_md) => change({ body_md })}
             autoFocus={!note}
+            onAddPhoto={addPhoto}
+            onPreparing={(work) => {
+              photos.current = work;
+            }}
+            onLatePhoto={addLatePhoto}
           />
         </Suspense>
       </div>
@@ -147,6 +184,10 @@ export function NoteEditor({
           className="-ml-3 self-start text-destructive"
           onClick={() => {
             void (async () => {
+              if (leaving.current) return;
+              leaving.current = true;
+              await photos.current;
+              leaving.current = false;
               if (!(await editor.flush()) || editor.movedAway()) return;
               editor.stop();
               if (!(await onDelete(note))) editor.resume();

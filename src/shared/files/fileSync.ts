@@ -1,6 +1,7 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import { backoffDelay } from '@/shared/sync/backoff';
 import { TransportError, type ErrorKind, type SyncRunResult } from '@/shared/sync/types';
+import { releaseFile } from './store';
 import type { FileTransport } from './types';
 
 /**
@@ -17,11 +18,17 @@ export type FileRunResult = { ok: boolean; uploaded: number; removed: number; er
 
 export type FileRunOptions = { uploads?: boolean; deletes?: boolean };
 
+/**
+ * Tabelle → Spalte, in deren Text Dateien stehen (Notizen). Gelöschte Zeilen zählen hier nicht: Eine privat gestellte
+ * Notiz behält ihren Text als gelöschte Zeile, ihre gemeinsamen Fotos sollen trotzdem verschwinden.
+ */
+export type TextColumns = Readonly<Record<string, string>>;
+
 export type FileSync = {
   /** Ohne Angabe beides; DataProvider ruft erst { deletes: false }, nach den Daten { uploads: false } */
   run(options?: FileRunOptions): Promise<FileRunResult>;
   /** Lädt ein Bild, das dieses Gerät noch nicht hat. Schlägt das fehl, frühestens nach RETRY_MS erneut. */
-  ensureLocal(path: string): Promise<void>;
+  ensureLocal(path: string, options?: { /** ohne diese Wartezeit */ retry?: boolean }): Promise<void>;
 };
 
 /** Nach einem fehlgeschlagenen Download (Datei noch nicht hochgeladen, offline) so lange nicht erneut versuchen */
@@ -36,11 +43,18 @@ function asTransportError(error: unknown): TransportError {
 }
 
 /** Zeigt noch eine lokale Zeile (auch eine gelöschte, die per Rückgängig zurückkommen kann) auf diese Datei? */
-async function isReferenced(db: HomebaseDB, tables: readonly string[], path: string): Promise<boolean> {
+async function isReferenced(db: HomebaseDB, tables: readonly string[], texts: TextColumns, path: string): Promise<boolean> {
   for (const table of tables) {
     const count = await db
       .rows(table)
       .filter((row) => row.image_path === path)
+      .count();
+    if (count > 0) return true;
+  }
+  for (const [table, column] of Object.entries(texts)) {
+    const count = await db
+      .rows(table)
+      .filter((row) => !row.deleted_at && String(row[column] ?? '').includes(path))
       .count();
     if (count > 0) return true;
   }
@@ -52,6 +66,7 @@ export function createFileSync(options: {
   transport: FileTransport;
   /** Tabellen mit der Spalte image_path */
   imageTables: readonly string[];
+  textColumns?: TextColumns;
   /**
    * Zeigt auf dem Server noch eine Zeile (auch eine gelöschte) auf diese Datei? Schützt davor, dass ein anderes
    * Gerät mit einer älteren Fassung der Zeile das Bild zurückbringt, nachdem es gelöscht wurde.
@@ -60,12 +75,13 @@ export function createFileSync(options: {
   now?: () => number;
   isOnline?: () => boolean;
 }): FileSync {
-  const { db, transport, imageTables } = options;
+  const { db, transport, imageTables, textColumns = {} } = options;
+  const fileTables = [...imageTables, ...Object.keys(textColumns)];
   const now = options.now ?? (() => Date.now());
   const isOnline = options.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   let running: Promise<FileRunResult> = Promise.resolve({ ok: true, uploaded: 0, removed: 0 });
   const retryAt = new Map<string, number>();
-  const loading = new Set<string>();
+  const loading = new Map<string, Promise<void>>();
 
   async function runOnce({ uploads: doUploads = true, deletes: doDeletes = true }: FileRunOptions): Promise<FileRunResult> {
     const result: FileRunResult = { ok: true, uploaded: 0, removed: 0 };
@@ -104,31 +120,40 @@ export function createFileSync(options: {
     if (!doDeletes) return result;
     // Warten noch Bild-Zeilen dieses Geräts auf das Hochladen, kennt der Server deren Stand nicht:
     // dann nicht löschen (der Server-Check wäre veraltet), beim nächsten Lauf erneut
-    if (imageTables.length && (await db._outbox.where('table').anyOf([...imageTables]).count()) > 0) return result;
+    if (fileTables.length && (await db._outbox.where('table').anyOf(fileTables).count()) > 0) return result;
     const deletes = await db._file_deletes.toArray();
     for (const entry of deletes) {
       if (entry.due_at > now() || entry.next_attempt_at > now()) continue;
-      if (await isReferenced(db, imageTables, entry.path)) {
+      if (await isReferenced(db, imageTables, textColumns, entry.path)) {
         // wird doch noch gebraucht (z. B. Rückgängig auf einem anderen Weg): nicht löschen
         await db._file_deletes.delete(entry.path);
+        await releaseFile(db, entry.path);
         continue;
       }
-      // noch nicht hochgeladen? Dann gab es die Datei auf dem Server nie: nur lokal wegwerfen
+      // noch nicht hochgeladen? Dann gab es die Datei auf dem Server nie: nur lokal wegwerfen.
+      // Kopien (copyFile) können dort aber von früher liegen
       const local = await db._files.get(entry.path);
       try {
-        if (!local?.upload) {
+        if (!local?.upload || local.copied) {
           if (options.referencedOnServer && (await options.referencedOnServer(entry.path))) {
             // ein anderes Gerät nutzt das Bild wieder: behalten, Vormerkung streichen
             await db._file_deletes.delete(entry.path);
+            await releaseFile(db, entry.path);
             continue;
           }
           await transport.remove(entry.path);
         }
         await db.transaction('rw', db._files, db._file_deletes, async () => {
+          const mark = await db._file_deletes.get(entry.path);
+          if (mark?.due_at !== entry.due_at) {
+            // Währenddessen wieder gebraucht (Rückgängig, Umstellen): behalten und erneut hochladen
+            await db._files.update(entry.path, { upload: 1, held: false, attempts: 0, next_attempt_at: 0 });
+            return;
+          }
           await db._file_deletes.delete(entry.path);
           await db._files.delete(entry.path);
+          result.removed++;
         });
-        result.removed++;
       } catch (error) {
         const te = asTransportError(error);
         fail(te);
@@ -152,33 +177,40 @@ export function createFileSync(options: {
       return next;
     },
 
-    async ensureLocal(path) {
-      if (loading.has(path) || (retryAt.get(path) ?? 0) > now() || !isOnline()) return;
-      loading.add(path);
-      try {
-        if (await db._files.get(path)) return;
-        const file = await transport.download(path);
-        // put nur, wenn inzwischen nichts Lokales entstanden ist (z. B. dasselbe Bild gerade neu abgelegt)
-        await db.transaction('rw', db._files, async () => {
-          if (await db._files.get(path)) return;
-          await db._files.put({
-            path,
-            data: file.data,
-            type: file.type,
-            upload: 0,
-            attempts: 0,
-            next_attempt_at: 0,
-            created_at: new Date(now()).toISOString(),
-          });
-        });
-        retryAt.delete(path);
-      } catch {
-        retryAt.set(path, now() + DOWNLOAD_RETRY_MS);
-      } finally {
-        loading.delete(path);
-      }
+    async ensureLocal(path, { retry = false } = {}) {
+      const running = loading.get(path);
+      if (running) return running;
+      if ((!retry && (retryAt.get(path) ?? 0) > now()) || !isOnline()) return;
+      const work = load(path);
+      loading.set(path, work);
+      await work;
     },
   };
+
+  async function load(path: string): Promise<void> {
+    try {
+      if (await db._files.get(path)) return;
+      const file = await transport.download(path);
+      // put nur, wenn inzwischen nichts Lokales entstanden ist (z. B. dasselbe Bild gerade neu abgelegt)
+      await db.transaction('rw', db._files, async () => {
+        if (await db._files.get(path)) return;
+        await db._files.put({
+          path,
+          data: file.data,
+          type: file.type,
+          upload: 0,
+          attempts: 0,
+          next_attempt_at: 0,
+          created_at: new Date(now()).toISOString(),
+        });
+      });
+      retryAt.delete(path);
+    } catch {
+      retryAt.set(path, now() + DOWNLOAD_RETRY_MS);
+    } finally {
+      loading.delete(path);
+    }
+  }
 }
 
 /** Ergebnis von Datei- und Datenabgleich zusammenfassen: der schwerere Fehler zählt */

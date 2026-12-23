@@ -298,17 +298,18 @@ weiter; andere Kanäle bleiben frei; ohne Anmeldung nichts.
 Seit `0015` (bis 200): Konto löschen. Seit `0016` (201–225): „privat bleibt privat“ bei Aufgaben und Erledigt-Einträgen, privat
 stellen (endgültig, nur durch die anlegende Person), Regeln der Felder, keine Signale für Privates, Konto löschen mit Privatem.
 Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum. Seit `0018` (245–263): Notizen.
-Zusammen **263 Prüfungen** (Probelauf 2026-12-22: alle grün).
+Seit `0019` (264–277): Notizfotos (Gast, Fremde, fremder privater Ordner, Löschliste).
+Zusammen **277 Prüfungen** (Probelauf 2026-12-23: alle grün).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
-### Advisors (Stand Phase 5c, nach `0018_notizen`: keine neuen Befundarten)
+### Advisors (Stand Phase 5e, nach `0019_notizen_fotos`: keine neuen Befundarten)
 - Sicherheit: keine Befunde zur Datenbank außer INFO „RLS ohne Policy“ auf `homebase_private.invitation_attempts`
   (gewollt: kein Zugriff über die API, nur die Funktionen schreiben dort).
 - **Bewusst akzeptiert:** „Leaked Password Protection Disabled“. Supabase kann Passwörter ablehnen, die aus
   Datenlecks bekannt sind (HaveIBeenPwned). Der Schalter ist im **Free Plan gesperrt** (vom Nutzer geprüft,
   2026-12-13). Ausgleich: mindestens 10 Zeichen, offene Registrierung gesperrt. Bei einem Wechsel auf einen
   bezahlten Plan einschalten (*Authentication → Sign In / Providers → Email*).
-- Performance: nur „Unused Index“ (Info, 10× nach 0018) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
+- Performance: nur „Unused Index“ (Info, 8× nach 0019) für Sync- und Fremdschlüssel-Indizes. Bleiben bewusst: Sie werden gebraucht,
   sobald es Daten gibt, und ohne sie meldet der Advisor fehlende Fremdschlüssel-Indizes.
 
 ---
@@ -406,6 +407,7 @@ Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch 
 Die Vorgabe der Datenbank für `visibility` ist `household`. **Die App schickt immer einen Wert mit** und setzt Neues auf `private`
 (Wunsch vom 2026-12-22), außer im persönlichen Haushalt: Den sieht ohnehin niemand sonst. Privat stellen ist ein Umzug wie bei den
 Aufgaben (`notes_guard`), nur durch die Person, die die Notiz angelegt hat.
+Fotos (`0019_notizen_fotos`, angewendet am 2026-12-23) stehen als Verweis in `body_md`, ohne eigene Tabelle (Abschnitt 6).
 
 ### Kalender (Phase 6)
 > Früher Entwurf. Er wird im Plan für Phase 6 an `VISION.md` 6.2 angepasst (u. a. Farbe, Teilnehmer).
@@ -465,6 +467,10 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
   max. **800 px** verkleinert (WebP, in Safari JPEG) und sind meist nur 5–80 KB groß.
 - Free Plan: insgesamt 1 GB Speicher, deshalb sparsam. Ersetzte/entfernte Bilder löscht die App nach
   7 Tagen selbst, wenn keine Zeile mehr darauf zeigt (`docs/SYNC.md` Abschnitt 7a).
+- **Notizfotos (`0019_notizen_fotos`, angewendet am 2026-12-23):** `<haushalt>/notizen/<uuid>.<endung>` wie die anderen Bilder;
+  `<haushalt>/privat/<person>/<uuid>.<endung>` liest, schreibt und löscht nur diese Person, solange sie Mitglied ist (schreiben nicht
+  als Gast). Drei eigene Regeln, Pfad-Prüfung in `homebase_private.note_file_household` und `note_file_owner`. Längste Seite 1600 px,
+  geschätzt 200–400 KB. Einstellungen → Daten & Export zeigt „Fotos belegen … MB“ (`storageUsage`, alle Bilder, die man sehen darf).
 
 ---
 
@@ -475,6 +481,7 @@ Haushalte, die verschwinden, und danach mit `homebase.delete_account` Daten und 
 
 | Haushalt | Was passiert |
 |---|---|
+| in jedem Haushalt: eigene private Notizfotos (seit `0019`) | werden mit gelöscht (`account_deletion_files`) |
 | persönlich, oder kein anderes aktives Mitglied | endgültig weg samt Einträgen und Fotos |
 | gemeinsam, es gibt einen weiteren Eigentümer | bleibt mit allen Einträgen und Fotos; `created_by` geht an den dienstältesten Eigentümer |
 | gemeinsam, das Konto ist einziger Eigentümer | gesperrt (`last_owner`): erst jemanden zum Eigentümer machen oder den Haushalt löschen |

@@ -1,3 +1,5 @@
+import { isPhotoLine } from './photoText';
+
 /** Kleine Helfer für den Markdown-Text der Notizen (ohne Bibliothek, damit sie auch die Übersicht nutzen kann). */
 
 const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)(?:\[([ xX])\](\s+|$))?/;
@@ -29,12 +31,12 @@ export function rehypeUnderline() {
   return (tree: unknown) => walk(tree as HtmlNode);
 }
 
-/** Lesbarer Text ohne Markdown-Zeichen, für Übersicht, Suche und Titel */
+/** Lesbarer Text ohne Markdown-Zeichen und Fotos, für Übersicht, Suche und Titel */
 export function plainText(body: string, unescape = true): string {
   const cells = (line: string) => line.split('|').map((x) => x.trim()).filter(Boolean).join(', ');
   return body
     .split('\n')
-    .filter((line) => !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*\|?\s*:?-{3,}[-|:\s]*$/.test(line))
+    .filter((line) => !isPhotoLine(line) && !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*\|?\s*:?-{3,}[-|:\s]*$/.test(line))
     .map((line) =>
       line
         .replace(/\\([!-/:-@[-`{-~])/g, (all, c: string) => (!unescape ? all : `\uE000${c.charCodeAt(0)};`))

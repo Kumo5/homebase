@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { rehypeUnderline } from '../data/markdown';
+import { isPlainAlt, photoFromAddress } from '../data/photoText';
 
 /**
  * Markdown → Editor. Gelesen wird mit demselben Baustein wie in der Leseansicht, damit beide dasselbe zeigen.
@@ -66,7 +67,13 @@ function toTree(text: string): Tree {
   return tree!;
 }
 
-const paragraph = (content: JSONContent[]): JSONContent => (content.length ? { type: 'paragraph', content } : { type: 'paragraph' });
+const isPhoto = (node: JSONContent) => node.type === 'photo';
+const paragraph = (content: JSONContent[]): JSONContent => {
+  if (content.some(isPhoto)) throw new Unsupported('photo');
+  return content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
+};
+/** Ein Foto steht immer allein auf seiner Zeile */
+const lineNode = (line: JSONContent[]): JSONContent => (line.length === 1 && isPhoto(line[0]!) ? line[0]! : paragraph(line));
 const plain = (node: Tree): string => node.value ?? (node.children ?? []).map(plain).join('');
 
 /** null = Darin ist etwas, das der Editor nicht darstellen kann */
@@ -97,6 +104,11 @@ function parse(source: string): Parsed {
         });
       } else if (node.tagName === 'br') {
         // danach folgt immer ein Text mit dem Umbruch
+      } else if (node.tagName === 'img' && !marks.length) {
+        const { src, alt, title } = node.properties ?? {};
+        const path = photoFromAddress(src);
+        if (!path || title || !isPlainAlt(String(alt ?? ''))) throw new Unsupported('img');
+        lines.at(-1)!.push({ type: 'photo', attrs: { path, alt: String(alt ?? '') } });
       } else if (node.tagName && MARKS[node.tagName]) {
         toLines(node.children ?? [], [...marks, { type: MARKS[node.tagName]! }], lines);
       } else if (node.tagName === 'a' && !node.properties?.dataFootnoteRef) {
@@ -107,6 +119,41 @@ function parse(source: string): Parsed {
       } else throw new Unsupported(node.tagName ?? node.type);
     }
     return lines;
+  }
+
+  /** Absatz mit Fotos: Jedes Foto und jedes Stück Text dazwischen wird ein eigener Teil */
+  function aroundPhotos(node: Tree, start: Point, end: Point): Piece[] {
+    const nodes = toLines(node.children ?? []).map(lineNode);
+    if (!nodes.some(isPhoto)) return [{ nodes, start, end }];
+    const point = (offset: number): Point => {
+      const above = source.slice(0, offset);
+      return { offset, line: above.split('\n').length, column: offset - above.lastIndexOf('\n') };
+    };
+    const images = node.children!.filter((c) => c.tagName === 'img').map((c) => c.position!);
+    const pieces: Piece[] = [];
+    let from = start.offset;
+    const text = (to: number, lines: JSONContent[]) => {
+      const raw = source.slice(from, to);
+      const first = from + raw.length - raw.trimStart().length;
+      const last = from + raw.trimEnd().length;
+      // Umbruch mit Rückstrich: gehört zu beiden Zeilen
+      if ((from !== start.offset && raw.startsWith('\\')) || (/(?:^|[^\\])(?:\\\\)*\\$/.test(source.slice(first, last)) && to !== end.offset)) throw new Unsupported('photo');
+      if (lines.length) pieces.push({ nodes: lines, start: point(first), end: point(last) });
+    };
+    let run: JSONContent[] = [];
+    for (const line of nodes) {
+      if (!isPhoto(line)) {
+        run.push(line);
+        continue;
+      }
+      const at = images.shift()!;
+      text(at.start.offset, run);
+      run = [];
+      pieces.push({ nodes: [line], start: at.start, end: at.end });
+      from = at.end.offset;
+    }
+    text(end.offset, run);
+    return pieces;
   }
 
   function toPieces(children: Tree[], from: Point): Piece[] {
@@ -176,6 +223,7 @@ function parse(source: string): Parsed {
       }
     }
     const { content } = join(toPieces(children, li.position!.start));
+    if (content.some(isPhoto)) throw new Unsupported('photo');
     // Der Editor braucht in jedem Punkt zuerst eine Textzeile
     if (content[0]?.type !== 'paragraph') content.unshift({ type: 'paragraph' });
     return checked === null ? { type: 'listItem', content } : { type: 'taskItem', attrs: { checked }, content };
@@ -188,11 +236,12 @@ function parse(source: string): Parsed {
     const one = (block: JSONContent): Piece[] => [{ nodes: [block], start, end }];
     switch (node.tagName) {
       case 'p':
-        return [{ nodes: toLines(children).map(paragraph), start, end }];
+        return aroundPhotos(node, start, end);
       case 'hr':
         return one({ type: 'horizontalRule' });
       case 'blockquote': {
         const { content } = join(toPieces(children, start));
+        if (content.some(isPhoto)) throw new Unsupported('photo');
         return one({ type: 'blockquote', content: content.length ? content : [{ type: 'paragraph' }] });
       }
       case 'pre': {
@@ -265,7 +314,7 @@ function parse(source: string): Parsed {
     const itemsFlush = flush && piece.items?.every((item) => item.start.column === 1);
     return {
       size: piece.nodes.length,
-      raw: type === 'paragraph' || type === 'table' || (flush && !open && (!piece.items || itemsFlush)) ? raw : null,
+      raw: type === 'paragraph' || type === 'photo' || type === 'table' || (flush && !open && (!piece.items || itemsFlush)) ? raw : null,
       gap,
       empty: empty[i]!,
       items: itemsFlush

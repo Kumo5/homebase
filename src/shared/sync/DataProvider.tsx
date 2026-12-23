@@ -64,6 +64,8 @@ type BaseValue = Omit<DataContextValue, 'householdId' | 'role' | 'canWrite' | 'h
 
 /** Tabellen mit der Spalte image_path (Migrationen 0007, 0010). Nur diese prüft das Löschen von Bildern. */
 const IMAGE_TABLES = ['items', 'categories', 'storage_locations'];
+/** Notizen nennen ihre Fotos im Text (0019) */
+const TEXT_COLUMNS = { notes: 'body_md' };
 
 
 /** Text für die letzte Fehlermeldung in den Sync-Details */
@@ -118,11 +120,13 @@ export function DataProvider({
       },
     });
     const imageTables = IMAGE_TABLES.filter((name) => tables.some((t) => t.name === name));
+    const textColumns = Object.fromEntries(Object.entries(TEXT_COLUMNS).filter(([name]) => tables.some((t) => t.name === name)));
     const files = createFileSync({
       db,
       transport: createSupabaseFileTransport(getSupabase()),
       imageTables,
-      referencedOnServer: createSupabaseReferenceCheck(getSupabase(), imageTables),
+      textColumns,
+      referencedOnServer: createSupabaseReferenceCheck(getSupabase(), imageTables, textColumns),
     });
     const fileError = (error: unknown): FileRunResult => ({
       ok: false,

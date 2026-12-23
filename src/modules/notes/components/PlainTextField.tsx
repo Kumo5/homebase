@@ -12,11 +12,17 @@ export type BodyFieldProps = {
   value: string;
   onChange: (value: string) => void;
   autoFocus: boolean;
+  /** legt ein Foto auf dem Gerät ab und nennt seinen Pfad (nur im gestalteten Textfeld) */
+  onAddPhoto: (file: File) => Promise<string>;
+  /** Läuft, bis die gewählten Fotos im Text stehen; so lange warten „Fertig“, Umstellen und Löschen */
+  onPreparing: (work: Promise<void>) => void;
+  /** Der Editor war schon zu, als das Foto fertig war */
+  onLatePhoto: (path: string) => void;
   /** Fokus von außen (Eingabetaste im Titel) */
   ref?: Ref<{ focus: () => void }>;
 };
 
-/** Einfaches Textfeld mit sichtbaren Markdown-Zeichen, für Notizen mit Bildern oder Fußnoten */
+/** Einfaches Textfeld mit sichtbaren Markdown-Zeichen, für Notizen mit fremden Bildern oder Fußnoten */
 export function PlainTextField({ id, value, onChange, autoFocus, ref }: BodyFieldProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   /** Auswahl, die nach dem nächsten Zeichnen gelten soll */

@@ -4,9 +4,11 @@ import remarkGfm from 'remark-gfm';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { rehypeUnderline } from '../data/markdown';
+import { photoFromAddress } from '../data/photoText';
+import { NotePhoto } from './NotePhoto';
 
 /**
- * Zeigt den Markdown-Text einer Notiz. HTML im Text bleibt Text (außer `<u>` zum Unterstreichen), Bilder werden nicht geladen (sie verrieten fremden
+ * Zeigt den Markdown-Text einer Notiz. HTML im Text bleibt Text (außer `<u>` zum Unterstreichen), fremde Bilder werden nicht geladen (sie verrieten fremden
  * Servern, wann jemand die Notiz liest), Verweise gehen nur zu Webseiten, E-Mail und Telefon.
  * Wird erst geladen, wenn man eine Notiz öffnet.
  */
@@ -82,7 +84,11 @@ const components: Components = {
       </a>
     );
   },
-  img: ({ alt }) => <span className="text-muted-foreground">[{t('notes.image', { alt: alt || t('notes.image.unnamed') })}]</span>,
+  img: ({ alt, src }) => {
+    const photo = photoFromAddress(src);
+    if (photo) return <NotePhoto path={photo} alt={alt || t('notes.photo')} />;
+    return <span className="text-muted-foreground">[{t('notes.image', { alt: alt || t('notes.image.unnamed') })}]</span>;
+  },
   table: ({ children }) => (
     <div className="overflow-x-auto" tabIndex={0}>
       <table className="[&_:is(td,th)]:min-w-26">{children}</table>
@@ -102,7 +108,7 @@ const components: Components = {
 const plugins = [remarkGfm, remarkLineBreaks];
 const htmlPlugins = [rehypeUnderline];
 const footnotes = { footnoteLabel: t('notes.footnotes'), footnoteBackLabel: t('notes.footnotes.back') };
-const safeUrl = (url: string) => (/^(?:https?:|mailto:|tel:|#)/i.test(url) ? url : '');
+const safeUrl = (url: string, key: string) => (/^(?:https?:|mailto:|tel:|#)/i.test(url) || (key === 'src' && photoFromAddress(url)) ? url : '');
 
 const Rendered = memo(function Rendered({ text }: { text: string }) {
   return (

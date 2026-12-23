@@ -335,6 +335,26 @@ normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gi
   auf das Foto; bekommt der neue Artikel später ein anderes Foto, bleibt das alte auf dem Server. Und solange eine
   Bild-Zeile wegen eines bleibenden Fehlers in der Outbox hängt, löscht dieses Gerät keine Bilder.
 
+### Fotos in Notizen (Phase 5e, `notes/data/photos.ts`, `photoText.ts`)
+Dieselbe Warteschlange, aber der Verweis steht im Text: `![Foto](datei:<pfad>)`, allein auf einer Zeile, längste Seite 1600 px.
+- **Ordner:** gemeinsame Notizen `<haushalt>/notizen/`, private `<haushalt>/privat/<person>/`. Bei **jedem** Speichern kopiert
+  `housePhotos` Fotos aus einem anderen Ordner dorthin, wo sie hingehören (Umstellen, Einfügen aus einer anderen Notiz, „andere Fassung“),
+  in derselben Transaktion wie die Notiz. Der Dateiname bleibt gleich, damit zählt es nicht als anderer Text.
+- **Umstellen** geht nur, wenn alle Fotos auf dem Gerät sind (`loadPhotos` lädt sie vorher); sonst kommt eine Meldung. Ein Foto, das noch
+  nicht hochgeladen war und jetzt privat ist, wird zurückgehalten (`held`): Es kommt gar nicht erst in den gemeinsamen Ordner.
+- **Aufräumen:** Ein neues Foto ist zum Löschen vorgemerkt, bis eine Notiz damit gespeichert wird. Entfernte Fotos, Fotos gelöschter Notizen und
+  die alten nach dem Umstellen sind nach 7 Tagen fällig. Gesucht wird der Pfad im Text aller **nicht gelöschten** Notizen, erst lokal, dann
+  auf dem Server (`textColumns`). Anders als bei den anderen Bildern zählen gelöschte Zeilen nicht: Eine privat gestellte Notiz
+  behält ihren Text als gelöschte Zeile.
+- **Andere Fassung:** Die Fotos wandern mit in die private Kopie; die gemeinsamen werden vorgemerkt, wenn die gültige Fassung sie nicht nennt
+  (auch ein noch wartendes wird dann erst hochgeladen und nach 7 Tagen entfernt).
+- **Kopien** (`copied`) werden beim Löschen auch dann vom Server entfernt, wenn sie hier noch auf das Hochladen warten: Von früher kann dort
+  schon eine liegen. Wird ein Foto genau während des Löschens wieder gebraucht, bleibt es auf dem Gerät und wird neu hochgeladen.
+- **Vorbereitung:** „Fertig“, Umstellen und Löschen warten, bis gewählte Fotos im Text stehen. Wer mit der Zurück-Taste geht, findet das
+  Foto am Ende der Notiz.
+- **Grenzen (akzeptiert):** Hat das Gerät ein Foto nie geladen, wenn eine „andere Fassung“ entsteht, zeigt diese weiter auf das gemeinsame Foto.
+  Löscht jemand anderes es dort, fehlt es nach 7 Tagen auch in der Kopie. Private Fotos verlassener Haushalte bleiben im Speicher (vorgemerkt).
+
 ## 8. Abmelden
 
 Vor dem Abmelden prüft die App die Outbox. Ist sie leer, wird die lokale Datenbank dieses Kontos gelöscht.

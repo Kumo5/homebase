@@ -6,6 +6,8 @@ import { compareTs } from '@/shared/sync/time';
 import type { SyncRow } from '@/shared/sync/types';
 import { notify } from '@/shared/ui/notify';
 import { cleanTags, deriveTitle, sameText, type NoteContent } from './content';
+import { dropPhotos, housePhotos, keepPhotos } from './photos';
+import { ignoringFolders } from './photoText';
 import type { NoteRow } from './tables';
 
 /**
@@ -21,12 +23,20 @@ export async function onNoteCollision(db: HomebaseDB, mineRow: SyncRow, serverRo
   const mineLoses = !server || refused || (!mine.moved_to_private && compareTs(mine.updated_at, server.updated_at) < 0);
   const lost = mineLoses ? mine : server!;
   const winner = mineLoses ? server : mine;
+  // Hier vielleicht schon entfernt oder zurückgehalten: Was die gültige Fassung nennt, wird gebraucht
+  if (winner && !winner.deleted_at) await keepPhotos(db, winner.body_md);
   if (lost.deleted_at) return verdict;
   // Selbst gelöscht oder privat gestellt: Das war gewollt, davon bleibt nichts übrig
-  if (!mineLoses && mine.deleted_at) return verdict;
+  if (!mineLoses && mine.deleted_at) {
+    await dropPhotos(db, lost.body_md, '');
+    return verdict;
+  }
   // (auch wenn der Gewinner gelöscht ist: Wer nur abgehakt oder angeheftet hat, hat nichts Neues geschrieben)
   if (winner && sameText(lost, winner)) return verdict;
-  await keepCopy(db, lost, mineLoses ? 'mine' : 'theirs');
+  const copy = await keepCopy(db, lost, mineLoses ? 'mine' : 'theirs');
+  // Die Fotos liegen jetzt bei der Kopie: Was die gültige Fassung nicht braucht, soll nicht im gemeinsamen Ordner bleiben
+  const used = (winner && !winner.deleted_at ? winner.body_md : '') + '\n' + (copy?.body_md ?? '');
+  if (copy) await dropPhotos(db, lost.body_md, used, new Date(), { holdUnsent: true });
   return verdict;
 }
 
@@ -51,9 +61,9 @@ type CopyMark = { id: string; updatedAt: string; /** ohne „(andere Fassung)“
 function grewFrom(old: NoteContent, next: NoteContent): boolean {
   // Ein aus dem Text abgeleiteter Titel steht dort ohnehin
   const titleKept = continues(old.title, next.title) || old.title === deriveTitle(old.body_md);
-  const free = next.body_md.split('\n');
+  const free = ignoringFolders(next.body_md).split('\n');
   const take = (index: number) => index >= 0 && free.splice(index, 1).length > 0;
-  const rest = old.body_md.split('\n').filter((line) => line.trim() && !take(free.indexOf(line)));
+  const rest = ignoringFolders(old.body_md).split('\n').filter((line) => line.trim() && !take(free.indexOf(line)));
   return titleKept && rest.every((line) => take(free.findIndex((l) => continues(line.trimEnd(), l))));
 }
 
@@ -76,9 +86,11 @@ function keepsNumbers(old: string, next: string): boolean {
  */
 export async function keepCopy(db: HomebaseDB, lost: NoteRow, kind: CopyKind, { silent = false } = {}): Promise<NoteRow | null> {
   if (!db.userId || (await isGuestIn(db, lost.household_id))) return null;
+  const visibility = defaultVisibility(db.userId, lost.household_id);
   const content: NoteContent = {
     title: t('notes.copy.title', { title: [...lost.title].slice(0, 170).join('') }),
-    body_md: lost.body_md,
+    // Ein Foto, das dieses Gerät nie geladen hat, bleibt ein Verweis auf das gemeinsame
+    body_md: await housePhotos(db, { householdId: lost.household_id, userId: db.userId, visibility }, lost.body_md),
     tags: lost.tags,
   };
   const mark = (await db._meta.get(metaKey(kind, lost.id)))?.value as CopyMark | undefined;
@@ -93,7 +105,7 @@ export async function keepCopy(db: HomebaseDB, lost: NoteRow, kind: CopyKind, { 
     copy = (await createRow(
       db,
       'notes',
-      { ...content, pinned: false, visibility: defaultVisibility(db.userId, lost.household_id), moved_to_private: false },
+      { ...content, pinned: false, visibility, moved_to_private: false },
       { userId: db.userId, householdId: lost.household_id },
     )) as NoteRow;
     if (!silent) notify.important(t('notes.copy.kept', { title: lost.title }));

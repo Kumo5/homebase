@@ -1,4 +1,5 @@
 import type { Node } from '@tiptap/pm/model';
+import { photoLine } from '../data/photoText';
 import { parseNote, type Block, type Parsed } from './parse';
 
 /**
@@ -172,7 +173,7 @@ function writeLine(source: Line, style: Style): string {
     out += head + (style.escape ? escapeText(text, style.noLinks) : text) + tail;
   });
   while (open.length) close(open.pop()!);
-  return style.escape ? out.replace(/^(\d+)([.)])/, '$1\\$2').replace(/^[-+#=|:]/, '\\$&') : out;
+  return style.escape ? out.replace(/^(\d+)([.)])/, '$1\\$2').replace(/^[-+#=|:]/, '\\$&').replace(/(\s)(#+)$/, '$1\\$2') : out;
 }
 
 /** Nichts darin, was Markdown anders verstehen könnte */
@@ -250,7 +251,8 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
       return { text: part.map((l) => writeLine(l, STYLES.at(-1)!)).join('\n'), wanted: part };
     };
     let text: string | null = null;
-    if (typeof simple === 'string' && harmless(simple)) text = simple;
+    // „# Titel #“: Die Raute am Ende ginge verloren
+    if (typeof simple === 'string' && harmless(simple) && !(prefix && simple.endsWith('#'))) text = simple;
     if (text === null && !prefix) {
       // Zeilen, die niemand geändert hat, wie sie waren; die übrigen einzeln so schlicht wie möglich
       const each = lines.map((line, i) => {
@@ -375,8 +377,9 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
 
       // Direkt unter einer Textzeile muss eindeutig eine Liste anfangen, sonst wird daraus Text oder eine Überschrift
       const afterText: boolean = previous?.type.name === 'paragraph';
-      const joins = isList(node) && (!afterText || startsList(text));
-      if (gap !== null && (raw !== null || !previous || (afterText ? joins : !isText || endsItself(previous)))) out += raw !== null ? gap : gap.replace(/[ \t]+$/, '');
+      const underText = afterText || previous?.type.name === 'photo';
+      const joins = isList(node) && (!underText || startsList(text));
+      if (gap !== null && (raw !== null || !previous || (underText ? joins : !isText || endsItself(previous)))) out += raw !== null ? gap : gap.replace(/[ \t]+$/, '');
       else if (!previous) out += isRoot ? '\n'.repeat(blank) : '';
       else {
         const direct: boolean = (isText && afterText) || (!blank && joins && (isList(previous) || inItem));
@@ -416,6 +419,8 @@ export function createWriter(original: string, parsed: Parsed, initial: Node): W
         const fence = '`'.repeat(longest + 1);
         return `${fence}${node.attrs.language ?? ''}\n${text}${text ? '\n' : ''}${fence}`;
       }
+      case 'photo':
+        return photoLine(String(node.attrs.path), String(node.attrs.alt));
       case 'table':
         return writeTable(node);
       case 'blockquote':
@@ -452,6 +457,7 @@ export function outline(node: Node, withMarks = true): unknown {
     const line = keyOf([withMarks ? lineOf(node) : lineOf(node).map((x) => ({ c: x.c, marks: [] }))]);
     return node.type.name === 'heading' ? ['h', node.attrs.level, line] : line;
   }
+  if (node.type.name === 'photo') return ['photo', node.attrs.path];
   if (/^table(?:Cell|Header)$/.test(node.type.name)) return [node.type.name, node.attrs.align ?? null, outline(node.firstChild!, withMarks)];
   const children = childrenOf(node);
   // Leerzeilen am Ende, in Listenpunkten und Zitaten auch am Anfang, trägt der Text nicht
