@@ -309,9 +309,10 @@ Die Seitenleiste (iPad/PC) zeigt „Start“, die gewählten Bereiche (Standard:
 Leere Platzhalterseiten gibt es nicht.
 
 **Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
-`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, side, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
-„Start“ und „Alle“; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es in einer schon
-angepassten Leiste nicht von selbst, sondern unter „Alle“. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, side, barKnown, sideKnown, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
+„Start“ und „Alle“; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es
+auch in einer schon angepassten Leiste am Ende, am Handy nur auf einem freien Platz (`withNew`; `barKnown`/`sideKnown` = Bereiche, die es beim letzten
+Anpassen gab). Gespeichert wird das erst mit der nächsten eigenen Änderung; einmal herausgenommen, bleibt es weg. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
 lesbar; auch Gäste dürfen ihre Anordnung ändern. Geändert wird immer über `useLayout().change(…)`: liest, ändert und
 speichert in einer Transaktion, andere Einstellungen und unbekannte IDs (neuere App-Version) bleiben erhalten. Neue Module
 erscheinen von selbst am Ende der Startseite. Ändern zwei Geräte kurz nacheinander, wird je Feld zusammengeführt

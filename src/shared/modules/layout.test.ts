@@ -6,10 +6,10 @@ import { personalHouseholdId } from '@/shared/household/ids';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { changeLayout, defaultBar, defaultSide, fullOrder, mergeOrder, nextBar, nextSide, readLayout, sortBySaved, toggleId } from './layout';
+import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, sortBySaved, toggleId } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
-const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, side: null, name: null };
+const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, side: null, barKnown: null, sideKnown: null, name: null };
 
 let counter = 0;
 const open: HomebaseDB[] = [];
@@ -43,6 +43,8 @@ describe('readLayout', () => {
       hiddenTiles: [],
       bar: [],
       side: null,
+      barKnown: null,
+      sideKnown: null,
       name: null,
     });
   });
@@ -111,6 +113,45 @@ describe('Seitenleiste', () => {
   });
 });
 
+describe('Neue Bereiche nach einem Update', () => {
+  const before = [
+    { id: 'shopping', nav: 'primary' as const, order: 10 },
+    { id: 'tasks', nav: 'primary' as const, order: 20 },
+    { id: 'notes', nav: 'more' as const, order: 30 },
+  ];
+  const after = [...before, { id: 'finance', nav: 'more' as const, order: 40 }, { id: 'recipes', nav: 'more' as const, order: 50 }];
+  const bars = (change: object) => ({ bar: null, side: null, barKnown: null, sideKnown: null, ...change });
+
+  it('erscheinen in der angepassten Seitenleiste am Ende, früher Entferntes bleibt weg', () => {
+    const mine = bars({ side: ['notes', 'shopping'], sideKnown: nowKnown(null, before) });
+    expect(currentSide(mine, before)).toEqual(['notes', 'shopping']);
+    expect(currentSide(mine, after)).toEqual(['notes', 'shopping', 'finance', 'recipes']);
+  });
+  it('einmal herausgenommen, bleiben sie weg', () => {
+    const now = currentSide(bars({ side: ['notes'], sideKnown: nowKnown(null, before) }), after);
+    const side = nextSide(after, now, now.filter((id) => id !== 'finance'));
+    expect(currentSide(bars({ side, sideKnown: nowKnown(null, after) }), after)).toEqual(['notes', 'recipes']);
+  });
+  it('Handy: nur auf freie Plätze, sonst nur unter „Alle“', () => {
+    expect(currentBar(bars({ bar: ['notes', 'tasks'] }), after)).toEqual(['notes', 'tasks', 'finance']);
+    expect(currentBar(bars({ bar: ['notes', 'tasks', 'shopping'] }), after)).toEqual(['notes', 'tasks', 'shopping']);
+    // Wird später ein Platz frei, rückt der neue Bereich nicht ungefragt nach
+    expect(currentBar(bars({ bar: ['notes', 'tasks'], barKnown: nowKnown(null, after) }), after)).toEqual(['notes', 'tasks']);
+  });
+  it('vor dieser Änderung angepasste Handy-Leiste bleibt mit den heutigen Bereichen, wie sie ist', () => {
+    expect(currentBar(bars({ bar: ['notes'] }), before)).toEqual(['notes']);
+    expect(currentBar(bars({ bar: [] }), before)).toEqual([]);
+  });
+  it('auf diesem Gerät abgeschaltet: Der neue Bereich bleibt für andere Geräte in der Leiste', () => {
+    const now = currentSide(bars({ side: ['notes', 'tasks'], sideKnown: nowKnown(null, before) }), after);
+    const here = after.filter((m) => m.id !== 'finance');
+    expect(nextSide(here, now, ['tasks', 'notes', 'recipes'])).toEqual(['tasks', 'notes', 'finance', 'recipes']);
+  });
+  it('ein Gerät mit älterer Version vergisst nicht, was schon bekannt war', () => {
+    expect(nowKnown(nowKnown(null, after), before)).toContain('finance');
+  });
+});
+
 describe('changeLayout', () => {
   it('ändert nur die Anordnung, behält andere Einstellungen und merkt die Zeile zum Hochladen vor', async () => {
     const db = freshDb();
@@ -176,7 +217,7 @@ describe('Zwei Geräte desselben Kontos', () => {
     await pc.engine.sync();
     expect((await phone.engine.sync()).ok).toBe(true);
     await pc.engine.sync();
-    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, name: null };
+    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, barKnown: null, sideKnown: null, name: null };
     expect(await phone.layout()).toEqual(expected);
     expect(await pc.layout()).toEqual(expected);
     expect(readLayout(server.table('profiles').get(ME)!.settings)).toEqual(expected);
@@ -191,6 +232,15 @@ describe('Zwei Geräte desselben Kontos', () => {
     await phone.engine.sync();
     await pc.engine.sync();
     for (const layout of [await pc.layout(), await phone.layout()]) expect(layout).toMatchObject({ bar: ['shopping'], side: ['notes', 'tasks'] });
+  });
+
+  it('am PC entfernter neuer Bereich kommt nicht zurück, wenn ein älteres Gerät danach die Leiste ändert', async () => {
+    const { pc, phone } = await two();
+    await changeLayout(pc.db, ME, () => ({ side: ['notes'], sideKnown: ['notes', 'tasks', 'finance'] }), at('10:00:00'));
+    await changeLayout(phone.db, ME, () => ({ side: ['tasks'], sideKnown: ['notes', 'tasks'] }), at('10:01:00'));
+    await pc.engine.sync();
+    await phone.engine.sync();
+    expect(await phone.layout()).toMatchObject({ side: ['tasks'], sideKnown: ['notes', 'tasks', 'finance'] });
   });
 
   it('der Name für die Begrüßung bleibt, wenn das andere Gerät die Leiste ändert; Leeres gilt als keiner', async () => {
@@ -230,6 +280,6 @@ describe('Zwei Geräte desselben Kontos', () => {
     await late.engine.sync();
     const row = server.table('profiles').get(ME)!;
     expect(row.display_name).toBe('Kim echt');
-    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, name: null });
+    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, barKnown: null, sideKnown: null, name: null });
   });
 });

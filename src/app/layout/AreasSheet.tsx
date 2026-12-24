@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { Minus, Plus, SlidersHorizontal } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { barAreas, defaultBar, defaultSide, MAX_BAR_ITEMS, nextBar, nextSide, sideAreas } from '@/shared/modules/layout';
+import { barAreas, currentBar, currentSide, MAX_BAR_ITEMS, nextBar, nextSide, nowKnown, sideAreas } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest } from '@/shared/modules/types';
@@ -138,11 +138,14 @@ function BarEditor({ phone, areas, bar }: { phone: boolean; areas: ModuleManifes
   const max = phone ? MAX_BAR_ITEMS : Infinity;
   const places = max - bar.length;
   const update = (next: (ids: string[]) => string[]) =>
-    change((l) =>
-      phone
-        ? { bar: nextBar(areas, l.bar ?? defaultBar(modules), next(barAreas(areas, l.bar).map((m) => m.id))) }
-        : { side: nextSide(areas, l.side ?? defaultSide(modules), next(sideAreas(areas, l.side).map((m) => m.id))) },
-    );
+    change((l) => {
+      if (phone) {
+        const now = currentBar(l, modules);
+        return { bar: nextBar(areas, now, next(barAreas(areas, now).map((m) => m.id))), barKnown: nowKnown(l.barKnown, modules) };
+      }
+      const now = currentSide(l, modules);
+      return { side: nextSide(areas, now, next(sideAreas(areas, now).map((m) => m.id))), sideKnown: nowKnown(l.sideKnown, modules) };
+    });
 
   const hint = places === 0 ? t('bar.full', { max: MAX_BAR_ITEMS }) : t('bar.free', { free: places, max: MAX_BAR_ITEMS });
 

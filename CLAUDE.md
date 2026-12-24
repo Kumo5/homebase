@@ -153,9 +153,9 @@ du eine neue Phase beginnst.
   `shared/ui/list-motion.tsx` (Rechnung mit Tests in `list-motion-plan.ts`), `shared/lib/motion.ts`, `shared/lib/stable.ts` (Einkaufszeilen zeichnen nur
   bei eigener Änderung neu). Mit 300 Einträgen gemessen: höchstens 12 bewegte Elemente. Keine DB-Änderung, keine Pakete, 640 Tests, Browser-Test (360, 820,
   1280 px) mit erfundenen Konten, Prüfagent. Flüssigkeit auf dem Samsung-Handy testet der Nutzer.
-  **Seitenleiste anpassbar, Einstellungen fest unten (iPad/PC): umgesetzt, noch nicht hochgeladen** (2026-12-24). Eigenes Feld `layout.side`, unabhängig
+  **Seitenleiste anpassbar, Einstellungen fest unten (iPad/PC): umgesetzt und hochgeladen** (2026-12-24, Checkliste iPad/PC beim Nutzer offen). Eigenes Feld `layout.side`, unabhängig
   von der Handy-Leiste; Zahnrad auf der Startseite nur noch am Handy (ersetzt die Entscheidung vom 2026-12-23). Verhalten in DESIGN.md §4. Keine DB-Änderung,
-  keine Pakete, 645 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
+  Neue Bereiche erscheinen einmalig auch in angepassten Leisten (`withNew`), am Handy nur bei freiem Platz. Keine Pakete, 652 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
   **Als Nächstes (Plan bestätigt 2026-12-24), vor 6c:**
   - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im großen Monat lange drücken, ziehen, loslassen.
     Zeitleiste in 15-Minuten-Schritten, im Monat ändert sich nur der Tag, die Dauer bleibt. Gespeichert wird erst beim Loslassen, dann „Rückgängig“.

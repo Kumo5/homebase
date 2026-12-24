@@ -1,4 +1,4 @@
-import { barAreas, sideAreas, type Layout } from './layout';
+import { barAreas, currentBar, currentSide, sideAreas, type Bars } from './layout';
 import type { ModuleManifest } from './types';
 
 type NavModule = Pick<ModuleManifest, 'id' | 'nav' | 'order' | 'hideable'>;
@@ -23,12 +23,12 @@ export type Navigation<M extends NavModule> = {
 export function buildNavigation<M extends NavModule>(
   modules: readonly M[],
   hiddenIds: ReadonlySet<string>,
-  layout: Pick<Layout, 'bar' | 'side'>,
+  layout: Bars,
 ): Navigation<M> {
   const visible = modules.filter((m) => !m.hideable || !hiddenIds.has(m.id));
   const byOrder = (a: M, b: M) => a.order - b.order;
   const of = (nav: M['nav']) => visible.filter((m) => m.nav === nav).sort(byOrder);
 
   const areas = [...of('primary'), ...of('more')];
-  return { start: of('start')[0], areas, bar: barAreas(areas, layout.bar), side: sideAreas(areas, layout.side), fromHome: of('home') };
+  return { start: of('start')[0], areas, bar: barAreas(areas, currentBar(layout, modules)), side: sideAreas(areas, currentSide(layout, modules)), fromHome: of('home') };
 }

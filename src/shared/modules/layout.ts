@@ -20,6 +20,9 @@ export type Layout = {
   bar: string[] | null;
   /** Bereiche in der Seitenleiste (iPad/PC), unabhängig vom Handy; null = noch nie angepasst, dann stehen alle da */
   side: string[] | null;
+  /** Welche Bereiche gab es, als die Leiste zuletzt angepasst wurde? Später dazugekommene erscheinen einmalig (withNew) */
+  barKnown: string[] | null;
+  sideKnown: string[] | null;
   /** eigener Name für die Begrüßung; null = Anzeigename aus dem Haushalt */
   name: string | null;
 };
@@ -33,6 +36,8 @@ const layoutSchema = z.object({
   hiddenTiles: ids.catch([]),
   bar: ids.nullable().catch(null),
   side: ids.nullable().catch(null),
+  barKnown: ids.nullable().catch(null),
+  sideKnown: ids.nullable().catch(null),
   name: z.string().trim().min(1).max(50).nullable().catch(null),
 });
 
@@ -65,7 +70,7 @@ export async function changeLayout(
   });
 }
 
-const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'side', 'name'] as const;
+const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'side', 'barKnown', 'sideKnown', 'name'] as const;
 
 /** Wann wurde dieses Feld zuletzt geändert? (`layout.at.<feld>`) */
 function changedAt(layout: Record<string, unknown>, field: string): string | undefined {
@@ -94,6 +99,11 @@ export function mergeProfiles(mine: SyncRow, server: SyncRow): SyncRow | null {
     kept = true;
   }
   if (!kept) return null;
+  // Was ein Gerät schon kannte, bleibt bekannt: Sonst käme ein dort entfernter neuer Bereich wieder
+  for (const field of ['barKnown', 'sideKnown']) {
+    const [a, b] = [ours[field], theirs[field]];
+    if (Array.isArray(a) && Array.isArray(b)) layout[field] = [...new Set([...b, ...a])];
+  }
   const newest = compareTs(mine.updated_at, server.updated_at) > 0 ? mine.updated_at : server.updated_at;
   return { ...server, settings: { ...serverSettings, layout: { ...layout, at } }, updated_at: nextUpdatedAt(newest) };
 }
@@ -143,12 +153,8 @@ export function defaultBar(modules: readonly Pick<ModuleManifest, 'id' | 'nav' |
 }
 
 /** Was in der Leiste steht (ohne „Start“ und „Alle“). `areas` = alle Bereiche, die dieses Gerät anzeigt, sortiert */
-export function barAreas<M extends BarModule>(areas: readonly M[], bar: readonly string[] | null): M[] {
-  const chosen =
-    bar === null
-      ? areas.filter((m) => m.nav === 'primary')
-      : bar.flatMap((id) => areas.find((m) => m.id === id) ?? []);
-  return chosen.slice(0, MAX_BAR_ITEMS);
+export function barAreas<M extends BarModule>(areas: readonly M[], bar: readonly string[]): M[] {
+  return sideAreas(areas, bar).slice(0, MAX_BAR_ITEMS);
 }
 
 /**
@@ -172,8 +178,8 @@ export function defaultSide(modules: readonly Pick<ModuleManifest, 'id' | 'nav' 
 }
 
 /** Was in der Seitenleiste steht (ohne „Start“, „Alle“ und „Einstellungen“) */
-export function sideAreas<M extends BarModule>(areas: readonly M[], side: readonly string[] | null): M[] {
-  return side === null ? [...areas] : side.flatMap((id) => areas.find((m) => m.id === id) ?? []);
+export function sideAreas<M extends BarModule>(areas: readonly M[], side: readonly string[]): M[] {
+  return side.flatMap((id) => areas.find((m) => m.id === id) ?? []);
 }
 
 /** Neue Belegung der Seitenleiste speichern. Auf diesem Gerät nicht angezeigte Bereiche behalten ihren Platz. */
@@ -181,3 +187,33 @@ export function nextSide(areas: readonly BarModule[], side: readonly string[], s
   const kept = side.filter((id) => shown.includes(id) || !areas.some((m) => m.id === id));
   return mergeOrder([...kept, ...shown.filter((id) => !side.includes(id))], shown);
 }
+
+type AreaModules = readonly Pick<ModuleManifest, 'id' | 'nav' | 'order'>[];
+
+/** Diese Bereiche gab es schon, bevor die App sich merkte, welche beim Anpassen bekannt waren */
+const FIRST_AREAS = ['shopping', 'tasks', 'calendar', 'pantry', 'notes'];
+
+/**
+ * Kommt mit einem Update ein Bereich dazu, steht er auch in einer schon angepassten Leiste, und zwar am Ende und nur, wenn
+ * Platz ist (Wunsch vom 2026-12-24). Gespeichert wird dabei nichts. Erst wer die Leiste ändert, macht ihn „bekannt“:
+ * Herausgenommen bleibt er dann weg.
+ */
+function withNew(saved: readonly string[], known: readonly string[] | null, modules: AreaModules, max: number): string[] {
+  const fresh = defaultSide(modules).filter((id) => !saved.includes(id) && !(known ?? FIRST_AREAS).includes(id));
+  return [...saved, ...fresh.slice(0, Math.max(0, max - saved.length))];
+}
+
+export type Bars = Pick<Layout, 'bar' | 'side' | 'barKnown' | 'sideKnown'>;
+
+/** Belegung der Handy-Leiste mit allem, was dazugekommen ist. `modules` = alle, auch hier abgeschaltete */
+export const currentBar = (layout: Bars, modules: AreaModules): string[] =>
+  layout.bar === null ? defaultBar(modules) : withNew(layout.bar, layout.barKnown, modules, MAX_BAR_ITEMS);
+
+/** Dasselbe für die Seitenleiste */
+export const currentSide = (layout: Bars, modules: AreaModules): string[] =>
+  layout.side === null ? defaultSide(modules) : withNew(layout.side, layout.sideKnown, modules, Infinity);
+
+/** Beim Anpassen mitspeichern. Was nur eine neuere App-Version kennt, bleibt erhalten. */
+export const nowKnown = (known: readonly string[] | null, modules: AreaModules): string[] => [
+  ...new Set([...(known ?? FIRST_AREAS), ...defaultSide(modules)]),
+];
