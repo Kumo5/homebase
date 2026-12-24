@@ -9,6 +9,7 @@ import { holidayLabel } from '@/shared/lib/holidays';
 import { monthSizes, snapMonth, stepMonth, titlesIn, type MonthLevel } from '../data/gestures';
 import { monthGrid } from '../data/periods';
 import { holidayText, NO_TASKS } from './DayExtras';
+import { dropClass, movable, movableClass } from './MoveZone';
 import { DayBlock, DayDots, DayNumber, dayText, useDays, WeekdayRow, type ViewProps } from './PeriodViews';
 import { PrivateMark } from './TimeGrid';
 import { useRoom } from './useRoom';
@@ -113,6 +114,7 @@ export function MonthView({
                       phone && titles ? 'px-0.5 py-1' : 'p-1',
                       outside ? 'bg-background' : 'bg-card',
                       selected && 'bg-muted ring-2 ring-mod-calendar ring-inset',
+                      dropClass,
                     )}
                   >
                     <span className={cn('flex min-w-0 shrink-0 items-center gap-1', phone && titles && 'justify-center')}>
@@ -128,7 +130,7 @@ export function MonthView({
                     ) : (
                       <span aria-hidden className={cn('flex min-w-0 flex-col gap-0.5 text-left', phone ? 'text-[11px] leading-4' : 'text-xs')}>
                         {items.slice(0, space).map((item) => (
-                          <span key={item.key} className={cn(phone ? cut : 'truncate border-l-3 px-1 py-0.5', 'rounded-sm', colorClasses(item.color).soft, colorClasses(item.color).border)}>
+                          <span key={item.key} {...(big && props.onCreate ? movable(item, d) : {})} className={cn(big && props.onCreate && movableClass, phone ? cut : 'truncate border-l-3 px-1 py-0.5', 'rounded-sm', colorClasses(item.color).soft, colorClasses(item.color).border)}>
                             <PrivateMark item={item} />
                             {!phone && item.starts_on === d && item.start_time ? <span className="text-muted-foreground tabular-nums">{item.start_time} </span> : null}
                             {item.title}

@@ -14,6 +14,7 @@ import { holidayLabel, type Holiday } from '@/shared/lib/holidays';
 import { AgendaItem } from './AgendaItem';
 import { HolidayName, holidayText, NO_TASKS, TaskRows, type DayExtras } from './DayExtras';
 import { fullDay } from './describe';
+import { dropClass } from './MoveZone';
 import { TimeGrid } from './TimeGrid';
 
 export type ViewProps = {
@@ -47,12 +48,13 @@ export function DayList({
   members,
   onOpen,
   extras,
-}: Pick<ViewProps, 'day' | 'today' | 'members' | 'onOpen' | 'extras'> & { items: readonly Occurrence[]; tasks: readonly TaskEntry[] }) {
+  canMove,
+}: Pick<ViewProps, 'day' | 'today' | 'members' | 'onOpen' | 'extras'> & { items: readonly Occurrence[]; tasks: readonly TaskEntry[]; canMove?: boolean }) {
   if (!items.length && !tasks.length) return null;
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
       {items.map((item) => (
-        <AgendaItem key={item.key} item={item} day={day} today={today} members={members} onOpen={onOpen} />
+        <AgendaItem key={item.key} item={item} day={day} today={today} members={members} onOpen={onOpen} canMove={canMove} />
       ))}
       <TaskRows entries={tasks} today={today} showAssignee={members.length > 0} extras={extras} />
     </ul>
@@ -61,7 +63,7 @@ export function DayList({
 
 const NO_ITEMS: readonly Occurrence[] = [];
 
-export function DayView({ rows, day, today, members, onOpen, onCreate, extras, hourPx, anchor }: ViewProps & GridSize) {
+export function DayView({ rows, day, today, members, onOpen, onCreate, extras, hourPx, anchor, inWeek }: ViewProps & GridSize & { /** darüber steht die Wochenleiste, dorthin lässt sich auch Ganztägiges ziehen */ inWeek: boolean }) {
   const holiday = extras.holiday(day);
   const tasks = extras.tasksIn(day, day).get(day) ?? NO_TASKS;
   const byDay = useDays(rows, day, day);
@@ -69,7 +71,7 @@ export function DayView({ rows, day, today, members, onOpen, onCreate, extras, h
   return (
     <div className="flex flex-col gap-3">
       {holiday ? <HolidayName holiday={holiday} className="px-1" /> : null}
-      <DayList items={allDay} tasks={tasks} day={day} today={today} members={members} onOpen={onOpen} extras={extras} />
+      <DayList items={allDay} tasks={tasks} day={day} today={today} members={members} onOpen={onOpen} extras={extras} canMove={inWeek && Boolean(onCreate)} />
       <TimeGrid day={day} items={byDay.get(day) ?? NO_ITEMS} today={today} onOpen={onOpen} onCreate={onCreate} hourPx={hourPx} anchor={anchor} />
     </div>
   );
@@ -101,6 +103,7 @@ export function WeekStrip({ rows, day, today, extras, onSelect }: Pick<ViewProps
               className={cn(
                 'flex min-h-12 min-w-0 flex-col items-center gap-1 rounded-xl py-1.5 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
                 d === day && 'bg-card ring-2 ring-mod-calendar ring-inset hover:bg-card',
+                dropClass,
               )}
             >
               <DayNumber day={d} today={today} muted={false} holiday={Boolean(holiday)} />

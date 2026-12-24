@@ -243,7 +243,7 @@ sichtbar. `useRoom.ts` misst den Platz bis zum unteren Rand; großer Monat und Z
   Element, React erfährt nur, wie viele Titel passen.
 
 **Gesten im Kalender (2026-12-24):** `components/GestureZone.tsx` (Berührungen) und `data/gestures.ts` (Rechnen, je Gerät gemerkte Größen).
-**Regel: Jede Geste hat auch einen Knopf- oder Tipp-Weg.** Gesten speichern nie etwas an Terminen.
+**Regel: Jede Geste hat auch einen Knopf- oder Tipp-Weg.** Wischen, Zoomen und der Griff speichern nie etwas an Terminen.
 - **Wischen** blättert, ohne Schritt im Verlauf; in der Woche auf der Leiste wochenweise, darunter tageweise. Nicht im Terminplan und nicht in den äußeren
   24 px (Zurück-Geste des Geräts). Bereiche mit `data-no-swipe` (Griff) behandeln ihre Berührungen selbst.
 - **Griff unter dem Monat**, drei Stufen (`homebase.calendar.month`): Eine Woche, klein (Punkte), groß (Titel, füllt den Bildschirm). Ziehen, Antippen
@@ -254,6 +254,16 @@ sichtbar. `useRoom.ts` misst den Platz bis zum unteren Rand; großer Monat und Z
 - **Tipp auf den Zeitraum** öffnet `JumpDialog` (Monat oder genaues Datum). „Heute“ ist ein Symbol mit der Tageszahl.
 - Wischen und Zoomen nutzen Touch- statt Pointer-Ereignisse, weil nur sie das Rollen des Browsers aufhalten; `touchmove`/`touchend` hängen am berührten
   Element, denn beim Blättern verschwindet oft genau das Element unter dem Finger.
+
+**Termine verschieben (2026-12-24):** `components/MoveZone.tsx` (Finger und Maus), `data/move.ts` (Rechnen, Speichern, Rückgängig).
+- Finger: 400 ms drücken, Maus: sofort ziehen. Griffe tragen `movable(item, day)`, Ziele sind Tage mit `data-day` (Wochenleiste, großer Monat) und die
+  Zeitleiste (Viertelstunden, rollt am Rand mit). Die Dauer bleibt. Knopf-Weg: „Bearbeiten“ (im Monat am Handy sind die Titel klein).
+- Gespeichert wird erst beim Loslassen, über dieselben Wege wie das Formular (`updateEvent`, `updateDay`). Escape, Fensterwechsel oder ein Ziel außerhalb: nichts passiert.
+- **Serien** fragen „Nur diesen Termin“ oder „Alle“. Ein schon verschobener Einzeltag wandert ohne Frage allein weiter. `movedSeries` rechnet den neuen Rhythmus;
+  bei mehreren Wochentagen wandert nur der gezogene. Lässt sich das nicht als Regel ausdrücken (täglich, Tag schon belegt, um einen ganzen Takt verschoben), gibt es nur „Nur diesen Termin“.
+  Fallen einzeln geänderte Tage weg, wird vorher gewarnt.
+- **Rückgängig** setzt nur Zeitpunkt, Rhythmus und Löschmarke zurück, damit inzwischen geänderte Inhalte bleiben.
+- Aufgaben, Feiertage und alles bei Gästen haben keinen Griff.
 
 **Aufgaben, Personen und Feiertage im Kalender (6b, Schritt 2):**
 - **Aufgaben** werden nur gerechnet, nie kopiert. Zugriff ausschließlich über `tasks/api.ts`; `calendarTasks` stellt sie an ihren wirksamen Termin,

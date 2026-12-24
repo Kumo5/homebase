@@ -7,6 +7,7 @@ import type { Occurrence } from '../data/occurrences';
 import { keepTime } from '../data/gestures';
 import { dayLayout, firstHour } from '../data/periods';
 import { fullDay, shortWhen } from './describe';
+import { movable, movableClass } from './MoveZone';
 import { useRoom } from './useRoom';
 
 /** So hoch ist ein Kästchen mindestens, damit man es gut trifft */
@@ -101,6 +102,7 @@ export function TimeGrid({
   return (
     <div
       ref={scroller}
+      data-grid
       onScroll={(event) => {
         scrolled.current = event.currentTarget.scrollTop;
       }}
@@ -126,7 +128,7 @@ export function TimeGrid({
               ))
             : null}
         </div>
-        <div className="relative border-l border-border">
+        <div data-hours={day} className="relative border-l border-border">
           {/* Tipp auf eine freie Stunde. Für Tastatur und Bildschirmleser gibt es den Knopf „Neuer Termin“. */}
           <div aria-hidden className="absolute inset-0 border-b border-border">
             {HOURS.map((hour) => (
@@ -150,6 +152,7 @@ export function TimeGrid({
             <button
               key={item.key}
               type="button"
+              {...(onCreate ? movable(item, day) : {})}
               onClick={() => onOpen(item)}
               title={describeItem(item, day, today)}
               aria-label={describeItem(item, day, today)}
@@ -159,7 +162,7 @@ export function TimeGrid({
                 left: `${(column / count) * 100}%`,
                 width: `${100 / count}%`,
               }}
-              className="absolute px-px text-left focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className={cn('absolute px-px text-left focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none', onCreate && movableClass)}
             >
               <span className={cn('flex h-full flex-col overflow-hidden rounded-md border-l-4 bg-card', colorClasses(item.color).border)}>
                 <span className={cn('min-h-0 flex-1 px-1.5 py-1', colorClasses(item.color).soft)}>

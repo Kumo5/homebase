@@ -218,7 +218,7 @@ lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „H
   wird der Rhythmus einer Serie geändert, fallen einzeln geänderte Tage weg, mit Warnung vorher.
 - **Feiertage:** kein festes Bundesland, sondern in den Einstellungen je Haushalt wählbar (alle 16 Bundesländer oder „Keine Feiertage
   anzeigen“); die Feiertage passen sich automatisch an und werden ohne Internetdienst berechnet.
-- Nicht dabei: Verschieben per Ziehen, Zeitzonen, Abgleich mit Google/Apple. Erinnerungen kommen mit Push.
+- Nicht dabei: Zeitzonen, Abgleich mit Google/Apple. Erinnerungen kommen mit Push.
 - Abhaken geht nur beim nächsten Termin einer wiederkehrenden Aufgabe; spätere erscheinen blass als Vorschau. Bei „ab Erledigung“ gibt es
   keine Vorschau, weil der nächste Termin erst nach dem Abhaken feststeht.
 - Wiederkehrende Termine erst einfach: „nur diesen“ ändern oder absagen oder „alle“. „Dieser und alle folgenden“ erst, wenn es fehlt.

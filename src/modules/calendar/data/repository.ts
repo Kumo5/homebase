@@ -58,7 +58,7 @@ export function cleanEvent(input: EventInput): EventInput {
   };
 }
 
-function inTransaction<T>(db: HomebaseDB, work: () => Promise<T>): Promise<T> {
+export function inTransaction<T>(db: HomebaseDB, work: () => Promise<T>): Promise<T> {
   // household_members gehört dazu, weil putRow dort die Gast-Sperre prüft
   return db.transaction(
     'rw',
@@ -67,7 +67,7 @@ function inTransaction<T>(db: HomebaseDB, work: () => Promise<T>): Promise<T> {
   );
 }
 
-async function openEvent(db: HomebaseDB, ctx: CalendarContext, id: string): Promise<EventRow> {
+export async function openEvent(db: HomebaseDB, ctx: CalendarContext, id: string): Promise<EventRow> {
   const event = (await db.rows('calendar_events').get(id)) as EventRow | undefined;
   if (!event || event.deleted_at || event.household_id !== ctx.householdId) throw new AppError('calendar.error.gone');
   return event;

@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 import type { Occurrence } from '../data/occurrences';
 import { participantNames, shortWhen } from './describe';
+import { movable, movableClass } from './MoveZone';
 
 /** Zeile der Agenda: farbiger Streifen, Titel, darunter Uhrzeit, Ort und wer dabei ist. Tipp öffnet die Einzelheiten. */
 export function AgendaItem({
@@ -13,6 +14,7 @@ export function AgendaItem({
   today,
   members,
   onOpen,
+  canMove = false,
 }: {
   item: Occurrence;
   /** Tag, unter dem der Termin steht */
@@ -20,14 +22,20 @@ export function AgendaItem({
   today: string;
   members: readonly HouseholdMember[];
   onOpen: (item: Occurrence) => void;
+  /** lässt sich auf einen anderen Tag ziehen (Ganztägiges über der Zeitleiste der Woche) */
+  canMove?: boolean;
 }) {
   const names = participantNames(item.participants, members);
   return (
     <li>
       <button
         type="button"
+        {...(canMove ? movable(item, day) : {})}
         onClick={() => onOpen(item)}
-        className="flex min-h-14 w-full items-stretch gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+        className={cn(
+          'flex min-h-14 w-full items-stretch gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
+          canMove && movableClass,
+        )}
       >
         <span aria-hidden className={cn('w-1 shrink-0 rounded-full', colorClasses(item.color).swatch)} />
         <span className="min-w-0 flex-1">

@@ -11,6 +11,7 @@ import { useData } from '@/shared/sync/DataProvider';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { calendarTasks, completeTask, taskAddress, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
@@ -20,7 +21,7 @@ import { AgendaView } from '../components/AgendaView';
 import { EventDetails } from '../components/EventDetails';
 import { EventForm } from '../components/EventForm';
 import { NO_TASKS, type DayExtras } from '../components/DayExtras';
-import { fullDay } from '../components/describe';
+import { fullDay, shortWhen } from '../components/describe';
 import type { Zoom } from '../components/CalendarMenu';
 import { MonthView } from '../components/MonthView';
 import { DayBlock, DayView, useDays, WeekStrip, YearView, type ViewProps } from '../components/PeriodViews';
@@ -28,6 +29,7 @@ import { CalendarHeader } from '../components/ViewBar';
 import { JumpDialog } from '../components/JumpDialog';
 import { ScopeDialog } from '../components/ScopeDialog';
 import { GestureZone, type Gestures } from '../components/GestureZone';
+import { MoveZone } from '../components/MoveZone';
 import { eventMatches, rememberTasks, showsTasks, taskMatches } from '../data/filter';
 import { newEvent, newEventOn } from '../data/form';
 import {
@@ -43,6 +45,7 @@ import {
   type MonthLevel,
 } from '../data/gestures';
 import { useCalendar } from '../data/hooks';
+import { isDetached, moved, movedSeries, moveEvent, seriesInput, undoMove, type MoveTo } from '../data/move';
 import {
   cancelledDays,
   findOccurrence,
@@ -95,6 +98,8 @@ function CalendarContent() {
   const phone = useIsPhone();
   const [open, setOpen] = useState<Open | null>(null);
   const [asking, setAsking] = useState<'edit' | 'delete' | null>(null);
+  /** Verschobener Termin einer Serie: noch nichts gespeichert, erst wird gefragt */
+  const [moving, setMoving] = useState<{ item: Occurrence; to: MoveTo; reset: boolean } | null>(null);
 
   const navigate = useNavigate();
 
@@ -340,6 +345,34 @@ function CalendarContent() {
     }
   }
 
+  const newWhen = (item: Occurrence, to: MoveTo) => {
+    const next = moved(item, to);
+    const time = shortWhen(next, next.starts_on, today);
+    return to.days ? `${dayLabel(next.starts_on, today)}, ${time}` : time;
+  };
+
+  async function move(o: Occurrence, to: MoveTo, scope: 'one' | 'all') {
+    setMoving(null);
+    try {
+      const all = o.isSeries && scope === 'all' ? movedSeries(seriesInput(o.event), o.originalOn, to) : null;
+      const undo = await moveEvent(db, ctx, o, to, all);
+      if (!undo.length) return;
+      notify.undo(t('calendar.moved', { title: o.title, when: newWhen(o, to) }), () => {
+        undoMove(db, ctx, o.event.id, undo).catch((e: unknown) => showError(e, 'Verschieben zurücknehmen'));
+      });
+    } catch (error) {
+      showError(error, 'Termin verschieben');
+    }
+  }
+
+  /** Losgelassen: Einmaliges speichert sofort, bei Serien kommt erst die Frage */
+  const dropped = (o: Occurrence, to: MoveTo) => {
+    if (!isEventDay(moved(o, to).starts_on)) return;
+    if (o.isSeries && !isDetached(o)) setMoving({ item: o, to, reset: false });
+    else void move(o, to, 'one');
+  };
+  const movingAll = moving ? movedSeries(seriesInput(moving.item.event), moving.item.originalOn, moving.to) : null;
+
   /** Weder Termine noch Aufgaben noch Feiertage: Einladung zum ersten Termin statt leerer Agenda */
   const blank = !rows.events.length && !region && !visibleTasks?.open.some((task) => task.due_on);
   const viewProps: ViewProps = {
@@ -393,14 +426,24 @@ function CalendarContent() {
         />
         {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
 
-        <div ref={stage} className="flex flex-col gap-2">
+        <MoveZone
+          zoneRef={stage}
+          enabled={canWrite}
+          today={today}
+          find={(key) => {
+            const cut = key.lastIndexOf(':');
+            return findOccurrence(rows, key.slice(0, cut), key.slice(cut + 1));
+          }}
+          onMove={dropped}
+          className="flex flex-col gap-2"
+        >
           {view === 'woche' ? (
             <GestureZone start={periodOf('woche', day).from} swipe={swipe('woche')} pinch={null}>
               <WeekStrip {...viewProps} onSelect={(d) => show('woche', d)} />
             </GestureZone>
           ) : null}
           <GestureZone key={view} start={inner ? periodOf(inner, day).from : day} span={inner ?? undefined} swipe={swipe(inner)} pinch={pinch} className="min-h-[50dvh]">
-            {hasGrid ? <DayView {...viewProps} hourPx={hourPx} anchor={anchor} /> : null}
+            {hasGrid ? <DayView {...viewProps} hourPx={hourPx} anchor={anchor} inWeek={view === 'woche'} /> : null}
             {view === 'monat' ? (
               <MonthView
                 {...viewProps}
@@ -438,7 +481,7 @@ function CalendarContent() {
               />
             ) : null}
           </GestureZone>
-        </div>
+        </MoveZone>
       </div>
 
       <JumpDialog
@@ -511,6 +554,27 @@ function CalendarContent() {
           if (asking === 'delete') void remove(item, scope);
           else edit(item, scope);
         }}
+      />
+      <ScopeDialog
+        action={moving && !moving.reset ? 'move' : null}
+        title={moving?.item.title ?? ''}
+        text={moving ? t(movingAll ? 'calendar.move.text' : 'calendar.move.onlyOne', { title: moving.item.title, when: newWhen(moving.item, moving.to) }) : undefined}
+        onlyOne={!movingAll}
+        onClose={() => setMoving(null)}
+        onChoose={(scope) => {
+          if (!moving) return;
+          // Ein anderer Tag ändert den Rhythmus: Einzeln Geändertes fiele weg, also vorher fragen
+          if (scope === 'all' && moving.to.days && hasSingleChanges(rows, moving.item.event)) setMoving({ ...moving, reset: true });
+          else void move(moving.item, moving.to, scope);
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(moving?.reset)}
+        onOpenChange={(next) => !next && setMoving(null)}
+        title={t('calendar.reset.title')}
+        description={t('calendar.reset.text')}
+        confirmLabel={t('calendar.reset.confirm')}
+        onConfirm={() => moving && void move(moving.item, moving.to, 'all')}
       />
     </>
   );

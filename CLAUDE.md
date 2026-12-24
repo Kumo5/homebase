@@ -156,13 +156,10 @@ du eine neue Phase beginnst.
   **Seitenleiste anpassbar, Einstellungen fest unten (iPad/PC): umgesetzt und hochgeladen** (2026-12-24, Checkliste iPad/PC beim Nutzer offen). Eigenes Feld `layout.side`, unabhängig
   von der Handy-Leiste; Zahnrad auf der Startseite nur noch am Handy (ersetzt die Entscheidung vom 2026-12-23). Verhalten in DESIGN.md §4. Keine DB-Änderung,
   Neue Bereiche erscheinen einmalig auch in angepassten Leisten (`withNew`), am Handy nur bei freiem Platz. Keine Pakete, 652 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
-  **Als Nächstes (Plan bestätigt 2026-12-24), vor 6c:**
-  - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im großen Monat lange drücken, ziehen, loslassen.
-    Zeitleiste in 15-Minuten-Schritten, im Monat ändert sich nur der Tag, die Dauer bleibt. Gespeichert wird erst beim Loslassen, dann „Rückgängig“.
-    Serien: „Nur dieser“ oder „Alle“, mit Warnung, falls einzeln geänderte Tage wegfallen. Nicht verschiebbar: Aufgaben, Feiertage; Gäste gar nicht.
-    Knopf-Weg: Termin bearbeiten. Mit der Maus sofort ziehen. Mehrtägige wandern im Monat als Ganzes.
-    **Woche (Wunsch 2026-12-24):** Termin nach oben auf einen Tag der Wochenleiste ziehen = anderer Tag, gleiche Uhrzeit und Dauer; der Tag darunter wird hervorgehoben.
-    „Rückgängig“ über `notify.undo`, erscheint bei Einstellungen → Benachrichtigungen „Keine“ also nicht (Wunsch 2026-12-24, gilt für die ganze App).
+  **Kalender-Bedienung, Schritt 2 (Termine verschieben): umgesetzt, noch NICHT hochgeladen** (2026-12-24, wartet auf Freigabe des Nutzers). Lange drücken (Maus: sofort)
+  und ziehen in Zeitleiste, auf die Wochenleiste und im großen Monat; „Rückgängig“ über `notify.undo`, bei Benachrichtigungen „Keine“ also nicht (Wunsch 2026-12-24,
+  gilt für die ganze App). Verhalten in ARCHITEKTUR.md „Termine verschieben“. Keine DB-Änderung, keine Pakete, 671 Tests, Browser-Test (360, 820, 1280 px, auch Gast) mit
+  erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. **Danach: 6c.**
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
