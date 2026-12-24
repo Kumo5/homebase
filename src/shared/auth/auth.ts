@@ -67,6 +67,17 @@ const CODE_TO_TEXT: Record<string, TextKey> = {
   over_request_rate_limit: 'auth.error.rateLimit',
   weak_password: 'auth.error.weakPassword',
   email_address_invalid: 'validation.email',
+  offline: 'auth.error.noConnection',
+  server_unavailable: 'auth.error.serverUnavailable',
+  password_unknown: 'auth.error.passwordUnknown',
+  same_password: 'auth.error.samePassword',
+  session_not_found: 'auth.error.sessionExpired',
+  session_expired: 'auth.error.sessionExpired',
+  refresh_token_not_found: 'auth.error.sessionExpired',
+  refresh_token_already_used: 'auth.error.sessionExpired',
+  bad_jwt: 'auth.error.sessionExpired',
+  no_authorization: 'auth.error.sessionExpired',
+  reauthentication_needed: 'auth.error.reauthenticate',
 };
 
 /** Deutsche Meldung für einen Fehler beim Anmelden/Registrieren. */
@@ -74,6 +85,7 @@ export function authErrorMessage(error: unknown): string {
   const e = (error ?? {}) as { code?: unknown; status?: unknown; name?: unknown; message?: unknown };
   const code = typeof e.code === 'string' ? e.code : undefined;
   if (code && code in CODE_TO_TEXT) return t(CODE_TO_TEXT[code]!);
+  if (e.name === 'AuthSessionMissingError') return t('auth.error.sessionExpired');
 
   const message = typeof e.message === 'string' ? e.message : '';
   if (e.name === 'AuthRetryableFetchError' || e.status === 0 || /failed to fetch|network/i.test(message)) {

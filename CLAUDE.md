@@ -166,7 +166,12 @@ du eine neue Phase beginnst.
   711 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). **Jetzt Finanzplaner:** Plan und Vorschau (`docs/vorschau-finanzen.html`) bestätigt (VISION 6.3, **Gäste sehen Finanzen gar nicht**). `0021_finanzen` am 2026-12-24
   **angewendet** (Rechte-Test 323/323 im Probelauf, Vorher/Nachher gleich, Advisors ohne neue Befundarten). **App-Teil von Teil 1: umgesetzt und hochgeladen** (2026-12-25, Checkliste Handy und iPad beim Nutzer offen; `src/modules/finance/`,
   `LOCAL_DB_VERSION` = 12, 785 Tests, Browser-Test 360/820/1280 px auch offline und mit Rollenwechsel zum Gast, Prüfagent, Befunde behoben; Verhalten in ARCHITEKTUR.md „Finanzen“).
-  **Nächster Block (Wunsch 2026-12-25, erst Plan und SQL zeigen):** Zwei-Faktor-Anmeldung, „Auf allen anderen Geräten abmelden“, „Passwort ändern“, „Passwort vergessen“, Content-Security-Policy (VISION 6.3a).
+  **Sicherheits-Block (VISION 6.3a, Plan bestätigt 2026-12-25). Hochladen und Anwenden erst nach Freigabe des Nutzers.**
+  - **Teil 1 (Passwort ändern, andere Geräte abmelden, Content-Security-Policy): umgesetzt, NICHT hochgeladen.** Keine DB-Änderung, keine Pakete, 799 Tests,
+    Browser-Test mit gebauter App und erfundenen Konten (360, 820, 1280 px; Signale, Fotos, App-Update unter der CSP), Prüfagent. ARCHITEKTUR.md §7.
+  - **Teil 2 (Zwei-Faktor): `0022_zwei_faktor` NICHT angewendet.** Probelauf mit Rollback **349/349**, zweite Prüfrunde „anwendbar“. Direkt vor dem Anwenden
+    prüfen: `auth.mfa_factors` ohne bestätigte Faktoren (sonst sofort ausgesperrt). Danach neue `homebase-delete-account` (eigene Freigabe), dann App-Teil.
+  - **Teil 3 (Passwort vergessen, eigenes Postfach): später** (Wunsch 2026-12-25).
   Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. Danach Teil 2 der Finanzen, globale Suche, „Schnell hinzufügen“.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).

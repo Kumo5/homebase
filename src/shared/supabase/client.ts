@@ -35,3 +35,16 @@ export function getSupabase(): SupabaseClient {
   }) as unknown as SupabaseClient;
   return client;
 }
+
+/**
+ * Kurzlebiger zweiter Client, der nichts speichert und die Sitzung dieses Geräts nicht berührt (z. B. um das bisherige
+ * Passwort zu prüfen). Eigener Speichername, damit sich die beiden nicht in die Quere kommen.
+ */
+export function createTemporaryClient(): SupabaseClient {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new AppError('error.notConfigured');
+  return createClient(url, key, {
+    auth: { storageKey: `${AUTH_STORAGE_KEY}.kurz`, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }) as unknown as SupabaseClient;
+}

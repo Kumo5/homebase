@@ -1,7 +1,7 @@
 -- =====================================================================================================
 -- 0022_zwei_faktor: Zwei-Faktor-Anmeldung auf dem Server durchsetzen
 --
--- Freiwillig je Konto. Wer in HOMEBASE eine Authenticator-App bestätigt hat, kommt nur noch mit einer Sitzung an
+-- Freiwillig je Konto. Wer im Projekt „meine-apps“ eine Authenticator-App bestätigt hat (Konten gelten für alle Apps), kommt nur noch mit einer Sitzung an
 -- Daten, bei deren Anmeldung auch der Code eingegeben wurde (Supabase nennt das „aal2“).
 -- Für Konten ohne bestätigten zweiten Faktor ändert sich nichts.
 --

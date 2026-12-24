@@ -434,3 +434,11 @@ Schritte (Checkliste):
 - RLS auf jeder Tabelle; zentrale Rechte-Funktionen; Advisors nach jeder Datenbankphase prüfen.
 - Login per E-Mail + Passwort; nach Anlegen des eigenen Kontos Registrierung abschalten.
 - Sensible Module (Finanzplaner) standardmäßig `visibility = 'private'`.
+- **Passwort ändern, andere Geräte abmelden** (`shared/auth/password.ts`, Einstellungen → Konto): Das bisherige Passwort prüft ein kurzlebiger
+  zweiter Client (`createTemporaryClient`), nie der normale. Eine Anmeldung dort würde die Sitzung des Geräts ersetzen. Danach `updateUser` und
+  `signOut({ scope: 'others' })`. Vorher fragt `getUser` den Server, weil `signOut` eine ungültige Sitzung verschweigt. Andere Geräte behalten ihre
+  lokalen Daten und gleichen nach höchstens etwa 1 Stunde nicht mehr ab.
+- **Content-Security-Policy** (`csp.ts`, `<meta>` nur im Build): Skripte nur aus der App (Inline-Skript in `index.html` per Prüfsumme, wird beim Bauen
+  berechnet), Verbindungen nur zur App und zum Supabase-Projekt (https und wss), Bilder App/`blob:`/`data:`. zod läuft deshalb mit `jitless`
+  (`shared/lib/zodSetup.ts`). **Wer etwas von einer fremden Adresse laden will, muss `csp.ts` erweitern**, und das fällt nur in `npm run preview` auf,
+  nicht in `npm run dev`. Grenze: Schutz vor dem Einbetten in fremde Seiten (`frame-ancestors`) geht bei GitHub Pages nicht.

@@ -27,6 +27,21 @@ export const registerSchema = z
     path: ['passwordRepeat'],
   });
 
+/** Der Server nimmt höchstens 72 Byte (Umlaute zählen doppelt) */
+const PASSWORD_MAX_BYTES = 72;
+
+export const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, t('validation.required')),
+    password: z
+      .string()
+      .min(PASSWORD_MIN_LENGTH, t('validation.passwordMin', { min: PASSWORD_MIN_LENGTH }))
+      .refine((v) => new TextEncoder().encode(v).length <= PASSWORD_MAX_BYTES, t('validation.passwordMax')),
+    passwordRepeat: z.string().min(1, t('validation.required')),
+  })
+  .refine((v) => v.password === v.passwordRepeat, { message: t('validation.passwordMismatch'), path: ['passwordRepeat'] })
+  .refine((v) => v.password !== v.current, { message: t('auth.error.samePassword'), path: ['password'] });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 

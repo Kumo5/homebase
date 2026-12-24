@@ -1,6 +1,6 @@
 -- =====================================================================================================
 -- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender und Finanzen (Phase 1b, erweitert um 0003 bis 0022)
--- Spielt die Testnutzer A bis F durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Spielt die Testnutzer A bis G durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -3045,7 +3045,7 @@ begin
 end $$;
 
 -- -----------------------------------------------------------------------------------------------------
--- 0022: Zwei-Faktor-Anmeldung. Eigener Testnutzer F, damit nichts von oben mitspielt
+-- 0022: Zwei-Faktor-Anmeldung. Eigene Testnutzer F und G, damit nichts von oben mitspielt
 -- -----------------------------------------------------------------------------------------------------
 reset role;
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -3067,6 +3067,11 @@ declare
   hf uuid;
   lf uuid := gen_random_uuid();
   mf uuid := gen_random_uuid();
+  g  uuid := '99999999-0000-4000-8000-000000000007';
+  hg uuid := gen_random_uuid();
+  mg uuid;
+  code text;
+  res jsonb;
   tbl text;
   n  int;
 begin
@@ -3157,6 +3162,39 @@ begin
   perform pg_temp.als_aal(f, 'aal1');
   perform pg_temp.pruefe((select count(*) from homebase.shopping_lists) = 1, '344 Nach dem Entfernen der Authenticator-App wieder Zugriff (übrige Ersatzcodes sperren nicht), Daten noch da');
 
+  -- Serverfunktionen arbeiten mit der Dienst-Rolle und müssen weiterlaufen, auch wenn F einen zweiten Faktor hat
+  execute 'reset role';
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    values (mf, f, 'Neues Test-Handy', 'totp', 'verified', now(), now(), 'nur-ein-test');
+  insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+    values ('00000000-0000-0000-0000-000000000000', g, 'authenticated', 'authenticated', 'test-g@homebase.invalid', '{}', '{}', now(), now());
+  perform pg_temp.als_aal(f, 'aal2');
+  perform homebase.create_household(hg, 'Familie F');
+  code := homebase.create_invitation(hg, 'member', 7, null) ->> 'code';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  res := homebase.check_invitation(code, 'ip:' || repeat('d', 64));
+  perform pg_temp.pruefe(res ->> 'household_name' = 'Familie F', '348a homebase-join: Code prüfen klappt weiter');
+  res := homebase.join_with_invitation(code, g, 'Gina', 'ip:' || repeat('d', 64));
+  perform pg_temp.pruefe((res ->> 'household_id')::uuid = hg, '348b homebase-join: neues Konto wird Mitglied');
+  perform pg_temp.als_aal(g, 'aal1');
+  perform pg_temp.pruefe((select count(*) from homebase.households where id = hg) = 1, '348c das neue Konto sieht den Haushalt, ohne eigenen zweiten Faktor');
+
+  -- Konto löschen: Übersicht nur mit Code, das Löschen selbst über die Dienst-Rolle
+  perform pg_temp.als_aal(f, 'aal2');
+  select id into mg from homebase.household_members where household_id = hg and user_id = g;
+  perform homebase.set_member_role(mg, 'owner');
+  perform pg_temp.pruefe(homebase.account_deletion_overview() is not null, '349a Lösch-Übersicht mit Code');
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  perform homebase.account_deletion_files(f);
+  perform homebase.delete_account(f);
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (select 1 from auth.users where id = f) and not exists (select 1 from auth.mfa_factors where user_id = f)
+    and not exists (select 1 from homebase.households where id = hf), '349b Konto löschen klappt weiter und entfernt auch den zweiten Faktor');
+  perform pg_temp.als_aal(g, 'aal1');
+  perform pg_temp.pruefe((select count(*) from homebase.households where id = hg) = 1, '349c der gemeinsame Haushalt bleibt für G');
+
   -- Vergessen unmöglich: jede Tabelle hat die Regel, jede aufrufbare Funktion die Prüfung (auch künftige)
   execute 'reset role';
   perform pg_temp.pruefe(not exists (
@@ -3175,6 +3213,6 @@ begin
     '347 Nicht angemeldete Besucher dürfen die Prüfung nicht aufrufen');
 end $$;
 
-select 'Alle 347 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 349 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

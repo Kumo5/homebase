@@ -1,16 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { cspPlugin } from './csp.ts';
 
 // Die App läuft auf GitHub Pages unter https://kumo5.github.io/homebase/ –
 // deshalb liegt alles unter dem Unterpfad /homebase/ (auch lokal).
 const BASE = '/homebase/';
 const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: BASE,
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
@@ -18,6 +20,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    cspPlugin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL),
     VitePWA({
       // Neue Versionen werden nicht still eingespielt: Die App fragt „Neue Version verfügbar – aktualisieren“.
       registerType: 'prompt',
@@ -71,7 +74,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'csp.test.ts'],
     environment: 'node',
   },
-});
+}));
