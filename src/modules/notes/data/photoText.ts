@@ -23,23 +23,34 @@ export const photoFromAddress = (address: unknown): string | null => (typeof add
 export const isPlainAlt = (alt: string) => /^[\p{L}\p{N} .,-]*$/u.test(alt);
 
 /**
- * Anzeigegröße: Breite in Prozent des Textes, als Zusatz in der Beschreibung (`![Foto, 50 Prozent](datei:…)`). Ältere
- * Fassungen der App zeigen das Foto damit wie bisher und behalten den Zusatz. Ohne Zusatz = bisherige Größe.
+ * Aussehen: Breite in Prozent des Textes und, bei kleinen und mittleren Fotos, die Seite, an der es steht; der Text läuft
+ * daneben weiter. Steht als Zusatz in der Beschreibung (`![Foto, links, 25 Prozent](datei:…)`). Die Breite bleibt am Ende,
+ * so verstehen ältere Fassungen der App sie weiter und behalten den Rest. Ohne Zusatz = automatische Größe wie seit jeher.
  */
-export const PHOTO_WIDTH_MIN = 20;
-const WIDTH = /, (\d{2,3}) Prozent$/;
+export type PhotoSide = 'links' | 'rechts';
+export type PhotoLook = { width: number | null; side: PhotoSide | null };
+export const PHOTO_SIZES = { small: 25, medium: 50, full: 100 } as const;
+/** Rest, den ältere Fassungen beim Zurückstellen auf „Automatisch“ stehen lassen */
+const LEFTOVER = /(?:, (?:links|rechts))+$/;
+const LOOK = /(?:, (links|rechts))?, (\d{2,3}) Prozent$/;
 
-/** Beschreibung ohne den Zusatz und die Breite; null = automatisch */
-export function photoSize(alt: string): { label: string; width: number | null } {
-  const found = WIDTH.exec(alt);
-  const width = Number(found?.[1]);
-  return found && width >= PHOTO_WIDTH_MIN && width <= 100 ? { label: alt.slice(0, found.index), width } : { label: alt, width: null };
+/** Beschreibung ohne den Zusatz und das Aussehen; width null = automatisch */
+export function photoLook(alt: string): PhotoLook & { label: string } {
+  const found = LOOK.exec(alt);
+  const width = Number(found?.[2]);
+  if (!found || width < 20 || width > 100) return { label: alt.replace(LEFTOVER, ''), width: null, side: null };
+  // Neben breiteren Fotos (ältere Fassungen ändern nur die Breite) ist kein Platz für Text
+  return { label: alt.slice(0, found.index).replace(LEFTOVER, ''), width, side: width <= PHOTO_SIZES.medium ? ((found[1] as PhotoSide | undefined) ?? null) : null };
 }
 
-export const withPhotoWidth = (alt: string, width: number | null): string => `${photoSize(alt).label}${width === null ? '' : `, ${width} Prozent`}`;
+export const withPhotoLook = (alt: string, { width, side }: PhotoLook): string =>
+  `${photoLook(alt).label}${width === null ? '' : `${side ? `, ${side}` : ''}, ${width} Prozent`}`;
 
-/** Breite beim Ziehen: in 5-Prozent-Schritten, nie breiter als der Text */
-export const snapWidth = (percent: number): number => Math.min(100, Math.max(PHOTO_WIDTH_MIN, Math.round(percent / 5) * 5));
+/** Kleine Fotos haben überall Text neben sich, mittlere nur, wo genug Platz ist */
+export const isSmallPhoto = (width: number) => width < 40;
+
+/** Steht in diesem Text ein Foto, neben dem der Text weiterläuft? */
+export const hasSidePhoto = (body: string) => /, (?:links|rechts), (?:[2-4]\d|50) Prozent\]\(datei:/.test(body);
 
 export const photoLine = (path: string, alt: string) => `![${alt}](datei:${path})`;
 export const isPhotoLine = (line: string) => LINE.test(line);

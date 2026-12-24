@@ -5,7 +5,7 @@ import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, CellSelection, ta
 import { describe, expect, it } from 'vitest';
 import { cleanContent, hasChanges, toDraft } from '../data/content';
 import { plainText, withoutTitleLine } from '../data/markdown';
-import { isPhotoLine, photoPaths, photoSize, snapWidth, withPhotoWidth } from '../data/photoText';
+import { hasSidePhoto, isPhotoLine, photoLook, photoPaths, withPhotoLook, type PhotoSide } from '../data/photoText';
 import { isUntouched, loadNote, pastedContent } from './editor';
 import { parseNote } from './parse';
 import { extensions } from './schema';
@@ -353,10 +353,10 @@ describe('Fotos', () => {
   });
 
   it('Anzeigegröße: steht nur beim Foto, alles andere bleibt Zeichen für Zeichen', () => {
-    const resize = (width: number | null) => (tr: Transaction, doc: Node) => {
+    const resize = (width: number | null, side: PhotoSide | null = null) => (tr: Transaction, doc: Node) => {
       let pos = -1;
       doc.forEach((node, offset) => void (node.type.name === 'photo' && pos < 0 && (pos = offset)));
-      return tr.setNodeMarkup(pos, undefined, { path: PATH_A, alt: withPhotoWidth(String(doc.nodeAt(pos)!.attrs.alt), width) });
+      return tr.setNodeMarkup(pos, undefined, { path: PATH_A, alt: withPhotoLook(String(doc.nodeAt(pos)!.attrs.alt), { width, side }) });
     };
     const note = `* a\n\noben\n${A}\nunten\n\n${B}\n***\n- [x] fertig`;
     const half = A.replace('Foto', 'Foto, 50 Prozent');
@@ -367,16 +367,41 @@ describe('Fotos', () => {
     // Öffnen allein ändert nichts, auch nicht an der Größe
     expect(load(smaller).write(load(smaller).doc)).toBe(smaller);
     expect(edit(smaller, insert('unten', '!'))).toContain(half);
-    expect(edit(smaller, resize(75))).toContain('![Foto, 75 Prozent](');
+    expect(edit(smaller, resize(100))).toContain('![Foto, 100 Prozent](');
+    const beside = edit(smaller, resize(25, 'links'));
+    expect(beside).toContain('![Foto, links, 25 Prozent](');
+    expect(load(beside).write(load(beside).doc)).toBe(beside);
+    expect(edit(beside, insert('unten', '!'))).toContain('![Foto, links, 25 Prozent](');
+    expect(edit(beside, resize(50))).toBe(smaller);
+    expect(outline(read(beside))).not.toEqual(outline(read(edit(smaller, resize(25, 'rechts')))));
     expect(edit(smaller, resize(null))).toContain(A);
     expect(outline(read(smaller))).not.toEqual(outline(read(note)));
   });
 
-  it('Anzeigegröße lesen', () => {
-    expect(['Foto', 'Foto, 50 Prozent', 'Foto, 100 Prozent', 'Foto, 5 Prozent', 'Foto, 300 Prozent', ''].map((alt) => photoSize(alt).width)).toEqual([null, 50, 100, null, null, null]);
-    expect(photoSize('Foto, 50 Prozent').label).toBe('Foto');
-    expect(withPhotoWidth('Foto, 50 Prozent', 25)).toBe('Foto, 25 Prozent');
-    expect([3, 22, 48, 73, 140].map(snapWidth)).toEqual([20, 20, 50, 75, 100]);
+  it('Vorhandene Fotos in früheren Größen bleiben beim Öffnen und beim Schreiben daneben, wie sie sind', () => {
+    for (const alt of ['Foto', 'Foto, 20 Prozent', 'Foto, 25 Prozent', 'Foto, 50 Prozent', 'Foto, 75 Prozent', 'Foto, 85 Prozent', 'Foto, 100 Prozent']) {
+      const photo = A.replace('Foto', alt);
+      const note = `* a\n\noben\n${photo}\nunten\n- [ ] offen\n- [x] fertig`;
+      expect(load(note).write(load(note).doc), alt).toBe(note);
+      expect(edit(note, insert('fertig', '!')), alt).toBe(note.replace('fertig', 'fertig!'));
+      // Kein Text daneben, solange man es nicht selbst wählt
+      expect(photoLook(alt).side, alt).toBeNull();
+      expect(hasSidePhoto(note), alt).toBe(false);
+    }
+  });
+
+  it('Größe und Seite lesen', () => {
+    expect(['Foto', 'Foto, 50 Prozent', 'Foto, 100 Prozent', 'Foto, 5 Prozent', 'Foto, 300 Prozent', ''].map((alt) => photoLook(alt).width)).toEqual([null, 50, 100, null, null, null]);
+    expect(photoLook('Foto, rechts, 25 Prozent')).toEqual({ label: 'Foto', width: 25, side: 'rechts' });
+    // Ältere Fassungen der App ändern nur die Breite: neben einem breiten Foto steht kein Text
+    expect(photoLook('Foto, links, 100 Prozent')).toEqual({ label: 'Foto', width: 100, side: null });
+    expect(photoLook('Foto, links')).toEqual({ label: 'Foto', width: null, side: null });
+    expect(withPhotoLook('Foto, links', { width: 25, side: null })).toBe('Foto, 25 Prozent');
+    expect(withPhotoLook('Foto, links, 50 Prozent', { width: 25, side: 'rechts' })).toBe('Foto, rechts, 25 Prozent');
+    expect(withPhotoLook('Foto, links, 25 Prozent', { width: 100, side: null })).toBe('Foto, 100 Prozent');
+    expect(hasSidePhoto(`a\n\n${A.replace('Foto', 'Foto, links, 25 Prozent')}`)).toBe(true);
+    expect(hasSidePhoto('nur Text, links, 25 Prozent')).toBe(false);
+    expect(hasSidePhoto(A.replace('Foto', 'Foto, links, 75 Prozent'))).toBe(false);
     expect(isPhotoLine(A.replace('Foto', 'Foto, 50 Prozent'))).toBe(true);
     expect(photoPaths(A.replace('Foto', 'Foto, 50 Prozent'))).toEqual([PATH_A]);
   });

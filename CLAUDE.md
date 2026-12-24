@@ -142,12 +142,13 @@ du eine neue Phase beginnst.
   (2026-12-24, Checkliste Handy und iPad beim Nutzer offen; Schritt 2 erst nach seiner Rückmeldung). Verhalten in ARCHITEKTUR.md „Gesten im Kalender“. Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test
   (360, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent. Echte Fingergesten testet der Nutzer.
   Handytest von Schritt 1 (2026-12-24): funktioniert grundsätzlich, Bedienung soll aber näher an den Samsung-Kalender.
-  **Kalender im Samsung-Stil, Teil 1 (Aufbau, Griff, Menü, Woche, Zeitleiste, Animationen im Kalender): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf
-  Freigabe). Keine DB-Änderung, keine Pakete, 633 Tests, Browser-Test (360, 820, 1280 px, quer) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent.
+  **Kalender im Samsung-Stil, Teil 1 (Aufbau, Griff, Menü, Woche, Zeitleiste, Animationen im Kalender): umgesetzt und hochgeladen** (2026-12-24, `59058e4`,
+  Checkliste Handy und iPad beim Nutzer offen). Keine DB-Änderung, keine Pakete, 633 Tests, Browser-Test (360, 820, 1280 px, quer) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent.
   Verhalten in ARCHITEKTUR.md „Aufbau im Samsung-Stil“. Wünsche: Woche auch auf iPad/PC als Leiste mit dem Tag darunter; oben so wenig wie möglich, Seltenes ins Menü.
+  **Notizfotos vereinfacht (Klein, Mittel, Volle Breite, schlanke Leiste, Text neben dem Foto): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe).
+  Verhalten in ARCHITEKTUR.md „Fotogröße und Seite“. Ersetzt den Griff und die Größen Groß/Automatisch; vorhandene Notizen unverändert (Test).
+  Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
   **Als Nächstes (Plan und Vorschau gezeigt 2026-12-24), je eigener Handytest:**
-  - **Notizfotos vereinfachen:** nur noch Klein, Mittel, Volle Breite; Griff zum Ziehen entfällt; schlanke Leiste, die nur beim angetippten Foto erscheint; kleine
-    (ab Tablet auch mittlere) Fotos links oder rechts, der Text umfließt sie, am Handy nur kleine. Vorhandene Notizen bleiben unverändert.
   - **Teil 2, Animationen in der übrigen App:** Blätter/Menüs/Dialoge gleich weich, Haken zeichnet sich, Einträge gleiten und klappen auf/zu, Reiter und Bereiche
     blenden kurz über. 150–250 ms, blockiert nie das Tippen, „Bewegungen reduzieren“ beachten, nichts beim ersten Laden oder Rollen.
   **Danach (Plan bestätigt, vom Nutzer zurückgestellt), vor 6c:**

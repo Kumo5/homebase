@@ -280,12 +280,17 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
 - **Fotos** (`photo.ts`, `components/PhotoView.tsx`, `NotePhoto.tsx`): `![Foto](datei:<pfad>)` allein auf einer Zeile, höchstens 20. Im Editor ein
   eigener Baustein, der nie in Listen, Zitaten oder Tabellen steht. Nur Pfade der App gelten als Foto, fremde Bilder werden nie geladen. Die Rücktaste darunter
   markiert es zuerst. Ablage und Aufräumen: SYNC.md 7a.
-- **Fotogröße** (`photoText.ts`): Breite in Prozent des Textes als Zusatz in der Beschreibung, `![Foto, 50 Prozent](datei:<pfad>)`, 20 bis 100 in
-  5er-Schritten. Ohne Zusatz („Automatisch“) wie bisher: höchstens 70 % der Bildschirmhöhe. Die Datei bleibt gleich; ältere Fassungen der App zeigen das Foto
-  wie bisher und behalten den Zusatz. Lesen: Ein Tipp öffnet das Vollbild. Schreiben: Ein Tipp zeigt Größen-Knöpfe und „Vollbild“, markiert das Foto
-  aber nicht (sonst ginge es beim Tippen verloren); ab 700 px Breite gibt es den Griff an der Ecke (auch mit Pfeiltasten), gespeichert wird beim Loslassen.
-  Ein noch nicht geladenes Foto zeigt den Platzhalter immer in voller Breite. Grenzen: Um ein geändertes Foto stehen danach Leerzeilen (wie bei jeder
-  Änderung am Foto). Verschwindet das Foto durch ein anderes Gerät, während sein Vollbild offen ist, tut einmal „Zurück“ nichts.
+- **Fotogröße und Seite** (`photoText.ts`): Zusatz in der Beschreibung, `![Foto, links, 25 Prozent](datei:<pfad>)`. Zur Wahl stehen Klein (25),
+  Mittel (50) und Volle Breite (100), bei Klein und Mittel dazu `links` oder `rechts`: Dann läuft der Text daneben weiter (`photoPlace` in
+  `NotePhoto.tsx`). Mittlere Fotos haben Text neben sich erst ab 36rem Textbreite (Container-Abfrage), am Handy nur kleine; kleine sind mindestens
+  128 px breit. Die gewählte Seite bleibt am Handy trotzdem gespeichert. Wer Klein oder Mittel wählt, bekommt „links“ vorbelegt; die Seite noch
+  einmal antippen schaltet sie aus. Fotos stehen immer untereinander; Tabellen, Code und Trennlinien beginnen unter dem Foto, verschachtelte Listen rücken als Ganzes daneben.
+- **Vorhandene Fotos bleiben, wie sie sind:** ohne Zusatz automatische Größe (höchstens 70 % der Bildschirmhöhe), auch frühere Größen wie
+  75 Prozent; ohne `links`/`rechts` nie Text daneben. Die Datei bleibt gleich. Die Breite steht am Ende, damit ältere Fassungen der App sie verstehen und den
+  Rest behalten. Die Leseansicht stapelt weiter wie bisher und lässt den Text nur fließen, wenn ein Foto eine Seite hat (`hasSidePhoto`).
+- **Bedienung:** Lesen: Ein Tipp öffnet das Vollbild. Schreiben: Ein Tipp zeigt eine schwebende Leiste (Größe, Seite, Vollbild, Entfernen), markiert das
+  Foto aber nicht (sonst ginge es beim Tippen verloren). Ein noch nicht geladenes Foto zeigt den Platzhalter immer in voller Breite. Grenzen: Um ein
+  geändertes Foto stehen danach Leerzeilen. Verschwindet das Foto durch ein anderes Gerät, während sein Vollbild offen ist, tut einmal „Zurück“ nichts.
 - Bilder von Webseiten, Fußnoten, Verweis-Definitionen und eigene HTML-Blöcke kann der Editor nicht: Solche Notizen öffnen im einfachen
   Textfeld (`PlainTextField`). Dasselbe gilt, falls beim Einlesen auch nur ein Zeichen fehlen würde.
 - Bekannte Grenzen: Leerzeichen am Zeilenanfang werden nicht gespeichert (die Leseansicht zeigte sie nie); in einem Textblock mit rund

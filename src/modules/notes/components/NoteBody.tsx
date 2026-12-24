@@ -4,7 +4,8 @@ import remarkGfm from 'remark-gfm';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { rehypeUnderline } from '../data/markdown';
-import { photoFromAddress } from '../data/photoText';
+import { cn } from '@/shared/lib/utils';
+import { hasSidePhoto, photoFromAddress } from '../data/photoText';
 import { NotePhoto } from './NotePhoto';
 
 /**
@@ -119,7 +120,7 @@ const Rendered = memo(function Rendered({ text }: { text: string }) {
 });
 
 const prose = [
-  'flex flex-col gap-3 text-[17px] leading-relaxed [overflow-wrap:anywhere]',
+  'text-[17px] leading-relaxed [overflow-wrap:anywhere]',
   '[&_h2]:mt-3 [&_h2]:text-[21px] [&_h2]:leading-snug [&_h2]:font-bold [&_h3]:mt-2 [&_h3]:text-[19px] [&_h3]:leading-snug [&_h3]:font-bold',
   '[&_:is(h4,h5,h6)]:mt-1 [&_:is(h4,h5,h6)]:font-bold [&>:first-child]:mt-0',
   '[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2',
@@ -132,6 +133,15 @@ const prose = [
   '[&_hr]:border-border [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-1.5 [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:bg-muted [&_table]:[overflow-wrap:break-word] [&_u]:underline-offset-2',
 ].join(' ');
 
+/**
+ * Nur mit einem Foto neben dem Text: Dafür muss der Text fließen statt gestapelt zu sein. Abstände wie sonst. Zitate, Abhak-Punkte und
+ * verschachtelte Listen rücken als Ganzes neben das Foto (sonst ginge die Einrückung verloren), Tabellen und Code beginnen darunter.
+ */
+const flowing = [
+  'flow-root [&>*+*]:mt-3 [&>h2:not(:first-child)]:mt-6 [&>h3:not(:first-child)]:mt-5 [&>:is(h4,h5,h6):not(:first-child)]:mt-4',
+  '[&_blockquote]:flow-root [&_.task-list-item]:flow-root [&>:is(ul,ol):not(.contains-task-list):has(ul,ol)]:flow-root [&>:is(pre,hr,.overflow-x-auto)]:clear-both [&>p:has(>[data-note-photo])]:clear-both',
+].join(' ');
+
 export default function NoteBody({
   text,
   onCheck,
@@ -142,8 +152,10 @@ export default function NoteBody({
 }): ReactNode {
   return (
     <CheckContext.Provider value={onCheck}>
-      <div className={prose}>
-        <Rendered text={text} />
+      <div className="@container">
+        <div className={cn(prose, hasSidePhoto(text) ? flowing : 'flex flex-col gap-3')}>
+          <Rendered text={text} />
+        </div>
       </div>
     </CheckContext.Provider>
   );

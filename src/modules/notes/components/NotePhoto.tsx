@@ -5,9 +5,19 @@ import { useImage } from '@/shared/files/useImage';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
-import { photoSize } from '../data/photoText';
+import { isSmallPhoto, photoLook, type PhotoLook } from '../data/photoText';
 
 const frame = 'max-h-[70dvh] max-w-full rounded-xl';
+
+/**
+ * Klassen dafür, wo ein Foto steht: links oder rechts, der Text läuft daneben weiter. `clear`: Fotos stehen immer untereinander, sonst
+ * bliebe am Handy kein Platz für Wörter. Der Block um das Foto braucht es auch, sonst rutschte dessen Text neben das Foto darüber. Der Abstand lässt links noch Aufzählungspunkte zu. Braucht außen einen `@container`.
+ */
+export function photoPlace({ width, side }: PhotoLook): string {
+  if (!width || !side) return 'clear-both';
+  if (isSmallPhoto(width)) return cn('clear-both mt-1 mb-2 min-w-32', side === 'links' ? 'float-left mr-5' : 'float-right ml-4');
+  return cn('clear-both @xl:mt-1 @xl:mb-2', side === 'links' ? '@xl:float-left @xl:mr-5' : '@xl:float-right @xl:ml-4');
+}
 
 /** Foto oder Platzhalter, solange es noch nicht auf diesem Gerät ist */
 export function PhotoImage({ url, alt, sized }: { url: string | null; alt: string; /** füllt die gewählte Breite; sonst höchstens 70 % der Bildschirmhöhe */ sized: boolean }) {
@@ -23,18 +33,20 @@ export function PhotoImage({ url, alt, sized }: { url: string | null; alt: strin
 /** Foto in der Leseansicht: ein Tipp zeigt es bildschirmfüllend, die Zurück-Taste schließt es */
 export function NotePhoto({ path, alt }: { path: string; alt: string }) {
   const url = useImage(path);
-  const { label, width: chosen } = photoSize(alt);
+  const look = photoLook(alt);
+  const { label } = look;
   // Der Platzhalter braucht Platz für seinen Text
-  const width = url ? chosen : null;
+  const width = url ? look.width : null;
   const viewer = useHistoryOverlay(`photo-${useId()}-${path}`);
   return (
     <>
       <button
         type="button"
+        data-note-photo
         onClick={viewer.show}
         aria-label={t('notes.photo.show')}
         style={width ? { width: `${width}%` } : undefined}
-        className="inline-block max-w-full rounded-xl align-bottom focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className={cn('inline-block max-w-full rounded-xl align-bottom focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none', url ? photoPlace(look) : 'clear-both')}
       >
         <PhotoImage url={url} alt={label} sized={width !== null} />
       </button>

@@ -147,7 +147,8 @@ function Rich({ id, labelId, onChange, autoFocus, onAddPhoto, onPreparing, onLat
           {t('notes.photo.preparing')}
         </p>
       ) : null}
-      <div className="relative">
+      {/* isolate: Ein angetipptes Foto bleibt beim Rollen unter der Formatleiste */}
+      <div className="@container relative isolate">
         <EditorContent editor={editor} />
         {active.empty ? (
           <p aria-hidden className="pointer-events-none absolute top-3 left-3 text-muted-foreground">
@@ -162,7 +163,8 @@ function Rich({ id, labelId, onChange, autoFocus, onAddPhoto, onPreparing, onLat
 
 /** Wie die Leseansicht (NoteBody), nur mit den Bausteinen des Editors */
 const prose = [
-  'leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap',
+  // flow-root: Ein Foto neben dem Text ragt unten nicht aus dem Feld; Tabellen und Code beginnen darunter
+  'flow-root leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap [&_blockquote]:flow-root [&>:is(ul,ol):not([data-type=taskList]):has(ul,ol)]:flow-root [&>:is(pre,hr,.tableWrapper,.node-photo)]:clear-both',
   '[&_h1]:text-[21px] [&_h1]:leading-snug [&_h1]:font-bold [&_h2]:text-[19px] [&_h2]:leading-snug [&_h2]:font-bold [&_:is(h3,h4,h5,h6)]:font-bold',
   '[&_:is(h1,h2,h3,h4,h5,h6):not(:first-child)]:mt-3 [&_:is(h1,h2,h3,h4,h5,h6)]:mb-1',
   '[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2',
