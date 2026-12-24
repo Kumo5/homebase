@@ -256,7 +256,7 @@ Jahresverlauf ändern. Vorher gibt es einen Import, der nie etwas überschreibt 
 - „Beträge verbergen“ gilt je Gerät überall, auch in Kachel und Kalender. Kategorien werden ohne Groß-/Kleinschreibung verglichen.
 - Nicht dabei: Kontostand, Kosten zwischen Personen aufteilen, Wöchentliches, Verschieben am Wochenende.
 
-### 6.3a Sicherheit: Anmeldung und Passwort (Plan bestätigt 2026-12-25; Teil 1 gebaut, Teil 3 auf Wunsch später)
+### 6.3a Sicherheit: Anmeldung und Passwort (Plan bestätigt 2026-12-25; Teil 1 hochgeladen, `0022` angewendet, Teil 3 auf Wunsch später)
 Reihenfolge: Teil 1 → Handytest → Teil 2 → Handytest → Teil 3. Danach Finanzen Teil 2. Keine neuen Pakete, `LOCAL_DB_VERSION` bleibt.
 
 **Teil 1 (ohne DB-Änderung): Passwort ändern, andere Geräte abmelden, Content-Security-Policy**
@@ -268,7 +268,7 @@ Reihenfolge: Teil 1 → Handytest → Teil 2 → Handytest → Teil 3. Danach Fi
   zur App und zum eigenen Supabase-Projekt, Bilder nur App/`blob:`/`data:`. Stile brauchen `'unsafe-inline'` (Editor, Meldungen). Grenze: Schutz gegen Einbetten in
   fremde Seiten (`frame-ancestors`) geht bei GitHub Pages nicht.
 
-**Teil 2: Zwei-Faktor-Anmeldung** (`0022_zwei_faktor`, Entwurf, **nicht angewendet**; Rechte-Test 324–349, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql`)
+**Teil 2: Zwei-Faktor-Anmeldung** (`0022_zwei_faktor`, angewendet 2026-12-25; Rechte-Test 324–349, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql`)
 - Freiwillig je Konto, Authenticator-App. Einrichten: QR-Code (kommt von Supabase) oder Schlüssel kopieren, Code eingeben. Einrichten beendet alle anderen Sitzungen des Kontos.
 - Anmelden: Passwort, dann Code. Beides läuft in einem vorläufigen Zugang; erst mit Code wird das Gerät angemeldet. Offline bleibt die App ohne Code benutzbar.
 - Server: ohne Code kein Zugriff auf Tabellen, Fotos, Signale, Funktionen. Tabellen und Funktionen melden HTTP 401 `second_factor_required`, wartende Änderungen bleiben auf

@@ -301,7 +301,7 @@ Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum. Seit `0018` (2
 Seit `0019` (264–277): Notizfotos (Gast, Fremde, fremder privater Ordner, Löschliste).
 Seit `0020` (278–303): Kalender (Probelauf 2026-12-24: 303/303 grün).
 Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelauf 2026-12-24: 323/323 grün).
-`0022` (324–349, **noch nicht angewendet**): Zwei-Faktor-Anmeldung, dazu Einladen und Konto löschen mit Zwei-Faktor. Probelauf 2026-12-25: 349/349 grün;
+`0022` (324–349, angewendet 2026-12-25): Zwei-Faktor-Anmeldung, dazu Einladen und Konto löschen mit Zwei-Faktor. Probelauf 2026-12-25: 349/349 grün;
 dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql` stellt den alten Stand genau her.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
