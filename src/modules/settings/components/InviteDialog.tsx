@@ -212,7 +212,7 @@ function InviteResult({ invitation, householdName }: { invitation: CreatedInvita
           readOnly
           value={link}
           onFocus={(e) => e.currentTarget.select()}
-          className={cn(selectClass, 'text-sm text-muted-foreground')}
+          className={cn(selectClass, 'text-muted-foreground')}
         />
       </div>
 

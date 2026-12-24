@@ -132,13 +132,13 @@ du eine neue Phase beginnst.
   Handy-Checkliste beim Nutzer offen). Keine DB-Änderung, keine Pakete, 620 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten,
   Prüfagent (Befunde behoben). Neu: `tasks/api.ts`, `tasks/data/calendar.ts`, `calendar/data/filter.ts`, `shared/lib/holidays.ts`, Einstellungen →
   Haushalte → Feiertage (nur Eigentümer). Verhalten in ARCHITEKTUR.md „Aufgaben, Personen und Feiertage im Kalender“.
-  **Nach Schritt 2 (Wunsch 2026-12-24, noch nicht begonnen, vorher Plan zeigen und auf OK warten), vor 6c:**
-  - **Zoomen der ganzen App abschalten:** Zwei-Finger-Zoom und Doppeltipp-Zoom überall unterbinden, so gut es auf Android und iPhone/iPad geht. Ziehen am
-    Griff und das Vergrößern von Fotos müssen weiter gehen. *Vorschlag:* als Erstes, weil die Gesten darauf aufbauen. Beachten: Heute steht nur
-    `width=device-width, initial-scale=1, viewport-fit=cover` in `index.html`. Artikelfotos (`ImageViewer`) werden nur bildschirmfüllend gezeigt, weiter
-    hinein geht es dort bisher nur über den Browser-Zoom → sie brauchen vorher einen eigenen Zoom; Notizfotos (`NotePhoto`) vergrößern schon per Tipp.
-    Grenzen: Safari ignoriert `user-scalable=no` (zusätzlich `touch-action` und `gesturestart`, auf echten Geräten testen); auf Android hebt die
-    Bedienungshilfe „Zoom erzwingen“ die Sperre auf; Bildschirmlupe des Geräts und Strg +/− am PC bleiben.
+  **Zoom: umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Alle Fotos in einer Vollbildansicht mit eigenem Zoom
+  (`shared/files/ImageViewer.tsx`, `zoom.ts`), danach App-Zoom abgeschaltet; Regel und Grenzen in DESIGN.md „Zoom“. 624 Tests, Browser-Test
+  (360, 820, 1280 px), Prüfagent. Echte Fingergesten und Safari testet der Nutzer.
+  **Als Nächstes (Wunsch 2026-12-24, vorher Plan zeigen und auf OK warten), der Reihe nach, vor 6c:**
+  - **Fotogröße in Notizen:** Anzeigegröße eines Fotos beim Bearbeiten ändern: PC/iPad mit Griff an der Ecke, Handy mit Knöpfen (Klein, Mittel, Groß,
+    Volle Breite). Nur die Anzeige ändert sich, die Datei bleibt gleich. Vorhandene Notizen bleiben unverändert und zeigen Fotos wie bisher.
+    Ein einfacher Tipp in der Leseansicht öffnet weiter das Vollbild.
   - **„Bedienung wie im Samsung-Kalender“ (eigener Schritt):** Monatsansicht mit zwei Fingern zoomen (Tage größer = mehr Termine sichtbar, oder kleiner);
     wischen zwischen Tagen, Wochen und Monaten; weitere bewährte Gesten. *Vorschläge, noch unbestätigt:* Zeitleiste mit zwei Fingern strecken;
     Tipp auf den Zeitraum oben = zu einem Datum springen; Termin lange drücken und verschieben (Serie fragt nach, Rückgängig); Monat nach oben schieben =

@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useId } from 'react';
 import { ImageIcon } from 'lucide-react';
+import { ImageViewer } from '@/shared/files/ImageViewer';
 import { useImage } from '@/shared/files/useImage';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
 
 const frame = 'max-h-[70dvh] max-w-full rounded-xl';
 
@@ -22,7 +22,7 @@ export function PhotoImage({ path, alt }: { path: string; alt: string }) {
 
 /** Foto in der Leseansicht: ein Tipp zeigt es bildschirmfüllend, die Zurück-Taste schließt es */
 export function NotePhoto({ path, alt }: { path: string; alt: string }) {
-  const viewer = useHistoryOverlay(`photo-${useId()}`);
+  const viewer = useHistoryOverlay(`photo-${useId()}-${path}`);
   return (
     <>
       <button
@@ -33,53 +33,7 @@ export function NotePhoto({ path, alt }: { path: string; alt: string }) {
       >
         <PhotoImage path={path} alt={alt} />
       </button>
-      <Dialog open={viewer.open} onOpenChange={(open) => !open && viewer.hide()}>
-        <DialogContent className="flex h-dvh max-w-none flex-col gap-0 rounded-none p-0 pt-[max(3rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)] sm:max-w-none">
-          <DialogTitle className="sr-only">{alt || t('notes.photo')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('notes.photo.zoom')}</DialogDescription>
-          <Zoomable path={path} alt={alt} />
-        </DialogContent>
-      </Dialog>
+      <ImageViewer open={viewer.open} path={path} name={alt || t('notes.photo')} missing={t('notes.photo.missing')} onClose={viewer.hide} />
     </>
-  );
-}
-
-/** Ganz im Bild oder in voller Größe zum Verschieben; vergrößert wird dort, wo man hintippt */
-function Zoomable({ path, alt }: { path: string; alt: string }) {
-  const url = useImage(path);
-  const box = useRef<HTMLDivElement>(null);
-  const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || !spot) return;
-    el.scrollTo(spot.x * el.scrollWidth - el.clientWidth / 2, spot.y * el.scrollHeight - el.clientHeight / 2);
-  }, [spot]);
-
-  function toggle(event: MouseEvent<HTMLButtonElement>) {
-    if (spot) return setSpot(null);
-    const area = event.currentTarget.getBoundingClientRect();
-    // Mit der Tastatur ausgelöst gibt es keine Stelle: dann die Mitte
-    const byKey = event.detail === 0;
-    setSpot({ x: byKey ? 0.5 : (event.clientX - area.left) / area.width, y: byKey ? 0.5 : (event.clientY - area.top) / area.height });
-  }
-
-  return (
-    <div ref={box} className="flex min-h-0 flex-1 overflow-auto overscroll-contain">
-      {url ? (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-pressed={spot !== null}
-          aria-label={t('notes.photo.zoom')}
-          className={cn('m-auto outline-none focus-visible:ring-3 focus-visible:ring-ring/50', spot ? 'shrink-0 cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in')}
-        >
-          {/* Volle Größe heißt mindestens doppelt so breit wie der Bildschirm, auch bei kleinen Fotos */}
-          <img src={url} alt={alt} className={spot ? 'w-[max(200vw,1600px)] max-w-none' : 'max-h-[calc(100dvh-6rem)] max-w-full object-contain'} />
-        </button>
-      ) : (
-        <p className="m-auto max-w-sm p-6 text-center text-muted-foreground">{t('notes.photo.missing')}</p>
-      )}
-    </div>
   );
 }
