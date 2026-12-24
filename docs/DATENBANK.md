@@ -300,7 +300,7 @@ stellen (endgültig, nur durch die anlegende Person), Regeln der Felder, keine S
 Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum. Seit `0018` (245–263): Notizen.
 Seit `0019` (264–277): Notizfotos (Gast, Fremde, fremder privater Ordner, Löschliste).
 Seit `0020` (278–303): Kalender (Probelauf 2026-12-24: 303/303 grün).
-`0021` (304–323, noch nicht gelaufen): Finanzplaner, dabei „Gäste sehen nichts“.
+Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelauf 2026-12-24: 323/323 grün).
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -437,7 +437,7 @@ Berechnung mit date-fns, mit Tests.
 | `recipe_ingredients` | `recipe_id`, `item_id`, `quantity`, `unit`, `note`, `sort_order` |
 | `meal_plan_entries` | `date`, `slot` (`'breakfast' \| 'lunch' \| 'dinner' \| 'snack'`), `recipe_id` oder `title`, `servings` |
 
-### Finanzplaner (Phase 9, `0021_finanzen`, noch NICHT angewendet)
+### Finanzplaner (Phase 9, `0021_finanzen`, angewendet 2026-12-24)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `finance_entries` | `kind` (`'income' \| 'expense' \| 'budget'`), `title`, `category` (freier Text), `steps jsonb`, `once_on`, `ends_on`, `cancel_by`, `notes`, `visibility` (Vorgabe `private`), `moved_to_private` |

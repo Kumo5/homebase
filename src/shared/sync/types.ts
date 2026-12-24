@@ -33,6 +33,11 @@ export type SyncTableConfig = {
    * für Export und „Privates vorhanden?“ nicht mehr mit.
    */
   partOf?: string;
+  /**
+   * Nur für Eigentümer und Mitglieder: Gäste bekommen diese Zeilen nie, auch der Server gibt sie nicht heraus. Wird jemand
+   * zum Gast, löscht das Gerät sie samt Stand (purge.ts), damit bei einer Rückkehr alles wieder vollständig lädt.
+   */
+  membersOnly?: boolean;
   /** zusätzliche lokale Indizes, z. B. ['household_id'] */
   indexes?: string[];
   /**

@@ -6,6 +6,7 @@ import type { ModuleManifest } from '@/shared/modules/types';
 import type { SyncTableConfig } from '@/shared/sync/types';
 import { calendarModule } from '@/modules/calendar';
 import { dashboardModule } from '@/modules/dashboard';
+import { financeModule } from '@/modules/finance';
 import { notesModule } from '@/modules/notes';
 import { pantryModule } from '@/modules/pantry';
 import { settingsModule } from '@/modules/settings';
@@ -23,6 +24,7 @@ export const modules: readonly ModuleManifest[] = [
   calendarModule,
   pantryModule,
   notesModule,
+  financeModule,
   settingsModule,
   // Designübersicht: nur beim lokalen Entwickeln (npm run dev). Steht direkt im Bedingungs-Zweig,
   // damit der Build sie samt Seite komplett weglässt.

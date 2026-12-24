@@ -41,6 +41,8 @@ export type ModuleManifest = {
   order: number;
   /** Kann in den Einstellungen ausgeblendet werden? (Start und Einstellungen nicht) */
   hideable: boolean;
+  /** Gäste sehen diesen Bereich gar nicht: nicht in Leisten, Kacheln und Einstellungen, auch nicht über die Adresse */
+  membersOnly?: boolean;
   /** Seite, wird erst beim Öffnen geladen (Lazy Loading) */
   page: LazyExoticComponent<ComponentType>;
   /** Tabellen dieses Moduls für die Sync-Engine, in Upload-Reihenfolge (Eltern vor Kindern) */

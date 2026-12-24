@@ -349,6 +349,18 @@ erscheinen von selbst am Ende der Startseite. Ändern zwei Geräte kurz nacheina
 (`at` = Änderungszeit je Feld, `mergeProfiles`, SYNC.md 4g); nur beim selben Feld gilt die neuere Änderung.
 Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchstens etwa eine Minute, solange die App offen ist).
 
+**Finanzen (Phase 9, Teil 1, `src/modules/finance/`, `/finanzen`):** Eine Tabelle `finance_entries`; Teil 1 zeigt Einnahmen und Fixkosten, Budgets und Einmaliges
+(`kind = 'budget'`, `once_on`) überliest er bis Teil 2.
+- **Rechnen** (`data/finance.ts`): Beträge stehen als Stufen „gilt ab“ (`steps`). Summen laufen in Zwölftel-Cent, gerundet wird erst die Summe. Der Monat von
+  „läuft bis“ zählt noch ganz. Abbuchungen ergeben sich aus einem Tag und dem Rhythmus; der 31. wird in kurzen Monaten der letzte Tag.
+- **Ändern** (`data/form.ts`): Bei neuem Betrag oder Rhythmus fragt das Blatt „Ab einem Monat“ (Früheres und schon Geplantes bleibt) oder „Die alte Angabe war falsch“.
+  Nur ein neuer Tag gilt sofort. Öffnen und Speichern ohne Änderung schreibt nichts.
+- **Zwei Töpfe**, nie zusammengerechnet; Adresse `?topf=alle`, `?ansicht=einnahmen|fixkosten`, einmalig `?eintrag=<id>` und `?neu=eintrag`. Im persönlichen Haushalt gibt es nur einen.
+- **Gäste:** `membersOnly` im Manifest nimmt den Bereich aus Leisten, Kacheln und Einstellungen (`RoleModules`) und schickt die Adresse zur Startseite; `membersOnly` an der
+  Tabelle räumt das Gerät auf (SYNC.md 4b). Eigentlicher Schutz ist die RLS.
+- **Beträge verbergen:** je Gerät (`homebase.finance.hidden`), überall über `<Money>`; der Betrag steht dann auch nicht im Seiteninhalt. Neue Stellen mit Beträgen müssen `<Money>` benutzen.
+- **IBAN** (`data/iban.ts`): Bezeichnung, Kategorie, Notiz und Import lehnen sie ab.
+
 **Zurück-Taste:** Blätter „Alle Bereiche“ und „Startseite bearbeiten“ sind ein eigener Verlaufsschritt
 (`shared/lib/useHistoryOverlay.ts`), Zurück schließt sie.
 

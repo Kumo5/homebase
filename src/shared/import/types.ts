@@ -11,7 +11,7 @@ import type { SyncRow } from '@/shared/sync/types';
 export type FileRow = Record<string, unknown> & { id: string };
 
 /** Warum etwas nicht übernommen werden kann */
-export type BlockReason = 'broken' | 'done' | 'moved';
+export type BlockReason = 'broken' | 'done' | 'moved' | 'iban';
 export class Blocked extends Error {
   constructor(readonly reason: BlockReason) {
     super(reason);

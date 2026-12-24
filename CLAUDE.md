@@ -163,7 +163,10 @@ du eine neue Phase beginnst.
   Verschieben vom Nutzer auf Samsung, iPad und PC bestätigt, **Kalender „erst mal fertig“** (2026-12-24).
   **Import, Schritt 1 (HOMEBASE-Export einlesen, zurücknehmen, monatliche Export-Erinnerung): umgesetzt und hochgeladen** (2026-12-24, Handytest bestanden;
   Schritt 2, Kalenderdatei .ics, auf Wunsch vorerst weggelassen). Plan in VISION 6.6, Verhalten in ARCHITEKTUR.md „Import“. Keine DB-Änderung, keine Pakete.
-  711 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). **Jetzt Finanzplaner:** Plan und Vorschau (`docs/vorschau-finanzen.html`) bestätigt (VISION 6.3, **Gäste sehen Finanzen gar nicht**). `0021_finanzen.sql` und Rechte-Test (323) geschrieben, **weder probegelaufen noch angewendet**: erst nach OK des Nutzers; dann globale Suche und „Schnell hinzufügen“.
+  711 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). **Jetzt Finanzplaner:** Plan und Vorschau (`docs/vorschau-finanzen.html`) bestätigt (VISION 6.3, **Gäste sehen Finanzen gar nicht**). `0021_finanzen` am 2026-12-24
+  **angewendet** (Rechte-Test 323/323 im Probelauf, Vorher/Nachher gleich, Advisors ohne neue Befundarten). **App-Teil von Teil 1: umgesetzt, noch NICHT hochgeladen** (`src/modules/finance/`,
+  `LOCAL_DB_VERSION` = 12, 785 Tests, Browser-Test 360/820/1280 px auch offline und mit Rollenwechsel zum Gast, Prüfagent, Befunde behoben; Verhalten in ARCHITEKTUR.md „Finanzen“).
+  Zwei-Faktor-Anmeldung: Plan als Vorschlag in VISION 6.3a, nichts gebaut. Danach Teil 2 der Finanzen, globale Suche, „Schnell hinzufügen“.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

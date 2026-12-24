@@ -1,14 +1,14 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AuthProvider } from '@/shared/auth/AuthProvider';
 import { RequireAuth } from '@/shared/auth/RequireAuth';
 import { ModuleErrorBoundary } from '@/shared/errors/ModuleErrorBoundary';
 import { readPendingInvite } from '@/shared/household/invitations';
 import { LayoutProvider } from '@/shared/modules/LayoutProvider';
-import { ModulesProvider } from '@/shared/modules/ModulesContext';
+import { ModulesProvider, RoleModules } from '@/shared/modules/ModulesContext';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
-import { DataProvider } from '@/shared/sync/DataProvider';
+import { DataProvider, useData } from '@/shared/sync/DataProvider';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 import { Toaster } from '@/shared/ui/toaster';
 import { AppShell } from './layout/AppShell';
@@ -32,6 +32,15 @@ function PendingInviteRedirect() {
   return null;
 }
 
+function ModulesForRole({ children }: { children: ReactNode }) {
+  return <RoleModules guest={!useData().canWrite}>{children}</RoleModules>;
+}
+
+/** Bereiche nur für Mitglieder: Ein Gast landet auf der Startseite, auch über eine alte Adresse oder nach einem Rollenwechsel */
+function MembersOnly({ children }: { children: ReactNode }) {
+  return useData().canWrite ? children : <Navigate to="/" replace />;
+}
+
 /** Alles hinter der Anmeldung: lokale Daten + Sync des Kontos, dann der App-Rahmen. */
 function ProtectedApp() {
   return (
@@ -39,9 +48,11 @@ function ProtectedApp() {
       {(user) => (
         <DataProvider key={user.id} userId={user.id} email={user.email} tables={syncTables}>
           <PendingInviteRedirect />
-          <LayoutProvider>
-            <AppShell />
-          </LayoutProvider>
+          <ModulesForRole>
+            <LayoutProvider>
+              <AppShell />
+            </LayoutProvider>
+          </ModulesForRole>
         </DataProvider>
       )}
     </RequireAuth>
@@ -74,7 +85,13 @@ export function App() {
                         path={m.path}
                         element={
                           <ModuleErrorBoundary key={m.id} name={m.id}>
-                            <m.page />
+                            {m.membersOnly ? (
+                              <MembersOnly>
+                                <m.page />
+                              </MembersOnly>
+                            ) : (
+                              <m.page />
+                            )}
                           </ModuleErrorBoundary>
                         }
                       />

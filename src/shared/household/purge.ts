@@ -1,5 +1,6 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import type { SyncTableConfig } from '@/shared/sync/types';
+import { lastImport, RECEIPT } from '@/shared/import/apply';
 import { activeHouseholdIds } from './households';
 import { personalHouseholdId } from './ids';
 
@@ -70,6 +71,39 @@ export async function purgeLostHouseholds(
     },
   );
   return lostIds;
+}
+
+/**
+ * Wer in einem Haushalt nur (noch) Gast ist, behält dort nichts aus Tabellen mit `membersOnly` (Finanzen, Wunsch
+ * 2026-12-24): Zeilen, Outbox, Stand und verlorene Fassungen im Protokoll verschwinden vom Gerät. Die Rolle ändert nur der Server, sie ist also ein
+ * ausdrücklicher Nachweis. Auf dem Server bleibt alles; wird die Person wieder Mitglied, lädt es vollständig neu.
+ * Läuft vor und nach jedem Abgleich, auch nach einem gescheiterten: Wartet hier noch eine Änderung, die der Server von
+ * einem Gast nicht annimmt, käme es sonst nie zu einem erfolgreichen Lauf.
+ */
+export async function purgeGuestData(db: HomebaseDB, tables: readonly SyncTableConfig[], userId: string): Promise<void> {
+  const restricted = tables.filter((cfg) => cfg.membersOnly);
+  if (!restricted.length) return;
+  await db.transaction('rw', [...restricted.map((cfg) => db.rows(cfg.name)), db.rows('household_members'), db._outbox, db._sync_state, db._conflicts, db._meta], async () => {
+    const active = (await db.rows('household_members').where('user_id').equals(userId).toArray()).filter((m) => !m.deleted_at);
+    const writable = new Set(active.filter((m) => m.role !== 'guest').map((m) => String(m.household_id)));
+    const guestIn = active.map((m) => String(m.household_id)).filter((hid) => !writable.has(hid));
+    if (!guestIn.length) return;
+    const names = new Set(restricted.map((cfg) => cfg.name));
+    await db._conflicts.filter((c) => names.has(c.table) && guestIn.includes(String(c.lost.household_id))).delete();
+    // Der letzte Import merkt sich für „Zurücknehmen“ alte Fassungen
+    const receipt = await lastImport(db);
+    if (receipt && guestIn.includes(receipt.householdId) && receipt.rows.some((r) => names.has(r.table))) {
+      await db._meta.put({ key: RECEIPT, value: { ...receipt, rows: receipt.rows.filter((r) => !names.has(r.table)) } });
+    }
+    for (const cfg of restricted) {
+      for (const hid of guestIn) {
+        const ids = (await db.rows(cfg.name).where('household_id').equals(hid).primaryKeys()) as string[];
+        await db.rows(cfg.name).bulkDelete(ids);
+        await db._outbox.bulkDelete(ids.map((id) => [cfg.name, id] as [string, string]));
+        await db._sync_state.delete(`${cfg.name}@${hid}`);
+      }
+    }
+  });
 }
 
 /**

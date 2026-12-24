@@ -14,7 +14,7 @@ export type ImportReceipt = {
   count: number;
   rows: { table: string; id: string; updated_at: string; before?: SyncRow }[];
 };
-const RECEIPT = 'import:last';
+export const RECEIPT = 'import:last';
 
 export const lastImport = async (db: HomebaseDB): Promise<ImportReceipt | null> =>
   ((await db._meta.get(RECEIPT))?.value as ImportReceipt | undefined) ?? null;

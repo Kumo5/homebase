@@ -19,7 +19,7 @@ import {
   type MyHousehold,
 } from '@/shared/household/households';
 import { personalHouseholdId } from '@/shared/household/ids';
-import { purgeLostHouseholds } from '@/shared/household/purge';
+import { purgeGuestData, purgeLostHouseholds } from '@/shared/household/purge';
 import type { HouseholdRole } from '@/shared/household/tables';
 import { t } from '@/shared/i18n';
 import { getSupabase } from '@/shared/supabase/client';
@@ -150,7 +150,10 @@ export function DataProvider({
         return { ok: false, uploaded: 0, downloaded: 0, conflicts: 0, errorKind: problem, error };
       }
       const uploadResult = await files.run({ deletes: false }).catch(fileError);
+      const dropGuestData = () => purgeGuestData(db, tables, userId).catch((error: unknown) => reportError(error, 'Gast'));
+      await dropGuestData();
       const result = await engine.sync(options);
+      await dropGuestData();
       const deleteResult = await files.run({ uploads: false }).catch(fileError);
       return combineResults(combineResults(result, uploadResult), deleteResult);
     };

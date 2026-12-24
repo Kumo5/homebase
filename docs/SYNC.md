@@ -250,7 +250,7 @@ der beiden Änderungen verloren gehen kann.
 Wird eine Zeile von `household` auf `private` gestellt oder verliert jemand die Mitgliedschaft
 (ab Phase 7), liefert der Server diese Zeile dem anderen Gerät nicht mehr. Die alte lokale Kopie würde
 stehen bleiben. Verlassene Haushalte räumt die App seit Phase 7a selbst auf (Abschnitt 4e). `household` → `private`
-gibt es deshalb nicht direkt (ab `0016` Aufgaben, ab `0018` Notizen, ab `0020` Termine): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
+gibt es deshalb nicht direkt (ab `0016` Aufgaben, ab `0018` Notizen, ab `0020` Termine, ab `0021` Finanzen): Die App löscht die gemeinsame Zeile (`deleted_at` + `moved_to_private`, bleibt endgültig gelöscht) und legt eine
 private Kopie mit neuer ID an. Schickt ein Gerät mit altem Stand trotzdem `private`, verwirft der Server den Inhalt.
 
 **Schutz der wartenden Markierung (Phase 5a):** Solange die markierte Zeile noch in der Outbox liegt, überschreibt kein
@@ -260,6 +260,11 @@ Beim Upload entscheidet dann die Datenbank (`tasks_guard`, `notes_guard`, `calen
 sie im selben Schritt auf `household`. Sonst verwirft der Server spätere Änderungen daran (`calendar_event_changes_guard`).
 Akzeptierte Grenze: Wird jemand zum Gast, während so eine Markierung noch wartet, lehnt der Server sie ab; sie bleibt als
 Sync-Fehler stehen, bis die Rolle wieder passt.
+**Nur für Mitglieder (`membersOnly`, seit `0021`):** Finanzen gibt der Server Gästen nie heraus. Wird jemand zum Gast, löscht `purgeGuestData`
+(`shared/household/purge.ts`) auf dem Gerät die Zeilen, wartende Änderungen und den Stand `<tabelle>@<haushalt>` dieser Tabellen, nur in diesem Haushalt.
+Nachweis ist die eigene Mitgliedschaft mit Rolle `guest`, die nur der Server ändern kann. Es läuft vor und nach jedem Abgleich, auch nach einem gescheiterten.
+Akzeptierte Grenze: Was in diesem Moment noch nicht hochgeladen war, ist weg (der Server nähme es von einem Gast ohnehin nicht an). Wieder Mitglied: lädt alles neu.
+Offline merkt das Gerät den Rollenwechsel erst beim nächsten Abgleich.
 **Konto je Anfrage:** Jede Anfrage für Datenzeilen (nicht Bilder, die prüft der Lauf nur zu Beginn) läuft mit dem Zugang des Kontos, dem die lokale Datenbank gehört
 (`ownAccessToken` in `session.ts`). Ist in einem anderen Tab inzwischen ein anderes Konto angemeldet, bricht der Lauf ab,
 bevor etwas gesendet wird.

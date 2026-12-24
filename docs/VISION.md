@@ -244,7 +244,7 @@ Kachel „Frei verfügbar diesen Monat“ und nächste Abbuchungen.
 Jahresverlauf ändern. Vorher gibt es einen Import, der nie etwas überschreibt (6.6).
 
 **Plan bestätigt (2026-12-24), zwei Teile mit je eigenem Handytest** (Vorschau: `docs/vorschau-finanzen.html`):
-- **Teil 1:** Einnahmen, Fixkosten, „gilt ab“, „frei verfügbar“, „kündbar bis“/„läuft bis“ (Hinweis 30 Tage vorher), Kachel, Beträge verbergen, Export und Import.
+- **Teil 1 (umgesetzt 2026-12-24):** Einnahmen, Fixkosten, „gilt ab“, „frei verfügbar“, „kündbar bis“/„läuft bis“ (Hinweis 30 Tage vorher), Kachel, Beträge verbergen, Export und Import.
 - **Teil 2:** Budgets, einmalige Ausgaben und Einnahmen, zwei Diagramme (ohne Paket), Abbuchungen und Kündigungsfristen im Kalender.
 - **A) Zwei getrennte Töpfe** „Nur für mich“ und „Für alle“, nie vermischt. Der eigene Mietanteil steht bei einem selbst als Fixkosten. Neues ist immer „Nur für mich“.
 - **B) Kategorien:** Vorschlagsliste und freier Text, keine Verwaltung, keine eigenen Farben.
@@ -255,6 +255,16 @@ Jahresverlauf ändern. Vorher gibt es einen Import, der nie etwas überschreibt 
 - „Gilt ab“ umfasst Betrag, Rhythmus und Abbuchungstag. Neue Einträge zählen ab dem aktuellen Monat, ein früherer ist wählbar.
 - „Beträge verbergen“ gilt je Gerät überall, auch in Kachel und Kalender. Kategorien werden ohne Groß-/Kleinschreibung verglichen.
 - Nicht dabei: Kontostand, Kosten zwischen Personen aufteilen, Wöchentliches, Verschieben am Wochenende.
+
+### 6.3a Zwei-Faktor-Anmeldung (Vorschlag 2026-12-24, noch nicht bestätigt, nichts gebaut)
+Freiwillig je Konto, mit Authenticator-App (Supabase MFA/TOTP, kostenlos). Der Nutzer möchte sie vor der Veröffentlichung des Finanzplaners geplant haben.
+- **Einrichten:** Einstellungen → Konto → „Zwei-Faktor-Anmeldung“: QR-Code scannen oder Schlüssel kopieren (gleiches Handy), Code eingeben, fertig. Danach rät die App zu einem
+  zweiten Gerät als Ersatz.
+- **Anmelden:** nach dem Passwort der sechsstellige Code. Offline bleibt die App ohne Code benutzbar.
+- **Muss auf dem Server gelten:** Wer einen Faktor eingerichtet hat, kommt nur mit Code an Daten, Fotos, Signale und Serverfunktionen (eigene Migration mit Rechte-Test).
+- **Handy verloren:** mit dem zweiten Gerät anmelden und das alte entfernen; sonst entfernt der Projektinhaber den Faktor im Supabase-Dashboard, nachdem er die Person
+  persönlich erkannt hat. Fertige Wiederherstellungscodes bietet Supabase noch nicht an.
+- **Dazu vorgeschlagen:** „Passwort ändern“, „Passwort vergessen“, „Auf allen anderen Geräten abmelden“, Content-Security-Policy.
 
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten

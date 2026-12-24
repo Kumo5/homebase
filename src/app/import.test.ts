@@ -89,6 +89,12 @@ const task = (rowId: string, household: string, data: Record<string, unknown> = 
 const note = (rowId: string, household: string, data: Record<string, unknown> = {}) =>
   row(rowId, household, { title: 'Urlaub', body_md: 'Text', tags: [], pinned: false, visibility: 'household', moved_to_private: false, ...data });
 
+const finance = (rowId: string, household: string, data: Record<string, unknown> = {}) =>
+  row(rowId, household, {
+    kind: 'expense', title: 'Strom', category: 'Energie', steps: [{ from: '2026-01-01', cents: 7200, every: 1, due: '2026-01-31' }, { from: '2027-01-01', cents: 7900, every: 1 }],
+    once_on: null, ends_on: null, cancel_by: '2027-06-30', notes: null, visibility: 'private', moved_to_private: false, ...data,
+  });
+
 /** Ein Haushalt mit etwas aus jedem Bereich */
 async function fill(db: HomebaseDB) {
   const put = (table: string, r: SyncRow) => db.rows(table).put(r);
@@ -111,6 +117,8 @@ async function fill(db: HomebaseDB) {
   await put('task_completions', row(completionId(ONCE_DONE, null), HOME, { task_id: ONCE_DONE, due_on: null, completed_at: OLD, completed_by: ME_HOME, assigned_to: null }));
   await put('notes', note(NOTE, HOME, { body_md: `Vorher\n${PHOTO}\n- [ ] Pass`, tags: ['Reise'], pinned: true }));
   await put('notes', note(SECRET, HOME, { title: 'Geschenk', visibility: 'private' }));
+  await put('finance_entries', finance(id(300), HOME));
+  await put('finance_entries', finance(id(301), HOME, { title: 'Haushaltskasse', kind: 'income', cancel_by: null, visibility: 'household' }));
   await put('calendar_events', event(SERIES, HOME, { recurrence: 'FREQ=WEEKLY', participants: [ME_HOME, KIM_HOME] }));
   await put('calendar_event_changes', row(changeId(SERIES, '2026-06-18'), HOME, {
     event_id: SERIES, original_on: '2026-06-18', cancelled: true, title: null, starts_on: null, start_time: null, ends_on: null, end_time: null,
@@ -226,7 +234,7 @@ describe('Import: nur hinzufügen', () => {
     const file = await exported(db);
     const plan = await previewImport(s, file, NOW);
     const rows = buildRows(plan, syncTables, s.rules, defaultSelection(plan), s.target, NOW);
-    expect(rows.privateCount).toBe(1);
+    expect(rows.privateCount).toBe(2);
     await applyImport(s, file, plan, defaultSelection(plan), NOW);
     const notes = await alive(db, 'notes', OTHER);
     expect(notes.find((n) => n.title === 'Urlaub')).toMatchObject({ body_md: 'Vorher\n- [ ] Pass', tags: ['Reise'], visibility: 'household' });
@@ -639,6 +647,20 @@ describe('Import zurücknehmen', () => {
     expect(await db.rows('pantry_minimums').get(key)).toMatchObject({ quantity: 1, deleted_at: null });
     await undoImport(db, syncTables, new Date('2026-06-10T12:00:00.000Z'));
     expect(await db.rows('pantry_minimums').get(key)).toMatchObject({ quantity: 9, deleted_at: NOW.toISOString() });
+  });
+
+  it('Finanzen: jeder Topf bleibt, was er war, alle Beträge kommen mit; eine IBAN kommt nicht herein', async () => {
+    const db = await openDb();
+    await fill(db);
+    await db.rows('finance_entries').put(finance(id(302), HOME, { title: 'Miete', notes: 'an DE89 3704 0044 0532 0130 00' }));
+    const s = await setup(db, OTHER);
+    const file = await exported(db);
+    const plan = await previewImport(s, file, NOW);
+    expect(plan.units.get(`finance_entries:${id(302)}`)).toMatchObject({ state: 'blocked', reason: 'iban', title: 'Miete' });
+    await applyImport(s, file, plan, defaultSelection(plan), NOW);
+    const rows = (await alive(db, 'finance_entries', OTHER)).sort((a, b) => (a.title < b.title ? -1 : 1));
+    expect(rows.map((r) => [r.title, r.visibility])).toEqual([['Haushaltskasse', 'household'], ['Strom', 'private']]);
+    expect(rows[1]!.steps).toEqual(finance(id(300), HOME).steps);
   });
 
   it('große Datei (6000 Einträge) in wenigen Sekunden', async () => {

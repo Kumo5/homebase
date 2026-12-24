@@ -12,7 +12,7 @@ import { MAX_FILE_BYTES, parseExport, type ImportFile } from '@/shared/import/fi
 import { buildRows, defaultSelection, keepSelection, type ImportPlan } from '@/shared/import/plan';
 import type { ImportRules } from '@/shared/import/types';
 import { cn } from '@/shared/lib/utils';
-import { useModules } from '@/shared/modules/ModulesContext';
+import { useAllModules } from '@/shared/modules/ModulesContext';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -33,7 +33,7 @@ type Checked = { plan: ImportPlan; rules: ImportRules; household: MyHousehold; o
 
 function ImportFlow() {
   const { db, userId, householdId, households, tables, syncNow } = useData();
-  const modules = useModules();
+  const modules = useAllModules();
   const input = useRef<HTMLInputElement>(null);
   const targets = households.filter((h) => h.role !== 'guest');
   const [file, setFile] = useState<{ name: string; content: ImportFile } | null>(null);
