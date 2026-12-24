@@ -125,7 +125,20 @@ du eine neue Phase beginnst.
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
 - **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
   5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
-  **▶ HIER WEITERMACHEN (Stand 2026-12-23):**
+  **▶ HIER WEITERMACHEN (Stand 2026-12-24, Feierabend; alles ist hochgeladen, nichts offen im Code):**
+  **Zuerst** die gesammelte Handy-Checkliste mit dem Nutzer durchgehen und Befunde beheben:
+  - **6a Kalender:** App aktualisiert sich, Listen/Aufgaben/Notizen noch da; Datum und Uhrzeit auf Samsung und iPad gut wählbar; Tastatur verdeckt bei
+    Titel und Notiz nichts; Termin im Flugmodus kommt danach auf dem zweiten Gerät an; „Nur für mich“ sieht das andere Konto nicht (nur im Test-Haushalt).
+  - **Kamera-Knopf in Notizen:** „Foto aufnehmen“ und „Aus Galerie wählen“ auf Samsung und iPad.
+  - **Fünf Ansichten (6b, Schritt 1):** Zeitleiste in „Tag“ rollt gut und die Seite geht an ihrem Ende weiter; kleine Tage in „Jahr“ gut zu treffen;
+    Woche auf dem iPad hoch und quer; Zurück-Taste (Samsung) führt vom Tag wieder zu Monat oder Jahr.
+  **Danach** 6b, Schritt 2 (Plan bestätigt, noch nicht begonnen): Aufgaben und Putzplan im Kalender, abhakbar; Filter nach Person; Feiertage. Umfang:
+  - Aufgaben stehen am wirksamen Termin (`effectiveDue`), keine Kopien, Zugriff nur über ein neues `tasks/api.ts`; Überfälliges bei „Heute“, spätere
+    Wiederholungen blass als Vorschau (nicht abhakbar); Schalter zum Ausblenden je Gerät, anfangs an; im Jahr keine Aufgaben.
+  - Personenfilter: Termine ohne Person und Aufgaben ohne Zuständige bleiben sichtbar.
+  - Feiertage: Bundesland oder keine je Haushalt in den Einstellungen, nur Eigentümer, online über `set_holiday_region` (Spalte `holiday_region` seit 0020);
+    Anzeige offline; nur teilweise geltende mit „nicht überall“; auch im Jahr markiert. Keine DB-Änderung, keine Pakete. Hochladen erst nach Freigabe.
+  Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
      Einstellungen überall nur über das Zahnrad auf der Startseite; Handy-Leiste = „Start“, 0–3 frei gewählte Bereiche, „Alle“
@@ -161,7 +174,7 @@ du eine neue Phase beginnst.
      (2026-12-24, Handy-Checkliste macht der Nutzer später gesammelt). Modul `src/modules/calendar/` (`/kalender`, untere Leiste), `LOCAL_DB_VERSION` = 11, 590 Tests, Browser-Test
      (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Bekannte Grenze: Sind alle übrigen Tage einer Serie
      abgesagt, geht „Wieder eintragen“ nur noch direkt über „Rückgängig“. Verhalten in ARCHITEKTUR.md „Kalender“ und SYNC.md 4b. Keine neuen Pakete.
-     **6b, Schritt 1 (fünf Ansichten Tag, Woche, Monat, Jahr, Agenda): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Keine DB-Änderung,
+     **6b, Schritt 1 (fünf Ansichten Tag, Woche, Monat, Jahr, Agenda): umgesetzt und hochgeladen** (2026-12-24, Handy-Checkliste offen). Keine DB-Änderung,
      keine Pakete, 604 Tests, Browser-Test (360, 820, 1024, 1280 px, auch Gast) mit erfundenen Konten, Prüfagent (Befunde behoben). Verhalten in ARCHITEKTUR.md „Ansichten“,
      Entscheidungen A–E in VISION 6.2. Als Nächstes Schritt 2: Aufgaben/Putzplan, Personenfilter, Feiertage (Plan ist bestätigt). Bundesland je Haushalt ändern nur Eigentümer.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
