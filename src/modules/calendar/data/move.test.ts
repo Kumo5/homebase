@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HomebaseDB } from '@/shared/db/database';
 import { foundationTables } from '@/shared/household/tables';
-import { isDetached, moved, movedSeries, moveEvent, snapTime, undoMove, type MoveTo } from './move';
+import { isDetached, moved, movedSeries, moveEvent, seriesInput, snapTime, undoMove, type MoveTo } from './move';
 import { calendarRows, occurrencesIn, type Occurrence } from './occurrences';
 import { cancelDay, createEvent, deleteEvent, restoreDay, updateDay, updateEvent, type EventInput } from './repository';
 import { calendarTables, changeWriteSchema, type ChangeRow, type EventRow } from './tables';
@@ -126,7 +126,7 @@ describe('Speichern und Rückgängig', () => {
     const undo = await moveEvent(db, ctx, item!, by(2, '10:15'), null, at(1));
     expect(when(await list(db))).toEqual(['2026-12-23 10:15']);
     await updateEvent(db, ctx, event.id, { ...input(), title: 'Neuer Titel', starts_on: '2026-12-23', ends_on: '2026-12-23', start_time: '10:15', end_time: '11:45' }, at(2));
-    await undoMove(db, ctx, event.id, undo, at(3));
+    await undoMove(db, ctx, event.id, undo!, at(3));
     const [back] = await list(db);
     expect(back).toMatchObject({ starts_on: '2026-12-21', start_time: '18:30', end_time: '20:00', title: 'Neuer Titel' });
   });
@@ -141,9 +141,9 @@ describe('Speichern und Rückgängig', () => {
     expect(isDetached(single)).toBe(true);
     // Noch einmal derselbe Tag: Rückgängig führt nur einen Schritt zurück
     const again = await moveEvent(db, ctx, single, by(1, '09:00'), null, at(2));
-    await undoMove(db, ctx, event.id, again, at(3));
+    await undoMove(db, ctx, event.id, again!, at(3));
     expect(when(await list(db))[1]).toBe('2026-12-30 18:30');
-    await undoMove(db, ctx, event.id, undo, at(4));
+    await undoMove(db, ctx, event.id, undo!, at(4));
     expect(when(await list(db))).toEqual(before);
   });
 
@@ -154,7 +154,7 @@ describe('Speichern und Rückgängig', () => {
     await cancelDay(db, ctx, event.id, '2026-12-28', at(1));
     await restoreDay(db, ctx, event.id, '2026-12-28', at(2));
     const undo = await moveEvent(db, ctx, (await list(db))[1]!, by(2), null, at(3));
-    await undoMove(db, ctx, event.id, undo, at(4));
+    await undoMove(db, ctx, event.id, undo!, at(4));
     expect(when(await list(db))).toEqual(before);
     for (const row of await db.rows('calendar_event_changes').toArray()) expect(changeWriteSchema.safeParse(row).error?.issues ?? []).toEqual([]);
   });
@@ -166,9 +166,9 @@ describe('Speichern und Rückgängig', () => {
     await restoreDay(db, ctx, event.id, '2026-12-28', at(2));
     const items = await list(db);
     const undo = await moveEvent(db, ctx, items[0]!, by(1), null, at(3));
-    expect(undo).toHaveLength(1);
+    expect(undo!.rows).toHaveLength(1);
     await moveEvent(db, ctx, items[1]!, by(2), null, at(4));
-    await undoMove(db, ctx, event.id, undo, at(5));
+    await undoMove(db, ctx, event.id, undo!, at(5));
     expect(when(await list(db)).slice(0, 2)).toEqual(['2026-12-21 18:30', '2026-12-30 18:30']);
   });
 
@@ -190,7 +190,7 @@ describe('Speichern und Rückgängig', () => {
     const all = movedSeries({ ...input(), recurrence: event.recurrence }, '2026-12-21', by(2))!;
     const undo = await moveEvent(db, ctx, before[0]!, by(2), all, at(3));
     expect(when(await list(db))).toEqual(['2026-12-23 18:30', '2026-12-30 18:30', '2027-01-06 18:30', '2027-01-13 18:30', '2027-01-20 18:30']);
-    await undoMove(db, ctx, event.id, undo, at(4));
+    await undoMove(db, ctx, event.id, undo!, at(4));
     expect((await list(db)).map((o) => [o.key, o.title, o.starts_on])).toEqual(before.map((o) => [o.key, o.title, o.starts_on]));
   });
 
@@ -209,8 +209,98 @@ describe('Speichern und Rückgängig', () => {
     const item = (await list(db))[0]!;
     const undo = await moveEvent(db, ctx, item, by(1), null, at(1));
     await deleteEvent(db, ctx, event.id, at(2));
-    await expect(undoMove(db, ctx, event.id, undo, at(3))).rejects.toThrow();
+    await expect(undoMove(db, ctx, event.id, undo!, at(3))).rejects.toThrow();
     await expect(moveEvent(db, ctx, item, by(1), null, at(4))).rejects.toThrow();
     expect(await list(db)).toEqual([]);
+  });
+
+  // Alles, was man sieht, samt Inhalt und Absagen
+  const picture = async (db: HomebaseDB) => (await list(db)).map((o) => [o.key, o.title, o.notes, o.starts_on, o.start_time, o.ends_on, o.end_time]);
+  const late = (promise: Promise<unknown>) => expect(promise).rejects.toMatchObject({ textKey: 'calendar.move.undoLate' });
+  const all = (item: Occurrence, to: MoveTo) => movedSeries(seriesInput(item.event), item.originalOn, to);
+
+  it('zweimal verschoben: Die erste Meldung ändert nichts mehr, der Reihe nach geht es ganz zurück', async () => {
+    const db = freshDb();
+    const event = await createEvent(db, ctx, input(), at(0));
+    const start = await picture(db);
+    const first = await moveEvent(db, ctx, (await list(db))[0]!, by(0, '19:00'), null, at(1));
+    const second = await moveEvent(db, ctx, (await list(db))[0]!, by(0, '23:00'), null, at(2));
+    const now = await picture(db);
+    await late(undoMove(db, ctx, event.id, first!, at(3)));
+    expect(await picture(db)).toEqual(now);
+    await undoMove(db, ctx, event.id, second!, at(4));
+    await undoMove(db, ctx, event.id, first!, at(5));
+    expect(await picture(db)).toEqual(start);
+  });
+
+  it('Serie mit zwei Wochentagen zweimal verschoben: kein Gemisch aus altem und neuem Rhythmus', async () => {
+    const db = freshDb();
+    const event = await createEvent(db, ctx, input({ recurrence: 'FREQ=WEEKLY;BYDAY=MO,WE' }), at(0));
+    const start = await picture(db);
+    const wed = (await list(db))[1]!;
+    const first = await moveEvent(db, ctx, wed, by(1), all(wed, by(1)), at(1));
+    const mon = (await list(db))[0]!;
+    const second = await moveEvent(db, ctx, mon, by(1), all(mon, by(1)), at(2));
+    await late(undoMove(db, ctx, event.id, first!, at(3)));
+    await undoMove(db, ctx, event.id, second!, at(4));
+    await undoMove(db, ctx, event.id, first!, at(5));
+    expect(await picture(db)).toEqual(start);
+  });
+
+  it.each(['abgesagt', 'einzeln geändert'])('Tag %s, Serie und dann derselbe Tag verschoben: beides zurück ergibt den alten Stand', async (kind) => {
+    const db = freshDb();
+    const event = await createEvent(db, ctx, input({ recurrence: 'FREQ=WEEKLY;BYDAY=MO' }), at(0));
+    if (kind === 'abgesagt') await cancelDay(db, ctx, event.id, '2026-12-28', at(1));
+    else await updateDay(db, ctx, event.id, '2026-12-28', { ...input(), title: 'Generalprobe', notes: 'Noten!', starts_on: '2026-12-28', ends_on: '2026-12-28' }, at(1));
+    const start = await picture(db);
+    const item = (await list(db))[0]!;
+    // Um 7 Tage: neuer Beginn, aber dieselben Wochentage. So trifft der zweite Schritt dieselbe Zeile
+    const first = await moveEvent(db, ctx, item, by(-7), { ...seriesInput(item.event), starts_on: '2026-12-14', ends_on: '2026-12-14' }, at(2));
+    const day = (await list(db)).find((o) => o.originalOn === '2026-12-28')!;
+    const second = await moveEvent(db, ctx, day, by(1, '09:00'), null, at(3));
+    await undoMove(db, ctx, event.id, second!, at(4));
+    await undoMove(db, ctx, event.id, first!, at(5));
+    expect(await picture(db)).toEqual(start);
+  });
+
+  it('Serientag danach abgesagt oder inhaltlich geändert: Rückgängig lässt ihn so', async () => {
+    const db = freshDb();
+    const event = await createEvent(db, ctx, input({ recurrence: 'FREQ=WEEKLY;BYDAY=MO' }), at(0));
+    const items = await list(db);
+    const first = await moveEvent(db, ctx, items[0]!, by(1), null, at(1));
+    const second = await moveEvent(db, ctx, items[1]!, by(1), null, at(1));
+    await cancelDay(db, ctx, event.id, '2026-12-21', at(2));
+    const moved2 = (await list(db)).find((o) => o.originalOn === '2026-12-28')!;
+    await updateDay(db, ctx, event.id, '2026-12-28', { ...input(), title: 'Neu', notes: 'wichtig', starts_on: moved2.starts_on, ends_on: moved2.ends_on }, at(3));
+    const now = await picture(db);
+    await late(undoMove(db, ctx, event.id, first!, at(4)));
+    await late(undoMove(db, ctx, event.id, second!, at(5)));
+    expect(await picture(db)).toEqual(now);
+  });
+
+  it('jemand verlängert den Termin oder ändert einen Tag der verschobenen Serie: bleibt', async () => {
+    const db = freshDb();
+    const event = await createEvent(db, ctx, input(), at(0));
+    const undo = await moveEvent(db, ctx, (await list(db))[0]!, by(1), null, at(1));
+    await updateEvent(db, ctx, event.id, input({ starts_on: '2026-12-22', ends_on: '2026-12-24' }), at(2));
+    await late(undoMove(db, ctx, event.id, undo!, at(3)));
+
+    const other = freshDb();
+    const series = await createEvent(other, ctx, input({ recurrence: 'FREQ=WEEKLY;BYDAY=MO' }), at(0));
+    const item = (await list(other))[0]!;
+    const undoAll = await moveEvent(other, ctx, item, by(1), all(item, by(1)), at(1));
+    await cancelDay(other, ctx, series.id, '2026-12-29', at(2));
+    const now = await picture(other);
+    await late(undoMove(other, ctx, series.id, undoAll!, at(3)));
+    expect(await picture(other)).toEqual(now);
+  });
+
+  it('nach dem Abgleich mit dem Server (Uhrzeit mit Sekunden) geht Rückgängig weiter', async () => {
+    const db = freshDb();
+    const event = await createEvent(db, ctx, input(), at(0));
+    const undo = await moveEvent(db, ctx, (await list(db))[0]!, by(1, '19:00'), null, at(1));
+    await db.rows('calendar_events').update(event.id, { start_time: '19:00:00', end_time: '20:30:00' });
+    await undoMove(db, ctx, event.id, undo!, at(2));
+    expect(when(await list(db))).toEqual(['2026-12-21 18:30']);
   });
 });

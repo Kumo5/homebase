@@ -1346,6 +1346,7 @@ export const de = {
   'calendar.scope.move': 'Was möchtest du verschieben?',
   'calendar.move.text': '„{title}“ wiederholt sich. Neu: {when}',
   'calendar.move.onlyOne': '„{title}“ wiederholt sich. Die ganze Serie änderst du über „Bearbeiten“. Neu: {when}',
+  'calendar.move.undoLate': 'Der Termin wurde inzwischen weiter geändert. Damit nichts verloren geht, bleibt er, wie er jetzt ist.',
   'calendar.move.stay': 'Bleibt, wo er ist',
   'calendar.moved': '„{title}“ verschoben: {when}',
   'calendar.scope.text': '„{title}“ wiederholt sich.',

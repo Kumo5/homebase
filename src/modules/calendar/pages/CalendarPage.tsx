@@ -356,7 +356,7 @@ function CalendarContent() {
     try {
       const all = o.isSeries && scope === 'all' ? movedSeries(seriesInput(o.event), o.originalOn, to) : null;
       const undo = await moveEvent(db, ctx, o, to, all);
-      if (!undo.length) return;
+      if (!undo) return;
       notify.undo(t('calendar.moved', { title: o.title, when: newWhen(o, to) }), () => {
         undoMove(db, ctx, o.event.id, undo).catch((e: unknown) => showError(e, 'Verschieben zurücknehmen'));
       });

@@ -1,12 +1,13 @@
 import { addMonths, differenceInCalendarMonths, getDaysInMonth, setDate, startOfMonth } from 'date-fns';
 import type { HomebaseDB } from '@/shared/db/database';
 import { updateRow } from '@/shared/db/repository';
+import { AppError } from '@/shared/errors/errors';
 import { addDays, daysBetween, toDate, toDay } from '@/shared/lib/days';
 import { formatRecurrence, nextOccurrence, parseRecurrence, weekdayOf, type Recurrence } from '@/shared/recurrence/recurrence';
 import { plannedDay, type DayContent, type Occurrence } from './occurrences';
 import { weekStart } from './periods';
 import { inTransaction, openEvent, updateDay, updateEvent, type CalendarContext, type EventInput } from './repository';
-import { changeWriteSchema, eventWriteSchema, isEventDay, type ChangeRow, type EventRow } from './tables';
+import { changeWriteSchema, eventWriteSchema, isEventDay, type EventRow } from './tables';
 
 /** Verschieben von Terminen (docs/ARCHITEKTUR.md „Termine verschieben“). Die Dauer bleibt immer gleich. */
 export type MoveTo = {
@@ -128,21 +129,44 @@ export function movedSeries(series: EventInput, from: string, to: MoveTo): Event
   return { ...moved(series, { days, time: to.time }), recurrence: formatRecurrence(next) };
 }
 
-/** Was „Rückgängig“ in einer Zeile zurücksetzt: nur Zeitpunkt und Löschmarke, damit fremde Änderungen am Inhalt bleiben */
-export type MoveUndo = { table: 'calendar_events' | 'calendar_event_changes'; id: string; patch: Record<string, unknown> }[];
+type Table = 'calendar_events' | 'calendar_event_changes';
+type Row = Record<string, unknown> & { id: string; deleted_at: string | null };
 
-const WHEN = ['starts_on', 'start_time', 'ends_on', 'end_time', 'recurrence', 'deleted_at'];
+/** Stand vor und nach dem Verschieben, je geänderter Zeile */
+export type MoveUndo = {
+  rows: { table: Table; id: string; before: Row | undefined; after: Row }[];
+  /** Ganze Serie: alle danach gültigen einzelnen Änderungen. null = nur ein Termin oder Tag */
+  singles: Row[] | null;
+};
+
+/** Gehört zusammen: nur alles auf einmal zurücksetzen, sonst stimmt die Dauer nicht */
+const WHEN = ['starts_on', 'start_time', 'ends_on', 'end_time', 'recurrence'];
+const CONTENT = [...WHEN, 'title', 'location', 'notes', 'color', 'participants', 'cancelled'];
+
+const pick = (row: Row, keys: string[]) => Object.fromEntries(keys.filter((key) => key in row).map((key) => [key, row[key]]));
+
+/** Vom Server kommt „18:30:00“ statt „18:30“ */
+const plain = (key: string, value: unknown) => (key.endsWith('_time') && typeof value === 'string' ? value.slice(0, 5) : Array.isArray(value) ? [...value].sort().join() : (value ?? null));
+
+function unchanged(now: Row | undefined, then: Row | undefined, keys: string[]): boolean {
+  const [a, b] = [now?.deleted_at ? undefined : now, then?.deleted_at ? undefined : then];
+  if (!a || !b) return a === b;
+  return [...keys, 'visibility'].every((key) => plain(key, a[key]) === plain(key, b[key]));
+}
+
+const singlesOf = async (db: HomebaseDB, eventId: string) => (await db.rows('calendar_event_changes').where('event_id').equals(eventId).toArray()) as unknown as Row[];
 
 /**
  * Speichert das Verschieben. Nimmt dieselben Wege wie das Formular (updateDay, updateEvent), also auch deren Schutz vor
  * gleichzeitigen Änderungen. `all`: Ergebnis von movedSeries, sonst nur dieser Termin bzw. Tag.
+ * null = Es gab nichts zu ändern.
  */
-export function moveEvent(db: HomebaseDB, ctx: CalendarContext, item: Occurrence, to: MoveTo, all: EventInput | null, now = new Date()): Promise<MoveUndo> {
+export function moveEvent(db: HomebaseDB, ctx: CalendarContext, item: Occurrence, to: MoveTo, all: EventInput | null, now = new Date()): Promise<MoveUndo | null> {
   const { event } = item;
   return inTransaction(db, async () => {
     const read = async () => ({
-      calendar_events: [(await db.rows('calendar_events').get(event.id)) as EventRow | undefined],
-      calendar_event_changes: (await db.rows('calendar_event_changes').where('event_id').equals(event.id).toArray()) as ChangeRow[],
+      calendar_events: [(await db.rows('calendar_events').get(event.id)) as unknown as Row],
+      calendar_event_changes: await singlesOf(db, event.id),
     });
     const before = await read();
     if (item.isSeries && !all) await updateDay(db, ctx, event.id, item.originalOn, moved(contentOf(item), to), now, contentOf(item));
@@ -151,31 +175,38 @@ export function moveEvent(db: HomebaseDB, ctx: CalendarContext, item: Occurrence
       await updateEvent(db, ctx, event.id, all ?? moved(base, to), now, base);
     }
     const after = await read();
-    const undo: MoveUndo = [];
+    const rows: MoveUndo['rows'] = [];
     for (const table of ['calendar_events', 'calendar_event_changes'] as const) {
-      for (const row of after[table] as (Record<string, unknown> & { id: string })[]) {
-        const old = (before[table] as (Record<string, unknown> & { id: string })[]).find((r) => r?.id === row.id);
-        if (!old) undo.push({ table, id: row.id, patch: { deleted_at: now.toISOString() } });
-        // War die Zeile vorher gelöscht, reicht die Löschmarke: Ihre leeren Zeiten wären mit dem neuen Inhalt ungültig
-        else if (old.deleted_at) {
-          if (!row.deleted_at) undo.push({ table, id: row.id, patch: { deleted_at: old.deleted_at } });
-        } else {
-          const keys = WHEN.filter((key) => key in row && row[key] !== old[key]);
-          if (keys.length) undo.push({ table, id: row.id, patch: Object.fromEntries(keys.map((key) => [key, old[key]])) });
-        }
+      for (const row of after[table]) {
+        const old = before[table].find((r) => r?.id === row.id);
+        if (!unchanged(row, old, CONTENT)) rows.push({ table, id: row.id, before: old, after: row });
       }
     }
-    return undo;
+    return rows.length ? { rows, singles: all ? after.calendar_event_changes.filter((row) => !row.deleted_at) : null } : null;
   });
 }
 
+/**
+ * Stellt genau den Stand vor dem Verschieben her. Hat inzwischen jemand (auch man selbst) den Zeitpunkt oder einzelne Tage
+ * weiter geändert, bleibt alles, wie es ist, und es kommt eine Meldung: lieber kein „Rückgängig“ als ein verlorener Stand.
+ */
 export function undoMove(db: HomebaseDB, ctx: CalendarContext, eventId: string, undo: MoveUndo, now = new Date()): Promise<void> {
   return inTransaction(db, async () => {
     // Inzwischen gelöscht oder privat gestellt: nichts wiederbeleben
     await openEvent(db, ctx, eventId);
-    for (const { table, id, patch } of undo) {
-      // Passt der alte Zeitpunkt nicht mehr zu inzwischen Geändertem, lieber gar nichts zurücksetzen als etwas Ungültiges
-      const row = { ...(await db.rows(table).get(id)), ...patch };
+    const changedSince = () => new AppError('calendar.move.undoLate');
+    if (undo.singles) {
+      const current = (await singlesOf(db, eventId)).filter((row) => !row.deleted_at);
+      if (current.length !== undo.singles.length) throw changedSince();
+      for (const row of undo.singles) if (!unchanged(current.find((r) => r.id === row.id), row, CONTENT)) throw changedSince();
+    }
+    for (const { table, id, before, after } of undo.rows) {
+      const current = (await db.rows(table).get(id)) as unknown as Row | undefined;
+      // Verschieben ändert bei bestehenden Zeilen nur den Zeitpunkt: Ein neuer Titel darf bleiben
+      const onlyWhen = before && !before.deleted_at && !after.deleted_at;
+      if (!current || !unchanged(current, after, onlyWhen ? [...WHEN, 'cancelled'] : CONTENT)) throw changedSince();
+      const patch = !before ? { deleted_at: now.toISOString() } : pick(before, onlyWhen ? WHEN : [...CONTENT, 'deleted_at']);
+      const row = { ...current, ...patch };
       if (table === 'calendar_events') eventWriteSchema.parse(row);
       else changeWriteSchema.parse(row);
       await updateRow(db, table, id, patch, now);

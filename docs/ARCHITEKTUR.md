@@ -262,7 +262,8 @@ sichtbar. `useRoom.ts` misst den Platz bis zum unteren Rand; großer Monat und Z
 - **Serien** fragen „Nur diesen Termin“ oder „Alle“. Ein schon verschobener Einzeltag wandert ohne Frage allein weiter. `movedSeries` rechnet den neuen Rhythmus;
   bei mehreren Wochentagen wandert nur der gezogene. Lässt sich das nicht als Regel ausdrücken (täglich, Tag schon belegt, um einen ganzen Takt verschoben), gibt es nur „Nur diesen Termin“.
   Fallen einzeln geänderte Tage weg, wird vorher gewarnt.
-- **Rückgängig** setzt nur Zeitpunkt, Rhythmus und Löschmarke zurück, damit inzwischen geänderte Inhalte bleiben.
+- **Rückgängig** merkt sich den Stand vor und nach dem Verschieben (`MoveUndo`) und stellt den alten immer vollständig her. Wurden Zeitpunkt oder einzelne
+  Tage inzwischen weiter geändert (auch von anderen), ändert es nichts und meldet das. Ein neuer Titel am Termin bleibt erhalten.
 - Aufgaben, Feiertage und alles bei Gästen haben keinen Griff.
 
 **Aufgaben, Personen und Feiertage im Kalender (6b, Schritt 2):**
