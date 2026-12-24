@@ -19,7 +19,8 @@ const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
 const PHOTO = '44444444-4444-4444-8444-444444444444.webp';
 const ctx = { userId: ME, householdId: HOUSEHOLD };
 const tables = [...foundationTables, ...notesTables];
-const START = Date.UTC(2026, 11, 23, 12);
+// Echte Uhr: onNoteCollision merkt das Löschen selbst mit der aktuellen Zeit vor
+const START = Date.now();
 const image: PreparedImage = { data: new Uint8Array([1, 2, 3]).buffer, type: 'image/webp', ext: 'webp' };
 const text = (body_md: string, title = 'Regal') => ({ title, body_md, tags: [] as string[] });
 

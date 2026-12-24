@@ -32,9 +32,9 @@ export function EntryGroups({ groups, ...handlers }: { groups: EntryGroup[] } & 
   return (
     <div className="flex flex-col gap-5">
       {groups.map((group) => (
-        <section key={group.key} aria-label={group.category?.name ?? t('catalog.category.none')}>
+        <section key={group.key} data-motion={group.key} aria-label={group.category?.name ?? t('catalog.category.none')}>
           <GroupTitle name={group.category?.name ?? t('catalog.category.none')} category={group.category} />
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <ul data-motion-card className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {group.entries.map((entry) => (
               <EntryRow key={entry.id} entry={entry} {...handlers} />
             ))}
@@ -58,7 +58,7 @@ export function CheckedEntries({
       <h3 className="px-1 text-sm font-semibold text-muted-foreground">
         {t('shopping.checked.title', { count: entries.length })}
       </h3>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card/60">
+      <ul data-motion-card className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card/60">
         {entries.map((entry) => (
           <EntryRow key={entry.id} entry={entry} {...handlers} />
         ))}
@@ -70,7 +70,7 @@ export function CheckedEntries({
 
 function FinishButton({ onFinish }: { onFinish: () => void }) {
   return (
-    <Button variant="outline" className="mt-1 self-start" onClick={onFinish}>
+    <Button data-motion="abschliessen" variant="outline" className="mt-1 self-start" onClick={onFinish}>
       {t('shopping.finish')}
     </Button>
   );

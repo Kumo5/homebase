@@ -149,9 +149,10 @@ du eine neue Phase beginnst.
   Neu gewählte Fotos kommen als „Mittel“ (Wunsch 2026-12-24).
   Verhalten in ARCHITEKTUR.md „Fotogröße und Seite“. Ersetzt den Griff und die Größen Groß/Automatisch; vorhandene Notizen unverändert (Test).
   Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
-  **Als Nächstes (Plan und Vorschau gezeigt 2026-12-24), je eigener Handytest:**
-  - **Teil 2, Animationen in der übrigen App:** Blätter/Menüs/Dialoge gleich weich, Haken zeichnet sich, Einträge gleiten und klappen auf/zu, Reiter und Bereiche
-    blenden kurz über. 150–250 ms, blockiert nie das Tippen, „Bewegungen reduzieren“ beachten, nichts beim ersten Laden oder Rollen.
+  **Animationen in der übrigen App (Teil 2): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Regeln in DESIGN.md „Bewegung“, Baustein
+  `shared/ui/list-motion.tsx` (Rechnung mit Tests in `list-motion-plan.ts`), `shared/lib/motion.ts`, `shared/lib/stable.ts` (Einkaufszeilen zeichnen nur
+  bei eigener Änderung neu). Mit 300 Einträgen gemessen: höchstens 12 bewegte Elemente. Keine DB-Änderung, keine Pakete, 640 Tests, Browser-Test (360, 820,
+  1280 px) mit erfundenen Konten, Prüfagent. Flüssigkeit auf dem Samsung-Handy testet der Nutzer.
   **Danach (Plan bestätigt, vom Nutzer zurückgestellt), vor 6c:**
   - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im großen Monat lange drücken, ziehen, loslassen.
     Zeitleiste in 15-Minuten-Schritten, im Monat ändert sich nur der Tag, die Dauer bleibt. Gespeichert wird erst beim Loslassen, dann „Rückgängig“.

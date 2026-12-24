@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AlarmClock, Ellipsis, ListChecks, PackageCheck, Pencil, Refrigerator, Search, ShoppingCart, Trash2, Warehouse, X } from 'lucide-react';
 import {
@@ -27,6 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EmptyState } from '@/shared/ui/empty-state';
 import { notify } from '@/shared/ui/notify';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
+import { ListMotion } from '@/shared/ui/list-motion';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
 import { BuyAgainDialog, type BuyAgainRequest } from '../components/BuyAgainDialog';
@@ -174,6 +175,9 @@ export default function PantryPage() {
   });
   const [query, setQuery] = useState('');
   const [selecting, setSelecting] = useState(false);
+  const motion = useRef<ListMotion>(null);
+  /** Vor eigenen Änderungen: Die Liste darf gleich an ihren neuen Platz gleiten */
+  const glide = () => motion.current?.arm();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [moveOpen, setMoveOpen] = useState(false);
 
@@ -360,7 +364,10 @@ export default function PantryPage() {
   }
 
   function showUsedUp(previous: Pick<StockRow, 'id' | 'quantity'>, name: string, thrown = false) {
-    notify.undo(thrown ? t('pantry.thrownAway', { name }) : t('pantry.usedUp', { name }), () => run(restoreStock(db, previous), 'Rückgängig'));
+    notify.undo(thrown ? t('pantry.thrownAway', { name }) : t('pantry.usedUp', { name }), () => {
+      glide();
+      run(restoreStock(db, previous), 'Rückgängig');
+    });
   }
 
   // ---- Posten ----
@@ -369,6 +376,7 @@ export default function PantryPage() {
   const targetLocation = view.kind === 'location' ? view.location.id : view.kind === 'none' ? null : undefined;
 
   async function handleAdd(input: QuickInput) {
+    glide();
     try {
       const { result, added } = await addStockWithRestockCheck(db, ctx, input, targetLocation);
       // Der neue Posten ist sofort zu sehen: keine Meldung (nur automatisches Nachkaufen meldet sich)
@@ -381,6 +389,7 @@ export default function PantryPage() {
   }
 
   function handleTakeOne(row: StockView) {
+    glide();
     run(
       withRestockCheck(db, ctx, [row.itemId], () => takeOne(db, row.id)).then(({ result, added }) => {
         showAdded(added);
@@ -394,6 +403,7 @@ export default function PantryPage() {
 
   function handleUseUp(row: StockView) {
     setEditingId(null);
+    glide();
     run(
       withRestockCheck(db, ctx, [row.itemId], () => markUsedUp(db, row.id)).then(({ added }) => {
         showUsedUp(row, row.name);
@@ -405,6 +415,7 @@ export default function PantryPage() {
 
   function handleThrowAway(row: StockView) {
     setEditingId(null);
+    glide();
     run(
       withRestockCheck(db, ctx, [row.itemId], () => markThrownAway(db, row.id)).then(({ added }) => {
         showUsedUp(row, row.name, true);
@@ -415,6 +426,7 @@ export default function PantryPage() {
   }
 
   async function handleSave(row: StockView, patch: StockPatch, changes: ItemChanges) {
+    glide();
     try {
       // 1. Umbenennen = Umzug wie im Einkauf: Einkaufseinträge ziehen gleich mit, Posten und Mindestbestände hier.
       //    Zuerst, damit alles Weitere am gültigen Artikel landet (gibt es den Namen schon, ist das der vorhandene).
@@ -452,6 +464,7 @@ export default function PantryPage() {
   }
 
   async function handleMinimumSave(target: MinimumTarget, input: MinimumInput | null) {
+    glide();
     try {
       const { added } = await withRestockCheck(db, ctx, [target.itemId], async () => {
         if (input) await setMinimum(db, ctx, target.itemId, input);
@@ -514,6 +527,7 @@ export default function PantryPage() {
     const rows = selectedViews;
     if (!rows.length) return;
     stopSelecting();
+    glide();
     run(
       withRestockCheck(
         db,
@@ -521,7 +535,10 @@ export default function PantryPage() {
         rows.map((r) => r.itemId),
         () => markUsedUpMany(db, rows.map((r) => r.id), new Date(), thrown ? 'weggeworfen' : 'aufgebraucht'),
       ).then(({ result: previous, added }) => {
-        notify.undo(t(thrown ? 'pantry.select.thrownAway' : 'pantry.select.usedUp', { count: previous.length }), () => run(restoreStocks(db, previous), 'Rückgängig'));
+        notify.undo(t(thrown ? 'pantry.select.thrownAway' : 'pantry.select.usedUp', { count: previous.length }), () => {
+          glide();
+          run(restoreStocks(db, previous), 'Rückgängig');
+        });
         showAdded(added);
       }),
       'Auswahl aufbrauchen',
@@ -532,6 +549,7 @@ export default function PantryPage() {
     const rows = selectedViews;
     setMoveOpen(false);
     stopSelecting();
+    glide();
     run(
       moveStocks(db, rows.map((r) => r.id), locationId),
       'Lagerort ändern',
@@ -726,58 +744,60 @@ export default function PantryPage() {
           </div>
         ) : null}
 
-        {restockFilter ? (
-          <BelowSection
-            rows={below}
-            onEdit={readOnly ? blocked : (row) => setMinimumTarget({ itemId: row.itemId, name: row.name, minimum: row.minimum })}
-            onBuyAgain={readOnly ? blocked : (row) => openBuyAgain([{ itemId: row.itemId, name: row.name }], row.minimum.unit)}
-          />
-        ) : empty ? (
-          <EmptyState
-            icon={Refrigerator}
-            accent="pantry"
-            title={t('pantry.empty.title')}
-            text={readOnly ? t('guest.emptyText') : t('pantry.empty.text')}
-          />
-        ) : !hasRows ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
-            <p className="flex-1 basis-48 text-muted-foreground">
-              {searching
-                ? t('pantry.search.nothing', { query: query.trim() })
-                : expiring
-                  ? t('pantry.filter.nothingExpiring')
-                  : t('pantry.view.empty', { location: title })}
-            </p>
-            {searching || expiring ? (
-              <Button
-                variant="ghost"
-                className="-mr-2"
-                onClick={() => {
-                  setQuery('');
-                  updateParams({ filter: null });
-                }}
-              >
-                {t('pantry.filter.reset')}
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          groups.map((group) => (
-            <StockGroupSection
-              key={group.key}
-              group={group}
-              // Ein einzelner Lagerort steht schon oben als Titel; Überschriften nur bei „Alle“ oder nach Kategorie
-              hideHeading={!isAll && group.kind === 'location'}
-              locations={isAll && group.kind === 'category' ? locations : undefined}
-              freezerIds={freezerIds}
-              today={today}
-              onEdit={readOnly ? blocked : (v) => setEditingId(v.id)}
-              onTakeOne={readOnly ? blocked : handleTakeOne}
-              onBuyAgain={readOnly ? blocked : (v) => openBuyAgain([{ itemId: v.itemId, name: v.name }], v.unit)}
-              selection={selecting ? { selected, onSelect: toggleSelected } : undefined}
+        <ListMotion ref={motion} scope={JSON.stringify([currentKey, filterParam, query, sort])} className="flex flex-col gap-4">
+          {restockFilter ? (
+            <BelowSection
+              rows={below}
+              onEdit={readOnly ? blocked : (row) => setMinimumTarget({ itemId: row.itemId, name: row.name, minimum: row.minimum })}
+              onBuyAgain={readOnly ? blocked : (row) => openBuyAgain([{ itemId: row.itemId, name: row.name }], row.minimum.unit)}
             />
-          ))
-        )}
+          ) : empty ? (
+            <EmptyState
+              icon={Refrigerator}
+              accent="pantry"
+              title={t('pantry.empty.title')}
+              text={readOnly ? t('guest.emptyText') : t('pantry.empty.text')}
+            />
+          ) : !hasRows ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
+              <p className="flex-1 basis-48 text-muted-foreground">
+                {searching
+                  ? t('pantry.search.nothing', { query: query.trim() })
+                  : expiring
+                    ? t('pantry.filter.nothingExpiring')
+                    : t('pantry.view.empty', { location: title })}
+              </p>
+              {searching || expiring ? (
+                <Button
+                  variant="ghost"
+                  className="-mr-2"
+                  onClick={() => {
+                    setQuery('');
+                    updateParams({ filter: null });
+                  }}
+                >
+                  {t('pantry.filter.reset')}
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            groups.map((group) => (
+              <StockGroupSection
+                key={group.key}
+                group={group}
+                // Ein einzelner Lagerort steht schon oben als Titel; Überschriften nur bei „Alle“ oder nach Kategorie
+                hideHeading={!isAll && group.kind === 'location'}
+                locations={isAll && group.kind === 'category' ? locations : undefined}
+                freezerIds={freezerIds}
+                today={today}
+                onEdit={readOnly ? blocked : (v) => setEditingId(v.id)}
+                onTakeOne={readOnly ? blocked : handleTakeOne}
+                onBuyAgain={readOnly ? blocked : (v) => openBuyAgain([{ itemId: v.itemId, name: v.name }], v.unit)}
+                selection={selecting ? { selected, onSelect: toggleSelected } : undefined}
+              />
+            ))
+          )}
+        </ListMotion>
       </div>
 
       <LocationOverviewSheet

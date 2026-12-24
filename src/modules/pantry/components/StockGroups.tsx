@@ -38,7 +38,7 @@ export function StockGroupSection({
   const locationName = (view: StockView) =>
     locations ? (locations.find((l) => l.id === view.location_id)?.name ?? t('pantry.location.none')) : null;
   const list = (
-    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+    <ul data-motion-card className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
       {group.rows.map((view) => (
         <StockItem
           key={view.id}
@@ -85,9 +85,9 @@ export function BelowSection({
         <ShoppingCart aria-hidden className="size-4 text-mod-pantry" />
         {t('pantry.filter.restockTitle')}
       </h2>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+      <ul data-motion-card className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         {rows.map((row) => (
-          <li key={row.itemId} className="flex items-center">
+          <li key={row.itemId} data-motion={row.itemId} className="flex items-center">
             <button
               type="button"
               onClick={() => onEdit(row)}

@@ -1,8 +1,10 @@
+import { memo } from 'react';
 import { Store } from 'lucide-react';
 import { formatQuantity } from '@/shared/catalog/units';
 import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { Thumbnail } from '@/shared/files/Thumbnail';
 import { t } from '@/shared/i18n';
+import { sameFields } from '@/shared/lib/stable';
 import { cn } from '@/shared/lib/utils';
 import { Checkbox } from '@/shared/ui/checkbox';
 import type { EntryView } from '../data/grouping';
@@ -65,8 +67,21 @@ function EntryText({ entry, quantity, checked }: { entry: EntryView; quantity: s
  * Eine Zeile der Liste: Kästchen zum Abhaken, Name (+ Notiz), Menge rechts.
  * Tippen auf den Namen öffnet die Bearbeitung. Im Auswahlmodus ersetzt ein Auswahlkreis das Kästchen und
  * die ganze Zeile wählt aus (nichts wird dabei abgehakt).
+ *
+ * Zeichnet nur neu, wenn sich dieser Eintrag ändert: Bei langen Listen kostet ein Haken sonst alle Zeilen.
  */
-export function EntryRow({
+export const EntryRow = memo(EntryRowContent, (a, b) => {
+  const picked = (props: typeof a) => props.selection?.selected.has(props.entry.id);
+  return (
+    sameFields(a.entry, b.entry) &&
+    a.onToggle === b.onToggle &&
+    a.onEdit === b.onEdit &&
+    a.selection?.onSelect === b.selection?.onSelect &&
+    picked(a) === picked(b)
+  );
+});
+
+function EntryRowContent({
   entry,
   onToggle,
   onEdit,
@@ -84,7 +99,7 @@ export function EntryRow({
   if (selection) {
     const selected = selection.selected.has(entry.id);
     return (
-      <li className={highlightClass(entry)}>
+      <li data-motion={entry.id} className={highlightClass(entry)}>
         <label
           className={cn(
             'flex min-h-12 cursor-pointer items-center gap-3 py-2 pr-4 transition-colors',
@@ -106,7 +121,10 @@ export function EntryRow({
   }
 
   return (
-    <li className={cn('flex min-h-12 items-center gap-1 pl-4', highlightClass(entry) && cn(highlightClass(entry), 'pl-3'))}>
+    <li
+      data-motion={entry.id}
+      className={cn('flex min-h-12 items-center gap-1 pl-4', highlightClass(entry) && cn(highlightClass(entry), 'pl-3'))}
+    >
       <Checkbox
         checked={checked}
         onCheckedChange={(value) => onToggle(entry, value === true)}

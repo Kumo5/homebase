@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   ArrowUpDown,
@@ -18,6 +18,7 @@ import { reorderCategories, reorderItems } from '@/shared/catalog/repository';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
+import { useStable } from '@/shared/lib/stable';
 import { useData } from '@/shared/sync/DataProvider';
 import { PANTRY_MODULE_ID, RestockSheet, type BoughtEntry } from '@/modules/pantry/api';
 import { RestockOffer } from '../components/RestockOffer';
@@ -30,6 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { ListMotion } from '@/shared/ui/list-motion';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
@@ -135,6 +137,9 @@ export default function ShoppingPage() {
   const [nameDialog, setNameDialog] = useState<'create' | 'rename' | null>(null);
   const [overview, setOverview] = useState<{ open: boolean; select: boolean }>({ open: false, select: false });
   const [selecting, setSelecting] = useState(false);
+  const motion = useRef<ListMotion>(null);
+  /** Vor eigenen Änderungen: Die Liste darf gleich an ihren neuen Platz gleiten */
+  const glide = () => motion.current?.arm();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // Angebot „in den Vorrat legen“ nach dem Abschließen (Phase 4b); nur wenn der Vorrat nicht ausgeblendet ist
   const { hidden: hiddenModules } = useHiddenModules();
@@ -142,6 +147,11 @@ export default function ShoppingPage() {
   // Gehört zu einer Liste: Wechselt man die Liste, ist das Angebot nicht mehr zu sehen
   const [restockOffer, setRestockOffer] = useState<{ listId: string; entries: BoughtEntry[] } | null>(null);
   const [restocking, setRestocking] = useState<BoughtEntry[] | null>(null);
+
+  // Gleichbleibend, damit beim Abhaken nur die betroffenen Zeilen neu zeichnen
+  const onToggle = useStable(readOnly ? blocked : handleToggle);
+  const onEdit = useStable(readOnly ? blocked : setEditing);
+  const onSelect = useStable(toggleSelected);
 
   const activeList = useMemo(() => {
     if (!lists?.length) return null;
@@ -249,6 +259,7 @@ export default function ShoppingPage() {
   async function handleAdd(input: QuickInput) {
     if (!activeList) return;
     const listId = activeList.id;
+    glide();
     const task = addQueue.then(() => addToList(db, ctx, listId, input));
     addQueue = task.catch(() => undefined);
     try {
@@ -273,11 +284,13 @@ export default function ShoppingPage() {
   }
 
   function handleToggle(entry: EntryView, value: boolean) {
+    glide();
     run(setChecked(db, entry.id, value, userId), 'Abhaken');
   }
 
   async function handleSave(entry: EntryView, patch: EntryPatch, favorite: boolean, name: string, image: ImageDraft) {
     try {
+      glide();
       const result = await saveEntryEdit(
         db,
         ctx,
@@ -295,11 +308,17 @@ export default function ShoppingPage() {
     }
   }
 
+  function bringBack(ids: string[]) {
+    glide();
+    run(restoreEntries(db, ids), 'Rückgängig');
+  }
+
   function handleRemove(entry: EntryView) {
     setEditing(null);
+    glide();
     run(
       removeEntry(db, entry.id).then(() =>
-        notify.undo(t('shopping.entry.removed', { name: entry.name }), () => run(restoreEntries(db, [entry.id]), 'Rückgängig')),
+        notify.undo(t('shopping.entry.removed', { name: entry.name }), () => bringBack([entry.id])),
       ),
       'Eintrag entfernen',
     );
@@ -320,11 +339,12 @@ export default function ShoppingPage() {
     const ids = selectedIds;
     if (!ids.length) return;
     stopSelecting();
+    glide();
     run(
       removeEntries(db, ids).then(() =>
         notify.undo(
           ids.length === 1 ? t('shopping.select.removed.one') : t('shopping.select.removed.many', { count: ids.length }),
-          () => run(restoreEntries(db, ids), 'Rückgängig'),
+          () => bringBack(ids),
         ),
       ),
       'Einträge entfernen',
@@ -336,6 +356,7 @@ export default function ShoppingPage() {
     if (!ids.length) return;
     stopSelecting();
     // selbstverständlich (man sieht die Priorität sofort): keine Meldung
+    glide();
     run(setEntriesPriority(db, ids, storedPriorityId(priorityId, householdId)), 'Priorität setzen');
   }
 
@@ -345,6 +366,7 @@ export default function ShoppingPage() {
     if (shopping && allGroups.length === 0) leave('modus');
     // Was gekauft wurde, merken, bevor die Einträge verschwinden (für das Angebot „in den Vorrat legen“)
     const before = new Map(views.map((v) => [v.id, v]));
+    glide();
     run(
       finishShopping(db, activeList.id, new Date(), new Set(filtered.visible.map((v) => v.id))).then((ids) => {
         if (!ids.length) return;
@@ -362,7 +384,7 @@ export default function ShoppingPage() {
         notify.undo(ids.length === 1 ? t('shopping.finished.one') : t('shopping.finished.many', { count: ids.length }), () => {
           setRestockOffer(null);
           setRestocking(null);
-          run(restoreEntries(db, ids), 'Rückgängig');
+          bringBack(ids);
         });
       }),
       'Einkauf abschließen',
@@ -477,6 +499,7 @@ export default function ShoppingPage() {
   }
 
   const resetFilter = () => setFilter(NO_FILTER);
+  const scope = JSON.stringify([activeList?.id, filter]);
 
   if (shopping && activeList) {
     return (
@@ -485,13 +508,15 @@ export default function ShoppingPage() {
           listName={activeList.name}
           groups={groups}
           checked={checked}
-          onToggle={readOnly ? blocked : handleToggle}
+          onToggle={onToggle}
           onFinish={readOnly ? blocked : handleFinish}
           onExit={() => leave('modus')}
           filters={<FilterBar filter={filter} onChange={setFilter} priorities={info.list} stores={stores} />}
           notice={restockNotice}
           hiddenOpen={hiddenOpen}
           onResetFilter={resetFilter}
+          motion={motion}
+          scope={scope}
         />
         {dialogs}
       </>
@@ -515,7 +540,7 @@ export default function ShoppingPage() {
   }
 
   const isEmpty = allGroups.length === 0 && checkedEntries(views).length === 0;
-  const selection = selecting ? { selected, onSelect: toggleSelected } : undefined;
+  const selection = selecting ? { selected, onSelect } : undefined;
 
   return (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
@@ -659,7 +684,7 @@ export default function ShoppingPage() {
               </div>
             )}
 
-            <div className="flex flex-col gap-6 pt-2">
+            <ListMotion ref={motion} scope={scope} className="flex flex-col gap-6 pt-2">
               {isEmpty ? (
                 <EmptyState
                   icon={ShoppingBasket}
@@ -677,20 +702,20 @@ export default function ShoppingPage() {
                   ) : null}
                   <EntryGroups
                     groups={groups}
-                    onToggle={readOnly ? blocked : handleToggle}
-                    onEdit={readOnly ? blocked : setEditing}
+                    onToggle={onToggle}
+                    onEdit={onEdit}
                     selection={selection}
                   />
                   <CheckedEntries
                     entries={checked}
                     onFinish={readOnly ? blocked : handleFinish}
-                    onToggle={readOnly ? blocked : handleToggle}
-                    onEdit={readOnly ? blocked : setEditing}
+                    onToggle={onToggle}
+                    onEdit={onEdit}
                     selection={selection}
                   />
                 </>
               )}
-            </div>
+            </ListMotion>
           </>
         )}
       </div>

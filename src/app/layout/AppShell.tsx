@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
+import { useFadeOnChange } from '@/shared/lib/motion';
 import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { useLayout } from '@/shared/modules/LayoutProvider';
@@ -31,6 +32,7 @@ export function AppShell() {
   const sidebar = [...(nav.start ? [nav.start] : []), ...nav.areas];
   const activeFor = (id: string) => (id === nav.start?.id ? atHome : undefined);
 
+  const contentRef = useFadeOnChange<HTMLDivElement>(pathname);
   const isPhone = useIsPhone();
   const overlay = useHistoryOverlay('areas');
   const sheetOpen = overlay.open && isPhone;
@@ -89,9 +91,11 @@ export function AppShell() {
         <SyncIndicator className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-2 z-20 md:hidden" />
         <div className="mx-auto w-full max-w-5xl">
           <SessionBanner />
-          <Suspense fallback={<div className="h-40" aria-busy="true" />}>
-            <Outlet />
-          </Suspense>
+          <div ref={contentRef}>
+            <Suspense fallback={<div className="h-40" aria-busy="true" />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </div>
       </main>
 

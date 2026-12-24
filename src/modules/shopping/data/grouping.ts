@@ -18,12 +18,15 @@ export type EntryLookups = { priorities: PriorityInfo; stores: readonly StoreRow
 
 export type EntryGroup = { key: string; category: CategoryRow | null; entries: EntryView[] };
 
+/** Einmal angelegt: `localeCompare` baut die Sortierregeln sonst bei jedem Vergleich neu auf (spürbar bei langen Listen) */
+const collator = new Intl.Collator('de', { sensitivity: 'base' });
+
 /** Innerhalb einer Kategorie: Platz des Artikels (Drag & Drop, gilt für alle Listen), sonst alphabetisch */
 const byPlace = (a: EntryView, b: EntryView) => {
   const pa = a.item?.sort_order ?? Number.POSITIVE_INFINITY;
   const pb = b.item?.sort_order ?? Number.POSITIVE_INFINITY;
   if (pa !== pb) return pa < pb ? -1 : 1;
-  return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+  return collator.compare(a.name, b.name);
 };
 
 /**

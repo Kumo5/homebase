@@ -1,15 +1,17 @@
-import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ListTodo, Plus, Search, SlidersHorizontal, Tags, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { addDays, dayLabel } from '@/shared/lib/days';
+import { useFadeOnChange } from '@/shared/lib/motion';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { ListMotion } from '@/shared/ui/list-motion';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -81,6 +83,9 @@ function TasksContent() {
   const [history, setHistory] = useState(false);
   const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const motion = useRef<ListMotion>(null);
+  /** Vor eigenen Änderungen: Die Liste darf gleich an ihren neuen Platz gleiten */
+  const glide = () => motion.current?.arm();
 
   const wanted = params.get('ansicht');
   const managing = wanted === 'kategorien' || wanted === 'bereiche';
@@ -94,6 +99,7 @@ function TasksContent() {
     setRemembered(tab);
     rememberTab(tab);
   }, [tab]);
+  const tabRef = useFadeOnChange<HTMLDivElement>(tab);
   const view: TaskViewName = TASK_VIEWS.find((name) => name === wanted) ?? 'heute';
   const todoCategories = useMemo(() => (data?.categories ?? []).filter((c) => !c.cleaning_area), [data?.categories]);
   const category = plan ? null : validCategoryFilter(params.get('kategorie'), todoCategories);
@@ -183,15 +189,22 @@ function TasksContent() {
   const due = (which: TaskTab) => tileTasks(openTasks(data.views).filter((v) => tabOf(v) === which), today).tasks.length > 0;
 
   const complete = (task: TaskView) => {
+    glide();
     completeTask(db, ctx, task.id, task.due_on).catch((e: unknown) => showError(e, 'Aufgabe abhaken'));
   };
   const reopen = (d: DoneView) => {
+    glide();
     reopenTask(db, ctx, d.completion.id).catch((e: unknown) => showError(e, 'Aufgabe wieder öffnen'));
+  };
+  const toggleHistory = () => {
+    glide();
+    setHistory(!history);
   };
   const edit = (task: TaskView) => setSheet({ task, start: toInput(task, new Set(members.map((m) => m.id))) });
 
   async function save(input: TaskInput, base: TaskInput, autoDate: boolean) {
     if (!sheet) return;
+    glide();
     try {
       if (sheet.task) await updateTask(db, ctx, sheet.task.id, input, new Date(), base, autoDate);
       else await createTask(db, ctx, input);
@@ -208,10 +221,12 @@ function TasksContent() {
   }
 
   async function remove(task: TaskView) {
+    glide();
     try {
       await deleteTask(db, ctx, task.id);
       setSheet(null);
       notify.undo(t('tasks.deleted', { title: task.title }), () => {
+        glide();
         restoreTask(db, task.id).catch((e: unknown) => showError(e, 'Aufgabe wiederherstellen'));
       });
     } catch (error) {
@@ -247,153 +262,158 @@ function TasksContent() {
       />
       <div className="flex max-w-3xl flex-col gap-4">
         <TaskTabs active={tab} due={{ todos: due('todos'), putzplan: due('putzplan') }} onChange={showTab} />
-        {data.views.length ? <SearchField tab={tab} value={query} onChange={setQuery} /> : null}
+        <div ref={tabRef} className="flex flex-col gap-4">
+          {data.views.length ? <SearchField tab={tab} value={query} onChange={setQuery} /> : null}
 
-        {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
+          {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
 
-        {plan || found ? null : (
-          <>
-            <div role="group" aria-label={t('tasks.view.label')} className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
-              {TASK_VIEWS.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={view === name}
-                  onClick={() => show(name)}
-                  className={cn(
-                    'min-h-11 rounded-lg px-1 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                    view === name ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {t(`tasks.view.${name}`)}
-                </button>
-              ))}
-            </div>
-            {canWrite && view !== 'erledigt' ? (
-              <AddBar
-                placeholder={t(`tasks.add.placeholder.${view}`)}
-                onAdd={async (title) => {
-                  await createTask(db, ctx, startValues(title));
-                }}
-                onDetails={(title) => setSheet({ task: null, start: startValues(title) })}
+          {plan || found ? null : (
+            <>
+              <div role="group" aria-label={t('tasks.view.label')} className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
+                {TASK_VIEWS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={view === name}
+                    onClick={() => show(name)}
+                    className={cn(
+                      'min-h-11 rounded-lg px-1 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                      view === name ? 'bg-primary font-semibold text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {t(`tasks.view.${name}`)}
+                  </button>
+                ))}
+              </div>
+              {canWrite && view !== 'erledigt' ? (
+                <AddBar
+                  placeholder={t(`tasks.add.placeholder.${view}`)}
+                  onAdd={async (title) => {
+                    glide();
+                    await createTask(db, ctx, startValues(title));
+                  }}
+                  onDetails={(title) => setSheet({ task: null, start: startValues(title) })}
+                />
+              ) : null}
+              <CategoryFilter
+                categories={todoCategories}
+                value={category}
+                onChange={(filter) => show(view, filter)}
+                mine={canFilterMine ? { active: onlyMine, onToggle: () => setOnlyMine(!onlyMine) } : null}
               />
-            ) : null}
-            <CategoryFilter
-              categories={todoCategories}
-              value={category}
-              onChange={(filter) => show(view, filter)}
-              mine={canFilterMine ? { active: onlyMine, onToggle: () => setOnlyMine(!onlyMine) } : null}
-            />
-          </>
-        )}
+            </>
+          )}
 
-        {areas.length ? (
-          <CleaningPlan
-            areas={areas}
-            today={today}
-            names={data.names}
-            myMembershipId={data.myMembershipId}
-            showAssignee={others}
-            readOnly={!canWrite}
-            onComplete={complete}
-            onEdit={edit}
-            onNew={newCleaning}
-          />
-        ) : null}
-
-        {groups.map((group) => (
-          <Section key={group.key} title={t(`tasks.group.${group.key}`)} alert={group.key === 'overdue'}>
-            {group.tasks.map((task) => (
-              <TaskItem
-                key={task.id}
-                task={task}
+          <ListMotion ref={motion} scope={JSON.stringify([tab, view, category, mineActive, search])} className="flex flex-col gap-4">
+            {areas.length ? (
+              <CleaningPlan
+                areas={areas}
                 today={today}
-                hideDate={group.key === 'today' || group.key === 'tomorrow'}
+                names={data.names}
+                myMembershipId={data.myMembershipId}
                 showAssignee={others}
                 readOnly={!canWrite}
                 onComplete={complete}
                 onEdit={edit}
+                onNew={newCleaning}
               />
+            ) : null}
+
+            {groups.map((group) => (
+              <Section key={group.key} title={t(`tasks.group.${group.key}`)} alert={group.key === 'overdue'}>
+                {group.tasks.map((task) => (
+                  <TaskItem
+                    key={task.id}
+                    task={task}
+                    today={today}
+                    hideDate={group.key === 'today' || group.key === 'tomorrow'}
+                    showAssignee={others}
+                    readOnly={!canWrite}
+                    onComplete={complete}
+                    onEdit={edit}
+                  />
+                ))}
+              </Section>
             ))}
-          </Section>
-        ))}
 
-        {isEmpty ? (
-          plan && !found ? (
-            <p className="rounded-xl bg-muted px-4 py-3 text-muted-foreground">{t('tasks.plan.none')}</p>
-          ) : nothingYet && !found ? (
-            <EmptyState
-              icon={ListTodo}
-              accent="tasks"
-              title={t('tasks.first.title')}
-              text={canWrite ? t('tasks.first.text') : t('guest.emptyText')}
-            />
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
-              <p className="flex-1 basis-48 text-muted-foreground">
-                {search ? t('tasks.search.nothing', { query: search }) : mineActive ? t('tasks.empty.mine') : category ? t('tasks.empty.category') : t(`tasks.empty.${view}`)}
-              </p>
-              {search || mineActive || category ? (
-                <Button
-                  variant="ghost"
-                  className="-mr-2"
-                  onClick={() => {
-                    setQuery('');
-                    if (found) return;
-                    setOnlyMine(false);
-                    show(view, null);
-                  }}
-                >
-                  {t(found ? 'tasks.search.clear' : 'tasks.empty.showAll')}
-                </Button>
-              ) : null}
-            </div>
-          )
-        ) : null}
+            {isEmpty ? (
+              plan && !found ? (
+                <p className="rounded-xl bg-muted px-4 py-3 text-muted-foreground">{t('tasks.plan.none')}</p>
+              ) : nothingYet && !found ? (
+                <EmptyState
+                  icon={ListTodo}
+                  accent="tasks"
+                  title={t('tasks.first.title')}
+                  text={canWrite ? t('tasks.first.text') : t('guest.emptyText')}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
+                  <p className="flex-1 basis-48 text-muted-foreground">
+                    {search ? t('tasks.search.nothing', { query: search }) : mineActive ? t('tasks.empty.mine') : category ? t('tasks.empty.category') : t(`tasks.empty.${view}`)}
+                  </p>
+                  {search || mineActive || category ? (
+                    <Button
+                      variant="ghost"
+                      className="-mr-2"
+                      onClick={() => {
+                        setQuery('');
+                        if (found) return;
+                        setOnlyMine(false);
+                        show(view, null);
+                      }}
+                    >
+                      {t(found ? 'tasks.search.clear' : 'tasks.empty.showAll')}
+                    </Button>
+                  ) : null}
+                </div>
+              )
+            ) : null}
 
-        {found?.done.length ? (
-          <Section title={t('tasks.search.done')}>
-            {found.done.slice(0, DONE_PAGE).map((d) => (
-              <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
+            {found?.done.length ? (
+              <Section title={t('tasks.search.done')}>
+                {found.done.slice(0, DONE_PAGE).map((d) => (
+                  <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
+                ))}
+              </Section>
+            ) : null}
+
+            {alsoElsewhere ? (
+              <Button variant="outline" className="self-start" onClick={() => showTab(otherTab)}>
+                <Search />
+                {t(plan ? 'tasks.search.alsoTodos' : 'tasks.search.alsoPlan')}
+              </Button>
+            ) : null}
+
+            {(plan ? !history : view === 'heute') && doneToday.length ? (
+              <Section title={t('tasks.group.doneToday')}>
+                {doneToday.map((d) => (
+                  <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
+                ))}
+              </Section>
+            ) : null}
+
+            {plan && !found && done.length > (history ? 0 : doneToday.length) ? (
+              <Button variant="ghost" className="self-start text-muted-foreground" aria-expanded={history} onClick={toggleHistory}>
+                {t(history ? 'tasks.plan.historyHide' : 'tasks.plan.history')}
+              </Button>
+            ) : null}
+
+            {doneDays.map((day) => (
+              <Section key={day} title={dayLabel(day, today)}>
+                {doneList
+                  .filter((d) => doneDay(d) === day)
+                  .map((d) => (
+                    <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
+                  ))}
+              </Section>
             ))}
-          </Section>
-        ) : null}
-
-        {alsoElsewhere ? (
-          <Button variant="outline" className="self-start" onClick={() => showTab(otherTab)}>
-            <Search />
-            {t(plan ? 'tasks.search.alsoTodos' : 'tasks.search.alsoPlan')}
-          </Button>
-        ) : null}
-
-        {(plan ? !history : view === 'heute') && doneToday.length ? (
-          <Section title={t('tasks.group.doneToday')}>
-            {doneToday.map((d) => (
-              <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
-            ))}
-          </Section>
-        ) : null}
-
-        {plan && !found && done.length > (history ? 0 : doneToday.length) ? (
-          <Button variant="ghost" className="self-start text-muted-foreground" aria-expanded={history} onClick={() => setHistory(!history)}>
-            {t(history ? 'tasks.plan.historyHide' : 'tasks.plan.history')}
-          </Button>
-        ) : null}
-
-        {doneDays.map((day) => (
-          <Section key={day} title={dayLabel(day, today)}>
-            {doneList
-              .filter((d) => doneDay(d) === day)
-              .map((d) => (
-                <DoneItem key={d.completion.id} done={d} readOnly={!canWrite} onReopen={reopen} />
-              ))}
-          </Section>
-        ))}
-        {showHistory && done.length > doneLimit ? (
-          <Button variant="outline" className="self-start" onClick={() => setDoneLimit((n) => n + DONE_PAGE)}>
-            {t('tasks.done.older')}
-          </Button>
-        ) : null}
+            {showHistory && done.length > doneLimit ? (
+              <Button variant="outline" className="self-start" onClick={() => setDoneLimit((n) => n + DONE_PAGE)}>
+                {t('tasks.done.older')}
+              </Button>
+            ) : null}
+          </ListMotion>
+        </div>
       </div>
 
       <TaskSheet
@@ -438,7 +458,7 @@ function Section({ title, alert, children }: { title: string; alert?: boolean; c
       <h2 id={id} className={cn('px-1 text-sm font-semibold', alert ? 'text-destructive' : 'text-muted-foreground')}>
         {title}
       </h2>
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{children}</ul>
+      <ul data-motion-card className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{children}</ul>
     </section>
   );
 }

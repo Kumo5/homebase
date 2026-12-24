@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Lock, Repeat, SquareDashed, UserRound } from 'lucide-react';
 import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
@@ -110,6 +110,14 @@ export function TaskItem({
   onComplete: (task: TaskView) => void;
   onEdit: (task: TaskView) => void;
 }) {
+  // Der Haken ist sofort da, auch wenn die Aufgabe gleich danach verschwindet oder zum nächsten Termin springt
+  const [ticked, setTicked] = useState(false);
+  useEffect(() => {
+    if (!ticked) return;
+    const timer = window.setTimeout(() => setTicked(false), 350);
+    return () => window.clearTimeout(timer);
+  }, [ticked]);
+
   const text = (
     <span className="min-w-0 flex-1">
       <span className={cn('block [overflow-wrap:anywhere]', preview && 'text-muted-foreground')}>
@@ -126,15 +134,20 @@ export function TaskItem({
     </span>
   );
   // Gäste sehen alles, können aber nichts abhaken oder öffnen (deshalb steht die Notiz hier ganz)
-  if (readOnly) return <li className="flex min-h-12 items-center px-4 py-2">{text}</li>;
+  if (readOnly) return <li data-motion={task.id} className="flex min-h-12 items-center px-4 py-2">{text}</li>;
   return (
-    <li className="flex min-h-12 items-center gap-1 pl-4">
+    <li data-motion={task.id} data-motion-ticked={ticked ? '' : undefined} className="flex min-h-12 items-center gap-1 pl-4">
       {preview ? (
         <SquareDashed aria-hidden className="size-6 shrink-0 text-muted-foreground" />
       ) : (
         <Checkbox
-          checked={false}
-          onCheckedChange={() => onComplete(task)}
+          checked={ticked}
+          // Zweites Tippen auf den schon gesetzten Haken: nicht auch noch den nächsten Termin abhaken
+          onCheckedChange={() => {
+            if (ticked) return;
+            setTicked(true);
+            onComplete(task);
+          }}
           aria-label={t('tasks.check', { title: task.title })}
           className={tasksCheckbox}
         />
@@ -157,7 +170,7 @@ export function DoneItem({ done, readOnly, onReopen }: { done: DoneView; readOnl
   const { completion, task } = done;
   const time = timeFormat.format(new Date(completion.completed_at));
   return (
-    <li className="flex min-h-12 items-center gap-4 px-4 py-2">
+    <li data-motion={completion.id} data-motion-from={task.id} className="flex min-h-12 items-center gap-4 px-4 py-2">
       {done.canReopen && !readOnly ? (
         <Checkbox checked onCheckedChange={() => onReopen(done)} aria-label={t('tasks.uncheck', { title: task.title })} className={tasksCheckbox} />
       ) : (

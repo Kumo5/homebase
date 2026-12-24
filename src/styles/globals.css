@@ -59,6 +59,9 @@
   --radius-2xl: 24px;
 
   --shadow-float: var(--shadow-float);
+
+  /* Wie EASING in shared/lib/motion.ts */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {

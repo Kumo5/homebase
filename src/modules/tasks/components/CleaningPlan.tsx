@@ -40,7 +40,7 @@ export function CleaningPlan({
   return (
     <ul className="flex flex-col gap-3">
       {areas.map(({ area, tasks, last: lastInArea }) => (
-        <li key={area.id} className="rounded-2xl border border-border bg-card">
+        <li key={area.id} data-motion-card className="rounded-2xl border border-border bg-card">
           <div className="flex min-h-14 items-center gap-3 py-1 pr-1 pl-4">
             <CategoryBadge category={area} />
             <div className="min-w-0 flex-1">

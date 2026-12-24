@@ -105,7 +105,14 @@ Schreibweise, gedämpfte Farbe.
 - **Bewegung**: 150–250 ms, `ease-out`. Nur als Antwort auf Handlungen: Abhaken (Haken zeichnet sich,
   Eintrag rutscht nach unten), Blatt öffnet sich, Toast erscheint, Blättern gleitet, Ansicht wechselt. Nichts beim ersten Laden
   und keine Einblend-Animationen beim Scrollen. `prefers-reduced-motion` wird respektiert (dann keine Bewegung); Bewegung per
-  Code deshalb immer über `animate` in `shared/lib/motion.ts`.
+  Code deshalb immer über `animate` in `shared/lib/motion.ts` oder `ListMotion`.
+  - **Einheitlich** (seit 2026-12-24): Blätter und Fenster öffnen in 220 ms und schließen in 150 ms, Menüs 150/100 ms, alle mit `ease-soft`.
+    Bereiche und die Reiter „To-dos | Putzplan“ blenden 160 ms über (`useFadeOnChange`).
+  - **Listen** (Einkauf, Aufgaben, Vorrat) gleiten über `shared/ui/list-motion.tsx`: nur nach eigenen Handlungen (`arm()`), nie bei Änderungen
+    anderer Personen, beim Suchen, Filtern oder Listenwechsel. Grenze: Trifft eine fremde Änderung binnen 0,8 s nach einer eigenen ein,
+    gleitet sie mit. Ohne gezeichneten Haken bleiben die Startseiten-Kachel „Aufgaben“ und die Kästchen beim Schreiben einer Notiz.
+  - **Flüssig auf dem Handy:** nur `transform` und `opacity` bewegen, nie Höhen; nur Sichtbares. Der Hintergrund hinter Blättern und Fenstern
+    wird auf dem Handy (< 768 px) nur abgedunkelt, nicht weichgezeichnet. Bewegung blockiert nie das Tippen.
 
 ---
 

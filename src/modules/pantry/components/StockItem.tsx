@@ -59,7 +59,7 @@ export function StockItem({
   if (selection) {
     const selected = selection.selected.has(view.id);
     return (
-      <li className={edge}>
+      <li data-motion={view.id} className={edge}>
         <label className={cn('flex min-h-14 cursor-pointer items-center gap-3 py-2 pr-4 pl-3 transition-colors', selected && 'bg-primary/8')}>
           <Checkbox
             checked={selected}
@@ -79,6 +79,7 @@ export function StockItem({
 
   return (
     <li
+      data-motion={view.id}
       className={cn('flex items-center', edge)}
     >
       {view.imagePath ? <ImageZoomButton path={view.imagePath} name={view.name} className="ml-1" /> : null}
