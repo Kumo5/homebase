@@ -234,6 +234,16 @@ nebeneinander). Die über den Umschalter gewählte Ansicht merkt sich das Gerät
 Einen Tag aus Woche, Monat oder Jahr zu öffnen ist ein eigener Schritt im Verlauf und ändert die gemerkte Ansicht nicht. Ein Termin, der um 0:00 Uhr
 endet, steht nicht mehr am neuen Tag (`lastShownDay`).
 
+**Aufgaben, Personen und Feiertage im Kalender (6b, Schritt 2):**
+- **Aufgaben** werden nur gerechnet, nie kopiert. Zugriff ausschließlich über `tasks/api.ts`; `calendarTasks` stellt sie an ihren wirksamen Termin,
+  Überfälliges auf heute. Spätere Wiederholungen (`upcomingDue`, höchstens ein Jahr voraus) sind Vorschau: blass, nicht abhakbar, angenommen
+  wird, dass jeder Termin an seinem Tag erledigt wird. Schalter je Gerät (`homebase.calendar.tasks`), im Jahr keine Aufgaben. Ist der Bereich
+  Aufgaben auf dem Gerät ausgeblendet, fehlen sie auch im Kalender.
+- **Personenfilter** (`calendar/data/filter.ts`) gilt je Tag einer Serie. Ohne Person bleibt ein Termin sichtbar, ohne Zuständige eine Aufgabe.
+  Er wird nicht gemerkt und verschwindet beim Verlassen der Seite, damit nicht unbemerkt etwas fehlt.
+- **Feiertage** (`shared/lib/holidays.ts`) rechnet die App selbst, ab 1995, mit den Regeln aller Bundesländer (auch einmaligen). Neue Gesetze trägt
+  man dort in `RULES` ein. Das Bundesland steht am Haushalt (`holiday_region`), Unbekanntes zählt wie „keine“.
+
 **Notizen schreiben (seit 2026-12-23, `src/modules/notes/rich/`, Tiptap):** Die Gestaltung ist beim Schreiben sofort sichtbar, gespeichert
 wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie die Leseansicht (react-markdown), `write.ts` schreibt zurück;
 `@tiptap/markdown` (Beta) wird bewusst nicht benutzt.

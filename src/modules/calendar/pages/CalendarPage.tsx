@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Calendar, Plus } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
@@ -14,12 +14,18 @@ import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent } from '@/shared/ui/sheet';
+import { calendarTasks, completeTask, taskAddress, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
+import { holidayOn } from '@/shared/lib/holidays';
+import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { AgendaView } from '../components/AgendaView';
 import { EventDetails } from '../components/EventDetails';
 import { EventForm } from '../components/EventForm';
+import type { DayExtras } from '../components/DayExtras';
+import { FilterBar } from '../components/FilterBar';
 import { DayView, MonthView, WeekView, YearView, type ViewProps } from '../components/PeriodViews';
 import { ScopeDialog } from '../components/ScopeDialog';
 import { PeriodBar, ViewSwitcher } from '../components/ViewBar';
+import { eventMatches, rememberTasks, showsTasks, taskMatches } from '../data/filter';
 import { newEvent, newEventOn } from '../data/form';
 import { useCalendar } from '../data/hooks';
 import {
@@ -73,7 +79,58 @@ function CalendarContent() {
   const [open, setOpen] = useState<Open | null>(null);
   const [asking, setAsking] = useState<'edit' | 'delete' | null>(null);
 
-  const rows = data?.rows;
+  const navigate = useNavigate();
+
+  // Personenfilter: bewusst nicht gemerkt, sonst fehlten beim nächsten Öffnen unbemerkt Termine
+  const [personId, setPersonId] = useState<string | null>(null);
+  const person = data?.members.find((m) => m.id === personId) ?? null;
+  const all = data?.rows;
+  const rows = useMemo(() => {
+    if (!all || !data || !person) return all;
+    const present = new Set(data.members.map((m) => m.id));
+    return { ...all, keep: (o: Pick<Occurrence, 'participants' | 'event'>) => eventMatches(o, person, present) };
+  }, [all, data, person]);
+
+  // Aufgaben: nur gerechnet, nie kopiert. Ist der Bereich auf diesem Gerät ausgeblendet, fehlen sie auch hier.
+  const tasksData = useTasks();
+  const tasksAvailable = !useHiddenModules().hidden.has(TASKS_MODULE_ID);
+  const [tasksOn, setTasksOn] = useState(showsTasks);
+  const visibleTasks = tasksAvailable && tasksOn ? tasksData : undefined;
+  const tasksIn = useMemo(() => {
+    const cache = new Map<string, ReadonlyMap<string, readonly TaskEntry[]>>();
+    return (from: string, to: string) => {
+      const known = cache.get(from + to);
+      if (known) return known;
+      const days = new Map<string, TaskEntry[]>();
+      if (visibleTasks) {
+        for (const entry of calendarTasks(visibleTasks, from, to, today)) {
+          if (person && !taskMatches(entry, person)) continue;
+          const list = days.get(entry.day);
+          if (list) list.push(entry);
+          else days.set(entry.day, [entry]);
+        }
+      }
+      cache.set(from + to, days);
+      return days;
+    };
+  }, [visibleTasks, person, today]);
+  const region = households.find((h) => h.id === householdId)?.region ?? null;
+  const holiday = useCallback((d: string) => holidayOn(region, d), [region]);
+  const extras = useMemo<DayExtras>(
+    () => ({
+      tasksIn,
+      holiday,
+      ...(canWrite
+        ? {
+            onComplete: ({ task }: TaskEntry) => {
+              completeTask(db, { userId, householdId }, task.id, task.due_on).catch((e: unknown) => showError(e, 'Aufgabe abhaken'));
+            },
+            onOpenTask: ({ task }: TaskEntry) => void navigate(taskAddress(task)),
+          }
+        : {}),
+    }),
+    [tasksIn, holiday, canWrite, db, userId, householdId, navigate],
+  );
 
   // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (untere Leiste) gilt die zuletzt gewählte, ohne Tag heute.
   const [remembered, setRemembered] = useState(() => lastView(!phone));
@@ -126,7 +183,8 @@ function CalendarContent() {
     );
   }, [rows, openId, openDay, wantsNew, canWrite, today, setParams]);
 
-  if (!data || !rows) return <LoadingScreen label={t('module.calendar')} />;
+  // Auch auf die Aufgaben warten, sonst blitzt in der Agenda kurz „Noch keine Termine“ auf
+  if (!data || !rows || (tasksAvailable && tasksOn && !tasksData)) return <LoadingScreen label={t('module.calendar')} />;
 
   const others = data.members.some((m) => !m.isMe);
   const active = new Set(data.members.map((m) => m.id));
@@ -194,12 +252,16 @@ function CalendarContent() {
       const outside = input.starts_on > to || (!input.recurrence && lastShownDay(input) < from);
       const moved = input.starts_on !== base.starts_on || !open.eventId;
       if (open.mode !== 'all' && moved && outside) show(view, input.starts_on);
+      // Blendet der Filter ihn aus, wirkte er ebenfalls verschwunden
+      if (person && !eventMatches({ participants: input.participants, event: { visibility: input.visibility } }, person, active)) setPersonId(null);
       setOpen(null);
     } catch (error) {
       showError(error, 'Termin speichern');
     }
   }
 
+  /** Weder Termine noch Aufgaben noch Feiertage: Einladung zum ersten Termin statt leerer Agenda */
+  const blank = !rows.events.length && !region && !visibleTasks?.open.some((task) => task.due_on);
   const viewProps: ViewProps = {
     rows,
     day,
@@ -210,6 +272,7 @@ function CalendarContent() {
       setOpen({ kind: 'details', eventId: o.event.id, day: o.originalOn });
     },
     onOpenDay: (d) => show('tag', d, true),
+    extras,
     onCreate: canWrite ? (on, hour) => create(newEventOn(today, on, hour)) : undefined,
   };
   const creatorName = item && others ? (item.event.created_by === userId ? t('calendar.detail.byMe') : nameLine(data.creators.get(item.event.created_by))) : null;
@@ -231,6 +294,23 @@ function CalendarContent() {
         {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
 
         <ViewSwitcher view={view} onChange={choose} />
+        <FilterBar
+          // Im Jahr stehen keine Aufgaben, sonst wäre fast jeder Tag markiert
+          tasks={
+            tasksAvailable && view !== 'jahr'
+              ? {
+                  shown: tasksOn,
+                  onToggle: () => {
+                    setTasksOn(!tasksOn);
+                    rememberTasks(!tasksOn);
+                  },
+                }
+              : null
+          }
+          members={others ? data.members : []}
+          person={person?.id ?? null}
+          onPerson={setPersonId}
+        />
         {view === 'agenda' && day === today ? null : (
           <PeriodBar
             view={view}
@@ -244,8 +324,8 @@ function CalendarContent() {
         {view === 'woche' ? <WeekView {...viewProps} /> : null}
         {view === 'monat' ? <MonthView {...viewProps} onSelect={(d) => show('monat', d)} /> : null}
         {view === 'jahr' ? <YearView {...viewProps} onOpenMonth={(d) => show('monat', d, true)} /> : null}
-        {view === 'agenda' && rows.events.length ? <AgendaView {...viewProps} from={agendaRange.from} to={agendaRange.to} onExtend={(range) => setStretched({ day, ...range })} /> : null}
-        {view === 'agenda' && !rows.events.length ? (
+        {view === 'agenda' && !blank ? <AgendaView {...viewProps} from={agendaRange.from} to={agendaRange.to} onExtend={(range) => setStretched({ day, ...range })} /> : null}
+        {view === 'agenda' && blank ? (
           <EmptyState
             icon={Calendar}
             accent="calendar"

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, Lock, Repeat, UserRound } from 'lucide-react';
+import { Check, Lock, Repeat, SquareDashed, UserRound } from 'lucide-react';
 import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
 import { dayLabel, localToday } from '@/shared/lib/days';
@@ -92,6 +92,7 @@ export function TaskItem({
   hideCategory,
   showAssignee,
   footer,
+  preview,
   readOnly,
   onComplete,
   onEdit,
@@ -103,13 +104,18 @@ export function TaskItem({
   showAssignee: boolean;
   /** Zusatzzeile (Putzplan: zuletzt erledigt) */
   footer?: string;
+  /** spätere Wiederholung im Kalender: blass und noch nicht abhakbar */
+  preview?: boolean;
   readOnly: boolean;
   onComplete: (task: TaskView) => void;
   onEdit: (task: TaskView) => void;
 }) {
   const text = (
     <span className="min-w-0 flex-1">
-      <span className="block [overflow-wrap:anywhere]">{task.title}</span>
+      <span className={cn('block [overflow-wrap:anywhere]', preview && 'text-muted-foreground')}>
+        {task.title}
+        {preview ? <span className="sr-only">, {t('calendar.tasks.preview')}</span> : null}
+      </span>
       <TaskMeta task={task} today={today} hideDate={hideDate} hideCategory={hideCategory} showAssignee={showAssignee} />
       {footer ? <span className="mt-0.5 block text-sm text-muted-foreground">{footer}</span> : null}
       {task.notes ? (
@@ -123,12 +129,16 @@ export function TaskItem({
   if (readOnly) return <li className="flex min-h-12 items-center px-4 py-2">{text}</li>;
   return (
     <li className="flex min-h-12 items-center gap-1 pl-4">
-      <Checkbox
-        checked={false}
-        onCheckedChange={() => onComplete(task)}
-        aria-label={t('tasks.check', { title: task.title })}
-        className={tasksCheckbox}
-      />
+      {preview ? (
+        <SquareDashed aria-hidden className="size-6 shrink-0 text-muted-foreground" />
+      ) : (
+        <Checkbox
+          checked={false}
+          onCheckedChange={() => onComplete(task)}
+          aria-label={t('tasks.check', { title: task.title })}
+          className={tasksCheckbox}
+        />
+      )}
       <button
         type="button"
         onClick={() => onEdit(task)}

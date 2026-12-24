@@ -1,5 +1,6 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import { personalHouseholdId } from './ids';
+import { isRegion, type Region } from '@/shared/lib/holidays';
 import type { HouseholdRole } from './tables';
 
 /** Ein Haushalt, in dem das Konto (noch) Mitglied ist – so, wie die Oberfläche ihn braucht. */
@@ -9,6 +10,8 @@ export type MyHousehold = {
   role: HouseholdRole;
   /** der eigene persönliche Haushalt (privat: keine Einladung, kein Austritt, nicht löschbar) */
   personal: boolean;
+  /** Bundesland für die Feiertage im Kalender; null = keine anzeigen */
+  region: Region | null;
 };
 
 /**
@@ -29,6 +32,7 @@ export async function myHouseholds(db: HomebaseDB, userId: string): Promise<MyHo
       name: String(household.name),
       role: m.role as HouseholdRole,
       personal: household.id === personalId,
+      region: isRegion(household.holiday_region) ? household.holiday_region : null,
     });
   }
   return result.sort(

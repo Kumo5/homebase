@@ -52,6 +52,44 @@ function dueAfter(rule: Recurrence, afterDone: boolean, due: string, doneOn: str
   return dayAfter > MAX_DAY || (rule.until && dayAfter > rule.until) ? null : dayAfter;
 }
 
+/**
+ * Spätere Termine einer wiederkehrenden Aufgabe in [from, to], angenommen, jeder wird an seinem Tag abgehakt (Überfälliges
+ * heute). Schon früher Abgehaktes fehlt, wie in effectiveDue. `task` trägt den wirksamen Termin (effectiveDue), der selbst nicht dabei ist.
+ */
+export function upcomingDue(
+  task: Pick<TaskRow, 'id' | 'due_on' | 'recurrence' | 'repeat_mode' | 'rotation' | 'assigned_to'>,
+  live: LiveCompletions,
+  active: ActiveMembers,
+  today: string,
+  from: string,
+  to: string,
+): { due_on: string; assigned_to: string | null }[] {
+  const rule = parseRecurrence(task.recurrence);
+  if (!rule || !task.due_on) return [];
+  const afterDone = task.repeat_mode === 'after_done';
+  const rotation = task.rotation ?? null;
+  const result: { due_on: string; assigned_to: string | null }[] = [];
+  let due = task.due_on;
+  let person = task.assigned_to;
+  let doneOn = due < today ? today : due;
+  // Fester Rhythmus ohne Reihum hängt nicht vom Vorigen ab: gleich an den Anfang springen
+  const start = addDays(from, -1);
+  if (!afterDone && !rotation && start > doneOn) doneOn = start;
+  for (let i = 0; i < MAX_STEPS; i++) {
+    const next = dueAfter(rule, afterDone, due, doneOn);
+    if (!next || next > to) break;
+    if (rotation) person = nextInRotation(rotation, person, active);
+    const completion = live.get(completionId(task.id, next));
+    if (completion) person = rotation ? (completion.assigned_to ?? person) : person;
+    else if (next >= from) result.push({ due_on: next, assigned_to: person });
+    // Fester Rhythmus rechnet immer vom echten Termin aus, sonst rutschte z. B. der 31. auf den 28.
+    if (afterDone) due = next;
+    const completedOn = completion ? localToday(new Date(completion.completed_at)) : next;
+    doneOn = afterDone || completedOn > next ? completedOn : next;
+  }
+  return result;
+}
+
 const MAX_STEPS = 5000;
 
 export type EffectiveDue = {

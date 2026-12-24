@@ -10,6 +10,7 @@ import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import { HolidayRow } from './HolidayRow';
 import { InviteDialog } from './InviteDialog';
 import { MembersSection } from './MembersSection';
 import { SettingsRow, SettingsSheetRow } from './SettingsGroup';
@@ -137,6 +138,7 @@ export function HouseholdsSection() {
           {role === 'owner' ? <SettingsRow icon={UserPlus} title={t('invite.button')} onClick={() => setInviteOpen(true)} /> : null}
         </>
       ) : null}
+      {active ? <HolidayRow key={active.id} household={active} /> : null}
       <SettingsRow icon={Plus} title={t('households.new')} onClick={() => setDialog({ open: true, household: null })} />
       <SettingsRow icon={KeyRound} title={t('invite.enterCode')} onClick={() => void navigate('/haushalt-beitreten')} />
       {active?.personal ? <p className="px-4 py-3 text-sm text-muted-foreground">{t('members.personal')}</p> : null}

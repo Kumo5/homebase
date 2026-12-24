@@ -27,7 +27,12 @@ export type Occurrence = DayContent & {
   changed: boolean;
 };
 
-export type CalendarRows = { events: readonly EventRow[]; changes: ReadonlyMap<string, readonly ChangeRow[]> };
+export type CalendarRows = {
+  events: readonly EventRow[];
+  changes: ReadonlyMap<string, readonly ChangeRow[]>;
+  /** Personenfilter; gilt je Tag, weil einzelne Tage einer Serie andere Teilnehmende haben können */
+  keep?: (item: Pick<Occurrence, 'participants' | 'event'>) => boolean;
+};
 
 /** Sichtbare Termine. Fremdes Privates kommt nie vom Server; der Filter hier ist nur die zweite Sicherung. */
 export function calendarRows(events: readonly EventRow[], changes: readonly ChangeRow[], userId: string): CalendarRows {
@@ -129,7 +134,17 @@ function compare(a: Occurrence, b: Occurrence): number {
 }
 
 export function occurrencesIn(rows: CalendarRows, from: string, to: string): Occurrence[] {
-  return rows.events.flatMap((e) => occurrencesOf(e, rows.changes.get(e.id) ?? [], from, to)).sort(compare);
+  const { keep } = rows;
+  // Passt die Serie selbst nicht, zählen nur ihre geänderten Tage: Sonst suchte laterEnd sie vergeblich bis 2200 ab
+  const events = keep
+    ? rows.events.filter(
+        (event) =>
+          keep({ participants: event.participants, event }) ||
+          rows.changes.get(event.id)?.some((c) => c.starts_on && c.ends_on && c.starts_on <= to && c.ends_on >= from && keep({ participants: c.participants, event })),
+      )
+    : rows.events;
+  const all = events.flatMap((e) => occurrencesOf(e, rows.changes.get(e.id) ?? [], from, to));
+  return (keep ? all.filter(keep) : all).sort(compare);
 }
 
 /** Ein bestimmter Tag eines Termins; undefined = gelöscht, abgesagt oder nicht mehr im Rhythmus */
@@ -175,7 +190,7 @@ export function agenda(rows: CalendarRows, from: string, to: string): AgendaDay[
   return [...days].map(([day, items]) => ({ day, items })).sort((a, b) => a.day.localeCompare(b.day));
 }
 
-const STEP_DAYS = 92;
+export const STEP_DAYS = 92;
 
 /** Bis wohin die Agenda reichen muss, um mindestens den nächsten Termin nach `to` zu zeigen; null = es kommt keiner mehr */
 export function laterEnd(rows: CalendarRows, to: string): string | null {

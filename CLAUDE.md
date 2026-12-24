@@ -125,15 +125,13 @@ du eine neue Phase beginnst.
   „erst mal fertig“ erklärt. Stand: Migrationen bis `0010`, Rechte-Test 106/106, `LOCAL_DB_VERSION` 6, 229 Tests.
 - **✅ Phase 5 (Aufgaben, Putzplan, Notizen) abgeschlossen** (2026-12-22): Nutzer hat sie „vom Grundgerüst her fertig“ erklärt,
   5a, 5b, Umbau und 5c sind hochgeladen. Stand: Migrationen bis `0018`, Rechte-Test 263/263, `LOCAL_DB_VERSION` 10, 392 Tests.
-  **▶ HIER WEITERMACHEN (Stand nach 6b, Schritt 1; der Code ist hochgeladen, nichts offen im Code):**
+  **▶ HIER WEITERMACHEN (Stand nach 6b, Schritt 2):**
   Gesammelte Handy-Checkliste (6a Kalender, Kamera-Knopf in Notizen, fünf Ansichten): vom Nutzer grob getestet, passt soweit. Fällt ihm später etwas
   auf, meldet er sich.
-  **Als Nächstes** 6b, Schritt 2 (Plan bestätigt, noch nicht begonnen): Aufgaben und Putzplan im Kalender, abhakbar; Filter nach Person; Feiertage. Umfang:
-  - Aufgaben stehen am wirksamen Termin (`effectiveDue`), keine Kopien, Zugriff nur über ein neues `tasks/api.ts`; Überfälliges bei „Heute“, spätere
-    Wiederholungen blass als Vorschau (nicht abhakbar); Schalter zum Ausblenden je Gerät, anfangs an; im Jahr keine Aufgaben.
-  - Personenfilter: Termine ohne Person und Aufgaben ohne Zuständige bleiben sichtbar.
-  - Feiertage: Bundesland oder keine je Haushalt in den Einstellungen, nur Eigentümer, online über `set_holiday_region` (Spalte `holiday_region` seit 0020);
-    Anzeige offline; nur teilweise geltende mit „nicht überall“; auch im Jahr markiert. Keine DB-Änderung, keine Pakete. Hochladen erst nach Freigabe.
+  **6b, Schritt 2 (Aufgaben/Putzplan, Personenfilter, Feiertage im Kalender): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe; danach
+  Handy-Checkliste). Keine DB-Änderung, keine Pakete, 620 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten,
+  Prüfagent (Befunde behoben). Neu: `tasks/api.ts`, `tasks/data/calendar.ts`, `calendar/data/filter.ts`, `shared/lib/holidays.ts`, Einstellungen →
+  Haushalte → Feiertage (nur Eigentümer). Verhalten in ARCHITEKTUR.md „Aufgaben, Personen und Feiertage im Kalender“.
   **Nach Schritt 2 (Wunsch 2026-12-24, noch nicht begonnen, vorher Plan zeigen und auf OK warten), vor 6c:**
   - **Zoomen der ganzen App abschalten:** Zwei-Finger-Zoom und Doppeltipp-Zoom überall unterbinden, so gut es auf Android und iPhone/iPad geht. Ziehen am
     Griff und das Vergrößern von Fotos müssen weiter gehen. *Vorschlag:* als Erstes, weil die Gesten darauf aufbauen. Beachten: Heute steht nur
@@ -183,7 +181,7 @@ du eine neue Phase beginnst.
      abgesagt, geht „Wieder eintragen“ nur noch direkt über „Rückgängig“. Verhalten in ARCHITEKTUR.md „Kalender“ und SYNC.md 4b. Keine neuen Pakete.
      **6b, Schritt 1 (fünf Ansichten Tag, Woche, Monat, Jahr, Agenda): umgesetzt und hochgeladen** (2026-12-24, Handy-Checkliste ok). Keine DB-Änderung,
      keine Pakete, 604 Tests, Browser-Test (360, 820, 1024, 1280 px, auch Gast) mit erfundenen Konten, Prüfagent (Befunde behoben). Verhalten in ARCHITEKTUR.md „Ansichten“,
-     Entscheidungen A–E in VISION 6.2. Als Nächstes Schritt 2: Aufgaben/Putzplan, Personenfilter, Feiertage (Plan ist bestätigt). Bundesland je Haushalt ändern nur Eigentümer.
+     Entscheidungen A–E in VISION 6.2. Bundesland je Haushalt ändern nur Eigentümer.
   Plan an die Mitglieder angepasst und bestätigt (2026-12-22, alle sieben
   Empfehlungen übernommen: eine Person zuständig, Startseite = meine + nicht zugeteilte, reihum gleich in 5b, Vorbelegung
   Aufgaben fester Rhythmus / Putzplan ab Erledigung, Bereiche Küche/Bad/Wohnzimmer/Schlafzimmer/Flur/Draußen, Pakete für 5c ok).

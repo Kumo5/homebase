@@ -1,6 +1,7 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import { updateRow } from '@/shared/db/repository';
 import { t } from '@/shared/i18n';
+import type { Region } from '@/shared/lib/holidays';
 import { callRpc } from '@/shared/sync/rpc';
 import { TransportError } from '@/shared/sync/types';
 import type { MyHousehold } from './households';
@@ -28,6 +29,15 @@ export async function renameHousehold(db: HomebaseDB, household: MyHousehold, na
     return;
   }
   await callRpc('rename_household', { p_id: household.id, p_name: clean });
+}
+
+/** Bundesland für die Feiertage (0020); null = keine anzeigen. Wie der Name nur durch Eigentümer. */
+export async function setHolidayRegion(db: HomebaseDB, household: MyHousehold, region: Region | null): Promise<void> {
+  if (household.personal) {
+    await updateRow(db, 'households', household.id, { holiday_region: region });
+    return;
+  }
+  await callRpc('set_holiday_region', { p_id: household.id, p_region: region });
 }
 
 export async function deleteHousehold(household: MyHousehold): Promise<void> {

@@ -6,12 +6,15 @@ import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 import type { Occurrence } from '../data/occurrences';
 import { dayLayout, firstHour } from '../data/periods';
+import type { TaskEntry } from '@/modules/tasks/api';
+import { holidayLabel } from '@/shared/lib/holidays';
+import { HolidayName, NO_TASKS, TaskChip, type DayExtras } from './DayExtras';
 import { fullDay, shortWhen } from './describe';
 
 /** Höhe einer Stunde (passt zu MIN_BLOCK_MINUTES) */
 const HOUR_PX = 48;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-/** so viele ganztägige Einträge zeigt eine Spalte der Woche, der Rest steht in der Tagesansicht */
+/** so viele ganztägige Einträge und Aufgaben zeigt eine Spalte der Woche, der Rest steht in der Tagesansicht */
 const MAX_ALL_DAY = 3;
 /** Kürzere Kästchen der Woche zeigen nur den Titel, die Uhrzeit passt nicht mehr hinein */
 const WEEK_TIME_MINUTES = 75;
@@ -48,6 +51,7 @@ export function TimeGrid({
   onOpen,
   onOpenDay,
   onCreate,
+  header,
 }: {
   days: readonly string[];
   byDay: ReadonlyMap<string, Occurrence[]>;
@@ -57,6 +61,8 @@ export function TimeGrid({
   onOpenDay?: (day: string) => void;
   /** fehlt bei Gästen */
   onCreate?: (day: string, hour: number) => void;
+  /** nur in der Woche: Aufgaben und Feiertage im Kopf der Spalten */
+  header?: { tasks: ReadonlyMap<string, readonly TaskEntry[]>; extras: DayExtras };
 }) {
   const now = useNow();
   const scroller = useRef<HTMLDivElement>(null);
@@ -84,50 +90,62 @@ export function TimeGrid({
       {week ? (
         <div style={grid} className="sticky top-0 z-20 grid border-b border-border bg-card">
           <span aria-hidden />
-          {columns.map(({ day, allDay }) => (
-            <div key={day} className="flex min-w-0 flex-col gap-1 border-l border-border p-1">
-              <button
-                type="button"
-                onClick={() => onOpenDay?.(day)}
-                aria-label={t('calendar.day.open', { day: fullDay(day) })}
-                aria-current={day === today ? 'date' : undefined}
-                className={cn(
-                  'min-h-11 rounded-lg text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                  day === today ? 'bg-mod-calendar font-semibold text-on-accent hover:bg-mod-calendar' : 'text-muted-foreground',
-                )}
-              >
-                {new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric' }).format(toDate(day))}
-              </button>
-              {allDay.slice(0, allDay.length > MAX_ALL_DAY ? MAX_ALL_DAY - 1 : MAX_ALL_DAY).map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => onOpen(item)}
-                  title={describeItem(item, day, today)}
-                  aria-label={describeItem(item, day, today)}
-                  className={cn(
-                    'min-h-11 rounded-md border-l-4 px-1.5 py-1 text-left text-xs font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                    colorClasses(item.color).soft,
-                    colorClasses(item.color).border,
-                  )}
-                >
-                  <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere]">
-                    <PrivateMark item={item} />
-                    {item.title}
-                  </span>
-                </button>
-              ))}
-              {allDay.length > MAX_ALL_DAY ? (
+          {columns.map(({ day, allDay }) => {
+            const tasks = header?.tasks.get(day) ?? NO_TASKS;
+            const holiday = header?.extras.holiday(day);
+            const total = allDay.length + tasks.length;
+            const room = total > MAX_ALL_DAY ? MAX_ALL_DAY - 1 : MAX_ALL_DAY;
+            return (
+              <div key={day} className="flex min-w-0 flex-col gap-1 border-l border-border p-1">
                 <button
                   type="button"
                   onClick={() => onOpenDay?.(day)}
-                  className="min-h-11 rounded-md text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  aria-label={t('calendar.day.open', { day: fullDay(day) })}
+                  aria-current={day === today ? 'date' : undefined}
+                  className={cn(
+                    'min-h-11 rounded-lg text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                    day === today ? 'bg-mod-calendar font-semibold text-on-accent hover:bg-mod-calendar' : 'text-muted-foreground',
+                  )}
                 >
-                  {t('calendar.day.more', { count: allDay.length - MAX_ALL_DAY + 1 })}
+                  {new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric' }).format(toDate(day))}
                 </button>
-              ) : null}
-            </div>
-          ))}
+                {holiday ? (
+                  <span title={holidayLabel(holiday)} className="px-1 text-center">
+                    <HolidayName holiday={holiday} className="line-clamp-2 text-xs hyphens-auto" />
+                  </span>
+                ) : null}
+                {allDay.slice(0, room).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => onOpen(item)}
+                    title={describeItem(item, day, today)}
+                    aria-label={describeItem(item, day, today)}
+                    className={cn(
+                      'min-h-11 rounded-md border-l-4 px-1.5 py-1 text-left text-xs font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                      colorClasses(item.color).soft,
+                      colorClasses(item.color).border,
+                    )}
+                  >
+                    <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere]">
+                      <PrivateMark item={item} />
+                      {item.title}
+                    </span>
+                  </button>
+                ))}
+                {header ? tasks.slice(0, Math.max(0, room - allDay.length)).map((entry) => <TaskChip key={entry.key} entry={entry} extras={header.extras} />) : null}
+                {total > room ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDay?.(day)}
+                    className="min-h-11 rounded-md text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    {t('calendar.day.more', { count: total - room })}
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : null}
       <div style={{ ...grid, height: 24 * HOUR_PX }} className="relative grid">

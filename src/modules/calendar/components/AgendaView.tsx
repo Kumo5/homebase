@@ -1,9 +1,27 @@
 import { useMemo } from 'react';
 import { t } from '@/shared/i18n';
-import { dayLabel } from '@/shared/lib/days';
+import { addDays, dayLabel, MAX_DAY } from '@/shared/lib/days';
 import { Button } from '@/shared/ui/button';
-import { agenda, earlierStart, laterEnd } from '../data/occurrences';
-import { EventList, type ViewProps } from './PeriodViews';
+import { agenda, earlierStart, laterEnd, STEP_DAYS } from '../data/occurrences';
+import { HolidayName, NO_TASKS, type DayExtras } from './DayExtras';
+import { DayList, type ViewProps } from './PeriodViews';
+
+const earliest = (a: string | null, b: string | null) => (a && b ? (a < b ? a : b) : (a ?? b));
+const latest = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : (a ?? b));
+
+/** Wie laterEnd, für die nächste Aufgabe nach `to` */
+function endForTasks(tasksIn: DayExtras['tasksIn'], to: string): string | null {
+  if (to >= MAX_DAY) return null;
+  const next = [...tasksIn(addDays(to, 1), MAX_DAY).keys()].sort()[0];
+  return next ? addDays(next, STEP_DAYS) : null;
+}
+
+/** Wie earlierStart, für die letzte Aufgabe vor `from`; vor heute stehen keine */
+function startForTasks(tasksIn: DayExtras['tasksIn'], today: string, from: string): string | null {
+  if (from <= today) return null;
+  const last = [...tasksIn(today, addDays(from, -1)).keys()].sort().pop();
+  return last ? addDays(last, -STEP_DAYS) : null;
+}
 
 /** Termine der Reihe nach von `from` bis `to`. Den Zeitraum hält die Seite: Sie braucht ihn beim Speichern. */
 export function AgendaView({
@@ -14,14 +32,28 @@ export function AgendaView({
   members,
   onOpen,
   onExtend,
-}: Pick<ViewProps, 'rows' | 'today' | 'members' | 'onOpen'> & {
+  extras,
+}: Pick<ViewProps, 'rows' | 'today' | 'members' | 'onOpen' | 'extras'> & {
   from: string;
   to: string;
   onExtend: (range: { from: string; to: string }) => void;
 }) {
-  const days = useMemo(() => agenda(rows, from, to), [rows, from, to]);
-  const nextEnd = useMemo(() => laterEnd(rows, to), [rows, to]);
-  const nextStart = useMemo(() => earlierStart(rows, from), [rows, from]);
+  const events = useMemo(() => new Map(agenda(rows, from, to).map((entry) => [entry.day, entry.items])), [rows, from, to]);
+  const tasks = extras.tasksIn(from, to);
+  // Tage mit Terminen, Aufgaben oder Feiertag; Feiertage nicht über jahrelange Lücken hinweg
+  const days = useMemo(() => {
+    const found = new Set([...events.keys(), ...tasks.keys()]);
+    const holidays = new Set<string>();
+    for (const near of [from, ...found]) {
+      for (let i = -STEP_DAYS; i <= STEP_DAYS; i++) {
+        const day = addDays(near, i);
+        if (day >= from && day <= to && extras.holiday(day)) holidays.add(day);
+      }
+    }
+    return [...new Set([...found, ...holidays])].sort();
+  }, [events, tasks, extras, from, to]);
+  const nextEnd = useMemo(() => earliest(laterEnd(rows, to), endForTasks(extras.tasksIn, to)), [rows, extras.tasksIn, to]);
+  const nextStart = useMemo(() => latest(earlierStart(rows, from), startForTasks(extras.tasksIn, today, from)), [rows, extras.tasksIn, today, from]);
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       {nextStart ? (
@@ -29,12 +61,18 @@ export function AgendaView({
           {t('calendar.earlier')}
         </Button>
       ) : null}
-      {days.map((entry) => (
-        <section key={entry.day} aria-label={dayLabel(entry.day, today)} className="flex flex-col gap-2">
-          <h2 className="px-1 text-sm font-semibold text-muted-foreground">{dayLabel(entry.day, today)}</h2>
-          <EventList items={entry.items} day={entry.day} today={today} members={members} onOpen={onOpen} />
-        </section>
-      ))}
+      {days.map((day) => {
+        const holiday = extras.holiday(day);
+        return (
+          <section key={day} aria-label={dayLabel(day, today)} className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-x-3 px-1">
+              <h2 className="text-sm font-semibold text-muted-foreground">{dayLabel(day, today)}</h2>
+              {holiday ? <HolidayName holiday={holiday} /> : null}
+            </div>
+            <DayList items={events.get(day) ?? []} tasks={tasks.get(day) ?? NO_TASKS} day={day} today={today} members={members} onOpen={onOpen} extras={extras} />
+          </section>
+        );
+      })}
       {days.length ? null : <p className="rounded-xl bg-muted px-4 py-3 text-muted-foreground">{t('calendar.empty')}</p>}
       {nextEnd ? (
         <Button variant="outline" className="self-start" onClick={() => onExtend({ from, to: nextEnd })}>

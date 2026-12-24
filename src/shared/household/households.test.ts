@@ -268,8 +268,8 @@ describe('Mehrere Haushalte: Download und Aufräumen (Phase 7a)', () => {
 
   it('Auswahl: gewählter Haushalt, sonst persönlicher', () => {
     const list = [
-      { id: 'p', name: 'Mein Haushalt', role: 'owner' as const, personal: true },
-      { id: 'f', name: 'Familie', role: 'member' as const, personal: false },
+      { id: 'p', name: 'Mein Haushalt', role: 'owner' as const, personal: true, region: null },
+      { id: 'f', name: 'Familie', role: 'member' as const, personal: false, region: null },
     ];
     expect(pickActive(list, 'f')?.id).toBe('f');
     expect(pickActive(list, 'weg')?.id).toBe('p');
