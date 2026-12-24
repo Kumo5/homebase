@@ -149,7 +149,7 @@ du eine neue Phase beginnst.
   Neu gewählte Fotos kommen als „Mittel“ (Wunsch 2026-12-24).
   Verhalten in ARCHITEKTUR.md „Fotogröße und Seite“. Ersetzt den Griff und die Größen Groß/Automatisch; vorhandene Notizen unverändert (Test).
   Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
-  **Animationen in der übrigen App (Teil 2): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Regeln in DESIGN.md „Bewegung“, Baustein
+  **Animationen in der übrigen App (Teil 2): umgesetzt und hochgeladen** (2026-12-24, Checkliste Samsung und iPad beim Nutzer offen; bis zu seiner Rückmeldung nichts Neues anfangen). Regeln in DESIGN.md „Bewegung“, Baustein
   `shared/ui/list-motion.tsx` (Rechnung mit Tests in `list-motion-plan.ts`), `shared/lib/motion.ts`, `shared/lib/stable.ts` (Einkaufszeilen zeichnen nur
   bei eigener Änderung neu). Mit 300 Einträgen gemessen: höchstens 12 bewegte Elemente. Keine DB-Änderung, keine Pakete, 640 Tests, Browser-Test (360, 820,
   1280 px) mit erfundenen Konten, Prüfagent. Flüssigkeit auf dem Samsung-Handy testet der Nutzer.
