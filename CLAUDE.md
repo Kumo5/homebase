@@ -128,8 +128,8 @@ du eine neue Phase beginnst.
   **▶ HIER WEITERMACHEN (Stand nach 6b, Schritt 2):**
   Gesammelte Handy-Checkliste (6a Kalender, Kamera-Knopf in Notizen, fünf Ansichten): vom Nutzer grob getestet, passt soweit. Fällt ihm später etwas
   auf, meldet er sich.
-  **6b, Schritt 2 (Aufgaben/Putzplan, Personenfilter, Feiertage im Kalender): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe; danach
-  Handy-Checkliste). Keine DB-Änderung, keine Pakete, 620 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten,
+  **6b, Schritt 2 (Aufgaben/Putzplan, Personenfilter, Feiertage im Kalender): umgesetzt und hochgeladen** (2026-12-24, `c85c250`;
+  Handy-Checkliste beim Nutzer offen). Keine DB-Änderung, keine Pakete, 620 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten,
   Prüfagent (Befunde behoben). Neu: `tasks/api.ts`, `tasks/data/calendar.ts`, `calendar/data/filter.ts`, `shared/lib/holidays.ts`, Einstellungen →
   Haushalte → Feiertage (nur Eigentümer). Verhalten in ARCHITEKTUR.md „Aufgaben, Personen und Feiertage im Kalender“.
   **Nach Schritt 2 (Wunsch 2026-12-24, noch nicht begonnen, vorher Plan zeigen und auf OK warten), vor 6c:**
