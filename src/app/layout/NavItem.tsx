@@ -82,23 +82,31 @@ export function AllAreasButton({ active, open, onClick }: { active: boolean; ope
   );
 }
 
-/** Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` wie bei BottomNavItem. */
-export function SideNavItem({ item, compact, active }: { item: Item; compact: boolean; active?: boolean }) {
+const sideItem = 'flex min-h-11 items-center gap-3 rounded-lg text-[15px] font-medium transition-colors';
+const sideIdle = 'text-muted-foreground hover:bg-accent hover:text-foreground';
+
+/** Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` und `sheet` wie bei BottomNavItem. */
+export function SideNavItem({ item, compact, active, sheet }: { item: Item; compact: boolean; active?: boolean; sheet?: { close: () => void } }) {
   const Icon = item.icon;
+  const { pathname, search } = useLocation();
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
+      replace={sheet ? true : undefined}
+      onClick={(event) => {
+        if (!sheet || pathname + search !== item.path) return;
+        event.preventDefault();
+        sheet.close();
+      }}
       title={compact ? item.label : undefined}
       aria-label={compact ? item.label : undefined}
       className={({ isActive: routeActive }) => {
         const isActive = active ?? routeActive;
         return cn(
-          'flex min-h-11 items-center gap-3 rounded-lg text-[15px] font-medium transition-colors',
+          sideItem,
           compact ? 'justify-center px-0' : 'px-3',
-          isActive
-            ? cn(accentClasses[item.accent].soft, 'text-foreground')
-            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          isActive ? cn(accentClasses[item.accent].soft, 'text-foreground') : sideIdle,
         );
       }}
     >
@@ -113,5 +121,26 @@ export function SideNavItem({ item, compact, active }: { item: Item; compact: bo
         </>
       )}
     </NavLink>
+  );
+}
+
+/** „Alle“ in der Seitenleiste, unter den gewählten Bereichen */
+export function SideAllButton({ active, open, onClick }: { active: boolean; open: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={t('nav.allTitle')}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      className={cn(
+        sideItem,
+        'w-full shrink-0 justify-center lg:justify-start lg:px-3',
+        active ? cn(accentClasses.default.soft, 'text-foreground') : sideIdle,
+      )}
+    >
+      <LayoutGrid className={cn('size-5 shrink-0', active && accentClasses.default.text)} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+      <span className="sr-only lg:not-sr-only">{t('nav.all')}</span>
+    </button>
   );
 }

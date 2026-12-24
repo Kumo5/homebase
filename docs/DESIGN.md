@@ -124,16 +124,19 @@ Schreibweise, gedämpfte Farbe.
   - Handy (< 768 px): untere Leiste mit **Start**, bis zu drei **selbst gewählten** Bereichen und **Alle** (seit 2026-12-23).
     „Start“ und „Alle“ sind fest, dazwischen darf auch nichts stehen. „Alle“ öffnet ein Blatt mit **allen** Bereichen als
     Raster (auch denen aus der Leiste) und „Leiste anpassen“. Das Blatt endet über der Leiste, die bedienbar bleibt.
-  - Tablet/PC (≥ 1024 px): **Seitenleiste** links mit allen aktiven Modulen, Inhalt mehrspaltig, wo es
+  - iPad/PC (≥ 768 px): **Seitenleiste** links mit **Start**, den **selbst gewählten** Bereichen (anfangs alle, ohne Höchstzahl) und **Alle**; fest
+    ganz unten **Einstellungen** (seit 2026-12-24). Diese drei lassen sich nicht herausnehmen. „Alle“ öffnet das Blatt neben der Leiste, die bedienbar
+    bleibt. Reicht die Höhe nicht, rollen nur die Bereiche. Seitenleiste und Handy-Leiste sind **unabhängig** voneinander.
+  - Tablet/PC (≥ 1024 px): Seitenleiste mit Symbol und Namen, Inhalt mehrspaltig, wo es
     nützt (z. B. Einkauf: Listen links, Einträge rechts; Dashboard: Kacheln im Raster).
   - Dazwischen (768–1023 px): schmale Seitenleiste nur mit Symbolen.
 - **Aufbau der Einstellungen** (Entwurf A, 2026-12-23): eine Seite, sieben Gruppen mit Überschrift und Karte (`SettingsGroup`), darin
   Zeilen (`SettingsRow`). Selten Gebrauchtes öffnet ein Blatt (`SettingsSheetRow`, Zurück-Taste schließt es). Ab 1024 px zwei Spalten.
-- **Einstellungen** gibt es auf allen Geräten nur über das Zahnrad oben auf der Startseite, nicht in der Navigation. Auf
-  der Einstellungsseite führt „← Startseite“ zurück, in der Navigation leuchtet „Start“.
+- **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite; dort führt „← Startseite“ zurück, in der Leiste leuchtet
+  „Start“. Auf iPad und PC stehen sie fest unten in der Seitenleiste, Zahnrad und „← Startseite“ entfallen (Wunsch 2026-12-24).
 - **Startseite bearbeiten** (Knopf unter den Kacheln): Handy = Blatt von unten mit Griff und Schalter je Kachel, die Seite
   dahinter ändert sich sofort mit; Tablet/PC = kompakte Liste im selben Raster wie die Kacheln, Auge blendet aus und ein.
-- Anordnung der Kacheln und Belegung der Leiste gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
+- Anordnung der Kacheln und Belegung der beiden Leisten gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
   Einstellungen → Bereiche abschaltet, verschwindet dagegen **auf diesem Gerät ganz** (Startseite, Leiste, „Alle“, Seitenleiste).
 - Hauptaktion je Seite gut erreichbar: auf dem Handy unten (Eingabezeile „Artikel eingeben“ bzw. runder
   Knopf), auf dem PC oben.

@@ -36,7 +36,7 @@ function useNow(): Date {
 }
 
 /**
- * Startseite: Begrüßung, Zahnrad zu den Einstellungen und die Kacheln der Bereiche (Manifest `dashboardTile`) in der
+ * Startseite: Begrüßung, am Handy das Zahnrad zu den Einstellungen (sonst stehen sie in der Seitenleiste) und die Kacheln der Bereiche (Manifest `dashboardTile`) in der
  * eigenen Reihenfolge. „Startseite bearbeiten“ öffnet auf dem Handy ein Blatt mit Schaltern, sonst eine kompakte Liste.
  */
 export default function DashboardPage() {
@@ -94,7 +94,7 @@ export default function DashboardPage() {
         title={layout.name || displayName !== undefined ? greeting(now, layout.name ?? displayName ?? null) : '\u00a0'}
         topActions
         actions={
-          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+          <Button asChild variant="ghost" size="icon" className="text-muted-foreground md:hidden">
             <Link to="/einstellungen" aria-label={t('module.settings')} title={t('module.settings')}>
               <Settings aria-hidden />
             </Link>

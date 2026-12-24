@@ -32,8 +32,8 @@ export type ModuleManifest = {
   /**
    * 'start' = die Startseite (überall fest an erster Stelle),
    * 'primary' = steht auf dem Handy von Anfang an in der unteren Leiste (selbst änderbar, siehe layout.ts),
-   * 'more' = von Anfang an nur in Seitenleiste und Blatt „Alle Bereiche“,
-   * 'home' = nur über die Startseite erreichbar (Einstellungen, Zahnrad).
+   * 'more' = von Anfang an nur in der Seitenleiste und Blatt „Alle Bereiche“,
+   * 'home' = Einstellungen: am Handy Zahnrad auf der Startseite, auf iPad/PC fest unten in der Seitenleiste.
    */
   nav: 'start' | 'primary' | 'more' | 'home';
   /** Reihenfolge innerhalb von 'primary' bzw. 'more' (kleiner = weiter vorn) */

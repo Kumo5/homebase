@@ -7,7 +7,7 @@ import type { SyncRow } from '@/shared/sync/types';
 import type { ModuleManifest } from './types';
 
 /**
- * Eigene Anordnung von Startseite und Handy-Leiste (Wunsch vom 2026-12-23). Gespeichert im eigenen Profil unter
+ * Eigene Anordnung von Startseite, Handy-Leiste und Seitenleiste (Wünsche vom 2026-12-23 und 2026-12-24). Gespeichert im eigenen Profil unter
  * `settings.layout`: gilt auf allen Geräten des Kontos, andere Mitglieder können es nicht lesen (RLS auf profiles).
  * Seit dem kleinen Schritt danach gehört auch der Name für die Begrüßung dazu. Sonst stehen nur Modul-IDs darin. Unbekannte IDs (neuere App-Version auf einem anderen Gerät) bleiben erhalten.
  */
@@ -18,6 +18,8 @@ export type Layout = {
   hiddenTiles: string[];
   /** Bereiche in der unteren Leiste (Handy); null = noch nie angepasst, dann gilt der Standard */
   bar: string[] | null;
+  /** Bereiche in der Seitenleiste (iPad/PC), unabhängig vom Handy; null = noch nie angepasst, dann stehen alle da */
+  side: string[] | null;
   /** eigener Name für die Begrüßung; null = Anzeigename aus dem Haushalt */
   name: string | null;
 };
@@ -30,6 +32,7 @@ const layoutSchema = z.object({
   tileOrder: ids.catch([]),
   hiddenTiles: ids.catch([]),
   bar: ids.nullable().catch(null),
+  side: ids.nullable().catch(null),
   name: z.string().trim().min(1).max(50).nullable().catch(null),
 });
 
@@ -62,7 +65,7 @@ export async function changeLayout(
   });
 }
 
-const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'name'] as const;
+const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'side', 'name'] as const;
 
 /** Wann wurde dieses Feld zuletzt geändert? (`layout.at.<feld>`) */
 function changedAt(layout: Record<string, unknown>, field: string): string | undefined {
@@ -160,4 +163,21 @@ export function nextBar(
 ): string[] {
   const elsewhere = bar.filter((id) => !areas.some((m) => m.id === id));
   return [...new Set([...shown, ...elsewhere])].slice(0, MAX_BAR_ITEMS);
+}
+
+/** Standard der Seitenleiste: alle Bereiche, auch die auf diesem Gerät abgeschalteten */
+export function defaultSide(modules: readonly Pick<ModuleManifest, 'id' | 'nav' | 'order'>[]): string[] {
+  const more = modules.filter((m) => m.nav === 'more').sort((a, b) => a.order - b.order);
+  return [...defaultBar(modules), ...more.map((m) => m.id)];
+}
+
+/** Was in der Seitenleiste steht (ohne „Start“, „Alle“ und „Einstellungen“) */
+export function sideAreas<M extends BarModule>(areas: readonly M[], side: readonly string[] | null): M[] {
+  return side === null ? [...areas] : side.flatMap((id) => areas.find((m) => m.id === id) ?? []);
+}
+
+/** Neue Belegung der Seitenleiste speichern. Auf diesem Gerät nicht angezeigte Bereiche behalten ihren Platz. */
+export function nextSide(areas: readonly BarModule[], side: readonly string[], shown: readonly string[]): string[] {
+  const kept = side.filter((id) => shown.includes(id) || !areas.some((m) => m.id === id));
+  return mergeOrder([...kept, ...shown.filter((id) => !side.includes(id))], shown);
 }

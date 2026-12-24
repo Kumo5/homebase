@@ -85,7 +85,7 @@ Konto nie bestätigt). Dann gibt es dazu noch keine HOMEBASE-Daten. Löschen geh
 Dashboard → **Authentication → Users** → beim Nutzer auf **⋯** → **Delete user**.
 
 **Fall 2: Du hast dich mit dem Konto schon in HOMEBASE angemeldet.** Dann lösche es **in der App**:
-**Startseite → Zahnrad → Konto → Konto löschen**. Im Dashboard schlägt das Löschen mit einer Meldung wie
+**Einstellungen → Konto → Konto löschen**. Im Dashboard schlägt das Löschen mit einer Meldung wie
 „violates foreign key constraint households_created_by_fkey“ fehl. Das ist **Absicht**: So verschwinden nie
 stillschweigend Daten, die auch anderen gehören.
 

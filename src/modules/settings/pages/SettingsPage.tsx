@@ -1,4 +1,4 @@
-import { ArrowLeft, Info, LayoutDashboard, PanelBottom, Shapes } from 'lucide-react';
+import { ArrowLeft, Info, LayoutDashboard, PanelBottom, PanelLeft, Shapes } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
 import { useIsPhone } from '@/shared/lib/useMediaQuery';
@@ -95,14 +95,15 @@ function AreasRow() {
   );
 }
 
-/** Startseite und Handy-Leiste: führt zu den Stellen, an denen man sie anpasst */
+/** Startseite und die Leiste dieses Geräts: führt zu den Stellen, an denen man sie anpasst */
 function StartGroup() {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const { layout } = useLayout();
-  const { bar } = buildNavigation(modules, hidden, layout.bar);
+  const { bar, side } = buildNavigation(modules, hidden, layout);
+  const shown = isPhone ? bar : side;
   return (
     <SettingsGroup title={t('settings.group.start')}>
       <SettingsRow
@@ -111,14 +112,12 @@ function StartGroup() {
         text={t('settings.start.edit.hint')}
         onClick={() => void navigate('/', { state: { overlay: 'home-edit' } })}
       />
-      {isPhone ? (
-        <SettingsRow
-          icon={PanelBottom}
-          title={t('settings.start.bar')}
-          text={bar.length ? bar.map((m) => t(m.title)).join(', ') : t('settings.start.bar.empty')}
-          onClick={() => void navigate('/einstellungen', { state: { overlay: 'areas', adapt: true } })}
-        />
-      ) : null}
+      <SettingsRow
+        icon={isPhone ? PanelBottom : PanelLeft}
+        title={t(isPhone ? 'settings.start.bar' : 'settings.start.side')}
+        text={shown.length ? shown.map((m) => t(m.title)).join(', ') : t(isPhone ? 'settings.start.bar.empty' : 'settings.start.side.empty')}
+        onClick={() => void navigate('/einstellungen', { state: { overlay: 'areas', adapt: true } })}
+      />
       <AreasRow />
     </SettingsGroup>
   );
@@ -130,7 +129,8 @@ export default function SettingsPage() {
 
   return (
     <>
-      <Button asChild variant="ghost" className="-ml-3 mb-2 text-muted-foreground">
+      {/* Nur am Handy: Dort kommt man über die Startseite hierher */}
+      <Button asChild variant="ghost" className="-ml-3 mb-2 text-muted-foreground md:hidden">
         <Link to="/">
           <ArrowLeft aria-hidden />
           {t('settings.back')}

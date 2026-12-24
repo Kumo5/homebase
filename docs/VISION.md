@@ -24,7 +24,7 @@ Zusatzfunktionen kommen erst danach. Externe Integrationen sind nie Voraussetzun
 | 9 | Dokumente | – | – | – | entfällt (Wunsch 2026-12-23: keine Datei-Uploads) | – |
 | 10 | Haushalt und Mitglieder | `household` | B (Datenmodell A) | 1 (Datenmodell), 7 (Einladungen) | über „Alle“ | lesen |
 | 11 | Notizen und Wissen | `notes` | B | 5 | über „Alle“ | voll |
-| 12 | Einstellungen und Push | `settings` | A / E | 1 (Grundlagen), 11 (Push) | Zahnrad auf Start | voll |
+| 12 | Einstellungen und Push | `settings` | A / E | 1 (Grundlagen), 11 (Push) | Zahnrad auf Start (Handy), Seitenleiste (iPad/PC) | voll |
 
 Bis ein Modul gebaut ist, erscheint es nicht in der Navigation. Es gibt keine leeren „Bald verfügbar“-Seiten.
 

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useMemo, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
@@ -9,10 +9,11 @@ import { useLayout } from '@/shared/modules/LayoutProvider';
 import { buildNavigation } from '@/shared/modules/navigation';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
+import type { ModuleManifest } from '@/shared/modules/types';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { SessionBanner, SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
 import { AreasSheet } from './AreasSheet';
-import { AllAreasButton, BottomNavItem, isInside, SideNavItem, toItem } from './NavItem';
+import { AllAreasButton, BottomNavItem, isInside, SideAllButton, SideNavItem, toItem } from './NavItem';
 import { Logo } from './Logo';
 
 /**
@@ -20,29 +21,38 @@ import { Logo } from './Logo';
  * - Handy (< 768 px): Inhalt + untere Leiste („Start“, bis zu drei selbst gewählte Bereiche, „Alle“)
  * - Tablet (768–1023 px): schmale Seitenleiste nur mit Symbolen
  * - PC (≥ 1024 px): Seitenleiste mit Symbol und Namen
+ * Seitenleiste: „Start“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen.
  */
 export function AppShell() {
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const { layout } = useLayout();
-  const nav = useMemo(() => buildNavigation(modules, hidden, layout.bar), [modules, hidden, layout.bar]);
+  const nav = useMemo(() => buildNavigation(modules, hidden, layout), [modules, hidden, layout]);
   const { pathname, state } = useLocation();
-  // Die Einstellungen gehören zur Startseite (Zahnrad dort), also leuchtet währenddessen „Start“
+  // Handy: Die Einstellungen gehören zur Startseite (Zahnrad dort), also leuchtet währenddessen „Start“
   const atHome = pathname === '/' || nav.fromHome.some((m) => isInside(pathname, m.path));
-  const sidebar = [...(nav.start ? [nav.start] : []), ...nav.areas];
+  const sidebar = [...(nav.start ? [nav.start] : []), ...nav.side];
   const activeFor = (id: string) => (id === nav.start?.id ? atHome : undefined);
 
   const contentRef = useFadeOnChange<HTMLDivElement>(pathname);
   const isPhone = useIsPhone();
   const overlay = useHistoryOverlay('areas');
-  const sheetOpen = overlay.open && isPhone;
+  const sheetOpen = overlay.open;
+  const sheet = sheetOpen ? { close: overlay.hide } : undefined;
   const barRef = useRef<HTMLElement>(null);
-  // Gedreht oder Fenster vergrößert: Das Blatt gibt es dort nicht, also auch seinen Verlaufsschritt zurücknehmen
-  const { open: overlayOpen, hide: hideOverlay } = overlay;
-  useEffect(() => {
-    if (overlayOpen && !isPhone) hideOverlay();
-  }, [overlayOpen, isPhone, hideOverlay]);
-  const inOtherArea = nav.areas.some((m) => isInside(pathname, m.path) && !nav.bar.includes(m));
+  const sideRef = useRef<HTMLElement>(null);
+  const shown = isPhone ? nav.bar : nav.side;
+  const inOtherArea = nav.areas.some((m) => isInside(pathname, m.path) && !shown.includes(m));
+  const sideItem = (m: ModuleManifest) => (
+    <div key={m.id} className="shrink-0">
+      <div className="lg:hidden">
+        <SideNavItem item={toItem(m)} compact active={sheetOpen ? false : undefined} sheet={sheet} />
+      </div>
+      <div className="hidden lg:block">
+        <SideNavItem item={toItem(m)} compact={false} active={sheetOpen ? false : undefined} sheet={sheet} />
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-dvh md:flex">
@@ -57,24 +67,26 @@ export function AppShell() {
         {t('app.skipToContent')}
       </a>
 
-      {/* Seitenleiste ab Tablet */}
-      <aside className="sticky top-0 hidden h-dvh shrink-0 flex-col gap-6 border-r border-border bg-background px-3 py-5 md:flex md:w-[76px] lg:w-64 lg:px-4">
+      {/* Seitenleiste ab Tablet. Bei offenem Blatt liegt sie darüber, nur ihre Punkte bleiben bedienbar */}
+      <aside
+        ref={sideRef}
+        className={cn(
+          'sticky top-0 hidden h-dvh shrink-0 flex-col gap-6 border-r border-border bg-background px-3 py-5 md:flex md:w-[76px] lg:w-64 lg:px-4 [@media(max-height:560px)]:gap-2 [@media(max-height:560px)]:py-2',
+          sheetOpen && 'z-60',
+        )}
+      >
         <div className="flex items-center gap-2.5 px-1 lg:px-2">
           <Logo className="size-9 shrink-0" />
           <span className="hidden text-[17px] font-bold tracking-[0.02em] lg:inline">{t('app.name')}</span>
         </div>
         <HouseholdSwitcher className="hidden w-full lg:flex" />
-        <nav aria-label={t('nav.main')} className="flex flex-1 flex-col gap-1">
-          {sidebar.map((m) => (
-            <div key={m.id}>
-              <div className="lg:hidden">
-                <SideNavItem item={toItem(m)} compact active={activeFor(m.id)} />
-              </div>
-              <div className="hidden lg:block">
-                <SideNavItem item={toItem(m)} compact={false} active={activeFor(m.id)} />
-              </div>
-            </div>
-          ))}
+        <nav aria-label={t('nav.main')} className={cn('flex min-h-0 flex-1 flex-col gap-2', sheetOpen && 'pointer-events-auto')}>
+          {/* Reicht die Höhe nicht, rollen nur die Bereiche; die Einstellungen bleiben immer sichtbar */}
+          <div className="-m-1 flex min-h-0 flex-1 scrollbar-none flex-col gap-1 overflow-y-auto overscroll-contain p-1">
+            {sidebar.map(sideItem)}
+            <SideAllButton active={sheetOpen || inOtherArea} open={sheetOpen} onClick={sheetOpen ? overlay.hide : overlay.show} />
+          </div>
+          <div className="border-t border-border pt-2">{nav.fromHome.map(sideItem)}</div>
         </nav>
         {/* Sync-Zustand unten in der Seitenleiste */}
         <SyncIndicator className="lg:hidden" />
@@ -116,7 +128,7 @@ export function AppShell() {
               key={m.id}
               item={toItem(m)}
               active={sheetOpen ? false : activeFor(m.id)}
-              sheet={sheetOpen ? { close: overlay.hide } : undefined}
+              sheet={sheet}
             />
           ))}
           <AllAreasButton
@@ -126,7 +138,15 @@ export function AppShell() {
           />
         </div>
       </nav>
-      <AreasSheet open={sheetOpen} adapt={Boolean((state as { adapt?: boolean } | null)?.adapt)} onClose={overlay.hide} areas={nav.areas} bar={nav.bar} barRef={barRef} />
+      <AreasSheet
+        phone={isPhone}
+        open={sheetOpen}
+        adapt={Boolean((state as { adapt?: boolean } | null)?.adapt)}
+        onClose={overlay.hide}
+        areas={nav.areas}
+        shown={shown}
+        barRef={isPhone ? barRef : sideRef}
+      />
     </div>
   );
 }

@@ -6,10 +6,10 @@ import { personalHouseholdId } from '@/shared/household/ids';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { changeLayout, defaultBar, fullOrder, mergeOrder, nextBar, readLayout, sortBySaved, toggleId } from './layout';
+import { changeLayout, defaultBar, defaultSide, fullOrder, mergeOrder, nextBar, nextSide, readLayout, sortBySaved, toggleId } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
-const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, name: null };
+const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, side: null, name: null };
 
 let counter = 0;
 const open: HomebaseDB[] = [];
@@ -42,6 +42,7 @@ describe('readLayout', () => {
       tileOrder: ['a', 'b'],
       hiddenTiles: [],
       bar: [],
+      side: null,
       name: null,
     });
   });
@@ -85,6 +86,28 @@ describe('defaultBar', () => {
     expect(defaultBar(modules)).toEqual(['shopping', 'tasks']);
     const here = modules.filter((m) => m.id !== 'tasks');
     expect(nextBar(here, defaultBar(modules), ['shopping', 'notes'])).toEqual(['shopping', 'notes', 'tasks']);
+  });
+});
+
+describe('Seitenleiste', () => {
+  const modules = [
+    { id: 'tasks', nav: 'primary' as const, order: 20 },
+    { id: 'notes', nav: 'more' as const, order: 30 },
+    { id: 'pantry', nav: 'more' as const, order: 10 },
+    { id: 'shopping', nav: 'primary' as const, order: 10 },
+    { id: 'settings', nav: 'home' as const, order: 99 },
+  ];
+  it('noch nie angepasst: alle Bereiche ohne Einstellungen', () => {
+    expect(defaultSide(modules)).toEqual(['shopping', 'tasks', 'pantry', 'notes']);
+  });
+  it('hier abgeschaltete und unbekannte Bereiche behalten ihren Platz', () => {
+    const here = modules.filter((m) => m.id !== 'tasks');
+    expect(nextSide(here, ['shopping', 'tasks', 'neu', 'pantry'], ['pantry', 'shopping'])).toEqual(['pantry', 'tasks', 'neu', 'shopping']);
+  });
+  it('herausnehmen und wieder hineinlegen (ans Ende)', () => {
+    expect(nextSide(modules, ['a', 'shopping', 'tasks'], ['tasks'])).toEqual(['a', 'tasks']);
+    expect(nextSide(modules, ['a', 'tasks'], ['tasks', 'shopping'])).toEqual(['a', 'tasks', 'shopping']);
+    expect(nextSide(modules, ['tasks'], [])).toEqual([]);
   });
 });
 
@@ -153,11 +176,21 @@ describe('Zwei Geräte desselben Kontos', () => {
     await pc.engine.sync();
     expect((await phone.engine.sync()).ok).toBe(true);
     await pc.engine.sync();
-    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], name: null };
+    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, name: null };
     expect(await phone.layout()).toEqual(expected);
     expect(await pc.layout()).toEqual(expected);
     expect(readLayout(server.table('profiles').get(ME)!.settings)).toEqual(expected);
     expect((await phone.db._outbox.count()) + (await pc.db._outbox.count())).toBe(0);
+  });
+
+  it('Seitenleiste am PC und Leiste am Handy: beide bleiben', async () => {
+    const { pc, phone } = await two();
+    await changeLayout(pc.db, ME, () => ({ side: ['notes', 'tasks'] }), at('10:00:00'));
+    await changeLayout(phone.db, ME, () => ({ bar: ['shopping'] }), at('10:01:00'));
+    await pc.engine.sync();
+    await phone.engine.sync();
+    await pc.engine.sync();
+    for (const layout of [await pc.layout(), await phone.layout()]) expect(layout).toMatchObject({ bar: ['shopping'], side: ['notes', 'tasks'] });
   });
 
   it('der Name für die Begrüßung bleibt, wenn das andere Gerät die Leiste ändert; Leeres gilt als keiner', async () => {
@@ -197,6 +230,6 @@ describe('Zwei Geräte desselben Kontos', () => {
     await late.engine.sync();
     const row = server.table('profiles').get(ME)!;
     expect(row.display_name).toBe('Kim echt');
-    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], name: null });
+    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, name: null });
   });
 });

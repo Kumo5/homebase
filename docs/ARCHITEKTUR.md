@@ -305,11 +305,13 @@ Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. K
 
 Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
 zeigt „Start“, höchstens drei Bereiche und „Alle“. Solange jemand sie nicht angepasst hat, sind das die `primary`-Module.
+Die Seitenleiste (iPad/PC) zeigt „Start“, die gewählten Bereiche (Standard: alle), „Alle“ und fest unten die Einstellungen.
 Leere Platzhalterseiten gibt es nicht.
 
 **Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
-`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
-„Start“ und „Alle“). Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, side, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
+„Start“ und „Alle“; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es in einer schon
+angepassten Leiste nicht von selbst, sondern unter „Alle“. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
 lesbar; auch Gäste dürfen ihre Anordnung ändern. Geändert wird immer über `useLayout().change(…)`: liest, ändert und
 speichert in einer Transaktion, andere Einstellungen und unbekannte IDs (neuere App-Version) bleiben erhalten. Neue Module
 erscheinen von selbst am Ende der Startseite. Ändern zwei Geräte kurz nacheinander, wird je Feld zusammengeführt

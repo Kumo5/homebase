@@ -149,15 +149,20 @@ du eine neue Phase beginnst.
   Neu gewählte Fotos kommen als „Mittel“ (Wunsch 2026-12-24).
   Verhalten in ARCHITEKTUR.md „Fotogröße und Seite“. Ersetzt den Griff und die Größen Groß/Automatisch; vorhandene Notizen unverändert (Test).
   Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
-  **Animationen in der übrigen App (Teil 2): umgesetzt und hochgeladen** (2026-12-24, Checkliste Samsung und iPad beim Nutzer offen; bis zu seiner Rückmeldung nichts Neues anfangen). Regeln in DESIGN.md „Bewegung“, Baustein
+  **Animationen in der übrigen App (Teil 2): umgesetzt und hochgeladen** (2026-12-24; Nutzer hat Kalender, Notizfotos und Animationen auf Samsung und iPad getestet: läuft flüssig, passt). Regeln in DESIGN.md „Bewegung“, Baustein
   `shared/ui/list-motion.tsx` (Rechnung mit Tests in `list-motion-plan.ts`), `shared/lib/motion.ts`, `shared/lib/stable.ts` (Einkaufszeilen zeichnen nur
   bei eigener Änderung neu). Mit 300 Einträgen gemessen: höchstens 12 bewegte Elemente. Keine DB-Änderung, keine Pakete, 640 Tests, Browser-Test (360, 820,
   1280 px) mit erfundenen Konten, Prüfagent. Flüssigkeit auf dem Samsung-Handy testet der Nutzer.
-  **Danach (Plan bestätigt, vom Nutzer zurückgestellt), vor 6c:**
+  **Seitenleiste anpassbar, Einstellungen fest unten (iPad/PC): umgesetzt, noch nicht hochgeladen** (2026-12-24). Eigenes Feld `layout.side`, unabhängig
+  von der Handy-Leiste; Zahnrad auf der Startseite nur noch am Handy (ersetzt die Entscheidung vom 2026-12-23). Verhalten in DESIGN.md §4. Keine DB-Änderung,
+  keine Pakete, 645 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
+  **Als Nächstes (Plan bestätigt 2026-12-24), vor 6c:**
   - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im großen Monat lange drücken, ziehen, loslassen.
     Zeitleiste in 15-Minuten-Schritten, im Monat ändert sich nur der Tag, die Dauer bleibt. Gespeichert wird erst beim Loslassen, dann „Rückgängig“.
     Serien: „Nur dieser“ oder „Alle“, mit Warnung, falls einzeln geänderte Tage wegfallen. Nicht verschiebbar: Aufgaben, Feiertage; Gäste gar nicht.
-    Knopf-Weg: Termin bearbeiten.
+    Knopf-Weg: Termin bearbeiten. Mit der Maus sofort ziehen. Mehrtägige wandern im Monat als Ganzes.
+    **Woche (Wunsch 2026-12-24):** Termin nach oben auf einen Tag der Wochenleiste ziehen = anderer Tag, gleiche Uhrzeit und Dauer; der Tag darunter wird hervorgehoben.
+    „Rückgängig“ über `notify.undo`, erscheint bei Einstellungen → Benachrichtigungen „Keine“ also nicht (Wunsch 2026-12-24, gilt für die ganze App).
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

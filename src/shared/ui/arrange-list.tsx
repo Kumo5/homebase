@@ -8,7 +8,7 @@ import { DragHandle, moveKey, SortableRoot, useSortableRow } from '@/shared/ui/s
 
 type AreaItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent'>;
 
-/** Bereiche ordnen: eine Zeile je Bereich mit Griff links und einer Aktion rechts (Startseite, Handy-Leiste). */
+/** Bereiche ordnen: eine Zeile je Bereich mit Griff links und einer Aktion rechts (Startseite, Leisten). */
 export function ArrangeList<M extends AreaItem>({
   items,
   label,
