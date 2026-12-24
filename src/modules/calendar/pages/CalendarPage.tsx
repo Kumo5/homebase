@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Calendar, Plus } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
@@ -23,10 +23,25 @@ import { EventForm } from '../components/EventForm';
 import type { DayExtras } from '../components/DayExtras';
 import { FilterBar } from '../components/FilterBar';
 import { DayView, MonthView, WeekView, YearView, type ViewProps } from '../components/PeriodViews';
+import { JumpDialog } from '../components/JumpDialog';
 import { ScopeDialog } from '../components/ScopeDialog';
-import { PeriodBar, ViewSwitcher } from '../components/ViewBar';
+import { GestureZone, type Gestures } from '../components/GestureZone';
+import { PeriodBar, ViewSwitcher, type Zoom } from '../components/ViewBar';
 import { eventMatches, rememberTasks, showsTasks, taskMatches } from '../data/filter';
 import { newEvent, newEventOn } from '../data/form';
+import {
+  defaultMonthLevel,
+  HOUR_DEFAULT,
+  lastHourSize,
+  lastMonthLevel,
+  pinchHour,
+  pinchMonth,
+  rememberHourSize,
+  rememberMonthLevel,
+  stepHour,
+  stepMonth,
+  type MonthLevel,
+} from '../data/gestures';
 import { useCalendar } from '../data/hooks';
 import {
   cancelledDays,
@@ -155,6 +170,57 @@ function CalendarContent() {
     show(next, day);
   };
 
+  // Größe des Monats und der Zeitleiste, je Gerät gemerkt
+  const [chosenLevel, setChosenLevel] = useState(lastMonthLevel);
+  const level = chosenLevel ?? defaultMonthLevel(phone);
+  const setLevel = (next: MonthLevel) => {
+    if (next === level) return;
+    setChosenLevel(next);
+    rememberMonthLevel(next);
+  };
+  const [hourPx, setHourPx] = useState(lastHourSize);
+  const anchor = useRef<number | null>(null);
+  const setHour = (next: number) => {
+    anchor.current = null;
+    setHourPx(next);
+    rememberHourSize(next);
+  };
+  const hasGrid = view === 'tag' || (view === 'woche' && !phone);
+  /** So weit blättern Pfeile und Wischen */
+  const span = view === 'agenda' ? null : view === 'monat' && level === 0 ? 'woche' : view;
+  const [jumping, setJumping] = useState(false);
+
+  /** Zoom mit zwei Fingern: Größe am Anfang und zuletzt */
+  const pinched = useRef({ from: 0, to: 0 });
+  const gestures: Gestures = {
+    swipe: span ? { can: (step) => periodOf(span, shift(span, day, step)).from !== periodOf(span, day).from, go: (step) => show(view, shift(span, day, step)) } : null,
+    pinch:
+      view === 'monat'
+        ? {
+            start: () => (pinched.current = { from: level, to: level }),
+            move: (factor) => setLevel(pinchMonth(pinched.current.from as MonthLevel, factor)),
+            end: () => undefined,
+          }
+        : hasGrid
+          ? {
+              start: () => (pinched.current = { from: hourPx, to: hourPx }),
+              move: (factor, y) => {
+                anchor.current = y;
+                pinched.current.to = pinchHour(pinched.current.from, factor);
+                setHourPx(pinched.current.to);
+              },
+              end: () => rememberHourSize(pinched.current.to),
+            }
+          : null,
+  };
+  const zoomButton = <T,>(now: T, next: T, set: (value: T) => void) => (next === now ? null : () => set(next));
+  const zoom: Zoom | null =
+    view === 'monat'
+      ? { onIn: zoomButton(level, stepMonth(level, 1), setLevel), onOut: zoomButton(level, stepMonth(level, -1), setLevel), name: t(`calendar.zoom.${level}`) }
+      : hasGrid
+        ? { onIn: zoomButton(hourPx, stepHour(hourPx, 1), setHour), onOut: zoomButton(hourPx, stepHour(hourPx, -1), setHour), name: t('calendar.zoom.hours', { percent: Math.round((hourPx / HOUR_DEFAULT) * 100) }) }
+        : null;
+
   const item = rows && open?.eventId ? findOccurrence(rows, open.eventId, open.day) : undefined;
   // Von jemand anderem gelöscht oder abgesagt, während die Einzelheiten offen sind: Blatt und Auswahl schließen. Das Formular
   // bleibt offen, damit Getipptes nicht verschwindet; das Speichern meldet dann, dass es den Termin nicht mehr gibt.
@@ -248,7 +314,7 @@ function CalendarContent() {
       else await updateEvent(db, ctx, open.eventId, input, new Date(), base);
       // Außerhalb des Gezeigten? Dann dorthin gehen, sonst wirkt der Termin verschwunden. Eine Serie, die früher begonnen
       // hat (Geburtstag), geht hier weiter; „Alle Termine“ ändern bleibt, wo man ist.
-      const { from, to } = view === 'agenda' ? agendaRange : periodOf(view, day);
+      const { from, to } = span ? periodOf(span, day) : agendaRange;
       const outside = input.starts_on > to || (!input.recurrence && lastShownDay(input) < from);
       const moved = input.starts_on !== base.starts_on || !open.eventId;
       if (open.mode !== 'all' && moved && outside) show(view, input.starts_on);
@@ -311,29 +377,45 @@ function CalendarContent() {
           person={person?.id ?? null}
           onPerson={setPersonId}
         />
-        {view === 'agenda' && day === today ? null : (
+        {view === 'agenda' && blank && day === today ? null : (
           <PeriodBar
             view={view}
             day={day}
-            isNow={day === today}
-            onShift={(step) => view !== 'agenda' && show(view, shift(view, day, step))}
+            today={today}
+            arrows={span}
+            zoom={zoom}
+            onJump={() => setJumping(true)}
+            onShift={(step) => span && show(view, shift(span, day, step))}
             onToday={() => show(view, today)}
           />
         )}
-        {view === 'tag' ? <DayView {...viewProps} /> : null}
-        {view === 'woche' ? <WeekView {...viewProps} /> : null}
-        {view === 'monat' ? <MonthView {...viewProps} onSelect={(d) => show('monat', d)} /> : null}
-        {view === 'jahr' ? <YearView {...viewProps} onOpenMonth={(d) => show('monat', d, true)} /> : null}
-        {view === 'agenda' && !blank ? <AgendaView {...viewProps} from={agendaRange.from} to={agendaRange.to} onExtend={(range) => setStretched({ day, ...range })} /> : null}
-        {view === 'agenda' && blank ? (
-          <EmptyState
-            icon={Calendar}
-            accent="calendar"
-            title={t('calendar.first.title')}
-            text={canWrite ? t('calendar.first.text') : t('guest.emptyText')}
-          />
-        ) : null}
+        <GestureZone period={`${view} ${day}`} {...gestures}>
+          {view === 'tag' ? <DayView {...viewProps} hourPx={hourPx} anchor={anchor} /> : null}
+          {view === 'woche' ? <WeekView {...viewProps} hourPx={hourPx} anchor={anchor} /> : null}
+          {view === 'monat' ? <MonthView {...viewProps} level={level} onSelect={(d) => show('monat', d)} /> : null}
+          {view === 'jahr' ? <YearView {...viewProps} onOpenMonth={(d) => show('monat', d, true)} /> : null}
+          {view === 'agenda' && !blank ? <AgendaView {...viewProps} from={agendaRange.from} to={agendaRange.to} onExtend={(range) => setStretched({ day, ...range })} /> : null}
+          {view === 'agenda' && blank ? (
+            <EmptyState
+              icon={Calendar}
+              accent="calendar"
+              title={t('calendar.first.title')}
+              text={canWrite ? t('calendar.first.text') : t('guest.emptyText')}
+            />
+          ) : null}
+        </GestureZone>
       </div>
+
+      <JumpDialog
+        open={jumping}
+        day={day}
+        today={today}
+        onClose={() => setJumping(false)}
+        onJump={(d) => {
+          setJumping(false);
+          show(view, d);
+        }}
+      />
 
       <Sheet
         open={shown !== null}

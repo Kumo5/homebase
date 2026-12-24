@@ -61,7 +61,7 @@ export function eventsByDay(rows: CalendarRows, from: string, to: string): Reado
 }
 
 const DAY_MINUTES = 24 * 60;
-/** So hoch ist ein Kästchen mindestens (44 px bei 48 px je Stunde), damit man es gut trifft */
+/** So lang ist ein Kästchen mindestens (44 px bei 48 px je Stunde), damit man es gut trifft */
 export const MIN_BLOCK_MINUTES = 55;
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -69,8 +69,8 @@ const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.sl
 /** Ein Kästchen in der Zeitleiste; Gleichzeitiges teilt sich die Breite */
 export type Block = { item: Occurrence; start: number; end: number; column: number; columns: number };
 
-/** Teilt einen Tag auf: oben, was den ganzen Tag gilt, darunter die Zeitleiste */
-export function dayLayout(items: readonly Occurrence[], day: string): { allDay: Occurrence[]; blocks: Block[] } {
+/** Teilt einen Tag auf: oben, was den ganzen Tag gilt, darunter die Zeitleiste. `least` = Mindestlänge, wenn sie gestreckt ist */
+export function dayLayout(items: readonly Occurrence[], day: string, least = MIN_BLOCK_MINUTES): { allDay: Occurrence[]; blocks: Block[] } {
   const allDay: Occurrence[] = [];
   const timed: Omit<Block, 'column' | 'columns'>[] = [];
   for (const item of items) {
@@ -83,8 +83,8 @@ export function dayLayout(items: readonly Occurrence[], day: string): { allDay: 
     }
     const wanted = begins ? minutes(item.start_time) : 0;
     const until = !last || item.ends_on > day ? DAY_MINUTES : item.end_time ? minutes(item.end_time) : wanted;
-    const start = Math.min(wanted, DAY_MINUTES - MIN_BLOCK_MINUTES);
-    timed.push({ item, start, end: Math.max(until, start + MIN_BLOCK_MINUTES) });
+    const start = Math.min(wanted, DAY_MINUTES - least);
+    timed.push({ item, start, end: Math.max(until, start + least) });
   }
   timed.sort((a, b) => a.start - b.start || b.end - a.end || a.item.key.localeCompare(b.item.key));
 

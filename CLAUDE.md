@@ -135,14 +135,17 @@ du eine neue Phase beginnst.
   **Zoom: umgesetzt und hochgeladen** (2026-12-24, Handy-Checkliste beim Nutzer offen). Alle Fotos in einer Vollbildansicht mit eigenem Zoom
   (`shared/files/ImageViewer.tsx`, `zoom.ts`), danach App-Zoom abgeschaltet; Regel und Grenzen in DESIGN.md „Zoom“. 624 Tests, Browser-Test
   (360, 820, 1280 px), Prüfagent. Echte Fingergesten und Safari testet der Nutzer.
-  **Fotogröße in Notizen: umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Beim Schreiben Foto antippen: Klein, Mittel, Groß, Volle Breite,
+  **Fotogröße in Notizen: umgesetzt und hochgeladen** (2026-12-24, Handy-Checkliste beim Nutzer offen). Beim Schreiben Foto antippen: Klein, Mittel, Groß, Volle Breite,
   Automatisch, Vollbild; PC/iPad dazu Griff an der Ecke. Zusatz im Notiztext (`![Foto, 50 Prozent](…)`), vorhandene Notizen unverändert; Verhalten in
   ARCHITEKTUR.md „Fotogröße“. Keine DB-Änderung, keine Pakete, 626 Tests, Browser-Test (360, 744, 820, 1280 px) mit erfundenen Konten, Prüfagent.
-  **Als Nächstes (Wunsch 2026-12-24, vorher Plan zeigen und auf OK warten), vor 6c:**
-  - **„Bedienung wie im Samsung-Kalender“ (eigener Schritt):** Monatsansicht mit zwei Fingern zoomen (Tage größer = mehr Termine sichtbar, oder kleiner);
-    wischen zwischen Tagen, Wochen und Monaten; weitere bewährte Gesten. *Vorschläge, noch unbestätigt:* Zeitleiste mit zwei Fingern strecken;
-    Tipp auf den Zeitraum oben = zu einem Datum springen; Termin lange drücken und verschieben (Serie fragt nach, Rückgängig); Monat nach oben schieben =
-    nur eine Woche, mehr Platz für die Tagesliste. Regel: Jede Geste hat auch einen Knopf oder Tipp-Weg.
+  **Kalender-Bedienung, Schritt 1 (Wischen, Monat in vier Stufen, Zeitleiste strecken, zu einem Datum springen): umgesetzt, NICHT hochgeladen**
+  (2026-12-24, wartet auf Freigabe). Verhalten in ARCHITEKTUR.md „Gesten im Kalender“. Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test
+  (360, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent. Echte Fingergesten testet der Nutzer.
+  **Als Nächstes (Plan bestätigt 2026-12-24, nach dem Handytest von Schritt 1), vor 6c:**
+  - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im Monat ab „mittel“ lange drücken, ziehen, loslassen.
+    Zeitleiste in 15-Minuten-Schritten, im Monat ändert sich nur der Tag, die Dauer bleibt. Gespeichert wird erst beim Loslassen, dann „Rückgängig“.
+    Serien: „Nur dieser“ oder „Alle“, mit Warnung, falls einzeln geänderte Tage wegfallen. Nicht verschiebbar: Aufgaben, Feiertage; Gäste gar nicht.
+    Knopf-Weg: Termin bearbeiten.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

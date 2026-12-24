@@ -234,6 +234,17 @@ nebeneinander). Die über den Umschalter gewählte Ansicht merkt sich das Gerät
 Einen Tag aus Woche, Monat oder Jahr zu öffnen ist ein eigener Schritt im Verlauf und ändert die gemerkte Ansicht nicht. Ein Termin, der um 0:00 Uhr
 endet, steht nicht mehr am neuen Tag (`lastShownDay`).
 
+**Gesten im Kalender (2026-12-24):** `components/GestureZone.tsx` (Berührungen) und `data/gestures.ts` (Rechnen, je Gerät gemerkte Größen).
+**Regel: Jede Geste hat auch einen Knopf- oder Tipp-Weg.** Gesten speichern nie etwas an Terminen.
+- **Wischen** blättert wie die Pfeile, ohne Schritt im Verlauf; nicht in der Agenda und nicht in den äußeren 24 px (Zurück-Geste des Geräts).
+- **Monat in vier Stufen** (`homebase.calendar.month`): Eine Woche, klein, mittel, groß; Startwert Handy klein, sonst mittel. „Eine Woche“ zeigt die Woche
+  des gewählten Tages und blättert wochenweise. Am Handy steht der gewählte Tag bei den ersten beiden Stufen darunter, sonst öffnet der Tipp den Tag.
+- **Zeitleiste** (`homebase.calendar.hour`, 32 bis 120 px je Stunde, Startwert 48): Die Uhrzeit unter den Fingern bleibt stehen. Kästchen bleiben immer
+  mindestens 44 px hoch (`dayLayout`, `least`).
+- **Tipp auf den Zeitraum** öffnet `JumpDialog` (Monat oder genaues Datum). „Heute“ ist am Handy ein Symbol mit der Tageszahl.
+- Touch- statt Pointer-Ereignisse, weil nur sie das Rollen des Browsers aufhalten; `touchmove`/`touchend` hängen am berührten Element, denn beim
+  Zoomen verschwindet oft genau der Tag unter dem Finger.
+
 **Aufgaben, Personen und Feiertage im Kalender (6b, Schritt 2):**
 - **Aufgaben** werden nur gerechnet, nie kopiert. Zugriff ausschließlich über `tasks/api.ts`; `calendarTasks` stellt sie an ihren wirksamen Termin,
   Überfälliges auf heute. Spätere Wiederholungen (`upcomingDue`, höchstens ein Jahr voraus) sind Vorschau: blass, nicht abhakbar, angenommen

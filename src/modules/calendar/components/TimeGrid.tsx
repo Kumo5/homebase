@@ -1,23 +1,24 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Lock } from 'lucide-react';
 import { LOCALE, t } from '@/shared/i18n';
 import { toDate } from '@/shared/lib/days';
 import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 import type { Occurrence } from '../data/occurrences';
+import { keepTime } from '../data/gestures';
 import { dayLayout, firstHour } from '../data/periods';
 import type { TaskEntry } from '@/modules/tasks/api';
 import { holidayLabel } from '@/shared/lib/holidays';
 import { HolidayName, NO_TASKS, TaskChip, type DayExtras } from './DayExtras';
 import { fullDay, shortWhen } from './describe';
 
-/** Höhe einer Stunde (passt zu MIN_BLOCK_MINUTES) */
-const HOUR_PX = 48;
+/** So hoch ist ein Kästchen mindestens, damit man es gut trifft */
+const MIN_BLOCK_PX = 44;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** so viele ganztägige Einträge und Aufgaben zeigt eine Spalte der Woche, der Rest steht in der Tagesansicht */
 const MAX_ALL_DAY = 3;
-/** Kürzere Kästchen der Woche zeigen nur den Titel, die Uhrzeit passt nicht mehr hinein */
-const WEEK_TIME_MINUTES = 75;
+/** Niedrigere Kästchen der Woche zeigen nur den Titel, die Uhrzeit passt nicht mehr hinein */
+const WEEK_TIME_PX = 60;
 
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
@@ -52,6 +53,8 @@ export function TimeGrid({
   onOpenDay,
   onCreate,
   header,
+  hourPx,
+  anchor,
 }: {
   days: readonly string[];
   byDay: ReadonlyMap<string, Occurrence[]>;
@@ -63,10 +66,22 @@ export function TimeGrid({
   onCreate?: (day: string, hour: number) => void;
   /** nur in der Woche: Aufgaben und Feiertage im Kopf der Spalten */
   header?: { tasks: ReadonlyMap<string, readonly TaskEntry[]>; extras: DayExtras };
+  /** Höhe einer Stunde */
+  hourPx: number;
+  /** Mitte der zwei Finger am Bildschirm; null = mit den Knöpfen gezoomt */
+  anchor: RefObject<number | null>;
 }) {
   const now = useNow();
   const scroller = useRef<HTMLDivElement>(null);
-  const columns = useMemo(() => days.map((day) => ({ day, ...dayLayout(byDay.get(day) ?? [], day) })), [days, byDay]);
+  const columns = useMemo(() => days.map((day) => ({ day, ...dayLayout(byDay.get(day) ?? [], day, (MIN_BLOCK_PX / hourPx) * 60) })), [days, byDay, hourPx]);
+  const hours = useRef<HTMLDivElement>(null);
+  const shownPx = useRef(hourPx);
+  /** Rollstelle vor dem Verkleinern: Danach hat der Browser sie am Tagesende schon gekürzt */
+  const scrolled = useRef(0);
+  const scrollTo = (view: HTMLElement, top: number) => {
+    view.scrollTop = top;
+    scrolled.current = view.scrollTop;
+  };
   const week = days.length > 1;
   const period = days[0]!;
 
@@ -75,17 +90,31 @@ export function TimeGrid({
   latest.current = columns;
   useLayoutEffect(() => {
     const hour = firstHour(latest.current.flatMap((c) => c.blocks), latest.current.some((c) => c.day === today) ? new Date() : null);
-    if (scroller.current) scroller.current.scrollTop = hour * HOUR_PX;
+    if (scroller.current) scrollTo(scroller.current, hour * shownPx.current);
   }, [period, today]);
+
+  // Beim Strecken bleibt die Uhrzeit unter den Fingern (sonst in der Mitte) stehen
+  useLayoutEffect(() => {
+    const before = shownPx.current;
+    const view = scroller.current;
+    if (!view || !hours.current || before === hourPx) return;
+    shownPx.current = hourPx;
+    const head = hours.current.offsetTop;
+    const y = anchor.current === null ? (view.clientHeight - head) / 2 : anchor.current - view.getBoundingClientRect().top - head;
+    scrollTo(view, keepTime(scrolled.current, Math.max(0, y), before, hourPx));
+  }, [hourPx, anchor]);
 
   const grid = { gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` };
   return (
     <div
       ref={scroller}
+      onScroll={(event) => {
+        scrolled.current = event.currentTarget.scrollTop;
+      }}
       tabIndex={0}
       role="region"
       aria-label={t('calendar.grid.label')}
-      className="relative max-h-[max(24rem,calc(100dvh-22rem))] overflow-y-auto rounded-2xl border border-border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:max-h-[max(24rem,calc(100dvh-17rem))]"
+      className="relative max-h-[max(24rem,calc(100dvh-22rem))] touch-pan-y overflow-y-auto rounded-2xl border border-border bg-card focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:max-h-[max(24rem,calc(100dvh-17rem))]"
     >
       {week ? (
         <div style={grid} className="sticky top-0 z-20 grid border-b border-border bg-card">
@@ -148,12 +177,12 @@ export function TimeGrid({
           })}
         </div>
       ) : null}
-      <div style={{ ...grid, height: 24 * HOUR_PX }} className="relative grid">
+      <div ref={hours} style={{ ...grid, height: 24 * hourPx }} className="relative grid">
         <div aria-hidden className="relative">
           {HOURS.slice(1).map((hour) => (
             <span
               key={hour}
-              style={{ top: hour * HOUR_PX }}
+              style={{ top: hour * hourPx }}
               className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground tabular-nums"
             >
               {hour}:00
@@ -172,7 +201,7 @@ export function TimeGrid({
                   disabled={!onCreate}
                   data-hour={`${day} ${hour}`}
                   onClick={() => onCreate?.(day, hour)}
-                  style={{ height: HOUR_PX }}
+                  style={{ height: hourPx }}
                   className={cn('block w-full enabled:hover:bg-muted/60', hour > 0 && 'border-t border-border')}
                 />
               ))}
@@ -185,8 +214,8 @@ export function TimeGrid({
                 title={describeItem(item, day, today)}
                 aria-label={describeItem(item, day, today)}
                 style={{
-                  top: (start / 60) * HOUR_PX,
-                  height: ((end - start) / 60) * HOUR_PX,
+                  top: (start / 60) * hourPx,
+                  height: ((end - start) / 60) * hourPx,
                   left: `${(column / count) * 100}%`,
                   width: `${100 / count}%`,
                 }}
@@ -198,7 +227,7 @@ export function TimeGrid({
                       <PrivateMark item={item} />
                       {item.title}
                     </span>
-                    {week && end - start < WEEK_TIME_MINUTES ? null : (
+                    {week && ((end - start) / 60) * hourPx < WEEK_TIME_PX ? null : (
                       <span className="block truncate text-xs text-muted-foreground tabular-nums">{shortWhen(item, day, today)}</span>
                     )}
                   </span>
@@ -208,7 +237,7 @@ export function TimeGrid({
             {day === today ? (
               <span
                 aria-hidden
-                style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_PX }}
+                style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 60) * hourPx }}
                 className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-destructive before:absolute before:-top-[5px] before:-left-1 before:size-2 before:rounded-full before:bg-destructive"
               />
             ) : null}

@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { LOCALE, t } from '@/shared/i18n';
 import { addDays, toDate } from '@/shared/lib/days';
+import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { CALENDAR_VIEWS, weekStart, type CalendarView } from '../data/periods';
@@ -29,10 +30,10 @@ export function ViewSwitcher({ view, onChange }: { view: CalendarView; onChange:
 
 const format = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, options).format(toDate(day));
 
-/** Überschrift des gezeigten Zeitraums, kurz genug fürs Handy */
-export function periodTitle(view: CalendarView, day: string): string {
+/** Überschrift des gezeigten Zeitraums; `short` fürs Handy, dort stehen fünf Knöpfe daneben */
+export function periodTitle(view: CalendarView, day: string, short = false): string {
   if (view === 'jahr') return day.slice(0, 4);
-  if (view === 'monat') return format(day, { month: 'long', year: 'numeric' });
+  if (view === 'monat') return format(day, { month: short ? 'short' : 'long', year: 'numeric' });
   const dated: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
   if (view === 'woche') {
     const from = weekStart(day);
@@ -42,42 +43,89 @@ export function periodTitle(view: CalendarView, day: string): string {
   return view === 'agenda' ? t('calendar.view.from', { day: text }) : text;
 }
 
-/** Zurück, Zeitraum, vor und „Heute“ */
+export type Zoom = {
+  /** null = am Ende */
+  onIn: (() => void) | null;
+  onOut: (() => void) | null;
+  /** für Bildschirmleser */
+  name: string;
+};
+
+/** Zurück, Zeitraum (Tipp springt zu einem Datum), vor, Zoom und „Heute“ */
 export function PeriodBar({
   view,
   day,
-  isNow,
+  today,
+  arrows,
+  zoom,
+  onJump,
   onShift,
   onToday,
 }: {
   view: CalendarView;
   day: string;
-  /** Der heutige Tag ist gewählt: „Heute“ hat nichts zu tun */
-  isNow: boolean;
+  today: string;
+  /** So weit blättern die Pfeile; null = keine (Agenda) */
+  arrows: Exclude<CalendarView, 'agenda'> | null;
+  zoom: Zoom | null;
+  onJump: () => void;
   onShift: (step: 1 | -1) => void;
   onToday: () => void;
 }) {
-  const arrows = view !== 'agenda';
+  const phone = useIsPhone();
+  /** Der heutige Tag ist gewählt: „Heute“ hat nichts zu tun */
+  const isNow = day === today;
   return (
     <div className="flex min-h-11 items-center gap-1">
       {arrows ? (
-        <Button variant="ghost" size="icon" className="-ml-2" onClick={() => onShift(-1)} aria-label={t(`calendar.prev.${view}`)}>
+        <Button variant="ghost" size="icon" className="-ml-2" onClick={() => onShift(-1)} aria-label={t(`calendar.prev.${arrows}`)}>
           <ChevronLeft />
         </Button>
       ) : null}
-      <h2 aria-live="polite" className="min-w-0 text-[17px] font-semibold [overflow-wrap:anywhere]">
-        {periodTitle(view, day)}
+      <h2 aria-live="polite" className="min-w-0">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          title={t('calendar.jump.title')}
+          onClick={onJump}
+          className="flex min-h-11 items-center gap-1 rounded-lg px-1 text-left text-[17px] leading-tight font-semibold hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {periodTitle(view, day, phone)}
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
       </h2>
       {arrows ? (
-        <Button variant="ghost" size="icon" onClick={() => onShift(1)} aria-label={t(`calendar.next.${view}`)}>
+        <Button variant="ghost" size="icon" onClick={() => onShift(1)} aria-label={t(`calendar.next.${arrows}`)}>
           <ChevronRight />
         </Button>
       ) : null}
-      {isNow ? null : (
-        <Button variant="outline" className="ml-auto" onClick={onToday}>
-          {t('day.today')}
-        </Button>
-      )}
+      <div className="ml-auto flex shrink-0 items-center">
+        {zoom ? (
+          <>
+            <Button variant="ghost" size="icon" disabled={!zoom.onOut} onClick={() => zoom.onOut?.()} aria-label={t('calendar.zoom.out')} title={t('calendar.zoom.out')}>
+              <ZoomOut />
+            </Button>
+            <Button variant="ghost" size="icon" disabled={!zoom.onIn} onClick={() => zoom.onIn?.()} aria-label={t('calendar.zoom.in')} title={t('calendar.zoom.in')}>
+              <ZoomIn />
+            </Button>
+            <span role="status" className="sr-only">
+              {zoom.name}
+            </span>
+          </>
+        ) : null}
+        {/* Behält seinen Platz, sonst spränge die Zeile beim Blättern */}
+        {phone ? (
+          <Button variant="ghost" size="icon" className={cn(isNow && 'invisible')} onClick={onToday} aria-label={t('day.today')} title={t('day.today')}>
+            <span aria-hidden className="flex size-6 items-center justify-center rounded-md border-2 border-t-4 border-current text-[11px] leading-none font-bold tabular-nums">
+              {Number(today.slice(8))}
+            </span>
+          </Button>
+        ) : (
+          <Button variant="outline" className={cn('ml-2', isNow && 'invisible')} onClick={onToday}>
+            {t('day.today')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
