@@ -256,15 +256,32 @@ Jahresverlauf ändern. Vorher gibt es einen Import, der nie etwas überschreibt 
 - „Beträge verbergen“ gilt je Gerät überall, auch in Kachel und Kalender. Kategorien werden ohne Groß-/Kleinschreibung verglichen.
 - Nicht dabei: Kontostand, Kosten zwischen Personen aufteilen, Wöchentliches, Verschieben am Wochenende.
 
-### 6.3a Zwei-Faktor-Anmeldung (Vorschlag 2026-12-24, noch nicht bestätigt, nichts gebaut)
-Freiwillig je Konto, mit Authenticator-App (Supabase MFA/TOTP, kostenlos). Der Nutzer möchte sie vor der Veröffentlichung des Finanzplaners geplant haben.
-- **Einrichten:** Einstellungen → Konto → „Zwei-Faktor-Anmeldung“: QR-Code scannen oder Schlüssel kopieren (gleiches Handy), Code eingeben, fertig. Danach rät die App zu einem
-  zweiten Gerät als Ersatz.
-- **Anmelden:** nach dem Passwort der sechsstellige Code. Offline bleibt die App ohne Code benutzbar.
-- **Muss auf dem Server gelten:** Wer einen Faktor eingerichtet hat, kommt nur mit Code an Daten, Fotos, Signale und Serverfunktionen (eigene Migration mit Rechte-Test).
-- **Handy verloren:** mit dem zweiten Gerät anmelden und das alte entfernen; sonst entfernt der Projektinhaber den Faktor im Supabase-Dashboard, nachdem er die Person
-  persönlich erkannt hat. Fertige Wiederherstellungscodes bietet Supabase noch nicht an.
-- **Dazu vorgeschlagen:** „Passwort ändern“, „Passwort vergessen“, „Auf allen anderen Geräten abmelden“, Content-Security-Policy.
+### 6.3a Sicherheit: Anmeldung und Passwort (Plan 2026-12-25, noch nicht bestätigt, nichts gebaut)
+Reihenfolge: Teil 1 → Handytest → Teil 2 → Handytest → Teil 3. Danach Finanzen Teil 2. Keine neuen Pakete, `LOCAL_DB_VERSION` bleibt.
+
+**Teil 1 (ohne DB-Änderung): Passwort ändern, andere Geräte abmelden, Content-Security-Policy**
+- Einstellungen → Konto → „Passwort ändern“: altes Passwort, neues zweimal (mind. 10 Zeichen). Andere Geräte werden danach abgemeldet.
+  Das alte Passwort nie im normalen Client per Anmeldung prüfen (würde eine Sitzung mit Code durch eine ohne ersetzen).
+- „Auf allen anderen Geräten abmelden“ (`signOut({ scope: 'others' })`): Ein schon ausgestellter Zugang gilt bis zu 1 Stunde weiter. Die Daten **auf** dem anderen
+  Gerät bleiben dort (feste Regel zu lokalen Daten), es gleicht aber nicht mehr ab.
+- Content-Security-Policy als `<meta>` nur in der gebauten App: Skripte nur von der App selbst (das kleine Hell/Dunkel-Skript per Prüfsumme), Verbindungen nur
+  zur App und zum eigenen Supabase-Projekt, Bilder nur App/`blob:`/`data:`. Stile brauchen `'unsafe-inline'` (Editor, Meldungen). Grenze: Schutz gegen Einbetten in
+  fremde Seiten (`frame-ancestors`) geht bei GitHub Pages nicht.
+
+**Teil 2: Zwei-Faktor-Anmeldung** (`0022_zwei_faktor`, Entwurf, **nicht angewendet**; Rechte-Test 324–347)
+- Freiwillig je Konto, Authenticator-App. Einrichten: QR-Code (kommt von Supabase) oder Schlüssel kopieren, Code eingeben. Einrichten beendet alle anderen Sitzungen des Kontos.
+- Anmelden: Passwort, dann Code. Beides läuft in einem vorläufigen Zugang; erst mit Code wird das Gerät angemeldet. Offline bleibt die App ohne Code benutzbar.
+- Server: ohne Code kein Zugriff auf Tabellen, Fotos, Signale, Funktionen. Tabellen und Funktionen melden HTTP 401 `second_factor_required`, wartende Änderungen bleiben auf
+  dem Gerät. Die App prüft die Stufe der Sitzung vor jedem Abgleich (Daten und Fotos) und führt zur Code-Eingabe.
+- Reihenfolge: `0022` → neue Fassung von `homebase-delete-account` (verlangt auch den Code, eigene Freigabe) → erst dann die App, in der man den Faktor einrichten kann.
+- Handy verloren: 1. Ersatzcodes, 2. zweites Gerät, 3. der Projektinhaber entfernt den Faktor in Supabase, nachdem er die Person persönlich erkannt hat.
+  Ersatzcodes sind bei Supabase noch experimentell; lassen sie sich im Projekt nicht einschalten, bleiben Weg 2 und 3.
+
+**Teil 3: „Passwort vergessen“**
+- Code per E-Mail in der App eintippen (kein Link: Der öffnet auf dem iPad Safari statt der installierten App), bei Zwei-Faktor zusätzlich deren Code, dann neues Passwort.
+  Dieselbe Antwort, egal ob es das Konto gibt.
+- Supabase schickt ohne eigenes Postfach nur E-Mails an Mitglieder des Supabase-Teams. Nötig ist ein Versand-Postfach (Vorschlag: eigene kostenlose
+  Adresse nur dafür). Das Passwort dafür trägt nur der Nutzer in Supabase ein.
 
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten

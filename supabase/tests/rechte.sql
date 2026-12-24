@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender und Finanzen (Phase 1b, erweitert um 0003 bis 0021)
--- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender und Finanzen (Phase 1b, erweitert um 0003 bis 0022)
+-- Spielt die Testnutzer A bis F durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -3041,9 +3041,140 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 323 Rechte-Tests bestanden.';
+  raise notice 'Tests 1 bis 323 bestanden.';
 end $$;
 
-select 'Alle 323 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0022: Zwei-Faktor-Anmeldung. Eigener Testnutzer F, damit nichts von oben mitspielt
+-- -----------------------------------------------------------------------------------------------------
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+values ('00000000-0000-0000-0000-000000000000', 'ffffffff-0000-4000-8000-000000000006', 'authenticated', 'authenticated',
+  'test-f@homebase.invalid', '{}', '{}', now(), now());
+
+-- als(): Sitzung nur mit Passwort (ohne „aal“, wie oben). als_aal(): Sitzung mit ausdrücklicher Stufe
+create function pg_temp.als_aal(uid uuid, stufe text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', stufe)::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+grant execute on function pg_temp.als_aal(uuid, text) to authenticated;
+
+do $$
+declare
+  f  uuid := 'ffffffff-0000-4000-8000-000000000006';
+  b  uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  hf uuid;
+  lf uuid := gen_random_uuid();
+  mf uuid := gen_random_uuid();
+  tbl text;
+  n  int;
+begin
+  -- Ohne zweiten Faktor ändert sich nichts
+  perform pg_temp.als_aal(f, 'aal1');
+  hf := homebase_private.personal_household_id();
+  insert into homebase.households (id, name) values (hf, 'Haushalt F');
+  insert into homebase.household_members (id, household_id, user_id, role)
+    values (homebase_private.personal_membership_id(), hf, f, 'owner');
+  insert into homebase.profiles (id, display_name, default_household_id) values (f, 'F', hf);
+  insert into homebase.shopping_lists (id, household_id, name) values (lf, hf, 'Liste F');
+  insert into storage.objects (bucket_id, name) values ('homebase-files', hf || '/einkauf/' || gen_random_uuid() || '.webp');
+  perform pg_temp.pruefe((select count(*) from homebase.shopping_lists) = 1, '324 Ohne zweiten Faktor: Lesen und Anlegen wie bisher');
+  perform pg_temp.pruefe((select count(*) from storage.objects where bucket_id = 'homebase-files') = 1, '325 Ohne zweiten Faktor: Fotos wie bisher');
+  perform pg_temp.pruefe(homebase_private.can_listen('homebase:household:' || hf), '326 Ohne zweiten Faktor: Signale wie bisher');
+  perform homebase.set_display_name(hf, 'F neu');
+  perform pg_temp.pruefe((select count(*) from homebase.household_members where display_name = 'F neu') = 1, '327 Ohne zweiten Faktor: Funktionen wie bisher');
+
+  -- Einrichten angefangen, aber nicht bestätigt: niemand sperrt sich aus
+  execute 'reset role';
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    values (mf, f, 'Test-Handy', 'totp', 'unverified', now(), now(), 'nur-ein-test');
+  perform pg_temp.als_aal(f, 'aal1');
+  perform pg_temp.pruefe((select count(*) from homebase.shopping_lists) = 1, '328 Nicht bestätigter Faktor sperrt nicht aus');
+
+  -- Bestätigt: Nur mit Passwort angemeldet geht nichts mehr, mit klarem Fehler
+  execute 'reset role';
+  update auth.mfa_factors set status = 'verified' where id = mf;
+  perform pg_temp.als_aal(f, 'aal1');
+  foreach tbl in array array['households', 'household_members', 'profiles', 'shopping_lists'] loop
+    begin
+      execute format('select count(*) from homebase.%I', tbl) into n;
+      raise exception 'FEHLER: 329 Ohne Code darf % nicht lesbar sein (und nicht still leer)', tbl;
+    exception when sqlstate 'PT401' then null;
+    end;
+  end loop;
+  begin
+    insert into homebase.shopping_lists (id, household_id, name) values (gen_random_uuid(), hf, 'ohne Code');
+    raise exception 'FEHLER: 330 Ohne Code darf nichts angelegt werden';
+  exception when sqlstate 'PT401' then null;
+  end;
+  begin
+    update homebase.shopping_lists set name = 'ohne Code' where id = lf;
+    raise exception 'FEHLER: 331 Ohne Code darf nichts geändert werden';
+  exception when sqlstate 'PT401' then null;
+  end;
+  begin
+    perform homebase.create_household(gen_random_uuid(), 'ohne Code');
+    raise exception 'FEHLER: 332 Ohne Code darf keine Funktion laufen';
+  exception when sqlstate 'PT401' then null;
+  end;
+  begin
+    perform homebase.account_deletion_overview();
+    raise exception 'FEHLER: 333 Ohne Code keine Lösch-Übersicht';
+  exception when sqlstate 'PT401' then null;
+  end;
+  perform pg_temp.pruefe((select count(*) from storage.objects where bucket_id = 'homebase-files') = 0, '334 Ohne Code keine Fotos');
+  begin
+    insert into storage.objects (bucket_id, name) values ('homebase-files', hf || '/einkauf/' || gen_random_uuid() || '.webp');
+    raise exception 'FEHLER: 335 Ohne Code darf kein Foto hochgeladen werden';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.pruefe(not homebase_private.can_listen('homebase:household:' || hf), '336 Ohne Code keine Signale');
+
+  -- Eine Sitzung ganz ohne Angabe der Stufe zählt als „nur Passwort“
+  perform pg_temp.als(f);
+  perform pg_temp.pruefe(not homebase_private.second_factor_ok(), '337 Fehlende Stufe zählt wie nur Passwort');
+
+  -- Mit Code: alles wie gewohnt
+  perform pg_temp.als_aal(f, 'aal2');
+  perform pg_temp.pruefe((select name from homebase.shopping_lists where id = lf) = 'Liste F', '338 Mit Code lesbar und unverändert');
+  update homebase.shopping_lists set name = 'mit Code' where id = lf;
+  perform pg_temp.pruefe((select name from homebase.shopping_lists where id = lf) = 'mit Code', '339 Mit Code änderbar');
+  perform homebase.set_display_name(hf, 'F mit Code');
+  perform pg_temp.pruefe((select count(*) from storage.objects where bucket_id = 'homebase-files') = 1, '340 Mit Code Fotos');
+  perform pg_temp.pruefe(homebase_private.can_listen('homebase:household:' || hf), '341 Mit Code Signale');
+
+  -- Der zweite Faktor von F betrifft niemand anderen, und mit Code sieht F trotzdem nur Eigenes
+  perform pg_temp.pruefe((select count(*) from homebase.households where id <> hf) = 0, '342 Auch mit Code nur eigene Haushalte');
+  perform pg_temp.als_aal(b, 'aal1');
+  perform pg_temp.pruefe((select count(*) from homebase.households) > 0, '343 B ohne zweiten Faktor ist nicht betroffen');
+
+  -- Faktor entfernt (Handy verloren): Passwort genügt wieder
+  execute 'reset role';
+  delete from auth.mfa_factors where id = mf;
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
+    values (gen_random_uuid(), f, 'Ersatzcodes', 'recovery_code', 'verified', now(), now());
+  perform pg_temp.als_aal(f, 'aal1');
+  perform pg_temp.pruefe((select count(*) from homebase.shopping_lists) = 1, '344 Nach dem Entfernen der Authenticator-App wieder Zugriff (übrige Ersatzcodes sperren nicht), Daten noch da');
+
+  -- Vergessen unmöglich: jede Tabelle hat die Regel, jede aufrufbare Funktion die Prüfung (auch künftige)
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (
+    select 1 from pg_class c join pg_namespace s on s.oid = c.relnamespace
+    where s.nspname = 'homebase' and c.relkind = 'r'
+      and not exists (select 1 from pg_policies p where p.schemaname = 'homebase' and p.tablename = c.relname
+        and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL' and p.qual like '%require_second_factor%' and p.with_check like '%require_second_factor%')),
+    '345 Jede Tabelle in homebase verlangt den zweiten Faktor');
+  perform pg_temp.pruefe(not exists (
+    select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+    where s.nspname = 'homebase' and has_function_privilege('authenticated', p.oid, 'execute')
+      and p.prosrc not like '%require_second_factor%'),
+    '346 Jede aufrufbare Funktion verlangt den zweiten Faktor');
+  perform pg_temp.pruefe(not has_function_privilege('anon', 'homebase_private.second_factor_ok()', 'execute')
+    and not has_function_privilege('anon', 'homebase_private.require_second_factor()', 'execute'),
+    '347 Nicht angemeldete Besucher dürfen die Prüfung nicht aufrufen');
+end $$;
+
+select 'Alle 347 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
