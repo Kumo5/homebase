@@ -145,7 +145,8 @@ du eine neue Phase beginnst.
   **Kalender im Samsung-Stil, Teil 1 (Aufbau, Griff, Menü, Woche, Zeitleiste, Animationen im Kalender): umgesetzt und hochgeladen** (2026-12-24, `59058e4`,
   Checkliste Handy und iPad beim Nutzer offen). Keine DB-Änderung, keine Pakete, 633 Tests, Browser-Test (360, 820, 1280 px, quer) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent.
   Verhalten in ARCHITEKTUR.md „Aufbau im Samsung-Stil“. Wünsche: Woche auch auf iPad/PC als Leiste mit dem Tag darunter; oben so wenig wie möglich, Seltenes ins Menü.
-  **Notizfotos vereinfacht (Klein, Mittel, Volle Breite, schlanke Leiste, Text neben dem Foto): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe).
+  **Notizfotos vereinfacht (Klein, Mittel, Volle Breite, schlanke Leiste, Text neben dem Foto): umgesetzt und hochgeladen** (2026-12-24, Checkliste Handy und iPad beim Nutzer offen).
+  Neu gewählte Fotos kommen als „Mittel“ (Wunsch 2026-12-24).
   Verhalten in ARCHITEKTUR.md „Fotogröße und Seite“. Ersetzt den Griff und die Größen Groß/Automatisch; vorhandene Notizen unverändert (Test).
   Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test (360, 820, 1280 px) mit erfundenen Konten, Prüfagent.
   **Als Nächstes (Plan und Vorschau gezeigt 2026-12-24), je eigener Handytest:**

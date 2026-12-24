@@ -3,7 +3,7 @@ import type { Node } from '@tiptap/pm/model';
 import { EditorState, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, CellSelection, tableEditing } from '@tiptap/pm/tables';
 import { describe, expect, it } from 'vitest';
-import { cleanContent, hasChanges, toDraft } from '../data/content';
+import { cleanContent, deriveTitle, hasChanges, toDraft } from '../data/content';
 import { plainText, withoutTitleLine } from '../data/markdown';
 import { hasSidePhoto, isPhotoLine, photoLook, photoPaths, withPhotoLook, type PhotoSide } from '../data/photoText';
 import { isUntouched, loadNote, pastedContent } from './editor';
@@ -48,6 +48,9 @@ const HOUSE = '22222222-2222-4222-8222-222222222222';
 const PATH_A = `${HOUSE}/notizen/44444444-4444-4444-8444-444444444444.webp`;
 const PATH_B = `${HOUSE}/privat/${HOUSE}/55555555-5555-4555-8555-555555555555.jpg`;
 const [A, B] = [`![Foto](datei:${PATH_A})`, `![Foto](datei:${PATH_B})`];
+/** Neue Fotos kommen in der Größe „Mittel“ */
+const asNew = (photo: string) => photo.replace('Foto', 'Foto, links, 50 Prozent');
+const [NEW_A, NEW_B] = [asNew(A), asNew(B)];
 
 const NOTES = [
   'Eine Zeile',
@@ -316,16 +319,19 @@ describe('Fotos', () => {
       expect(outline(read(out))).toEqual(outline(next.doc));
       return out;
     };
-    expect(put('eins\nzwei', 'eins')).toBe(`eins\n\n${A}\n\nzwei`);
-    expect(put('* a\n* b\n\nEnde', 'a')).toBe(`* a\n* b\n\n${A}\n\nEnde`);
-    expect(put('| a |\n|-|\n| b |', 'b', [PATH_A, PATH_B])).toBe(`| a |\n|-|\n| b |\n\n${A}\n\n${B}`);
+    expect(put('eins\nzwei', 'eins')).toBe(`eins\n\n${NEW_A}\n\nzwei`);
+    expect(put('* a\n* b\n\nEnde', 'a')).toBe(`* a\n* b\n\n${NEW_A}\n\nEnde`);
+    expect(put('| a |\n|-|\n| b |', 'b', [PATH_A, PATH_B])).toBe(`| a |\n|-|\n| b |\n\n${NEW_A}\n\n${NEW_B}`);
     const { doc, write } = load('');
     const state = EditorState.create({ doc });
-    expect(write(state.apply(insertPhotos(state, [PATH_A])).doc)).toBe(A);
+    expect(write(state.apply(insertPhotos(state, [PATH_A])).doc)).toBe(NEW_A);
     // nie im Text gewesen: ans Ende
     const long = load('eins\nzwei');
     const start = EditorState.create({ doc: long.doc });
-    expect(long.write(start.apply(insertPhotos(start, [PATH_A], true)).doc)).toBe(`eins\nzwei\n\n${A}`);
+    expect(long.write(start.apply(insertPhotos(start, [PATH_A], true)).doc)).toBe(`eins\nzwei\n\n${NEW_A}`);
+    // Vorhandene Fotos behalten dabei ihre Größe, der Titel bleibt schlicht
+    expect(put(`${B}\n\neins`, 'eins')).toBe(`${B}\n\neins\n\n${NEW_A}`);
+    expect(deriveTitle(NEW_A)).toBe('Foto');
   });
 
   it('Text daneben ändern und Foto entfernen lässt alles andere stehen', () => {

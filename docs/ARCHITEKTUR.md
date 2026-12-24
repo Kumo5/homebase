@@ -281,7 +281,7 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
   eigener Baustein, der nie in Listen, Zitaten oder Tabellen steht. Nur Pfade der App gelten als Foto, fremde Bilder werden nie geladen. Die Rücktaste darunter
   markiert es zuerst. Ablage und Aufräumen: SYNC.md 7a.
 - **Fotogröße und Seite** (`photoText.ts`): Zusatz in der Beschreibung, `![Foto, links, 25 Prozent](datei:<pfad>)`. Zur Wahl stehen Klein (25),
-  Mittel (50) und Volle Breite (100), bei Klein und Mittel dazu `links` oder `rechts`: Dann läuft der Text daneben weiter (`photoPlace` in
+  Mittel (50) und Volle Breite (100), neue Fotos kommen als Mittel (`newPhotoAlt`); bei Klein und Mittel dazu `links` oder `rechts`: Dann läuft der Text daneben weiter (`photoPlace` in
   `NotePhoto.tsx`). Mittlere Fotos haben Text neben sich erst ab 36rem Textbreite (Container-Abfrage), am Handy nur kleine; kleine sind mindestens
   128 px breit. Die gewählte Seite bleibt am Handy trotzdem gespeichert. Wer Klein oder Mittel wählt, bekommt „links“ vorbelegt; die Seite noch
   einmal antippen schaltet sie aus. Fotos stehen immer untereinander; Tabellen, Code und Trennlinien beginnen unter dem Foto, verschachtelte Listen rücken als Ganzes daneben.

@@ -25,7 +25,9 @@ export const isPlainAlt = (alt: string) => /^[\p{L}\p{N} .,-]*$/u.test(alt);
 /**
  * Aussehen: Breite in Prozent des Textes und, bei kleinen und mittleren Fotos, die Seite, an der es steht; der Text läuft
  * daneben weiter. Steht als Zusatz in der Beschreibung (`![Foto, links, 25 Prozent](datei:…)`). Die Breite bleibt am Ende,
- * so verstehen ältere Fassungen der App sie weiter und behalten den Rest. Ohne Zusatz = automatische Größe wie seit jeher.
+ * so verstehen ältere Fassungen der App sie weiter und behalten den Rest. Ohne Zusatz = automatische Größe; so stehen
+ * Fotos in Notizen von früher, neu gewählte
+ * bekommen immer eine der drei Größen (eine Kopie sieht aus wie ihr Original).
  */
 export type PhotoSide = 'links' | 'rechts';
 export type PhotoLook = { width: number | null; side: PhotoSide | null };
@@ -45,6 +47,9 @@ export function photoLook(alt: string): PhotoLook & { label: string } {
 
 export const withPhotoLook = (alt: string, { width, side }: PhotoLook): string =>
   `${photoLook(alt).label}${width === null ? '' : `${side ? `, ${side}` : ''}, ${width} Prozent`}`;
+
+/** So kommen neue Fotos in die Notiz: wie nach einem Tipp auf „Mittel“ */
+export const newPhotoAlt = (label: string): string => withPhotoLook(label, { width: PHOTO_SIZES.medium, side: 'links' });
 
 /** Kleine Fotos haben überall Text neben sich, mittlere nur, wo genug Platz ist */
 export const isSmallPhoto = (width: number) => width < 40;

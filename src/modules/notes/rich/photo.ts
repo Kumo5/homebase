@@ -2,7 +2,7 @@ import { mergeAttributes, Node as TiptapNode } from '@tiptap/react';
 import type { Node } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { t } from '@/shared/i18n';
-import { isPhotoPath, photoLook, withPhotoLook } from '../data/photoText';
+import { isPhotoPath, newPhotoAlt, photoLook, withPhotoLook } from '../data/photoText';
 
 /**
  * Ein Foto auf einer eigenen Zeile. Bewusst nicht in der Gruppe „block“: So kann es nie in eine Liste, ein Zitat oder
@@ -42,7 +42,7 @@ export function insertPhotos(state: EditorState, paths: string[], atEnd = false)
   const replaces = line !== null && line.type === paragraph && !line.content.size;
   const at = !line ? $to.pos : replaces ? $to.before(1) : $to.after(1);
   const tr = state.tr;
-  tr.replaceWith(at, replaces ? $to.after(1) : at, paths.map((path) => photo!.create({ path, alt: t('notes.photo') })));
+  tr.replaceWith(at, replaces ? $to.after(1) : at, paths.map((path) => photo!.create({ path, alt: newPhotoAlt(t('notes.photo')) })));
   return continueBelow(tr, at + paths.length * photo!.create().nodeSize);
 }
 

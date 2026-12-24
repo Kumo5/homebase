@@ -12,7 +12,7 @@ import { cleanTags, deriveTitle } from '../data/content';
 import { defaultVisibility } from '../data/copies';
 import { showError, useNoteDraft, type SaveState } from '../data/hooks';
 import { loadPhotos, storePhoto } from '../data/photos';
-import { PHOTO_MAX_SIDE, photoLine } from '../data/photoText';
+import { newPhotoAlt, PHOTO_MAX_SIDE, photoLine } from '../data/photoText';
 import { canMakePrivate, setVisibility, type Visibility } from '../data/repository';
 import { NOTE_BODY_MAX, NOTE_TITLE_MAX, TAG_MAX, TAGS_MAX, type NoteRow } from '../data/tables';
 
@@ -76,7 +76,7 @@ export function NoteEditor({
   /** Mit der Zurück-Taste gegangen, bevor das Foto fertig war: Es kommt ans Ende der Notiz */
   function addLatePhoto(path: string) {
     const text = editor.current().body_md;
-    const body_md = `${text}${text.trim() ? '\n\n' : ''}${photoLine(path, t('notes.photo'))}`;
+    const body_md = `${text}${text.trim() ? '\n\n' : ''}${photoLine(path, newPhotoAlt(t('notes.photo')))}`;
     if ([...body_md].length <= NOTE_BODY_MAX) editor.change({ body_md });
   }
 
