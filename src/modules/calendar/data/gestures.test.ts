@@ -7,12 +7,14 @@ import {
   lastHourSize,
   lastMonthLevel,
   pinchHour,
-  pinchMonth,
+  monthSizes,
   rememberHourSize,
   rememberMonthLevel,
   stepHour,
   stepMonth,
+  snapMonth,
   swipeStep,
+  titlesIn,
 } from './gestures';
 
 describe('Wischen', () => {
@@ -36,14 +38,23 @@ describe('Wischen', () => {
 });
 
 describe('Zoomen', () => {
-  it('Monat: Stufen mit Fingern und Knöpfen, nie über die Enden hinaus', () => {
-    expect([1, 1.1, 1.6, 2.4, 9, 0.6, 0.1].map((f) => pinchMonth(1, f))).toEqual([1, 1, 2, 3, 3, 0, 0]);
-    expect([stepMonth(0, -1), stepMonth(2, 1), stepMonth(3, 1)]).toEqual([0, 3, 3]);
+  it('Monat: Griff rastet bei der nächsten Stufe ein, mit Schwung eine weiter', () => {
+    const sizes = monthSizes(5, 48, 520);
+    expect(sizes).toEqual([48, 240, 520]);
+    // wenig Platz (Handy quer): der große Monat bleibt lesbar
+    expect(monthSizes(6, 48, 200)[2]).toBe(432);
+    expect([60, 200, 300, 400, 520].map((h) => snapMonth(sizes, h, 0))).toEqual([0, 1, 1, 2, 2]);
+    expect([snapMonth(sizes, 250, 0.8), snapMonth(sizes, 230, -0.8), snapMonth(sizes, 48, -2), snapMonth(sizes, 520, 2)]).toEqual([2, 0, 0, 2]);
+    expect([stepMonth(0, -1), stepMonth(1, 1), stepMonth(2, 1)]).toEqual([0, 2, 2]);
+  });
+
+  it('Monat: Titel erst, wenn sie hineinpassen', () => {
+    expect([48, 72, 104].map((px) => titlesIn(px, 18))).toEqual([0, 2, 3]);
   });
 
   it('Stunden: strecken in Grenzen, Knöpfe zur nächsten Größe', () => {
-    expect([pinchHour(48, 1.5), pinchHour(48, 9), pinchHour(48, 0.1)]).toEqual([72, 120, 32]);
-    expect([stepHour(48, 1), stepHour(72, 1), stepHour(72, -1), stepHour(32, -1), stepHour(120, 1)]).toEqual([64, 88, 64, 32, 120]);
+    expect([pinchHour(48, 1.5), pinchHour(48, 9), pinchHour(48, 0.1)]).toEqual([72, 200, 24]);
+    expect([stepHour(48, 1), stepHour(80, 1), stepHour(80, -1), stepHour(24, -1), stepHour(200, 1)]).toEqual([72, 120, 72, 24, 200]);
   });
 
   it('die Uhrzeit unter den Fingern bleibt stehen', () => {
@@ -61,9 +72,11 @@ describe('Gemerkt je Gerät', () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
     expect([lastMonthLevel(), lastHourSize(), defaultMonthLevel(true), defaultMonthLevel(false)]).toEqual([null, 48, 1, 2]);
+    rememberMonthLevel(2);
+    // Eine Woche wird nicht gemerkt: Der Kalender beginnt immer mit einem ganzen Monat
     rememberMonthLevel(0);
     rememberHourSize(72);
-    expect([lastMonthLevel(), lastHourSize()]).toEqual([0, 72]);
+    expect([lastMonthLevel(), lastHourSize()]).toEqual([2, 72]);
     for (const key of store.keys()) store.set(key, 'quatsch');
     expect([lastMonthLevel(), lastHourSize()]).toEqual([null, 48]);
   });

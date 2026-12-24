@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { animate } from '@/shared/lib/motion';
+import { cn } from '@/shared/lib/utils';
 import { atEdge, axisOf, swipeStep } from '../data/gestures';
 
 type Point = { x: number; y: number };
@@ -10,29 +12,38 @@ export type Gestures = {
   pinch: { start: () => void; move: (factor: number, y: number) => void; end: () => void } | null;
 };
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 function glide(zone: HTMLElement, from: number) {
   zone.style.transform = '';
-  if (from && !calm()) zone.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+  if (from) animate(zone, [{ transform: `translateX(${from}px)` }, { transform: 'none' }], 220);
 }
 
 /**
  * Wischen (ein Finger) und Zoomen (zwei Finger) auf einer Fläche. Nur Berührungen, die Maus hat die Knöpfe. Bewusst
  * Touch- statt Pointer-Ereignisse: Nur sie lassen sich noch aufhalten, wenn der Browser selbst rollen will.
- * `period` wechselt mit dem Zeitraum; der neue Inhalt gleitet dann von der Seite herein.
+ * `start` ist der erste Tag des gezeigten Zeitraums. Wechselt er, gleitet der neue Inhalt von der Seite herein, auch nach
+ * Pfeil, „Heute“ oder einem Tipp auf einen anderen Tag. Ändert sich nur, wie lang der Zeitraum ist
+ * (`span`: Monat auf eine Woche eingeklappt), gleitet nichts. Bereiche mit `data-no-swipe` behandeln ihre Berührungen selbst.
  */
-export function GestureZone({ period, children, ...gestures }: Gestures & { period: string; children: ReactNode }) {
+export function GestureZone({ start: begins, span = '', className, children, ...gestures }: Gestures & { start: string; span?: string; className?: string; children: ReactNode }) {
   const zone = useRef<HTMLDivElement>(null);
   const latest = useRef<Gestures>(gestures);
   latest.current = gestures;
   /** Hier beginnt der neue Inhalt nach dem Wischen */
   const arriving = useRef(0);
 
+  const before = useRef(begins);
+  const spanBefore = useRef(span);
   useLayoutEffect(() => {
-    if (zone.current && arriving.current) glide(zone.current, arriving.current);
+    const resized = spanBefore.current !== span;
+    spanBefore.current = span;
+    if (before.current === begins) return;
+    const side = begins > before.current ? 1 : -1;
+    before.current = begins;
+    if (!zone.current || resized) return;
+    if (arriving.current) glide(zone.current, arriving.current);
+    else animate(zone.current, [{ transform: `translateX(${side * 48}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }]);
     arriving.current = 0;
-  }, [period]);
+  }, [begins, span]);
 
   useEffect(() => {
     const element = zone.current;
@@ -76,6 +87,7 @@ export function GestureZone({ period, children, ...gestures }: Gestures & { peri
     };
 
     function onStart(event: TouchEvent) {
+      if (event.target instanceof Element && event.target.closest('[data-no-swipe]')) return;
       // Ein verpasstes Loslassen darf nichts blockieren
       if (event.touches.length === event.changedTouches.length) {
         stop();
@@ -175,7 +187,7 @@ export function GestureZone({ period, children, ...gestures }: Gestures & { peri
   }, []);
 
   return (
-    <div ref={zone} className="min-h-[50dvh] touch-pan-y">
+    <div ref={zone} className={cn('touch-pan-y', className)}>
       {children}
     </div>
   );

@@ -19,20 +19,34 @@ export function swipeStep(dx: number, speed: number, width: number): 1 | -1 | 0 
   return dx < 0 ? 1 : -1;
 }
 
-/** Stufen des Monats: 0 eine Woche, 1 klein (Punkte), 2 mittel, 3 groß */
-export const MONTH_LEVELS = [0, 1, 2, 3] as const;
+/** Stufen des Monats: 0 eine Woche, 1 klein (Punkte), 2 groß (Titel, füllt den Bildschirm) */
+export const MONTH_LEVELS = [0, 1, 2] as const;
 export type MonthLevel = (typeof MONTH_LEVELS)[number];
-/** So sah der Monat vor den Stufen aus */
 export const defaultMonthLevel = (phone: boolean): MonthLevel => (phone ? 1 : 2);
 
 const limit = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const asLevel = (value: number) => limit(Math.round(value), 0, 3) as MonthLevel;
-export const stepMonth = (level: MonthLevel, step: 1 | -1): MonthLevel => asLevel(level + step);
-/** Zwei Finger: je anderthalbfachem Abstand eine Stufe */
-export const pinchMonth = (start: MonthLevel, factor: number): MonthLevel => asLevel(start + Math.log(factor) / Math.log(1.5));
+export const stepMonth = (level: MonthLevel, step: 1 | -1): MonthLevel => limit(level + step, 0, 2) as MonthLevel;
+
+/** Niedriger werden die Wochen des großen Monats nie, sonst passte kein Titel hinein */
+const BIG_WEEK_PX = 72;
+/** Höhe des Monats je Stufe. `room` = Platz bis zum unteren Rand */
+export const monthSizes = (weeks: number, weekPx: number, room: number): readonly [number, number, number] => [weekPx, weeks * weekPx, Math.max(weeks * BIG_WEEK_PX, Math.floor(room))];
+
+/** Griff losgelassen: Mit Schwung zur nächsten Stufe in dieser Richtung, sonst zur nächstgelegenen. `speed` in Pixeln je Millisekunde */
+export function snapMonth(sizes: readonly number[], height: number, speed: number): MonthLevel {
+  if (Math.abs(speed) >= 0.4) {
+    const next = speed > 0 ? sizes.findIndex((s) => s >= height) : sizes.findLastIndex((s) => s <= height);
+    return (next < 0 ? (speed > 0 ? 2 : 0) : next) as MonthLevel;
+  }
+  const away = sizes.map((s) => Math.abs(s - height));
+  return away.indexOf(Math.min(...away)) as MonthLevel;
+}
+
+/** So viele Zeilen mit Titeln passen in einen Tag dieser Höhe; 0 = nur Punkte */
+export const titlesIn = (weekPx: number, linePx: number): number => (weekPx < 64 ? 0 : Math.max(1, Math.floor((weekPx - 34) / linePx)));
 
 /** Höhe einer Stunde in der Zeitleiste, in Pixeln */
-export const HOUR_SIZES = [32, 40, 48, 64, 88, 120] as const;
+export const HOUR_SIZES = [24, 32, 48, 72, 120, 200] as const;
 export const HOUR_DEFAULT = 48;
 const HOUR_MAX = HOUR_SIZES[HOUR_SIZES.length - 1]!;
 export const pinchHour = (start: number, factor: number): number => limit(Math.round(start * factor), HOUR_SIZES[0], HOUR_MAX);
@@ -62,12 +76,14 @@ function remember(key: string, value: number) {
   }
 }
 
-/** Gemerkt je Gerät; null = nie geändert, dann gilt der Startwert */
+/** Gemerkt je Gerät; null = nie geändert, dann gilt der Startwert. Die eine Woche zählt nicht: Der Kalender beginnt immer mit einem ganzen Monat. */
 export function lastMonthLevel(): MonthLevel | null {
   const stored = read(MONTH_KEY);
-  return MONTH_LEVELS.find((level) => level === stored) ?? null;
+  return MONTH_LEVELS.find((level) => level > 0 && level === stored) ?? null;
 }
-export const rememberMonthLevel = (level: MonthLevel) => remember(MONTH_KEY, level);
+export const rememberMonthLevel = (level: MonthLevel) => {
+  if (level > 0) remember(MONTH_KEY, level);
+};
 
 export function lastHourSize(): number {
   const stored = read(HOUR_KEY);

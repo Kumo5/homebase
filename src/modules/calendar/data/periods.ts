@@ -3,15 +3,15 @@ import { addDays, daysBetween, MAX_DAY, toDate, toDay } from '@/shared/lib/days'
 import { lastShownDay, occurrencesIn, type CalendarRows, type Occurrence } from './occurrences';
 import { MIN_EVENT_DAY } from './tables';
 
-/** Ansichten des Kalenders, so stehen sie auch in der Adresse (?ansicht=…) */
-export const CALENDAR_VIEWS = ['tag', 'woche', 'monat', 'jahr', 'agenda'] as const;
+/** Ansichten des Kalenders in der Reihenfolge des Menüs, so stehen sie auch in der Adresse (?ansicht=…); „agenda“ heißt sichtbar „Terminplan“ */
+export const CALENDAR_VIEWS = ['jahr', 'monat', 'woche', 'tag', 'agenda'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
 export const isView = (value: unknown): value is CalendarView => CALENDAR_VIEWS.some((v) => v === value);
 
 const clamp = (day: string) => (day < MIN_EVENT_DAY ? MIN_EVENT_DAY : day > MAX_DAY ? MAX_DAY : day);
 
-export function daysFrom(from: string, count: number): string[] {
+function daysFrom(from: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => addDays(from, i));
 }
 
@@ -112,25 +112,4 @@ export function dayLayout(items: readonly Occurrence[], day: string, least = MIN
 export function firstHour(blocks: readonly Block[], now: Date | null): number {
   const hour = now ? now.getHours() : blocks.length ? Math.floor(Math.min(...blocks.map((b) => b.start)) / 60) : 8;
   return Math.max(0, hour - 1);
-}
-
-const VIEW_KEY = 'homebase.calendar.view';
-
-/** Zuletzt gewählte Ansicht, je Gerät; beim ersten Mal am Handy die Agenda, sonst der Monat */
-export function lastView(wide: boolean): CalendarView {
-  try {
-    const stored = localStorage.getItem(VIEW_KEY);
-    if (isView(stored)) return stored;
-  } catch {
-    // privater Modus: Startwert
-  }
-  return wide ? 'monat' : 'agenda';
-}
-
-export function rememberView(view: CalendarView): void {
-  try {
-    localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // privater Modus: gilt dann nur, solange die Seite offen ist
-  }
 }

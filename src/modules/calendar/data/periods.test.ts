@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { shortWhen } from '../components/describe';
 import { newEvent, newEventOn } from './form';
 import { agenda, calendarRows, type CalendarRows } from './occurrences';
-import { dayLayout, eventsByDay, firstHour, lastView, monthGrid, periodOf, rememberView, shift, weekDays, yearMonths } from './periods';
+import { dayLayout, eventsByDay, firstHour, monthGrid, periodOf, shift, weekDays, yearMonths } from './periods';
 import type { EventRow } from './tables';
 
 let counter = 0;
@@ -100,26 +100,6 @@ describe('Termine je Tag', () => {
     const before = performance.now();
     expect(eventsByDay(rows, '2026-01-01', '2026-12-31').size).toBe(365);
     expect(performance.now() - before).toBeLessThan(500);
-  });
-});
-
-describe('Gemerkte Ansicht', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('Startwert je Gerät, danach die zuletzt gewählte; Unbekanntes zählt nicht', () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
-    expect([lastView(false), lastView(true)]).toEqual(['agenda', 'monat']);
-    rememberView('jahr');
-    expect(lastView(false)).toBe('jahr');
-    store.set([...store.keys()][0]!, 'quatsch');
-    expect(lastView(true)).toBe('monat');
-  });
-
-  it('gesperrter Speicher stört nicht', () => {
-    vi.stubGlobal('localStorage', undefined);
-    expect(() => rememberView('tag')).not.toThrow();
-    expect(lastView(true)).toBe('monat');
   });
 });
 

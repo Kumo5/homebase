@@ -4,7 +4,7 @@
  */
 import { isCleaning, type TaskView } from './data/views';
 
-export { TaskItem, tasksCheckbox } from './components/TaskItem';
+export { TaskItem } from './components/TaskItem';
 export { calendarTasks, type TaskEntry } from './data/calendar';
 export { useTasks } from './data/hooks';
 export { completeTask } from './data/repository';

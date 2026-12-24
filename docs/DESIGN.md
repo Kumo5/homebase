@@ -102,9 +102,10 @@ Schreibweise, gedämpfte Farbe.
   Dialoge und untere Blätter 24 px · Chips voll rund.
 - **Schatten**: fast keine. Flächen trennen sich über Farbe und feine Rahmen. Nur schwebende Elemente
   (Dialog, Menü, Toast) bekommen einen weichen Schatten.
-- **Bewegung**: 150–200 ms, `ease-out`. Nur als Antwort auf Handlungen: Abhaken (Haken zeichnet sich,
-  Eintrag rutscht nach unten), Blatt öffnet sich, Toast erscheint. Keine Einblend-Animationen beim Scrollen.
-  `prefers-reduced-motion` wird respektiert (dann keine Bewegung).
+- **Bewegung**: 150–250 ms, `ease-out`. Nur als Antwort auf Handlungen: Abhaken (Haken zeichnet sich,
+  Eintrag rutscht nach unten), Blatt öffnet sich, Toast erscheint, Blättern gleitet, Ansicht wechselt. Nichts beim ersten Laden
+  und keine Einblend-Animationen beim Scrollen. `prefers-reduced-motion` wird respektiert (dann keine Bewegung); Bewegung per
+  Code deshalb immer über `animate` in `shared/lib/motion.ts`.
 
 ---
 
@@ -139,7 +140,7 @@ Schreibweise, gedämpfte Farbe.
 - **Regel (2026-12-22): Nichts darf auf dem Handy das Sync-Symbol überdecken.** Es liegt oben rechts über jeder Seite (44 px,
   `AppShell`). Seiten benutzen deshalb immer `PageHeader`; er hält rechts Platz frei. `notFirst` nur, wenn darüber schon etwas steht
   (Zurück-Knopf, Listen-/Lagerort-Auswahl); dieses Element lässt dann selbst rechts Platz (`mr-10`). Eigene Kopfzeilen
-  (Einkaufsmodus) halten ihn mit `pr-14` frei. Neue oder geänderte Köpfe in 360 px prüfen, auch mit langem Titel.
+  (Einkaufsmodus, Kalender) halten ihn mit `pr-14` bzw. `pr-10` frei. Neue oder geänderte Köpfe in 360 px prüfen, auch mit langem Titel.
 - **Tastatur** (PC): sichtbarer Fokusrahmen (2 px `primary`, 2 px Abstand), sinnvolle Tab-Reihenfolge,
   Enter = hinzufügen, Esc = schließen, `/` = Suche.
 - **iPhone**: `env(safe-area-inset-*)` für Notch und Home-Leiste.

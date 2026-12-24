@@ -1,22 +1,20 @@
 import { useMemo, type RefObject } from 'react';
-import { Plus, Square, SquareDashed } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
 import { dayLabel, toDate } from '@/shared/lib/days';
-import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { WEEKDAYS } from '@/shared/recurrence/recurrence';
 import { Button } from '@/shared/ui/button';
 import { colorClasses } from '@/shared/ui/colors';
 import type { CalendarRows, Occurrence } from '../data/occurrences';
-import type { MonthLevel } from '../data/gestures';
-import { dayLayout, eventsByDay, monthGrid, periodOf, weekDays, weekStart, yearMonths } from '../data/periods';
+import { dayLayout, eventsByDay, monthGrid, weekDays, weekStart, yearMonths } from '../data/periods';
 import type { TaskEntry } from '@/modules/tasks/api';
 import { holidayLabel, type Holiday } from '@/shared/lib/holidays';
 import { AgendaItem } from './AgendaItem';
 import { HolidayName, holidayText, NO_TASKS, TaskRows, type DayExtras } from './DayExtras';
 import { fullDay } from './describe';
-import { PrivateMark, TimeGrid } from './TimeGrid';
+import { TimeGrid } from './TimeGrid';
 
 export type ViewProps = {
   rows: CalendarRows;
@@ -36,7 +34,7 @@ export type ViewProps = {
 /** Zeitleiste: Höhe einer Stunde und wo die Finger beim Strecken liegen */
 export type GridSize = { hourPx: number; anchor: RefObject<number | null> };
 
-function useDays(rows: CalendarRows, from: string, to: string) {
+export function useDays(rows: CalendarRows, from: string, to: string) {
   return useMemo(() => eventsByDay(rows, from, to), [rows, from, to]);
 }
 
@@ -61,50 +59,73 @@ export function DayList({
   );
 }
 
+const NO_ITEMS: readonly Occurrence[] = [];
+
 export function DayView({ rows, day, today, members, onOpen, onCreate, extras, hourPx, anchor }: ViewProps & GridSize) {
   const holiday = extras.holiday(day);
   const tasks = extras.tasksIn(day, day).get(day) ?? NO_TASKS;
   const byDay = useDays(rows, day, day);
-  const days = useMemo(() => [day], [day]);
   const { allDay } = useMemo(() => dayLayout(byDay.get(day) ?? [], day), [byDay, day]);
   return (
     <div className="flex flex-col gap-3">
       {holiday ? <HolidayName holiday={holiday} className="px-1" /> : null}
       <DayList items={allDay} tasks={tasks} day={day} today={today} members={members} onOpen={onOpen} extras={extras} />
-      <TimeGrid days={days} byDay={byDay} today={today} onOpen={onOpen} onCreate={onCreate} hourPx={hourPx} anchor={anchor} />
+      <TimeGrid day={day} items={byDay.get(day) ?? NO_ITEMS} today={today} onOpen={onOpen} onCreate={onCreate} hourPx={hourPx} anchor={anchor} />
     </div>
   );
 }
 
-export function WeekView({ hourPx, anchor, ...props }: ViewProps & GridSize) {
-  const { rows, day, today, onOpen, onOpenDay, onCreate, extras } = props;
-  const monday = periodOf('woche', day).from;
+/** Die sieben Tage der Woche nebeneinander, darüber steht der Wochentag. Ein Tipp zeigt den Tag darunter. */
+export function WeekStrip({ rows, day, today, extras, onSelect }: Pick<ViewProps, 'rows' | 'day' | 'today' | 'extras'> & { onSelect: (day: string) => void }) {
+  const monday = weekStart(day);
   const days = useMemo(() => weekDays(monday), [monday]);
   const byDay = useDays(rows, days[0]!, days[6]!);
-  const tasks = extras.tasksIn(days[0]!, days[6]!);
-  // Sieben Spalten wären auf dem Handy zu schmal
-  if (!useIsPhone()) return <TimeGrid days={days} byDay={byDay} today={today} onOpen={onOpen} onOpenDay={onOpenDay} onCreate={onCreate} header={{ tasks, extras }} hourPx={hourPx} anchor={anchor} />;
+  const tasksByDay = extras.tasksIn(days[0]!, days[6]!);
   return (
-    <div className="flex flex-col gap-3">
-      {days.map((d) => (
-        <DayBlock key={d} {...props} day={d} items={byDay.get(d) ?? []} tasks={tasks.get(d) ?? NO_TASKS} />
-      ))}
+    <div>
+      <WeekdayRow />
+      <div role="group" aria-label={t('calendar.week.days')} className="grid grid-cols-7">
+        {days.map((d) => {
+          const items = byDay.get(d) ?? [];
+          const tasks = tasksByDay.get(d) ?? NO_TASKS;
+          const holiday = extras.holiday(d);
+          return (
+            <button
+              key={d}
+              type="button"
+              data-day={d}
+              aria-label={dayText(d, items, tasks, holiday)}
+              aria-current={d === today ? 'date' : undefined}
+              aria-pressed={d === day}
+              onClick={() => onSelect(d)}
+              className={cn(
+                'flex min-h-12 min-w-0 flex-col items-center gap-1 rounded-xl py-1.5 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+                d === day && 'bg-card ring-2 ring-mod-calendar ring-inset hover:bg-card',
+              )}
+            >
+              <DayNumber day={d} today={today} muted={false} holiday={Boolean(holiday)} />
+              <DayDots items={items} tasks={tasks} />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 /** Ein Tag als Überschrift (öffnet ihn) mit seinen Terminen */
-function DayBlock({
+export function DayBlock({
   items,
   tasks,
+  headClassName,
   ...props
-}: Pick<ViewProps, 'day' | 'today' | 'members' | 'onOpen' | 'onOpenDay' | 'onCreate' | 'extras'> & { items: readonly Occurrence[]; tasks: readonly TaskEntry[] }) {
+}: Pick<ViewProps, 'day' | 'today' | 'members' | 'onOpen' | 'onOpenDay' | 'onCreate' | 'extras'> & { items: readonly Occurrence[]; tasks: readonly TaskEntry[]; headClassName?: string }) {
   const { day, today, onOpenDay, onCreate } = props;
   const holiday = props.extras.holiday(day);
   const empty = !items.length && !tasks.length;
   return (
     <section aria-label={fullDay(day)} className="flex flex-col gap-1">
-      <div className="flex min-h-11 items-center justify-between gap-2">
+      <div className={cn('flex min-h-11 items-center justify-between gap-2', headClassName)}>
         <button
           type="button"
           onClick={() => onOpenDay(day)}
@@ -131,7 +152,7 @@ function DayBlock({
 }
 
 /** Für Bildschirmleser: „Donnerstag, 24. Dezember 2026, Termine: Chor, Urlaub“ */
-function dayText(day: string, items: readonly Occurrence[], tasks: readonly TaskEntry[], holiday: Holiday | null): string {
+export function dayText(day: string, items: readonly Occurrence[], tasks: readonly TaskEntry[], holiday: Holiday | null): string {
   let text = fullDay(day);
   if (holiday) text = t('calendar.day.withHoliday', { day: text, name: holidayLabel(holiday) });
   if (items.length) text = t('calendar.day.with', { day: text, titles: items.map((i) => i.title).join(', ') });
@@ -139,7 +160,7 @@ function dayText(day: string, items: readonly Occurrence[], tasks: readonly Task
   return text;
 }
 
-const WeekdayRow = () => (
+export const WeekdayRow = () => (
   <div aria-hidden className="grid grid-cols-7 text-center text-xs font-medium text-muted-foreground">
     {WEEKDAYS.map((d) => (
       <span key={d} className="py-1">
@@ -149,117 +170,21 @@ const WeekdayRow = () => (
   </div>
 );
 
-const MONTH_DOTS = 3;
-/** Je Stufe (data/gestures.ts): so viele Titel stehen in einem Tag (0 = Punkte) und so hoch ist er */
-const PHONE_LEVELS = [
-  { titles: 0, height: 'min-h-12' },
-  { titles: 0, height: 'min-h-12' },
-  { titles: 2, height: 'min-h-20' },
-  { titles: 5, height: 'min-h-36' },
-] as const;
-const WIDE_LEVELS = [
-  { titles: Infinity, height: 'min-h-60' },
-  { titles: 0, height: 'min-h-16' },
-  { titles: 3, height: 'min-h-28' },
-  { titles: 8, height: 'min-h-56' },
-] as const;
+const MAX_DOTS = 3;
 
-export function MonthView({ onSelect, level, ...props }: ViewProps & { onSelect: (day: string) => void; level: MonthLevel }) {
-  const { rows, day, today, onOpenDay, extras } = props;
-  const phone = useIsPhone();
-  const month = day.slice(0, 7);
-  const oneWeek = level === 0;
-  const { titles, height } = (phone ? PHONE_LEVELS : WIDE_LEVELS)[level];
-  /** Handy, eine Woche oder klein: Der gewählte Tag steht darunter. Größer läge er weit unten, dann öffnet der Tipp den Tag. */
-  const listed = phone && level < 2;
-  const first = oneWeek ? weekStart(day) : `${month}-01`;
-  const cells = useMemo(() => (oneWeek ? weekDays(first) : monthGrid(first)), [oneWeek, first]);
-  const byDay = useDays(rows, cells[0]!, cells[cells.length - 1]!);
-  const tasksByDay = extras.tasksIn(cells[0]!, cells[cells.length - 1]!);
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <WeekdayRow />
-        <div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border border-border bg-border">
-          {cells.map((d) => {
-            const items = byDay.get(d) ?? [];
-            const tasks = tasksByDay.get(d) ?? NO_TASKS;
-            const holiday = extras.holiday(d);
-            const total = items.length + tasks.length;
-            const outside = !oneWeek && d.slice(0, 7) !== month;
-            const selected = listed && d === day;
-            const extra = total > titles ? total - titles + 1 : 0;
-            const room = extra ? titles - 1 : titles;
-            return (
-              <button
-                key={d}
-                type="button"
-                data-day={d}
-                aria-label={dayText(d, items, tasks, holiday)}
-                aria-current={d === today ? 'date' : undefined}
-                aria-pressed={listed ? selected : undefined}
-                onClick={() => (listed ? onSelect(d) : onOpenDay(d))}
-                className={cn(
-                  'flex min-w-0 flex-col gap-1 transition-colors hover:bg-muted focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
-                  height,
-                  titles ? 'items-stretch' : 'items-center',
-                  phone && titles ? 'px-0.5 py-1' : 'p-1',
-                  outside ? 'bg-background' : 'bg-card',
-                  selected && 'bg-muted ring-2 ring-mod-calendar ring-inset',
-                )}
-              >
-                <span className={cn('flex min-w-0 items-center gap-1', phone && titles && 'justify-center')}>
-                  <DayNumber day={d} today={today} muted={outside} holiday={Boolean(holiday)} />
-                  {holiday && !phone && titles ? (
-                    <span aria-hidden title={holidayLabel(holiday)} className={cn('truncate text-xs', holidayText)}>
-                      {holidayLabel(holiday)}
-                    </span>
-                  ) : null}
-                </span>
-                {!titles ? (
-                  <span aria-hidden className="flex h-1.5 gap-0.5">
-                    {items.slice(0, MONTH_DOTS).map((item) => (
-                      <span key={item.key} className={cn('size-1.5 rounded-full', colorClasses(item.color).swatch)} />
-                    ))}
-                    {/* Aufgaben: hohler Punkt */}
-                    {tasks.slice(0, Math.max(0, MONTH_DOTS - items.length)).map((entry) => (
-                      <span key={entry.key} className="size-1.5 rounded-full border border-mod-tasks" />
-                    ))}
-                  </span>
-                ) : (
-                  <span aria-hidden className={cn('flex min-w-0 flex-col gap-0.5 text-left', phone ? 'text-[11px] leading-4' : 'text-xs')}>
-                    {items.slice(0, room).map((item) => (
-                      <span key={item.key} className={cn(phone ? cut : 'truncate border-l-3 px-1 py-0.5', 'rounded-sm', colorClasses(item.color).soft, colorClasses(item.color).border)}>
-                        <PrivateMark item={item} />
-                        {!phone && item.starts_on === d && item.start_time ? <span className="text-muted-foreground tabular-nums">{item.start_time} </span> : null}
-                        {item.title}
-                      </span>
-                    ))}
-                    {tasks.slice(0, Math.max(0, room - items.length)).map((entry) => (
-                      <span key={entry.key} className={cn('flex items-center', phone ? 'gap-0.5' : 'gap-1 px-1 py-0.5', entry.preview && 'text-muted-foreground', entry.overdue && 'text-destructive')}>
-                        {entry.preview ? <SquareDashed className="size-3 shrink-0" /> : <Square className="size-3 shrink-0 text-mod-tasks" />}
-                        <span className={phone ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{entry.task.title}</span>
-                      </span>
-                    ))}
-                    {extra ? <span className="px-1 text-muted-foreground">{phone ? `+${extra}` : t('calendar.day.more', { count: extra })}</span> : null}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {listed ? (
-        <DayBlock {...props} items={byDay.get(day) ?? []} tasks={tasksByDay.get(day) ?? NO_TASKS} />
-      ) : null}
-    </div>
-  );
-}
+/** Bis zu drei Punkte: Termine in ihrer Farbe, Aufgaben hohl */
+export const DayDots = ({ items, tasks }: { items: readonly Occurrence[]; tasks: readonly TaskEntry[] }) => (
+  <span aria-hidden className="flex h-1.5 shrink-0 gap-0.5">
+    {items.slice(0, MAX_DOTS).map((item) => (
+      <span key={item.key} className={cn('size-1.5 rounded-full', colorClasses(item.color).swatch)} />
+    ))}
+    {tasks.slice(0, Math.max(0, MAX_DOTS - items.length)).map((entry) => (
+      <span key={entry.key} className="size-1.5 rounded-full border border-mod-tasks" />
+    ))}
+  </span>
+);
 
-/** Handy: ohne „…“, damit in den schmalen Tagen möglichst viele Buchstaben stehen */
-const cut = 'overflow-hidden border-l-2 pl-0.5 whitespace-nowrap';
-
-function DayNumber({ day, today, muted, holiday }: { day: string; today: string; muted: boolean; holiday: boolean }) {
+export function DayNumber({ day, today, muted, holiday }: { day: string; today: string; muted: boolean; holiday: boolean }) {
   return (
     <span
       className={cn(
@@ -276,57 +201,54 @@ function DayNumber({ day, today, muted, holiday }: { day: string; today: string;
 
 const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
 
-/** Zwölf kleine Monate. Tage mit Terminen sind getönt und fett, Feiertage rot (Aufgaben nicht, sonst wäre fast alles markiert); Tipp öffnet den Tag, Tipp auf den Namen den Monat. */
-export function YearView({ rows, day, today, onOpenDay, onOpenMonth, extras }: Pick<ViewProps, 'rows' | 'day' | 'today' | 'onOpenDay' | 'extras'> & { onOpenMonth: (day: string) => void }) {
+/** Zwölf kleine Monate, ein Tipp irgendwo darauf öffnet ihn. Tage mit Terminen sind getönt und fett, Feiertage rot (Aufgaben nicht, sonst wäre fast alles markiert). */
+export function YearView({
+  rows,
+  day,
+  today,
+  onOpenMonth,
+  extras,
+}: Pick<ViewProps, 'rows' | 'day' | 'today' | 'extras'> & { onOpenMonth: (first: string, from: HTMLElement) => void }) {
   const year = day.slice(0, 4);
   const months = useMemo(() => yearMonths(`${year}-01-01`), [year]);
   const byDay = useDays(rows, `${year}-01-01`, `${year}-12-31`);
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:gap-x-6 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:gap-4 xl:grid-cols-4">
       {months.map((first) => {
         const name = monthName.format(toDate(first));
         return (
-          <section key={first} aria-label={`${name} ${year}`} className="min-w-0">
-            <button
-              type="button"
-              onClick={() => onOpenMonth(first)}
-              aria-label={t('calendar.month.open', { month: `${name} ${year}` })}
-              className="min-h-11 w-full rounded-lg px-1 text-left font-semibold hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {name}
-            </button>
-            <div className="grid grid-cols-7">
+          <button
+            key={first}
+            type="button"
+            data-month={first}
+            onClick={(event) => onOpenMonth(first, event.currentTarget)}
+            aria-label={t('calendar.month.open', { month: `${name} ${year}` })}
+            aria-current={first.slice(0, 7) === today.slice(0, 7) ? 'date' : undefined}
+            className="flex min-w-0 flex-col gap-1 rounded-xl p-1.5 text-left transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <span className={cn('px-1 font-semibold', first.slice(0, 7) === today.slice(0, 7) && 'text-mod-calendar')}>{name}</span>
+            <span aria-hidden className="grid w-full grid-cols-7">
               {monthGrid(first).map((d) => {
                 if (d.slice(0, 7) !== first.slice(0, 7)) return <span key={d} />;
-                const items = byDay.get(d) ?? [];
+                const busy = byDay.has(d);
                 const holiday = extras.holiday(d);
                 return (
-                  <button
-                    key={d}
-                    type="button"
-                    data-day={d}
-                    // Mit der Tastatur nur über Tage mit Terminen, sonst wären es 365 Schritte
-                    tabIndex={items.length || holiday || d === today ? 0 : -1}
-                    aria-label={dayText(d, items, NO_TASKS, holiday)}
-                    aria-current={d === today ? 'date' : undefined}
-                    onClick={() => onOpenDay(d)}
-                    className="flex h-8 min-w-0 items-center justify-center focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  >
+                  <span key={d} className="flex h-7 min-w-0 items-center justify-center md:h-8">
                     <span
                       className={cn(
                         'flex size-[22px] items-center justify-center rounded-full text-xs tabular-nums md:size-7',
-                        items.length ? 'bg-mod-calendar/25 font-bold' : !holiday && 'text-muted-foreground',
+                        busy ? 'bg-mod-calendar/25 font-bold' : !holiday && 'text-muted-foreground',
                         holiday && cn('font-bold', holidayText),
                         d === today && 'ring-2 ring-mod-calendar',
                       )}
                     >
                       {Number(d.slice(8))}
                     </span>
-                  </button>
+                  </span>
                 );
               })}
-            </div>
-          </section>
+            </span>
+          </button>
         );
       })}
     </div>

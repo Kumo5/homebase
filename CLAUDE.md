@@ -138,11 +138,20 @@ du eine neue Phase beginnst.
   **Fotogröße in Notizen: umgesetzt und hochgeladen** (2026-12-24, Handy-Checkliste beim Nutzer offen). Beim Schreiben Foto antippen: Klein, Mittel, Groß, Volle Breite,
   Automatisch, Vollbild; PC/iPad dazu Griff an der Ecke. Zusatz im Notiztext (`![Foto, 50 Prozent](…)`), vorhandene Notizen unverändert; Verhalten in
   ARCHITEKTUR.md „Fotogröße“. Keine DB-Änderung, keine Pakete, 626 Tests, Browser-Test (360, 744, 820, 1280 px) mit erfundenen Konten, Prüfagent.
-  **Kalender-Bedienung, Schritt 1 (Wischen, Monat in vier Stufen, Zeitleiste strecken, zu einem Datum springen): umgesetzt, NICHT hochgeladen**
-  (2026-12-24, wartet auf Freigabe). Verhalten in ARCHITEKTUR.md „Gesten im Kalender“. Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test
+  **Kalender-Bedienung, Schritt 1 (Wischen, Monat in vier Stufen, Zeitleiste strecken, zu einem Datum springen): umgesetzt und hochgeladen**
+  (2026-12-24, Checkliste Handy und iPad beim Nutzer offen; Schritt 2 erst nach seiner Rückmeldung). Verhalten in ARCHITEKTUR.md „Gesten im Kalender“. Keine DB-Änderung, keine Pakete, 634 Tests, Browser-Test
   (360, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent. Echte Fingergesten testet der Nutzer.
-  **Als Nächstes (Plan bestätigt 2026-12-24, nach dem Handytest von Schritt 1), vor 6c:**
-  - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im Monat ab „mittel“ lange drücken, ziehen, loslassen.
+  Handytest von Schritt 1 (2026-12-24): funktioniert grundsätzlich, Bedienung soll aber näher an den Samsung-Kalender.
+  **Kalender im Samsung-Stil, Teil 1 (Aufbau, Griff, Menü, Woche, Zeitleiste, Animationen im Kalender): umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf
+  Freigabe). Keine DB-Änderung, keine Pakete, 633 Tests, Browser-Test (360, 820, 1280 px, quer) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent.
+  Verhalten in ARCHITEKTUR.md „Aufbau im Samsung-Stil“. Wünsche: Woche auch auf iPad/PC als Leiste mit dem Tag darunter; oben so wenig wie möglich, Seltenes ins Menü.
+  **Als Nächstes (Plan und Vorschau gezeigt 2026-12-24), je eigener Handytest:**
+  - **Notizfotos vereinfachen:** nur noch Klein, Mittel, Volle Breite; Griff zum Ziehen entfällt; schlanke Leiste, die nur beim angetippten Foto erscheint; kleine
+    (ab Tablet auch mittlere) Fotos links oder rechts, der Text umfließt sie, am Handy nur kleine. Vorhandene Notizen bleiben unverändert.
+  - **Teil 2, Animationen in der übrigen App:** Blätter/Menüs/Dialoge gleich weich, Haken zeichnet sich, Einträge gleiten und klappen auf/zu, Reiter und Bereiche
+    blenden kurz über. 150–250 ms, blockiert nie das Tippen, „Bewegungen reduzieren“ beachten, nichts beim ersten Laden oder Rollen.
+  **Danach (Plan bestätigt, vom Nutzer zurückgestellt), vor 6c:**
+  - **Kalender-Bedienung, Schritt 2 (Termine verschieben):** Termin in der Zeitleiste oder im großen Monat lange drücken, ziehen, loslassen.
     Zeitleiste in 15-Minuten-Schritten, im Monat ändert sich nur der Tag, die Dauer bleibt. Gespeichert wird erst beim Loslassen, dann „Rückgängig“.
     Serien: „Nur dieser“ oder „Alle“, mit Warnung, falls einzeln geänderte Tage wegfallen. Nicht verschiebbar: Aufgaben, Feiertage; Gäste gar nicht.
     Knopf-Weg: Termin bearbeiten.

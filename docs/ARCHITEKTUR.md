@@ -230,20 +230,30 @@ Rhythmus (Beginn oder Wiederholung, nicht das Ende) setzt sie zurück, die Oberf
 kommen Sekunden mit. Der Kalender reicht bis 1900 zurück (Geburtstage), `MIN_DAY` der Aufgaben bleibt 2000.
 **Ansichten (ab 6b):** `?ansicht=tag|woche|monat|jahr|agenda` und `&datum=<tag>` (fehlt = heute). Gerechnet wird in `data/periods.ts`: Zeitraum,
 Blättern, Termine je Tag (`eventsByDay`) und Aufteilung der Zeitleiste (`dayLayout`: Ganztägiges und Durchlaufendes oben, Gleichzeitiges
-nebeneinander). Die über den Umschalter gewählte Ansicht merkt sich das Gerät (`homebase.calendar.view`), Startwert am Handy Agenda, sonst Monat.
-Einen Tag aus Woche, Monat oder Jahr zu öffnen ist ein eigener Schritt im Verlauf und ändert die gemerkte Ansicht nicht. Ein Termin, der um 0:00 Uhr
+nebeneinander). Sichtbar heißt `agenda` „Terminplan“. Ohne Ansicht in der Adresse beginnt der Kalender immer mit dem Monat; nichts davon wird gemerkt.
+Einen Tag oder (aus dem Jahr) einen Monat zu öffnen ist ein eigener Schritt im Verlauf. Ein Termin, der um 0:00 Uhr
 endet, steht nicht mehr am neuen Tag (`lastShownDay`).
+
+**Aufbau im Samsung-Stil (2026-12-24):** Über dem Kalender steht nur `components/ViewBar.tsx` (eine Zeile: Menü, Zeitraum, „Heute“, „Neuer Termin“, ab
+768 px Pfeile). Alles Seltene steckt in `CalendarMenu.tsx`: Ansichten, Größer/Kleiner, Aufgaben, Person. Ein gewählter Personenfilter bleibt als „Nur …“
+sichtbar. `useRoom.ts` misst den Platz bis zum unteren Rand; großer Monat und Zeitleiste füllen ihn genau, die Seite selbst rollt dann nicht.
+- **Woche** auf allen Geräten: Leiste mit sieben Tagen (`WeekStrip`), darunter der gewählte Tag wie in der Tagesansicht.
+- **Zeitleiste** von 0:00 bis 0:00, immer für einen Tag. Linien für halbe Stunden ab 72 px je Stunde, für Viertelstunden ab 160 px.
+- **Monat** (`MonthView.tsx`): Alle Wochen sind immer da, der Rahmen zeigt mehr oder weniger davon. Höhe und Verschiebung setzt `place` beim Ziehen direkt am
+  Element, React erfährt nur, wie viele Titel passen.
 
 **Gesten im Kalender (2026-12-24):** `components/GestureZone.tsx` (Berührungen) und `data/gestures.ts` (Rechnen, je Gerät gemerkte Größen).
 **Regel: Jede Geste hat auch einen Knopf- oder Tipp-Weg.** Gesten speichern nie etwas an Terminen.
-- **Wischen** blättert wie die Pfeile, ohne Schritt im Verlauf; nicht in der Agenda und nicht in den äußeren 24 px (Zurück-Geste des Geräts).
-- **Monat in vier Stufen** (`homebase.calendar.month`): Eine Woche, klein, mittel, groß; Startwert Handy klein, sonst mittel. „Eine Woche“ zeigt die Woche
-  des gewählten Tages und blättert wochenweise. Am Handy steht der gewählte Tag bei den ersten beiden Stufen darunter, sonst öffnet der Tipp den Tag.
-- **Zeitleiste** (`homebase.calendar.hour`, 32 bis 120 px je Stunde, Startwert 48): Die Uhrzeit unter den Fingern bleibt stehen. Kästchen bleiben immer
-  mindestens 44 px hoch (`dayLayout`, `least`).
-- **Tipp auf den Zeitraum** öffnet `JumpDialog` (Monat oder genaues Datum). „Heute“ ist am Handy ein Symbol mit der Tageszahl.
-- Touch- statt Pointer-Ereignisse, weil nur sie das Rollen des Browsers aufhalten; `touchmove`/`touchend` hängen am berührten Element, denn beim
-  Zoomen verschwindet oft genau der Tag unter dem Finger.
+- **Wischen** blättert, ohne Schritt im Verlauf; in der Woche auf der Leiste wochenweise, darunter tageweise. Nicht im Terminplan und nicht in den äußeren
+  24 px (Zurück-Geste des Geräts). Bereiche mit `data-no-swipe` (Griff) behandeln ihre Berührungen selbst.
+- **Griff unter dem Monat**, drei Stufen (`homebase.calendar.month`): Eine Woche, klein (Punkte), groß (Titel, füllt den Bildschirm). Ziehen, Antippen
+  (Woche/klein), Pfeil hoch/runter oder Menü. Startwert Handy klein, sonst groß; „Eine Woche“ wird nicht gemerkt. Unter Woche und klein steht der gewählte Tag,
+  bei groß öffnet ihn der Tipp als Blatt.
+- **Zeitleiste zoomen** (`homebase.calendar.hour`, 24 bis 200 px je Stunde, Startwert 48): zwei Finger oder Menü, die Uhrzeit unter den Fingern bleibt
+  stehen. Kästchen bleiben immer mindestens 44 px hoch (`dayLayout`, `least`).
+- **Tipp auf den Zeitraum** öffnet `JumpDialog` (Monat oder genaues Datum). „Heute“ ist ein Symbol mit der Tageszahl.
+- Wischen und Zoomen nutzen Touch- statt Pointer-Ereignisse, weil nur sie das Rollen des Browsers aufhalten; `touchmove`/`touchend` hängen am berührten
+  Element, denn beim Blättern verschwindet oft genau das Element unter dem Finger.
 
 **Aufgaben, Personen und Feiertage im Kalender (6b, Schritt 2):**
 - **Aufgaben** werden nur gerechnet, nie kopiert. Zugriff ausschließlich über `tasks/api.ts`; `calendarTasks` stellt sie an ihren wirksamen Termin,

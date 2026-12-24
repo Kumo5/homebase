@@ -1,9 +1,6 @@
-import { SquareDashed } from 'lucide-react';
-import { TaskItem, tasksCheckbox, type TaskEntry } from '@/modules/tasks/api';
-import { t } from '@/shared/i18n';
+import { TaskItem, type TaskEntry } from '@/modules/tasks/api';
 import { holidayLabel, type Holiday } from '@/shared/lib/holidays';
 import { cn } from '@/shared/lib/utils';
-import { Checkbox } from '@/shared/ui/checkbox';
 import { colorClasses } from '@/shared/ui/colors';
 
 /** Was der Kalender neben den Terminen an einem Tag zeigt: Aufgaben (mit Putzplan) und Feiertage */
@@ -42,37 +39,4 @@ export function TaskRows({ entries, today, showAssignee, extras }: { entries: re
       onEdit={extras.onOpenTask ? () => extras.onOpenTask?.(entry) : nothing}
     />
   ));
-}
-
-/** Aufgabe im schmalen Kopf einer Wochenspalte: Kästchen und Titel */
-export function TaskChip({ entry, extras }: { entry: TaskEntry; extras: DayExtras }) {
-  const { task, preview, overdue } = entry;
-  const title = <span className="line-clamp-3 py-0.5 hyphens-auto [overflow-wrap:anywhere]">{task.title}</span>;
-  const spoken = [task.title, preview ? t('calendar.tasks.preview') : null, overdue ? t('tasks.overdueHint') : null].filter(Boolean).join(', ');
-  return (
-    <div title={spoken} className={cn('flex min-h-11 items-center gap-2 rounded-md bg-mod-tasks/10 px-1.5 text-xs font-medium', preview && 'bg-transparent text-muted-foreground')}>
-      {preview ? (
-        <SquareDashed aria-hidden className="size-4 shrink-0" />
-      ) : extras.onComplete ? (
-        <Checkbox
-          checked={false}
-          onCheckedChange={() => extras.onComplete?.(entry)}
-          aria-label={t('tasks.check', { title: task.title })}
-          className={cn(tasksCheckbox, 'size-5 after:-inset-3.5')}
-        />
-      ) : null}
-      {extras.onOpenTask ? (
-        <button
-          type="button"
-          onClick={() => extras.onOpenTask?.(entry)}
-          aria-label={t('tasks.edit', { title: spoken })}
-          className={cn('min-h-11 min-w-0 flex-1 rounded-md text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none', overdue && 'text-destructive')}
-        >
-          {title}
-        </button>
-      ) : (
-        <span className="min-w-0 flex-1 py-1">{title}</span>
-      )}
-    </div>
-  );
 }
