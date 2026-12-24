@@ -243,6 +243,19 @@ Kachel „Frei verfügbar diesen Monat“ und nächste Abbuchungen.
 **Bestätigt (2026-12-23):** Beträge bekommen „gilt ab“. Sonst würde eine Preiserhöhung rückwirkend auch die alten Monate im
 Jahresverlauf ändern. Vorher gibt es einen Import, der nie etwas überschreibt (6.6).
 
+**Plan bestätigt (2026-12-24), zwei Teile mit je eigenem Handytest** (Vorschau: `docs/vorschau-finanzen.html`):
+- **Teil 1:** Einnahmen, Fixkosten, „gilt ab“, „frei verfügbar“, „kündbar bis“/„läuft bis“ (Hinweis 30 Tage vorher), Kachel, Beträge verbergen, Export und Import.
+- **Teil 2:** Budgets, einmalige Ausgaben und Einnahmen, zwei Diagramme (ohne Paket), Abbuchungen und Kündigungsfristen im Kalender.
+- **A) Zwei getrennte Töpfe** „Nur für mich“ und „Für alle“, nie vermischt. Der eigene Mietanteil steht bei einem selbst als Fixkosten. Neues ist immer „Nur für mich“.
+- **B) Kategorien:** Vorschlagsliste und freier Text, keine Verwaltung, keine eigenen Farben.
+- **C) Gäste sehen den Finanzbereich gar nicht** (Wunsch 2026-12-24), auch nicht „Für alle“, auch auf dem Server geschützt. Gemeinsames sehen nur Eigentümer
+  und Mitglieder. Wird jemand zum Gast, löscht die App die Finanzdaten dieses Haushalts auf dem Gerät; Bereich und Kachel verschwinden.
+- **D) Kalender:** Abbuchungen anfangs sichtbar, je Gerät ausblendbar, Privates nur bei der eigenen Person.
+- **E) IBAN:** Textfelder und Import nehmen keine an.
+- „Gilt ab“ umfasst Betrag, Rhythmus und Abbuchungstag. Neue Einträge zählen ab dem aktuellen Monat, ein früherer ist wählbar.
+- „Beträge verbergen“ gilt je Gerät überall, auch in Kachel und Kalender. Kategorien werden ohne Groß-/Kleinschreibung verglichen.
+- Nicht dabei: Kontostand, Kosten zwischen Personen aufteilen, Wöchentliches, Verschieben am Wochenende.
+
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten
 so gut wie möglich erkennen · Kochmodus (große Schrift, Bildschirm bleibt an, Schritte abhaken) · Wochenplan mit Mahlzeiten · Zutaten auf

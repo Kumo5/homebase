@@ -205,7 +205,7 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
 |---|---|---|---|
 | Eigentümer (`owner`) | ✔ | ✔ | ✔ |
 | Mitglied (`member`) | ✔ | ✔ | ✘ |
-| Gast/Nur lesen (`guest`) | ✔ (nur `household`-Daten) | ✘ | ✘ |
+| Gast/Nur lesen (`guest`) | ✔ (nur `household`-Daten, ab `0021` keine Finanzen) | ✘ | ✘ |
 
 ### Sichtbarkeit
 - `visibility = 'household'`: alle Mitglieder des Haushalts sehen es (je nach Rolle bearbeiten).
@@ -299,7 +299,8 @@ Seit `0015` (bis 200): Konto löschen. Seit `0016` (201–225): „privat bleibt
 stellen (endgültig, nur durch die anlegende Person), Regeln der Felder, keine Signale für Privates, Konto löschen mit Privatem.
 Seit `0017` (226–244): Kategorien, „ab Erledigung“, reihum. Seit `0018` (245–263): Notizen.
 Seit `0019` (264–277): Notizfotos (Gast, Fremde, fremder privater Ordner, Löschliste).
-Zusammen **277 Prüfungen** (Probelauf 2026-12-23: alle grün).
+Seit `0020` (278–303): Kalender (Probelauf 2026-12-24: 303/303 grün).
+`0021` (304–323, noch nicht gelaufen): Finanzplaner, dabei „Gäste sehen nichts“.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -436,14 +437,17 @@ Berechnung mit date-fns, mit Tests.
 | `recipe_ingredients` | `recipe_id`, `item_id`, `quantity`, `unit`, `note`, `sort_order` |
 | `meal_plan_entries` | `date`, `slot` (`'breakfast' \| 'lunch' \| 'dinner' \| 'snack'`), `recipe_id` oder `title`, `servings` |
 
-> **Überholt seit 2026-12-23:** Die folgenden drei Entwürfe (Finanzen, Verträge und Rechnungen, Dokumente) gelten nicht mehr. Neues Ziel:
-> `VISION.md` 6.3 (Fixkosten und Budgets, keine Verbindung zum Einkauf, keine Dateien). Die Tabellen werden im Plan für Phase 9 neu festgelegt.
-
-### Finanzen (Phase 9), Standard `visibility = 'private'`
+### Finanzplaner (Phase 9, `0021_finanzen`, noch NICHT angewendet)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `transactions` | `kind` (`'income' \| 'expense'`), `amount_cents int`, `booked_on date`, `category_id`, `note`, `source` (`'manual' \| 'shopping' \| 'contract'`), `source_id`, `visibility` |
-| `budgets` | `month date` (1. des Monats), `category_id` (null = gesamt), `amount_cents`, `visibility` |
+| `finance_entries` | `kind` (`'income' \| 'expense' \| 'budget'`), `title`, `category` (freier Text), `steps jsonb`, `once_on`, `ends_on`, `cancel_by`, `notes`, `visibility` (Vorgabe `private`), `moved_to_private` |
+
+- `steps` = Stufen „gilt ab“: `{"from":"2026-01-01","cents":1399,"every":1,"due":"2026-01-27"}`, aufsteigend, geprüft von `valid_finance_steps`.
+- **Ausnahme von der RLS-Vorlage:** Auch das Lesen verlangt `can_write`. Gäste bekommen keine einzige Zeile, auch keine eigenen privaten von früher.
+- Realtime-Signal nur für Gemeinsames und nur in Haushalten ohne Gäste, weil Gäste denselben Kanal hören. Sonst reicht der 60-Sekunden-Takt.
+- Wird ein Eintrag privat gestellt, leert der Server den gemeinsamen Rest (Notizen und Termine behalten dort ihren Inhalt).
+
+> **Überholt seit 2026-12-23:** Die folgenden zwei Entwürfe (Verträge und Rechnungen, Dokumente) gelten nicht mehr, siehe `VISION.md` 6.3.
 
 ### Verträge und Rechnungen (Phase 9), Standard `private`
 | Tabelle | Zusätzliche Spalten |

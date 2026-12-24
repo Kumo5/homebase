@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen und Kalender (Phase 1b, erweitert um 0003 bis 0020)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender und Finanzen (Phase 1b, erweitert um 0003 bis 0021)
 -- Spielt die Testnutzer A bis E durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -42,7 +42,7 @@ declare
 begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
     'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
-    'tasks', 'task_completions', 'task_categories', 'notes', 'calendar_events', 'calendar_event_changes'] loop
+    'tasks', 'task_completions', 'task_categories', 'notes', 'calendar_events', 'calendar_event_changes', 'finance_entries'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -163,6 +163,18 @@ declare
   xw    uuid := gen_random_uuid();   -- geänderter Tag von zw (0020)
   xm    uuid := gen_random_uuid();   -- abgesagter Tag von zm (0020)
   xn    uuid := gen_random_uuid();   -- geänderter Tag von zn (0020)
+  yg    uuid := gen_random_uuid();   -- gemeinsamer Finanzeintrag von D in hg (0021)
+  yp    uuid := gen_random_uuid();   -- privater Finanzeintrag von D in hg, bleibt privat (0021)
+  yw    uuid := gen_random_uuid();   -- privater Finanzeintrag von D, wird gemeinsam (0021)
+  ym    uuid := gen_random_uuid();   -- gemeinsamer Finanzeintrag von D, der privat gestellt wird (0021)
+  yn    uuid := gen_random_uuid();   -- privat gestellt, bevor er je hochgeladen war (0021)
+  yv    uuid := gen_random_uuid();   -- privater Finanzeintrag von D, offline gemeinsam und wieder privat (0021)
+  ye    uuid := gen_random_uuid();   -- privater Finanzeintrag von E in hg (0021)
+  yu    uuid := gen_random_uuid();   -- privater Finanzeintrag von E in hu, wo E entfernt wird (0021)
+  yq    uuid := gen_random_uuid();   -- Finanzeintrag in hq, verschwindet mit D's Konto (0021)
+  st    jsonb := '[{"from":"2026-01-01","cents":1399,"every":1,"due":"2026-01-27"},{"from":"2027-01-01","cents":1599,"every":1,"due":"2026-01-27"}]';
+  leer  jsonb := '[{"from":"2000-01-01","cents":0,"every":1}]';  -- so sieht ein geleerter Rest aus (0021)
+  falsch jsonb;                       -- unbrauchbare Stufen (0021)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
   perform pg_temp.pruefe((select not public and file_size_limit = 2097152
@@ -1414,6 +1426,8 @@ begin
   insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, visibility)
     values (zu, hu, 'Privat E in hu', '2027-01-01', '2027-01-01', 'private');
   perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where id = zu), '303a E sieht den eigenen privaten Termin');
+  insert into homebase.finance_entries (id, household_id, kind, title, steps) values (yu, hu, 'income', 'Privat E in hu', st);
+  perform pg_temp.pruefe(exists (select 1 from homebase.finance_entries where id = yu), '323a E sieht den eigenen privaten Finanzeintrag');
   wu := hu::text || '/privat/' || e::text || '/' || gen_random_uuid()::text || '.webp';
   insert into storage.objects (bucket_id, name) values ('homebase-files', wu);
   perform pg_temp.pruefe(exists (select 1 from storage.objects where name = wu), '264a E sieht das eigene private Foto');
@@ -1437,6 +1451,8 @@ begin
     '264 und auch das eigene private Notizfoto nicht mehr');
   perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id = zu),
     '303b und auch den eigenen privaten Termin nicht mehr');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.finance_entries),
+    '323b und auch keine Finanzen mehr');
 
   -- Signale: gemeinsam eines, privat keines
   execute 'reset role';
@@ -2534,6 +2550,213 @@ begin
   perform homebase.set_holiday_region(hg, null);
   perform pg_temp.pruefe((select holiday_region is null from homebase.households where id = hg), '296c „Keine Feiertage anzeigen“ ist wieder leer');
 
+  -- ================================================================ 0021: Finanzplaner (D Eigentümer, E Mitglied in hg)
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.finance_entries (id, household_id, kind, title, category, steps, cancel_by, visibility)
+    values (yg, hg, 'expense', 'Miete', 'Wohnen', st, '2027-01-10', 'household'),
+           (ym, hg, 'expense', 'Sportkurs', 'Freizeit', st, null, 'household');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1
+      and (select topic = 'homebase:household:' || hg and payload ->> 't' = 'finance_entries' from signale),
+    '304 gemeinsame Einträge senden genau ein Signal (Haushalt ohne Gäste)');
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.finance_entries (id, household_id, kind, title, steps, notes)
+    values (yp, hg, 'income', 'Gehalt', st, 'geheim'), (yw, hg, 'expense', 'Erst privat', st, null);
+  update homebase.finance_entries set notes = 'sehr geheim', updated_at = '2100-01-01' where id = yp;
+  get diagnostics n = row_count;
+  execute 'reset role';
+  perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0
+      and (select count(*) from homebase.finance_entries where id in (yp, yw) and visibility = 'private') = 2,
+    '305 ohne Angabe ist ein Eintrag privat, und Privates sendet kein Signal');
+
+  -- E (Mitglied): Gemeinsames sehen und ändern, Privates weder sehen noch ändern
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select created_by = d and steps = st and cancel_by = '2027-01-10' from homebase.finance_entries where id = yg),
+    '306a ein Mitglied sieht den gemeinsamen Eintrag');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.finance_entries where id in (yp, yw)),
+    '306b privat bleibt privat: E sieht D''s private Einträge nicht');
+  update homebase.finance_entries set title = 'Kaltmiete', created_by = e, household_id = hu, updated_at = '2100-01-02' where id = yg;
+  perform pg_temp.pruefe((select title = 'Kaltmiete' and created_by = d and household_id = hg from homebase.finance_entries where id = yg),
+    '307a E darf Gemeinsames ändern; Haushalt und Ersteller stehen fest');
+  update homebase.finance_entries set title = 'zu alt', updated_at = '2100-01-01' where id = yg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select title = 'Kaltmiete' from homebase.finance_entries where id = yg), '307b eine ältere Fassung wird verworfen');
+  update homebase.finance_entries set title = 'gekapert', updated_at = '2100-02-01' where id = yp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '308a E kann D''s privaten Eintrag nicht ändern');
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps, updated_at)
+      values (yp, hg, 'income', 'gekapert', st, '2100-02-01')
+      on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 308b auch nicht per Upsert übernehmen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps, created_by)
+      values (gen_random_uuid(), hg, 'expense', 'untergeschoben', st, d);
+    raise exception 'FEHLER: 308c E darf keinen Eintrag im Namen von D anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  insert into homebase.finance_entries (id, household_id, kind, title, steps) values (ye, hg, 'income', 'Gehalt E', st);
+  perform pg_temp.als(d);
+  update homebase.finance_entries set title = 'gekapert', updated_at = '2100-02-01' where id = ye;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and not exists (select 1 from homebase.finance_entries where id = ye),
+    '309 auch der Eigentümer sieht und ändert private Einträge anderer nicht');
+
+  -- Privat → gemeinsam
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  update homebase.finance_entries set visibility = 'household', updated_at = '2100-01-01' where id = yw;
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 1, '310a ein Eintrag wird gemeinsam: ein Signal');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.finance_entries where id = yw), '310b und E sieht ihn');
+
+  -- Gemeinsam → privat: nie direkt, nur als Umzug, nur durch D; der Rest ist leer
+  perform pg_temp.als(d);
+  update homebase.finance_entries set visibility = 'private', title = 'heimlich', updated_at = '2100-01-02' where id = yw;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select visibility = 'household' and title = 'Erst privat' from homebase.finance_entries where id = yw),
+    '311a direkt privat stellen wird verworfen, ohne hängen zu bleiben');
+  perform pg_temp.als(e);
+  update homebase.finance_entries set moved_to_private = true, deleted_at = now(), updated_at = '2100-01-05' where id = ym;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and title = 'Sportkurs' from homebase.finance_entries where id = ym),
+    '311b E darf D''s Eintrag nicht privat stellen');
+  update homebase.finance_entries set notes = 'E war schneller', updated_at = '2100-02-01' where id = ym;
+  perform pg_temp.als(d);
+  insert into homebase.finance_entries (id, household_id, kind, title, category, steps, visibility, moved_to_private, deleted_at, updated_at)
+    values (ym, hg, 'expense', 'Sportkurs', 'Freizeit', st, 'household', true, now(), '2100-01-10')
+    on conflict (id) do update set title = excluded.title, steps = excluded.steps, visibility = excluded.visibility,
+      moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = '–' and category is null and notes is null
+                                      and steps = leer and updated_at = '2100-02-01' from homebase.finance_entries where id = ym),
+    '311c D stellt privat: gewinnt auch gegen Neueres, und auf dem Server bleiben keine Beträge liegen');
+  perform pg_temp.als(e);
+  update homebase.finance_entries set title = 'Sportkurs', steps = st, deleted_at = null, moved_to_private = false, updated_at = '2100-03-01' where id = ym;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = '–' from homebase.finance_entries where id = ym),
+    '311d danach kann ihn niemand zurückholen, auch kein Gerät mit altem Stand');
+  perform pg_temp.als(d);
+  insert into homebase.finance_entries (id, household_id, kind, title, category, steps, once_on, notes, visibility, moved_to_private, deleted_at)
+    values (yn, hg, 'income', 'Bonus', 'Arbeit', st, '2027-01-01', 'geheim', 'household', true, now());
+  perform pg_temp.pruefe((select title = '–' and kind = 'expense' and category is null and steps = leer and once_on is null and notes is null
+                            and deleted_at is not null from homebase.finance_entries where id = yn),
+    '312 vor dem ersten Hochladen privat gestellt: der Inhalt wird gar nicht erst gespeichert');
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  insert into homebase.finance_entries (id, household_id, kind, title, steps) values (yv, hg, 'expense', 'Hin und her', st);
+  insert into homebase.finance_entries (id, household_id, kind, title, steps, visibility, moved_to_private, deleted_at, updated_at)
+    values (yv, hg, 'expense', 'Hin und her', st, 'household', true, now(), '2100-01-01')
+    on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, moved_to_private = excluded.moved_to_private,
+      deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select visibility = 'private' and not moved_to_private and deleted_at is not null from homebase.finance_entries where id = yv),
+    '313a offline gemeinsam und wieder privat: die Zeile bleibt privat');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 0, '313b dabei entsteht kein Signal');
+  perform pg_temp.als(d);
+  update homebase.finance_entries set deleted_at = now(), updated_at = '2100-04-01' where id = yw;
+  update homebase.finance_entries set deleted_at = null, updated_at = '2100-04-02' where id = yw;
+  perform pg_temp.pruefe((select deleted_at is null and steps = st from homebase.finance_entries where id = yw),
+    '314 normales Löschen lässt sich rückgängig machen, samt Beträgen');
+
+  -- E als Gast: sieht vom Finanzbereich GAR NICHTS
+  perform homebase.set_member_role(me1, 'guest');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where id = zg),
+    '315a Gegenprobe: E ist Gast und sieht gemeinsame Termine weiterhin');
+  perform pg_temp.pruefe((select count(*) from homebase.finance_entries) = 0,
+    '315b ein Gast sieht keinen einzigen Finanzeintrag, weder gemeinsame noch fremde private noch eigene von früher');
+  update homebase.finance_entries set title = 'vom Gast', updated_at = '2100-05-01' where id in (yg, yw, ye);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '315c ein Gast kann nichts ändern');
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps) values (gen_random_uuid(), hg, 'expense', 'Gast', st);
+    raise exception 'FEHLER: 315d ein Gast darf nichts anlegen, auch nichts Privates';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps, updated_at) values (yg, hg, 'expense', 'Gast', st, '2100-05-01')
+      on conflict (id) do update set title = excluded.title, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 315e auch nicht per Upsert auf einen gemeinsamen Eintrag';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(d);
+  update homebase.finance_entries set notes = 'mit Gast im Haushalt', updated_at = '2100-05-02' where id = yg;
+  get diagnostics n = row_count;
+  execute 'reset role';
+  perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0,
+    '315g mit einem Gast im Haushalt geht kein Signal raus: Er erfährt auch nicht, wann sich etwas ändert');
+  perform pg_temp.als(d);
+  perform homebase.set_member_role(me1, 'member');
+  perform pg_temp.als(e);
+  perform pg_temp.pruefe((select title = 'Kaltmiete' from homebase.finance_entries where id = yg)
+      and exists (select 1 from homebase.finance_entries where id = ye),
+    '315f wieder Mitglied: Gemeinsames und die eigenen privaten Einträge sind wieder da');
+
+  -- Unbrauchbare Werte
+  perform pg_temp.als(d);
+  foreach falsch in array array[
+    '[]', '{}', '"x"', '[1]', '[null]',
+    '[{"cents":100,"every":1}]', '[{"from":"2026-01-01","every":1}]', '[{"from":"2026-01-01","cents":100}]',
+    '[{"from":"2026-01-15","cents":100,"every":1}]', '[{"from":"2026-13-01","cents":100,"every":1}]',
+    '[{"from":"2026-01-01","cents":-100,"every":1}]', '[{"from":"2026-01-01","cents":9.99,"every":1}]',
+    '[{"from":"2026-01-01","cents":"100","every":1}]', '[{"from":"2026-01-01","cents":1000000000,"every":1}]',
+    '[{"from":"2026-01-01","cents":100,"every":2}]', '[{"from":"2026-01-01","cents":100,"every":1,"due":"2026-02-31"}]',
+    '[{"from":"2026-01-01","cents":100,"every":1,"due":5}]', '[{"from":"2026-01-01","cents":100,"every":1,"iban":"x"}]',
+    '[{"from":"2026-02-01","cents":100,"every":1},{"from":"2026-01-01","cents":200,"every":1}]',
+    '[{"from":"2026-01-01","cents":100,"every":1},{"from":"2026-01-01","cents":200,"every":1}]']::jsonb[] loop
+    begin
+      insert into homebase.finance_entries (id, household_id, kind, title, steps) values (gen_random_uuid(), hg, 'expense', 'x', falsch);
+      raise exception 'FEHLER: 316 unbrauchbare Stufen müssen abgelehnt werden: %', falsch;
+    exception when check_violation then null;
+    end;
+  end loop;
+  insert into homebase.finance_entries (id, household_id, kind, title, category, steps, once_on)
+    values (gen_random_uuid(), hg, 'budget', 'Lebensmittel', 'Lebensmittel', '[{"from":"2026-01-01","cents":30000,"every":1}]', null),
+           (gen_random_uuid(), hg, 'expense', 'Reifen', null, '[{"from":"2026-12-01","cents":32000,"every":1,"due":null}]', '2026-12-09'),
+           (gen_random_uuid(), hg, 'expense', 'Gratismonat', null, '[{"from":"2026-12-01","cents":0,"every":12,"due":"2028-02-29"}]', null);
+  perform pg_temp.pruefe((select count(*) from homebase.finance_entries where household_id = hg and title in ('Lebensmittel', 'Reifen', 'Gratismonat')) = 3,
+    '317a Budget, Einmaliges, 0 € und der 29. Februar gehen');
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps) values (gen_random_uuid(), hg, 'budget', 'x', leer);
+    raise exception 'FEHLER: 317b ein Budget braucht eine Kategorie';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, category, steps, once_on)
+      values (gen_random_uuid(), hg, 'budget', 'x', 'x', leer, '2026-12-01');
+    raise exception 'FEHLER: 317c ein Budget ist nie einmalig';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps) values (gen_random_uuid(), hg, 'expense', '', st);
+    raise exception 'FEHLER: 317d ein Eintrag braucht eine Bezeichnung';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from homebase.finance_entries where id = yg;
+    raise exception 'FEHLER: 318 echtes Löschen muss verboten sein';
+  exception when insufficient_privilege then null;
+  end;
+  insert into homebase.finance_entries (id, household_id, kind, title, steps, visibility) values (yq, hq, 'expense', 'Allein', st, 'household');
+  perform pg_temp.als(b);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.finance_entries where household_id = hg), '319a ein fremdes Konto sieht keine Finanzen');
+  begin
+    insert into homebase.finance_entries (id, household_id, kind, title, steps) values (gen_random_uuid(), hg, 'expense', 'fremd', st);
+    raise exception 'FEHLER: 319b und darf hier nichts anlegen';
+  exception when insufficient_privilege then null;
+  end;
+
   perform pg_temp.als(d);
   res := homebase.account_deletion_overview();
   perform pg_temp.pruefe(res -> 'blocked' = '["Gemeinsam 7e"]'
@@ -2644,6 +2867,15 @@ begin
       and (select count(*) from homebase.calendar_events where id in (zm, zn) and created_by = e and deleted_at is not null) = 2
       and exists (select 1 from homebase.calendar_events where id = ze and created_by = e and visibility = 'private'),
     '298 gemeinsame Termine und einzelne Tage bleiben und gehören jetzt E, E''s private bleiben privat');
+  perform pg_temp.pruefe(not exists (select 1 from homebase.finance_entries where id in (yp, yv, yu, yq))
+      and not exists (select 1 from homebase.finance_entries where household_id in (hd, hq, hu))
+      and not exists (select 1 from homebase.finance_entries where household_id = hg and visibility = 'private' and created_by <> e),
+    '320 private Finanzen des gelöschten Kontos sind endgültig weg, nicht übergeben');
+  perform pg_temp.pruefe((select created_by = e and title = 'Kaltmiete' and steps = st from homebase.finance_entries where id = yg)
+      and exists (select 1 from homebase.finance_entries where id = yw and created_by = e and visibility = 'household')
+      and (select count(*) from homebase.finance_entries where id in (ym, yn) and created_by = e and deleted_at is not null) = 2
+      and exists (select 1 from homebase.finance_entries where id = ye and created_by = e and visibility = 'private'),
+    '321 gemeinsame Finanzen bleiben und gehören jetzt E, E''s private bleiben privat');
   perform pg_temp.pruefe(not exists (select 1 from homebase.household_invitations
                    where household_id = hg and used_at is null and revoked_at is null),
     '194 offene Einladungen des Kontos sind zurückgezogen');
@@ -2749,6 +2981,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform 1 from homebase.finance_entries;
+    raise exception 'FEHLER: 322 Nicht angemeldete Besucher dürfen keine Finanzen lesen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform homebase.set_holiday_region(ha, 'BY');
     raise exception 'FEHLER: 302 Nicht angemeldete Besucher dürfen kein Bundesland einstellen';
   exception when insufficient_privilege then null;
@@ -2804,9 +3041,9 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  raise notice 'Alle 303 Rechte-Tests bestanden.';
+  raise notice 'Alle 323 Rechte-Tests bestanden.';
 end $$;
 
-select 'Alle 303 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 323 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

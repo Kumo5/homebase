@@ -408,6 +408,7 @@ Realtime ist **kein zweiter Datenweg**, nur ein zusätzlicher Auslöser für den
   session_id, keine Inhalte. (2) Mitglieder sehen die session_id der anderen (kein Zugangsschlüssel, nur eine
   Geräte-Kennung). (3) Ein neuer Beitritt erreicht ein zweites Gerät desselben Kontos erst über den 60-s-Takt
   (dessen Kanal zum neuen Haushalt ist noch nicht offen).
+- **Finanzen (ab `0021`):** Signal nur in Haushalten ohne Gäste, sonst wüssten Gäste, wann sich etwas ändert; dann gilt der 60-Sekunden-Takt.
 - **Spätere Tabellen mit `visibility = 'private'`:** private Zeilen dürfen kein Signal an den Haushalt senden
   (sonst sähe man, *wann* jemand etwas Privates ändert). Regelt die jeweilige Migration.
 
