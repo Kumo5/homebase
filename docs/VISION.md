@@ -273,8 +273,9 @@ Haushalts-Ereignisse.
 - **Monatliche Erinnerung an einen Export.** Fotos sind nicht dabei.
   **Bestätigt (2026-12-23):** ein Import, der nur ergänzt und nie überschreibt, **vor** dem Finanzplaner.
 
-**Import, Plan bestätigt (2026-12-24):** Schritt 1 HOMEBASE-Export (.json), eigener Handytest, dann Schritt 2 Kalenderdatei (.ics, einmalig, kein Abgleich).
-Kein Excel, CSV, PDF, keine Kontoauszüge.
+**Import, Plan bestätigt (2026-12-24):** HOMEBASE-Export (.json), umgesetzt, Handytest bestanden (2026-12-24). Kein Excel, CSV, PDF, keine Kontoauszüge.
+- **Spätere Idee (Wunsch 2026-12-24, vorerst weggelassen):** Kalenderdatei (.ics) aus Google, Apple oder Outlook einlesen, einmalig, kein Abgleich. Gleicher
+  Ablauf wie beim HOMEBASE-Export; Wiederholungen, die die App nicht kennt, zeigt die Vorschau als „nicht übertragbar“.
 - Nur hinzufügen, nie ändern oder löschen. Schon Vorhandenes wird übersprungen, es gilt die heutige Fassung; dieselbe Datei zweimal ergibt nichts doppelt.
 - Vorhandene Artikel, Kategorien, Geschäfte und Lagerorte gleichen Namens werden mitbenutzt, nicht angefasst. Einkaufslisten kommen als eigene Liste dazu.
 - Nicht dabei: Fotos, Mitglieder, Einstellungen, Verläufe. Privates bleibt privat, Gäste importieren nicht, nichts landet automatisch auf der Einkaufsliste.

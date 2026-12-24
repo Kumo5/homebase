@@ -161,9 +161,9 @@ du eine neue Phase beginnst.
   gilt für die ganze App). Verhalten in ARCHITEKTUR.md „Termine verschieben“. Keine DB-Änderung, keine Pakete, 678 Tests, Browser-Test (360, 820, 1280 px, auch Gast) mit
   erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. **Danach: 6c.**
   Verschieben vom Nutzer auf Samsung, iPad und PC bestätigt, **Kalender „erst mal fertig“** (2026-12-24).
-  **Import, Schritt 1 (HOMEBASE-Export einlesen, zurücknehmen, monatliche Export-Erinnerung): umgesetzt und hochgeladen** (2026-12-24, Checkliste Handy und iPad beim Nutzer offen;
-  nach seiner Rückmeldung **Schritt 2: Kalenderdatei .ics**). Plan in VISION 6.6, Verhalten in ARCHITEKTUR.md „Import“. Keine DB-Änderung, keine Pakete.
-  711 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). Danach Finanzplaner (eigener Plan zuerst), dann globale Suche und „Schnell hinzufügen“.
+  **Import, Schritt 1 (HOMEBASE-Export einlesen, zurücknehmen, monatliche Export-Erinnerung): umgesetzt und hochgeladen** (2026-12-24, Handytest bestanden;
+  Schritt 2, Kalenderdatei .ics, auf Wunsch vorerst weggelassen). Plan in VISION 6.6, Verhalten in ARCHITEKTUR.md „Import“. Keine DB-Änderung, keine Pakete.
+  711 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). **Jetzt Finanzplaner:** Plan und Vorschau (`docs/vorschau-finanzen.html`) gezeigt, OK steht aus, noch nichts gebaut; dann globale Suche und „Schnell hinzufügen“.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
