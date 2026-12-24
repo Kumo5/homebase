@@ -208,7 +208,8 @@ lassen sich dort abhaken · später auch Essensplan und Fixkosten · Kachel „H
   Feiertage. A) Ansicht je Gerät merken, Start am Handy Agenda, sonst Monat · B) Jahr markiert nur Termine und Feiertage, keine Aufgaben ·
   C) Personenfilter lässt Termine ohne Person und Aufgaben ohne Zuständige sichtbar · D) Aufgaben im Kalender ausblendbar, je Gerät, anfangs an ·
   E) nur in Teilen eines Bundeslands geltende Feiertage mit Zusatz „nicht überall“.
-- **Vorgemerkt (Wunsch 2026-12-24, nicht jetzt):** am Handy zwischen Tagen, Wochen und Monaten wischen; nach dem Praxistest entscheiden.
+- **Nach 6b, vor 6c (Wunsch 2026-12-24):** eigener Schritt „Bedienung wie im Samsung-Kalender“ (Monat mit zwei Fingern zoomen, wischen zwischen Tagen,
+  Wochen und Monaten, weitere Gesten) und Zoomen der ganzen App abschalten. Einzelheiten und Grenzen in `CLAUDE.md`.
 - **6c Ganze App:** globale Suche, „Schnell hinzufügen“, monatliche Export-Erinnerung (6.6).
 - Neue Termine stehen auf „Für alle“ (umschaltbar) · Farbe je Termin aus der festen Farbliste, keine Kategorien · die Kachel zeigt nur
   Termine · alle Mitglieder (keine Gäste) dürfen gemeinsame Termine ändern und löschen · Geburtstage sind jährliche, ganztägige Termine ·

@@ -138,6 +138,17 @@ du eine neue Phase beginnst.
   - Personenfilter: Termine ohne Person und Aufgaben ohne Zuständige bleiben sichtbar.
   - Feiertage: Bundesland oder keine je Haushalt in den Einstellungen, nur Eigentümer, online über `set_holiday_region` (Spalte `holiday_region` seit 0020);
     Anzeige offline; nur teilweise geltende mit „nicht überall“; auch im Jahr markiert. Keine DB-Änderung, keine Pakete. Hochladen erst nach Freigabe.
+  **Nach Schritt 2 (Wunsch 2026-12-24, noch nicht begonnen, vorher Plan zeigen und auf OK warten), vor 6c:**
+  - **Zoomen der ganzen App abschalten:** Zwei-Finger-Zoom und Doppeltipp-Zoom überall unterbinden, so gut es auf Android und iPhone/iPad geht. Ziehen am
+    Griff und das Vergrößern von Fotos müssen weiter gehen. *Vorschlag:* als Erstes, weil die Gesten darauf aufbauen. Beachten: Heute steht nur
+    `width=device-width, initial-scale=1, viewport-fit=cover` in `index.html`. Artikelfotos (`ImageViewer`) werden nur bildschirmfüllend gezeigt, weiter
+    hinein geht es dort bisher nur über den Browser-Zoom → sie brauchen vorher einen eigenen Zoom; Notizfotos (`NotePhoto`) vergrößern schon per Tipp.
+    Grenzen: Safari ignoriert `user-scalable=no` (zusätzlich `touch-action` und `gesturestart`, auf echten Geräten testen); auf Android hebt die
+    Bedienungshilfe „Zoom erzwingen“ die Sperre auf; Bildschirmlupe des Geräts und Strg +/− am PC bleiben.
+  - **„Bedienung wie im Samsung-Kalender“ (eigener Schritt):** Monatsansicht mit zwei Fingern zoomen (Tage größer = mehr Termine sichtbar, oder kleiner);
+    wischen zwischen Tagen, Wochen und Monaten; weitere bewährte Gesten. *Vorschläge, noch unbestätigt:* Zeitleiste mit zwei Fingern strecken;
+    Tipp auf den Zeitraum oben = zu einem Datum springen; Termin lange drücken und verschieben (Serie fragt nach, Rückgängig); Monat nach oben schieben =
+    nur eine Woche, mehr Platz für die Tagesliste. Regel: Jede Geste hat auch einen Knopf oder Tipp-Weg.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
