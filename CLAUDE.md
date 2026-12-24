@@ -132,13 +132,13 @@ du eine neue Phase beginnst.
   Handy-Checkliste beim Nutzer offen). Keine DB-Änderung, keine Pakete, 620 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten,
   Prüfagent (Befunde behoben). Neu: `tasks/api.ts`, `tasks/data/calendar.ts`, `calendar/data/filter.ts`, `shared/lib/holidays.ts`, Einstellungen →
   Haushalte → Feiertage (nur Eigentümer). Verhalten in ARCHITEKTUR.md „Aufgaben, Personen und Feiertage im Kalender“.
-  **Zoom: umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Alle Fotos in einer Vollbildansicht mit eigenem Zoom
+  **Zoom: umgesetzt und hochgeladen** (2026-12-24, Handy-Checkliste beim Nutzer offen). Alle Fotos in einer Vollbildansicht mit eigenem Zoom
   (`shared/files/ImageViewer.tsx`, `zoom.ts`), danach App-Zoom abgeschaltet; Regel und Grenzen in DESIGN.md „Zoom“. 624 Tests, Browser-Test
   (360, 820, 1280 px), Prüfagent. Echte Fingergesten und Safari testet der Nutzer.
-  **Als Nächstes (Wunsch 2026-12-24, vorher Plan zeigen und auf OK warten), der Reihe nach, vor 6c:**
-  - **Fotogröße in Notizen:** Anzeigegröße eines Fotos beim Bearbeiten ändern: PC/iPad mit Griff an der Ecke, Handy mit Knöpfen (Klein, Mittel, Groß,
-    Volle Breite). Nur die Anzeige ändert sich, die Datei bleibt gleich. Vorhandene Notizen bleiben unverändert und zeigen Fotos wie bisher.
-    Ein einfacher Tipp in der Leseansicht öffnet weiter das Vollbild.
+  **Fotogröße in Notizen: umgesetzt, NICHT hochgeladen** (2026-12-24, wartet auf Freigabe). Beim Schreiben Foto antippen: Klein, Mittel, Groß, Volle Breite,
+  Automatisch, Vollbild; PC/iPad dazu Griff an der Ecke. Zusatz im Notiztext (`![Foto, 50 Prozent](…)`), vorhandene Notizen unverändert; Verhalten in
+  ARCHITEKTUR.md „Fotogröße“. Keine DB-Änderung, keine Pakete, 626 Tests, Browser-Test (360, 744, 820, 1280 px) mit erfundenen Konten, Prüfagent.
+  **Als Nächstes (Wunsch 2026-12-24, vorher Plan zeigen und auf OK warten), vor 6c:**
   - **„Bedienung wie im Samsung-Kalender“ (eigener Schritt):** Monatsansicht mit zwei Fingern zoomen (Tage größer = mehr Termine sichtbar, oder kleiner);
     wischen zwischen Tagen, Wochen und Monaten; weitere bewährte Gesten. *Vorschläge, noch unbestätigt:* Zeitleiste mit zwei Fingern strecken;
     Tipp auf den Zeitraum oben = zu einem Datum springen; Termin lange drücken und verschieben (Serie fragt nach, Rückgängig); Monat nach oben schieben =

@@ -21,6 +21,26 @@ export const photoFromAddress = (address: unknown): string | null => (typeof add
 
 /** Wofür das Foto steht. Mehr als Buchstaben, Ziffern und einfache Satzzeichen gibt es darin nicht. */
 export const isPlainAlt = (alt: string) => /^[\p{L}\p{N} .,-]*$/u.test(alt);
+
+/**
+ * Anzeigegröße: Breite in Prozent des Textes, als Zusatz in der Beschreibung (`![Foto, 50 Prozent](datei:…)`). Ältere
+ * Fassungen der App zeigen das Foto damit wie bisher und behalten den Zusatz. Ohne Zusatz = bisherige Größe.
+ */
+export const PHOTO_WIDTH_MIN = 20;
+const WIDTH = /, (\d{2,3}) Prozent$/;
+
+/** Beschreibung ohne den Zusatz und die Breite; null = automatisch */
+export function photoSize(alt: string): { label: string; width: number | null } {
+  const found = WIDTH.exec(alt);
+  const width = Number(found?.[1]);
+  return found && width >= PHOTO_WIDTH_MIN && width <= 100 ? { label: alt.slice(0, found.index), width } : { label: alt, width: null };
+}
+
+export const withPhotoWidth = (alt: string, width: number | null): string => `${photoSize(alt).label}${width === null ? '' : `, ${width} Prozent`}`;
+
+/** Breite beim Ziehen: in 5-Prozent-Schritten, nie breiter als der Text */
+export const snapWidth = (percent: number): number => Math.min(100, Math.max(PHOTO_WIDTH_MIN, Math.round(percent / 5) * 5));
+
 export const photoLine = (path: string, alt: string) => `![${alt}](datei:${path})`;
 export const isPhotoLine = (line: string) => LINE.test(line);
 

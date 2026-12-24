@@ -2,7 +2,7 @@ import { mergeAttributes, Node as TiptapNode } from '@tiptap/react';
 import type { Node } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { t } from '@/shared/i18n';
-import { isPhotoPath } from '../data/photoText';
+import { isPhotoPath, photoSize, withPhotoWidth } from '../data/photoText';
 
 /**
  * Ein Foto auf einer eigenen Zeile. Bewusst nicht in der Gruppe „block“: So kann es nie in eine Liste, ein Zitat oder
@@ -18,7 +18,9 @@ export const Photo = TiptapNode.create({
       tag: 'img[data-photo]',
       getAttrs: (element) => {
         const path = element.getAttribute('data-photo');
-        return isPhotoPath(path) ? { path, alt: t('notes.photo') } : false;
+        const alt = element.getAttribute('alt') ?? '';
+        // Die Anzeigegröße reist beim Kopieren mit
+        return isPhotoPath(path) ? { path, alt: withPhotoWidth(t('notes.photo'), photoSize(alt).width) } : false;
       },
     },
   ],

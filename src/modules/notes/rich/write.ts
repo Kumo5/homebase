@@ -1,5 +1,5 @@
 import type { Node } from '@tiptap/pm/model';
-import { photoLine } from '../data/photoText';
+import { photoLine, photoSize } from '../data/photoText';
 import { parseNote, type Block, type Parsed } from './parse';
 
 /**
@@ -457,7 +457,7 @@ export function outline(node: Node, withMarks = true): unknown {
     const line = keyOf([withMarks ? lineOf(node) : lineOf(node).map((x) => ({ c: x.c, marks: [] }))]);
     return node.type.name === 'heading' ? ['h', node.attrs.level, line] : line;
   }
-  if (node.type.name === 'photo') return ['photo', node.attrs.path];
+  if (node.type.name === 'photo') return ['photo', node.attrs.path, photoSize(String(node.attrs.alt)).width];
   if (/^table(?:Cell|Header)$/.test(node.type.name)) return [node.type.name, node.attrs.align ?? null, outline(node.firstChild!, withMarks)];
   const children = childrenOf(node);
   // Leerzeilen am Ende, in Listenpunkten und Zitaten auch am Anfang, trägt der Text nicht

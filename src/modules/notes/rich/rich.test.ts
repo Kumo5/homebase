@@ -5,6 +5,7 @@ import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, CellSelection, ta
 import { describe, expect, it } from 'vitest';
 import { cleanContent, hasChanges, toDraft } from '../data/content';
 import { plainText, withoutTitleLine } from '../data/markdown';
+import { isPhotoLine, photoPaths, photoSize, snapWidth, withPhotoWidth } from '../data/photoText';
 import { isUntouched, loadNote, pastedContent } from './editor';
 import { parseNote } from './parse';
 import { extensions } from './schema';
@@ -349,6 +350,35 @@ describe('Fotos', () => {
     }
     expect(loadNote(A.replace(')', ' "Titel")'))).toBeNull();
     expect(loadNote(A.replace('Foto', 'a & b'))).toBeNull();
+  });
+
+  it('Anzeigegröße: steht nur beim Foto, alles andere bleibt Zeichen für Zeichen', () => {
+    const resize = (width: number | null) => (tr: Transaction, doc: Node) => {
+      let pos = -1;
+      doc.forEach((node, offset) => void (node.type.name === 'photo' && pos < 0 && (pos = offset)));
+      return tr.setNodeMarkup(pos, undefined, { path: PATH_A, alt: withPhotoWidth(String(doc.nodeAt(pos)!.attrs.alt), width) });
+    };
+    const note = `* a\n\noben\n${A}\nunten\n\n${B}\n***\n- [x] fertig`;
+    const half = A.replace('Foto', 'Foto, 50 Prozent');
+    const smaller = edit(note, resize(50));
+    // Um das geänderte Foto stehen danach wie überall Leerzeilen
+    expect(smaller).toContain(half);
+    expect(smaller.replace(half, A).replace(/\n+/g, '\n')).toBe(note.replace(/\n+/g, '\n'));
+    // Öffnen allein ändert nichts, auch nicht an der Größe
+    expect(load(smaller).write(load(smaller).doc)).toBe(smaller);
+    expect(edit(smaller, insert('unten', '!'))).toContain(half);
+    expect(edit(smaller, resize(75))).toContain('![Foto, 75 Prozent](');
+    expect(edit(smaller, resize(null))).toContain(A);
+    expect(outline(read(smaller))).not.toEqual(outline(read(note)));
+  });
+
+  it('Anzeigegröße lesen', () => {
+    expect(['Foto', 'Foto, 50 Prozent', 'Foto, 100 Prozent', 'Foto, 5 Prozent', 'Foto, 300 Prozent', ''].map((alt) => photoSize(alt).width)).toEqual([null, 50, 100, null, null, null]);
+    expect(photoSize('Foto, 50 Prozent').label).toBe('Foto');
+    expect(withPhotoWidth('Foto, 50 Prozent', 25)).toBe('Foto, 25 Prozent');
+    expect([3, 22, 48, 73, 140].map(snapWidth)).toEqual([20, 20, 50, 75, 100]);
+    expect(isPhotoLine(A.replace('Foto', 'Foto, 50 Prozent'))).toBe(true);
+    expect(photoPaths(A.replace('Foto', 'Foto, 50 Prozent'))).toEqual([PATH_A]);
   });
 
   it('Rücktaste unter einem Foto markiert es zuerst', () => {
