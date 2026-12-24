@@ -17,4 +17,5 @@ export const calendarModule: ModuleManifest = {
   page: lazy(() => import('./pages/CalendarPage')),
   dashboardTile: lazy(() => import('./components/CalendarTile')),
   syncTables: calendarTables,
+  importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

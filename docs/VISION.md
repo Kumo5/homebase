@@ -97,7 +97,7 @@ Pfeil „A ◄─ B“ heißt: B benutzt A (über `api.ts`).
 | Globale Suche | 6c, wächst mit | lokal in Dexie, einfache Textsuche; Module liefern Suchanbieter. Im Einkauf sucht das Eingabefeld selbst |
 | „Schnell hinzufügen“ auf der Startseite | 6c | Einkauf, Aufgabe, Termin, Notiz |
 | Monatliche Erinnerung an den Export | 6c | Hinweis auf der Startseite (6.6) |
-| Export / Backup | 3c (nur JSON-Export), Import und CSV je Modul später | JSON-Export aller Daten des aktiven Haushalts; Import erst später (kann Daten überschreiben, Supabase ist ohnehin die Sicherung) |
+| Export / Backup | 3c (nur JSON-Export), Import mit 6c | JSON-Export aller Daten des aktiven Haushalts; Import, der nur hinzufügt (6.6) |
 | Konto löschen | 7 (bevor weitere Mitglieder dazukommen) | doppelte Bestätigung, Edge Function |
 | Benachrichtigungsübersicht | 6 | soll entfallen (Vorschlag, siehe 6.2) |
 | Push-Benachrichtigungen | 11 | ganz und je Art abschaltbar (6.5) |
@@ -270,8 +270,19 @@ Haushalts-Ereignisse.
 ### 6.6 Für die ganze App (Vorschlag: mit Phase 6c)
 - **Globale Suche** über alle Bereiche, auf dem Gerät, auch offline.
 - **„Schnell hinzufügen“** (Plus) auf der Startseite: Einkauf, Aufgabe, Termin, Notiz.
-- **Monatliche Erinnerung an einen Export.** Zu bedenken: Der Export lässt sich bisher nicht wieder einlesen und enthält keine Fotos.
+- **Monatliche Erinnerung an einen Export.** Fotos sind nicht dabei.
   **Bestätigt (2026-12-23):** ein Import, der nur ergänzt und nie überschreibt, **vor** dem Finanzplaner.
+
+**Import, Plan bestätigt (2026-12-24):** Schritt 1 HOMEBASE-Export (.json), eigener Handytest, dann Schritt 2 Kalenderdatei (.ics, einmalig, kein Abgleich).
+Kein Excel, CSV, PDF, keine Kontoauszüge.
+- Nur hinzufügen, nie ändern oder löschen. Schon Vorhandenes wird übersprungen, es gilt die heutige Fassung; dieselbe Datei zweimal ergibt nichts doppelt.
+- Vorhandene Artikel, Kategorien, Geschäfte und Lagerorte gleichen Namens werden mitbenutzt, nicht angefasst. Einkaufslisten kommen als eigene Liste dazu.
+- Nicht dabei: Fotos, Mitglieder, Einstellungen, Verläufe. Privates bleibt privat, Gäste importieren nicht, nichts landet automatisch auf der Einkaufsliste.
+- In der App Gelöschtes und vermutlich doppelte Termine zeigt die Vorschau getrennt und ohne Haken. Nur online nach vollständigem Abgleich, alles oder nichts.
+- „Import zurücknehmen“ entfernt nur, was seitdem niemand geändert oder benutzt hat.
+- **Gemeinsamer Haushalt (Wunsch):** vor dem Speichern noch einmal deutlich nachfragen, mit Name des Haushalts und Anzahl der Einträge.
+- Die monatliche Export-Erinnerung kommt beim Import mit; globale Suche und „Schnell hinzufügen“ nach dem Finanzplaner.
+- **Spätere Idee (Wunsch 2026-12-24, jetzt nicht bauen):** Fotos in Export und Import, z. B. als ZIP, damit der Export eine vollständige Sicherung ist.
 
 ### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)
 - **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,

@@ -4,7 +4,9 @@ import type { HomebaseDB } from './database';
 /**
  * JSON-Export (Phase 3c, Einstellungen): eine Sicherung der Daten des AKTIVEN Haushalts zum Mitnehmen.
  * Funktioniert offline (liest nur die lokale Datenbank). Gelöschte Zeilen und interne Tabellen (_outbox …)
- * kommen nicht mit. Private Einträge nur auf ausdrücklichen Wunsch (docs/VISION.md 1a). Es gibt bewusst (noch) keinen Import.
+ * kommen nicht mit. Private Einträge nur auf ausdrücklichen Wunsch (docs/VISION.md 1a). Einlesen: shared/import.
+ * Ausnahme bei Gelöschtem: vergessene Artikel, die noch auf einer Liste oder im Vorrat stehen. Ohne sie hätte der Eintrag
+ * in der Datei keinen Namen.
  */
 
 export const EXPORT_FORMAT = 'homebase-export';
@@ -59,6 +61,12 @@ export async function buildExport(
     result[cfg.name] = rows
       .filter((r) => !r.deleted_at && !hidden.has(r.id))
       .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')) || a.id.localeCompare(b.id));
+  }
+  if (result.items) {
+    const known = new Set(result.items.map((r) => r.id));
+    const used = new Set(Object.values(result).flatMap((rows) => rows.map((r) => r.item_id)));
+    const forgotten = await db.rows('items').where('household_id').equals(householdId).toArray();
+    result.items.push(...forgotten.filter((r) => r.deleted_at && used.has(r.id) && !known.has(r.id)));
   }
   return {
     format: EXPORT_FORMAT,

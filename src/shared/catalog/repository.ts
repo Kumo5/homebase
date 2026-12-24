@@ -22,21 +22,23 @@ export type HouseholdContext = WriteContext & { householdId: string };
 export async function seedCategoryPresets(db: HomebaseDB, ctx: HouseholdContext, now = new Date()): Promise<boolean> {
   const existing = await db.rows('categories').where('household_id').equals(ctx.householdId).count();
   if (existing > 0) return false;
-  for (const [index, preset] of CATEGORY_PRESETS.entries()) {
-    const row: SyncRow = {
-      id: presetCategoryId(ctx.householdId, preset.key),
-      household_id: ctx.householdId,
-      name: t(preset.name),
-      sort_order: (index + 1) * 10,
-      icon: preset.icon,
-      created_by: ctx.userId,
-      created_at: now.toISOString(),
-      updated_at: BOOTSTRAP_UPDATED_AT,
-      deleted_at: null,
-    };
-    await putRow(db, 'categories', row);
-  }
+  for (const row of categoryPresetRows(ctx, now)) await putRow(db, 'categories', row);
   return true;
+}
+
+/** Die Vorlagen als fertige Zeilen (auch für den Import in einen noch leeren Haushalt) */
+export function categoryPresetRows(ctx: HouseholdContext, now: Date): SyncRow[] {
+  return CATEGORY_PRESETS.map((preset, index) => ({
+    id: presetCategoryId(ctx.householdId, preset.key),
+    household_id: ctx.householdId,
+    name: t(preset.name),
+    sort_order: (index + 1) * 10,
+    icon: preset.icon,
+    created_by: ctx.userId,
+    created_at: now.toISOString(),
+    updated_at: BOOTSTRAP_UPDATED_AT,
+    deleted_at: null,
+  }));
 }
 
 /** Kategorie für neue Artikel: „Sonstiges“, falls vorhanden und nicht gelöscht */

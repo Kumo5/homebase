@@ -17,4 +17,5 @@ export const tasksModule: ModuleManifest = {
   page: lazy(() => import('./pages/TasksPage')),
   dashboardTile: lazy(() => import('./components/TasksTile')),
   syncTables: tasksTables,
+  importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

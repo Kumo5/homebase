@@ -312,7 +312,26 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
 Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,
 und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.
 Private Einträge („Nur für mich“) kommen nur mit, wenn man es ankreuzt (die Frage erscheint nur, wenn es welche gibt).
-Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Kein Import.
+Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Vergessene Artikel kommen nur mit, wenn sie noch auf einer Liste oder
+im Vorrat stehen (sonst hätte der Eintrag keinen Namen). Einmal im Monat erinnert die Startseite daran (`shared/db/exportReminder.ts`; der nächste Tag
+steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
+
+**Import (seit 2026-12-24, `shared/import/`, Tests in `src/app/import.test.ts`):** Einstellungen → „Daten importieren“ liest einen HOMEBASE-Export ein.
+- **Grundsatz: nur hinzufügen.** `addRows` legt neue Zeilen mit `bulkAdd` an; gibt es eine ID schon, scheitert alles. Einzige Ausnahme: Gelöschtes mit
+  fester ID (Artikel, Mindestbestand), das man in der Vorschau ausdrücklich ankreuzt, wird wiederhergestellt.
+- **Ablauf:** Datei lesen (`file.ts`, nur auf dem Gerät) → Abgleich, ohne den geht es nicht → Plan (`plan.ts`, schreibt nichts) → Vorschau und Auswahl →
+  bei gemeinsamen Haushalten Rückfrage mit Name und Anzahl → Abgleich → `applyImport`: eine Transaktion, in der neu gerechnet wird. Hat sich an der
+  Auswahl etwas geändert, wird nichts gespeichert.
+- **IDs:** aus Ziel-Haushalt und ID in der Datei (UUID v5), bei Privatem zusätzlich aus dem Konto. Dieselbe Datei zweimal ergibt „schon da“; wurde
+  die Kopie gelöscht, gilt beim ausdrücklichen Ankreuzen die nächste ID. Tabellen mit fester ID folgen ihrer eigenen Formel.
+- **Regeln je Tabelle:** `data/importRules.ts` im Modul (Manifest `importRules`, wird erst beim Import geladen), Katalog in `shared/catalog/importRules.ts`.
+  `read` nennt jede Spalte einzeln und prüft sie; danach prüft das Schema der Tabelle. Die Datei gilt als fremd. **Neue Tabelle = neue Regel, sonst kommt sie nicht mit.**
+- **Aufgaben** kommen mit dem nächsten offenen Termin (`effectiveDue`), Erledigtes gar nicht. Personen werden über ihr Konto zugeordnet, Fremde fallen weg.
+- **Vorlagen:** Hat das Ziel z. B. noch keine Kategorien, kommen die Vorlagen des Bereichs mit, sonst legte er sie nie mehr an.
+- **Zurücknehmen:** Merkzettel des letzten Imports in `_meta` (je Gerät). Entfernt nur Unverändertes, worauf nichts Bleibendes zeigt; Vorlagen bleiben.
+- Grenzen: höchstens 20 MB und 20.000 Zeilen; umbenannte Artikel führen auch im Ziel zum neuen Namen; ein Export aus dem persönlichen Haushalt ist in einem gemeinsamen
+  für alle sichtbar (Hinweis in Vorschau und Rückfrage); nach dem Zurücknehmen gilt der Inhalt als „hier schon
+  einmal gelöscht“ und ist beim nächsten Mal nicht angekreuzt.
 
 Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
 zeigt „Start“, höchstens drei Bereiche und „Alle“. Solange jemand sie nicht angepasst hat, sind das die `primary`-Module.

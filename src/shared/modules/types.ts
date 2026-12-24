@@ -1,6 +1,7 @@
 import type { ComponentType, LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { TextKey } from '@/shared/i18n';
+import type { ImportRules } from '@/shared/import/types';
 import type { SyncTableConfig } from '@/shared/sync/types';
 
 /** Name der Akzentfarbe aus dem Designsystem (siehe tokens.css, --mod-…) */
@@ -44,6 +45,8 @@ export type ModuleManifest = {
   page: LazyExoticComponent<ComponentType>;
   /** Tabellen dieses Moduls für die Sync-Engine, in Upload-Reihenfolge (Eltern vor Kindern) */
   syncTables?: SyncTableConfig[];
+  /** Was ein Import aus den Tabellen dieses Moduls übernimmt (shared/import); Tabellen ohne Regel kommen nicht mit */
+  importRules?: () => Promise<ImportRules>;
   /**
    * Kachel für die Startseite (ab Phase 3c), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
    * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der selbst gewählten Reihenfolge (sonst nach `order`).

@@ -46,22 +46,24 @@ export function normalPriorityId(householdId: string): string {
 export async function seedPriorityPresets(db: HomebaseDB, ctx: HouseholdContext, now = new Date()): Promise<boolean> {
   const existing = await db.rows('shopping_priorities').where('household_id').equals(ctx.householdId).count();
   if (existing > 0) return false;
-  for (const [index, preset] of PRIORITY_PRESETS.entries()) {
-    const row: SyncRow = {
-      id: presetPriorityId(ctx.householdId, preset.key),
-      household_id: ctx.householdId,
-      name: t(preset.name),
-      sort_order: (index + 1) * SORT_STEP,
-      color: preset.color,
-      icon: preset.icon,
-      created_by: ctx.userId,
-      created_at: now.toISOString(),
-      updated_at: BOOTSTRAP_UPDATED_AT,
-      deleted_at: null,
-    };
-    await putRow(db, 'shopping_priorities', row);
-  }
+  for (const row of priorityPresetRows(ctx, now)) await putRow(db, 'shopping_priorities', row);
   return true;
+}
+
+/** Die Vorlagen als fertige Zeilen (auch für den Import in einen noch leeren Haushalt) */
+export function priorityPresetRows(ctx: HouseholdContext, now: Date): SyncRow[] {
+  return PRIORITY_PRESETS.map((preset, index) => ({
+    id: presetPriorityId(ctx.householdId, preset.key),
+    household_id: ctx.householdId,
+    name: t(preset.name),
+    sort_order: (index + 1) * SORT_STEP,
+    color: preset.color,
+    icon: preset.icon,
+    created_by: ctx.userId,
+    created_at: now.toISOString(),
+    updated_at: BOOTSTRAP_UPDATED_AT,
+    deleted_at: null,
+  }));
 }
 
 /** Nicht gelöschte Prioritäten in ihrer Reihenfolge */

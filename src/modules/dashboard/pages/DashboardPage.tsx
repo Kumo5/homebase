@@ -18,6 +18,7 @@ import { ownDisplayName } from '@/shared/household/households';
 import { useData } from '@/shared/sync/DataProvider';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageHeader } from '@/shared/ui/page-header';
+import { ExportReminder } from '../components/ExportReminder';
 import { TILE_GRID, TilesList, TilesSheet } from '../components/TilesEditor';
 
 /** Uhrzeit, die mitläuft: Die App bleibt am Handy oft tagelang offen */
@@ -103,6 +104,7 @@ export default function DashboardPage() {
       />
       {/* Handy und Tablet: Wechsler hier; am PC steht er in der Seitenleiste */}
       <HouseholdSwitcher className="mb-5 lg:hidden" />
+      <ExportReminder now={now} />
       {shown.length ? (
         <section aria-label={t('dashboard.tiles')} className={cn('grid gap-4', TILE_GRID)}>
           {shown.map((m) => {

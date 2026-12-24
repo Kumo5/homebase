@@ -64,6 +64,35 @@ export async function putRow(db: HomebaseDB, table: string, row: SyncRow): Promi
   return row;
 }
 
+/**
+ * Viele Zeilen auf einmal (Import), innerhalb der laufenden Transaktion des Aufrufers. `added` wird nur angelegt: Gibt es
+ * eine ID schon, scheitert alles und nichts ist gespeichert. `changed` ersetzt Zeilen, deren Fassung der Aufrufer kennt.
+ */
+export async function addRows(
+  db: HomebaseDB,
+  householdId: string,
+  added: readonly { table: string; rows: SyncRow[] }[],
+  changed: readonly { table: string; before: SyncRow; row: SyncRow }[] = [],
+): Promise<void> {
+  if (await isGuestIn(db, householdId)) throw new AppError('guest.readOnly');
+  // Inzwischen nicht mehr dabei: Der Server nähme nichts mehr an, und die Warteschlange bliebe für immer stehen
+  const members = await db.rows('household_members').where('household_id').equals(householdId).toArray();
+  if (!members.some((m) => m.user_id === db.userId && !m.deleted_at)) throw new AppError('import.error.access');
+  const pending = (table: string, row: SyncRow) => ({ table, row_id: row.id, updated_at: row.updated_at, attempts: 0, next_attempt_at: 0 });
+  for (const { table, rows } of added) {
+    if (rows.some((r) => r.household_id !== householdId)) throw new AppError('error.unknown');
+    await db.rows(table).bulkAdd(rows);
+    await db._outbox.bulkPut(rows.map((r) => pending(table, r)));
+  }
+  for (const { table, before, row } of changed) {
+    const current = await db.rows(table).get(row.id);
+    if (!current || current.household_id !== householdId || current.updated_at !== before.updated_at) throw new AppError('error.unknown');
+    await db.rows(table).put(row);
+    await db._outbox.put(pending(table, row));
+  }
+  notify();
+}
+
 export type WriteContext = { userId: string; householdId?: string };
 
 /** Neue Zeile anlegen: ID entsteht im Browser, created_* und household_id werden gesetzt. */

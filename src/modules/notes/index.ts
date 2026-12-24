@@ -17,4 +17,5 @@ export const notesModule: ModuleManifest = {
   page: lazy(() => import('./pages/NotesPage')),
   dashboardTile: lazy(() => import('./components/NotesTile')),
   syncTables: notesTables,
+  importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

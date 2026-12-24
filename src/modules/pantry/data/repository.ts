@@ -10,6 +10,7 @@ import type { ImageDraft } from '@/shared/files/types';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import { t, type TextKey } from '@/shared/i18n';
 import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
+import type { SyncRow } from '@/shared/sync/types';
 import { localToday, suggestedExpiry } from './expiry';
 import { unitBase } from '@/shared/catalog/units';
 import { LOCATION_NAME_MAX, STOCK_NOTE_MAX, type LocationRow, type StockOutcome, type StockRow } from './tables';
@@ -44,20 +45,23 @@ export function presetLocationId(householdId: string, key: string): string {
 export async function ensurePantryDefaults(db: HomebaseDB, ctx: HouseholdContext, now = new Date()): Promise<boolean> {
   const existing = await db.rows('storage_locations').where('household_id').equals(ctx.householdId).count();
   if (existing > 0) return false;
-  for (const [index, preset] of LOCATION_PRESETS.entries()) {
-    await putRow(db, 'storage_locations', {
-      id: presetLocationId(ctx.householdId, preset.key),
-      household_id: ctx.householdId,
-      name: t(preset.name),
-      sort_order: (index + 1) * SORT_STEP,
-      icon: preset.icon,
-      created_by: ctx.userId,
-      created_at: now.toISOString(),
-      updated_at: BOOTSTRAP_UPDATED_AT,
-      deleted_at: null,
-    });
-  }
+  for (const row of locationPresetRows(ctx, now)) await putRow(db, 'storage_locations', row);
   return true;
+}
+
+/** Die Vorlagen als fertige Zeilen (auch für den Import in einen noch leeren Haushalt) */
+export function locationPresetRows(ctx: HouseholdContext, now: Date): SyncRow[] {
+  return LOCATION_PRESETS.map((preset, index) => ({
+    id: presetLocationId(ctx.householdId, preset.key),
+    household_id: ctx.householdId,
+    name: t(preset.name),
+    sort_order: (index + 1) * SORT_STEP,
+    icon: preset.icon,
+    created_by: ctx.userId,
+    created_at: now.toISOString(),
+    updated_at: BOOTSTRAP_UPDATED_AT,
+    deleted_at: null,
+  }));
 }
 
 async function householdLocations(db: HomebaseDB, householdId: string): Promise<LocationRow[]> {

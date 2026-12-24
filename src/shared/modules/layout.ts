@@ -25,6 +25,8 @@ export type Layout = {
   sideKnown: string[] | null;
   /** eigener Name für die Begrüßung; null = Anzeigename aus dem Haushalt */
   name: string | null;
+  /** ab wann die Startseite wieder an den Export erinnert (shared/db/exportReminder.ts) */
+  exportDue?: string;
 };
 
 /** Zwischen „Start“ und „Alle“ passen auf dem Handy höchstens drei Bereiche */
@@ -39,6 +41,7 @@ const layoutSchema = z.object({
   barKnown: ids.nullable().catch(null),
   sideKnown: ids.nullable().catch(null),
   name: z.string().trim().min(1).max(50).nullable().catch(null),
+  exportDue: z.string().max(20).optional().catch(undefined),
 });
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -70,7 +73,7 @@ export async function changeLayout(
   });
 }
 
-const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'side', 'barKnown', 'sideKnown', 'name'] as const;
+const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'side', 'barKnown', 'sideKnown', 'name', 'exportDue'] as const;
 
 /** Wann wurde dieses Feld zuletzt geändert? (`layout.at.<feld>`) */
 function changedAt(layout: Record<string, unknown>, field: string): string | undefined {

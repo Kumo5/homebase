@@ -7,6 +7,7 @@ import { AppError } from '@/shared/errors/errors';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import { t, type TextKey } from '@/shared/i18n';
 import { BOOTSTRAP_UPDATED_AT } from '@/shared/sync/time';
+import type { SyncRow } from '@/shared/sync/types';
 import type { ColorName } from '@/shared/ui/colors';
 import type { TaskContext } from './repository';
 import { CATEGORY_NAME_MAX, type CategoryRow } from './tables';
@@ -46,22 +47,25 @@ async function householdCategories(db: HomebaseDB, householdId: string): Promise
  */
 export async function ensureCategoryPresets(db: HomebaseDB, ctx: TaskContext, now = new Date()): Promise<boolean> {
   if ((await householdCategories(db, ctx.householdId)).length) return false;
-  for (const [index, preset] of CATEGORY_PRESETS.entries()) {
-    await putRow(db, 'task_categories', {
-      id: presetCategoryId(ctx.householdId, preset.key),
-      household_id: ctx.householdId,
-      name: t(`tasks.category.preset.${preset.key}` as TextKey),
-      sort_order: (index + 1) * SORT_STEP,
-      icon: preset.icon,
-      color: preset.color,
-      cleaning_area: preset.cleaning,
-      created_by: ctx.userId,
-      created_at: now.toISOString(),
-      updated_at: BOOTSTRAP_UPDATED_AT,
-      deleted_at: null,
-    });
-  }
+  for (const row of categoryPresetRows(ctx, now)) await putRow(db, 'task_categories', row);
   return true;
+}
+
+/** Die Vorlagen als fertige Zeilen (auch für den Import in einen noch leeren Haushalt) */
+export function categoryPresetRows(ctx: TaskContext, now: Date): SyncRow[] {
+  return CATEGORY_PRESETS.map((preset, index) => ({
+    id: presetCategoryId(ctx.householdId, preset.key),
+    household_id: ctx.householdId,
+    name: t(`tasks.category.preset.${preset.key}` as TextKey),
+    sort_order: (index + 1) * SORT_STEP,
+    icon: preset.icon,
+    color: preset.color,
+    cleaning_area: preset.cleaning,
+    created_by: ctx.userId,
+    created_at: now.toISOString(),
+    updated_at: BOOTSTRAP_UPDATED_AT,
+    deleted_at: null,
+  }));
 }
 
 /** Nicht gelöschte Kategorien in ihrer Reihenfolge */

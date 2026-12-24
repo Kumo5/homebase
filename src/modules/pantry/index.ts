@@ -20,4 +20,5 @@ export const pantryModule: ModuleManifest = {
   page: lazy(() => import('./pages/PantryPage')),
   dashboardTile: lazy(() => import('./components/PantryTile')),
   syncTables: pantryTables,
+  importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

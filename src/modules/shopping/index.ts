@@ -20,4 +20,5 @@ export const shoppingModule: ModuleManifest = {
   page: lazy(() => import('./pages/ShoppingPage')),
   dashboardTile: lazy(() => import('./components/ShoppingTile')),
   syncTables: shoppingTables,
+  importRules: () => import('./data/importRules').then((m) => m.importRules),
 };
