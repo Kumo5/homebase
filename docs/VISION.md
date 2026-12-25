@@ -416,7 +416,7 @@ Haushalts-Ereignisse.
 - Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12.
 
 ### 6.6b Startseite am Handy als Homescreen (Plan bestätigt 2026-12-25, noch nicht gebaut; Vorschau `docs/vorschau-homescreen.html`)
-**Gebaut wird erst, wenn der Nutzer die Rezepte freigegeben hat. Hochladen erst nach eigener Freigabe.**
+**Gebaut wird, sobald der Nutzer einen Entwurf für „Heute“ gewählt hat (A Felder, B Kapseln, C Als Nächstes), ohne auf den Rezepte-Test zu warten (Wunsch 2026-12-25). Hochladen erst nach eigener Freigabe.**
 
 Bestätigt vom Nutzer:
 - **Nur am Handy** (unter 768 px): Symbole aller Bereiche statt Kacheln, Antippen öffnet den Bereich. **iPad und PC behalten die Startseite mit Kacheln.**
