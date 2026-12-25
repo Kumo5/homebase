@@ -177,8 +177,8 @@ du eine neue Phase beginnst.
     Bis dahin soll er Zwei-Faktor nicht im eigenen Konto einschalten. Testkonto und Haushalt „Probe Zwei-Faktor“ dafür neu anlegen (beide gelöscht). Code `shared/auth/secondFactor.ts`, `TwoFactorDialog.tsx`, Verhalten in ARCHITEKTUR.md §7. Keine DB-Änderung, keine Pakete, 818 Tests,
     Browser-Test (360, 820, 1280 px) mit erfundenen Konten und der echten Serverfunktion auf dem Testserver, Prüfagent (Befunde behoben). Ersatzcodes weggelassen (bei Supabase experimentell).
   - **Teil 3 (Passwort vergessen, eigenes Postfach): später** (Wunsch 2026-12-25).
-  **Finanzen Teil 2 (Budgets, Einmaliges, zwei Diagramme, Abbuchungen und Fristen im Kalender): umgesetzt, lokal committet, noch nicht hochgeladen** (2026-12-25, wartet auf
-  Freigabe des Nutzers). Entscheidungen F–H in VISION 6.3, Verhalten in ARCHITEKTUR.md „Finanzen, Teil 2“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 838 Tests,
+  **Finanzen Teil 2 (Budgets, Einmaliges, zwei Diagramme, Abbuchungen und Fristen im Kalender): umgesetzt und hochgeladen** (2026-12-25, Checkliste Handy und iPad
+  beim Nutzer offen). Entscheidungen F–H in VISION 6.3, Verhalten in ARCHITEKTUR.md „Finanzen, Teil 2“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 838 Tests,
   Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben).
   Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. Danach globale Suche, „Schnell hinzufügen“.
   Verlauf der letzten Bausteine:
