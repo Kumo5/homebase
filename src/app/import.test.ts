@@ -95,6 +95,10 @@ const finance = (rowId: string, household: string, data: Record<string, unknown>
     once_on: null, ends_on: null, cancel_by: '2027-06-30', notes: null, visibility: 'private', moved_to_private: false, ...data,
   });
 
+const [RECIPE, INGREDIENT] = [id(400), id(401)];
+const recipe = (rowId: string, household: string, data: Record<string, unknown> = {}) =>
+  row(rowId, household, { title: 'Milchreis', servings: 4, minutes: 30, instructions: 'Kochen.', source_url: null, tags: ['Süß'], image_path: null, ...data });
+
 /** Ein Haushalt mit etwas aus jedem Bereich */
 async function fill(db: HomebaseDB) {
   const put = (table: string, r: SyncRow) => db.rows(table).put(r);
@@ -124,6 +128,15 @@ async function fill(db: HomebaseDB) {
     event_id: SERIES, original_on: '2026-06-18', cancelled: true, title: null, starts_on: null, start_time: null, ends_on: null, end_time: null,
     location: null, notes: null, color: 'blau', participants: [], visibility: 'household',
   }));
+}
+
+/** Rezept mit einer Zutat und vorgemerkt */
+async function fillRecipe(db: HomebaseDB) {
+  await db.rows('recipes').put(recipe(RECIPE, HOME, { image_path: `${HOME}/rezepte/${id(903)}.webp` }));
+  await db.rows('recipe_ingredients').put(row(INGREDIENT, HOME, { recipe_id: RECIPE, item_id: MILK, quantity: 1, unit: 'l', note: 'warm', section: null, sort_order: 10 }));
+  await db.rows('meal_plan_entries').put(
+    row(id(402), HOME, { recipe_id: RECIPE, title: null, servings: 4, planned_on: null, slot: null, listed_at: null, cooked_at: null }),
+  );
 }
 
 async function exported(db: HomebaseDB, householdId = HOME) {
@@ -208,6 +221,32 @@ describe('Import: nur hinzufügen', () => {
     expect((await alive(db, 'categories', OTHER)).map((c) => c.name)).toEqual(expect.arrayContaining(['Sonstiges', 'Getränke']));
     expect((await alive(db, 'categories', OTHER)).filter((c) => c.name === 'Getränke')).toHaveLength(1);
     expect((await alive(db, 'shopping_priorities', OTHER)).filter((c) => c.name === 'Normal')).toHaveLength(1);
+  });
+
+  it('Rezepte: Zutaten hängen an den Artikeln des Ziels, Vorgemerktes kommt nicht mit, derselbe Titel wird erkannt', async () => {
+    const db = await openDb();
+    await fill(db);
+    await fillRecipe(db);
+    const before = await snapshot(db);
+    const s = await setup(db, OTHER);
+    const file = await exported(db);
+    const plan = await previewImport(s, file, NOW);
+    await applyImport(s, file, plan, defaultSelection(plan), NOW);
+    await expectUntouched(db, before);
+    const [copy] = await alive(db, 'recipes', OTHER);
+    expect(copy).toMatchObject({ title: 'Milchreis', servings: 4, minutes: 30, tags: ['Süß'], image_path: null });
+    expect(copy!.id).not.toBe(RECIPE);
+    expect(await alive(db, 'recipe_ingredients', OTHER)).toMatchObject([{ recipe_id: copy!.id, item_id: itemId(OTHER, 'milch'), quantity: 1, unit: 'l', note: 'warm' }]);
+    expect(await alive(db, 'meal_plan_entries', OTHER)).toHaveLength(0);
+
+    // In denselben Haushalt: alles schon da
+    const own = await setup(db, HOME);
+    const again = await previewImport(own, file, NOW);
+    expect(again.units.get(`recipes:${RECIPE}`)).toMatchObject({ state: 'there' });
+    // Ein eigenes Rezept mit demselben Titel: nur ein Hinweis, nichts wird überschrieben
+    await db.rows('recipes').put(recipe(id(404), OTHER));
+    const twice = await previewImport(s, file, NOW);
+    expect(twice.units.get(`recipes:${RECIPE}`)?.state).not.toBe('new');
   });
 
   it('Aufgaben: der nächste offene Termin zählt, Erledigtes kommt nicht wieder, nur Mitglieder bleiben zuständig', async () => {

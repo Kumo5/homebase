@@ -309,7 +309,7 @@ Die frühere Stufe `queued` (Finanzen, Verträge) wird seit 2026-12-23 nicht meh
 ## 7a. Bilder (seit Phase 3d, `src/shared/files/`)
 
 Bilder laufen **neben** den Datenzeilen her, nicht durch die Outbox. Die Zeile (z. B. `items.image_path`) wird ganz
-normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gibt es an `items`, `categories` und seit 4d an `storage_locations` (Gesamtbild, Ordner `vorrat`; dort wird `image_taken_at` im selben Schritt gesetzt bzw. geleert, Rückgängig stellt beides wieder her).
+normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gibt es an `items`, `categories`, `recipes` (Ordner `rezepte`) und seit 4d an `storage_locations` (Gesamtbild, Ordner `vorrat`; dort wird `image_taken_at` im selben Schritt gesetzt bzw. geleert, Rückgängig stellt beides wieder her).
 
 - **Lokale Tabellen** (seit `LOCAL_DB_VERSION` 4): `_files` (Pfad, Bilddaten, Typ, `upload` 1 = wartet auf
   Hochladen, Fehlversuche) und `_file_deletes` (Pfad, fällig ab `due_at`).
@@ -342,6 +342,12 @@ normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gi
   Weitere Dateileichen (bewusst hingenommen): Nach einem Umbenennen zeigt der alte, zusammengeführte Artikel weiter
   auf das Foto; bekommt der neue Artikel später ein anderes Foto, bleibt das alte auf dem Server. Und solange eine
   Bild-Zeile wegen eines bleibenden Fehlers in der Outbox hängt, löscht dieses Gerät keine Bilder.
+
+### Fotos eines gelöschten Haushalts (`shared/household/cleanHousehold.ts`)
+Vor dem Löschen merkt sich das Gerät die Haushalts-ID (`_meta`, Schlüssel `households:clean`). Nach jedem erfolgreichen Abgleich ruft es die Serverfunktion
+`homebase-clean-household` auf; klappt das nicht, frühestens nach 10 Minuten wieder, höchstens 30 Tage lang. Lehnt der Server ab, wird die ID vergessen.
+Was weg darf, prüft allein der Server. Haushalte, die vor dieser Fassung gelöscht wurden, sind nirgends vorgemerkt und bleiben unberührt.
+Grenze: Wird die App danach nie wieder geöffnet, bleiben die Fotos unerreichbar im Speicher liegen.
 
 ### Fotos in Notizen (Phase 5e, `notes/data/photos.ts`, `photoText.ts`)
 Dieselbe Warteschlange, aber der Verweis steht im Text: `![Foto](datei:<pfad>)`, allein auf einer Zeile, längste Seite 1600 px.

@@ -184,7 +184,8 @@ So wenig wie möglich. Alle laufen über `notify` (`shared/ui/notify.ts`):
   Eintragen, Verschieben, Priorität setzen, Menge ändern, Bild ändern, selbst gewähltes Nachkaufen, Einbuchen.
 - `notify.undo` (4 s, mit „Rückgängig“) **nur** bei Löschen, Entfernen, Aufbrauchen/Wegwerfen und
   automatischem Nachkaufen (Mindestbestand unterschritten). Ausnahme seit 2026-12-24: auch beim Verschieben von Terminen per Ziehen,
-  weil der Finger leicht danebenliegt.
+  weil der Finger leicht danebenliegt. Seit 2026-12-25 auch am Rezept (Zutaten auf die Liste, Gekocht, nicht mehr vormerken): Ein Tipp ändert
+  dort viele Einträge auf einmal.
 - `notify.important` (5 s) erklärt Unerwartetes (Gast darf nichts ändern, Haushalt nicht mehr verfügbar).
 - `notify.info` (3 s) für kleine Bestätigungen, z. B. „steht schon auf der Liste“, Haushalt gewechselt.
 - `notify.error` (5 s) erscheint immer.

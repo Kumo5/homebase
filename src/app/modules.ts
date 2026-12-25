@@ -9,6 +9,7 @@ import { dashboardModule } from '@/modules/dashboard';
 import { financeModule } from '@/modules/finance';
 import { notesModule } from '@/modules/notes';
 import { pantryModule } from '@/modules/pantry';
+import { recipesModule } from '@/modules/recipes';
 import { settingsModule } from '@/modules/settings';
 import { shoppingModule } from '@/modules/shopping';
 import { tasksModule } from '@/modules/tasks';
@@ -25,6 +26,7 @@ export const modules: readonly ModuleManifest[] = [
   pantryModule,
   notesModule,
   financeModule,
+  recipesModule,
   settingsModule,
   // Designübersicht: nur beim lokalen Entwickeln (npm run dev). Steht direkt im Bedingungs-Zweig,
   // damit der Build sie samt Seite komplett weglässt.

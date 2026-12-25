@@ -46,6 +46,7 @@ export const catalogImportRules: ImportRules = {
         last_used_at: pastTime(row.last_used_at, ctx.now),
         sort_order: whole(row.sort_order, 0, 1_000_000),
         shelf_life_days: whole(row.shelf_life_days, 1, 3650),
+        is_staple: row.is_staple === true ? true : null,
         merged_into: null,
         merged_at: null,
         image_path: null,

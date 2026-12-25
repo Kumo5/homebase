@@ -80,6 +80,7 @@ export type AddResult =
  * Steht der Artikel dort schon offen (nicht abgehakt), entsteht kein zweiter Eintrag.
  * Ein neuer Eintrag übernimmt vom Artikel: Kategorie, gemerktes Geschäft (falls es das noch gibt) und, wenn
  * nichts getippt wurde, die Standardmenge. „!Milch“ setzt die Priorität „Dringend“ (auch beim vorhandenen Eintrag).
+ * `exact` (Rezepte): genau diese Menge, ohne Menge heißt dann wirklich ohne; dazu eine Notiz am neuen Eintrag.
  */
 export async function addToList(
   db: HomebaseDB,
@@ -87,6 +88,7 @@ export async function addToList(
   listId: string,
   input: string | QuickInput,
   now = new Date(),
+  exact?: { note: string | null },
 ): Promise<AddResult> {
   const parsed = typeof input === 'string' ? parseQuickInput(input) : input;
   if (!parsed.name) return { status: 'empty' };
@@ -121,7 +123,7 @@ export async function addToList(
     return { status: 'exists', entry: open, item, updated: false };
   }
 
-  const typed = parsed.quantity !== null;
+  const typed = parsed.quantity !== null || exact !== undefined;
   const entry = (await createRow(
     db,
     'shopping_list_entries',
@@ -130,7 +132,7 @@ export async function addToList(
       item_id: item.id,
       quantity: typed ? parsed.quantity : (item.default_quantity ?? null),
       unit: typed ? parsed.unit : item.default_quantity != null ? (item.default_unit ?? null) : null,
-      note: null,
+      note: exact?.note ?? null,
       category_id: item.category_id,
       store_id: (await isActiveStore(db, ctx.householdId, item.default_store_id)) ? item.default_store_id : null,
       priority_id: urgentId,

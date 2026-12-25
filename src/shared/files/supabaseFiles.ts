@@ -59,7 +59,7 @@ export function createSupabaseFileTransport(client: SupabaseClient): FileTranspo
 
 /** Belegter Platz in Byte: alle Bilder, die dieses Konto sehen darf */
 export async function storageUsage(client: SupabaseClient, householdIds: readonly string[], userId: string): Promise<number> {
-  const folders = householdIds.flatMap((id) => ['einkauf', 'vorrat', 'notizen', `privat/${userId}`].map((folder) => `${id}/${folder}`));
+  const folders = householdIds.flatMap((id) => ['einkauf', 'vorrat', 'rezepte', 'notizen', `privat/${userId}`].map((folder) => `${id}/${folder}`));
   const PAGE = 1000;
   const sizeOf = async (folder: string) => {
     let sum = 0;

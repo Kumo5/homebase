@@ -9,8 +9,8 @@ import type { ImageDraft, PreparedImage } from './types';
  * Der Abgleich mit dem Server passiert in fileSync.ts.
  */
 
-/** Ordner der Bilder je Bereich. Die Datenbank erlaubt „einkauf“ (0007) und „vorrat“ (0010). Notizfotos (0019) haben eigene Pfade im Modul. */
-export type FileFolder = 'einkauf' | 'vorrat';
+/** Ordner der Bilder je Bereich. Die Datenbank erlaubt „einkauf“ (0007), „vorrat“ (0010) und „rezepte“ (0023). Notizfotos (0019) haben eigene Pfade im Modul. */
+export type FileFolder = 'einkauf' | 'vorrat' | 'rezepte';
 
 /**
  * Wartezeit, bevor eine nicht mehr gebrauchte Datei auf dem Server gelöscht wird: 7 Tage.

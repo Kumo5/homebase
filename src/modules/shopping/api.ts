@@ -1,9 +1,10 @@
-import type { HouseholdContext } from '@/shared/catalog/repository';
+import { resolveMergedItem, type HouseholdContext } from '@/shared/catalog/repository';
+import type { ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { t } from '@/shared/i18n';
 import { itemId } from '@/shared/catalog/ids';
 import { nameKey } from '@/shared/catalog/names';
-import { compareAmounts, type Unit } from '@/shared/catalog/units';
+import { compareAmounts, unitBase, type Unit } from '@/shared/catalog/units';
 import { addToList, createList, ensureShoppingDefaults, removeEntry, updateEntry } from './data/repository';
 import type { ShoppingEntryRow, ShoppingListRow } from './data/tables';
 
@@ -15,7 +16,8 @@ import type { ShoppingEntryRow, ShoppingListRow } from './data/tables';
 export { useLists as useShoppingLists } from './data/hooks';
 /** Artikel umbenennen (Umzug) und Einkaufseinträge gleich mitnehmen; der Vorrat hängt seine Posten selbst um */
 export { renameItemEverywhere as renameCatalogItem } from './data/merge';
-export type { ShoppingListRow };
+export { inAddQueue } from './data/addQueue';
+export type { ShoppingEntryRow, ShoppingListRow };
 
 /**
  * Vorlagen des Einkaufs anlegen, falls der Haushalt noch nie welche hatte (Kategorien, Prioritäten, erste Liste).
@@ -61,6 +63,14 @@ export async function lastUsedListId(db: HomebaseDB, householdId: string): Promi
   return latest?.list_id ?? lists[0]?.id ?? null;
 }
 
+/** Es gibt keine Liste: Vorlagen anlegen, notfalls eine neue erste Liste */
+async function firstList(db: HomebaseDB, ctx: HouseholdContext, wantedListId: string | null, now: Date): Promise<ShoppingListRow> {
+  await ensureShoppingDefaults(db, ctx, now);
+  const list = effectiveList(await householdLists(db, ctx.householdId), wantedListId);
+  // Alle Listen gelöscht (die Vorlage legt nur beim allerersten Mal eine an): neue erste Liste, damit nichts verloren geht
+  return list ?? (await createList(db, ctx, t('shopping.defaultListName'), now));
+}
+
 /** Menge, die auf die Liste soll (z. B. fehlende Menge zum Mindestbestand); unit null = Stück/ohne Einheit */
 export type ListAmount = { quantity: number; unit: string | null };
 
@@ -96,14 +106,9 @@ export async function putOnList(
   now = new Date(),
   options: { amount?: ListAmount | null; onlyRaise?: boolean } = {},
 ): Promise<PutOnListResult | null> {
-  let list = effectiveList(await householdLists(db, ctx.householdId), wantedListId);
-  if (!list) {
-    if (options.onlyRaise) return null;
-    await ensureShoppingDefaults(db, ctx, now);
-    list = effectiveList(await householdLists(db, ctx.householdId), wantedListId);
-  }
-  // Alle Listen gelöscht (die Vorlage legt nur beim allerersten Mal eine an): neue erste Liste, damit nichts verloren geht
-  if (!list) list = await createList(db, ctx, t('shopping.defaultListName'), now);
+  const existing = effectiveList(await householdLists(db, ctx.householdId), wantedListId);
+  if (!existing && options.onlyRaise) return null;
+  const list = existing ?? (await firstList(db, ctx, wantedListId, now));
   const base = { listId: list.id, listName: list.name };
   const amount = options.amount && options.amount.quantity > 0 ? options.amount : null;
 
@@ -146,4 +151,101 @@ export async function putOnList(
 export async function undoPutOnList(db: HomebaseDB, result: PutOnListResult, now = new Date()) {
   if (result.status === 'added') await removeEntry(db, result.entryId, now);
   if (result.status === 'raised' && result.previous) await updateEntry(db, result.entryId, result.previous, now);
+}
+
+// ------------------------------------------------------------------------------------------------ Dazuzählen (Rezepte)
+
+/** Listen und alles, was darauf steht, auch Abgehaktes, solange der Einkauf nicht abgeschlossen ist */
+export async function readShopping(db: HomebaseDB, householdId: string): Promise<{ lists: ShoppingListRow[]; entries: ShoppingEntryRow[] }> {
+  const lists = await householdLists(db, householdId);
+  const active = new Set(lists.map((l) => l.id));
+  const rows = (await db.rows('shopping_list_entries').where('household_id').equals(householdId).toArray()) as ShoppingEntryRow[];
+  return { lists, entries: rows.filter((e) => !e.deleted_at && active.has(e.list_id)) };
+}
+
+export type ListTopUp = {
+  itemId: string;
+  name: string;
+  /** null = nur der Artikel, wirklich ohne Menge */
+  amount: ListAmount | null;
+  /**
+   * Notiz, wenn sich die Menge nicht eintragen lässt (offener Eintrag in anderer Einheit). `owner` sagt, wofür („Für „Suppe“:“):
+   * Eine frühere Notiz desselben Gerichts wird ersetzt, die anderer Gerichte und Selbstgeschriebenes bleiben.
+   */
+  note: { owner: string; text: string } | null;
+};
+
+type EntryAmount = Pick<ShoppingEntryRow, 'quantity' | 'unit' | 'note'>;
+/** before null = neu eingetragen */
+export type ListTopUpResult = { entryId: string; before: EntryAmount | null; after: EntryAmount };
+
+const ENTRY_NOTE_MAX = 200;
+const ENTRY_QUANTITY_MAX = 100000;
+const amountOf = ({ quantity, unit, note }: ShoppingEntryRow): EntryAmount => ({ quantity, unit, note });
+
+const NOTE_SEPARATOR = ' · ';
+const noteText = (note: ListTopUp['note']) => (note ? `${note.owner} ${note.text}` : null);
+
+function topUp(open: ShoppingEntryRow, amount: ListAmount | null, note: ListTopUp['note']): Partial<EntryAmount> {
+  if (amount && open.quantity == null) return { quantity: Math.min(amount.quantity, ENTRY_QUANTITY_MAX), unit: amount.unit };
+  if (amount && open.quantity != null) {
+    const mine = unitBase(open.unit);
+    const more = unitBase(amount.unit);
+    if (mine.dim === more.dim) {
+      const sum = open.quantity + (amount.quantity * more.factor) / mine.factor;
+      return { quantity: Math.min(Math.round(sum * 1000) / 1000, ENTRY_QUANTITY_MAX) };
+    }
+  }
+  if (!note) return {};
+  const others = (open.note ?? '').split(NOTE_SEPARATOR).filter((part) => part && !part.startsWith(`${note.owner} `));
+  const joined = [...others, noteText(note)].join(NOTE_SEPARATOR);
+  return joined !== open.note && [...joined].length <= ENTRY_NOTE_MAX ? { note: joined } : {};
+}
+
+/**
+ * Fehlende Mengen dazuzählen (anders als putOnList, das nur auf eine Menge erhöht). Steht der Artikel schon offen auf einer
+ * Liste, kommt die Menge dort dazu: zuerst auf der gewählten, sonst dort, wo er steht. Ein Eintrag ohne Menge bekommt sie, in
+ * anderer Einheit bleibt er und bekommt eine Notiz. Abgehaktes wird nie geändert. Der Aufrufer sorgt für eine Transaktion.
+ */
+export async function topUpLists(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  wanted: readonly ListTopUp[],
+  listId: string | null,
+  now = new Date(),
+): Promise<ListTopUpResult[]> {
+  if (!wanted.length) return [];
+  const known = await readShopping(db, ctx.householdId);
+  const list = effectiveList(known.lists, listId) ?? (await firstList(db, ctx, listId, now));
+  const order = [list.id, ...known.lists.map((l) => l.id).filter((id) => id !== list.id)];
+  const items = (await db.rows('items').where('household_id').equals(ctx.householdId).toArray()) as ItemRow[];
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const results: ListTopUpResult[] = [];
+  for (const { itemId: id, name, amount, note } of wanted) {
+    const open = known.entries
+      .filter((e) => !e.checked_at && resolveMergedItem(e.item_id, byId) === id)
+      .sort((a, b) => order.indexOf(a.list_id) - order.indexOf(b.list_id))[0];
+    if (open) {
+      const patch = topUp(open, amount, note);
+      if (!Object.keys(patch).length) continue;
+      await updateEntry(db, open.id, patch, now);
+      results.push({ entryId: open.id, before: amountOf(open), after: { ...amountOf(open), ...patch } });
+      continue;
+    }
+    const input = { name, quantity: amount ? Math.min(amount.quantity, ENTRY_QUANTITY_MAX) : null, unit: (amount?.unit ?? null) as Unit | null };
+    const added = await addToList(db, ctx, list.id, input, now, { note: amount ? null : noteText(note) });
+    if (added.status === 'added') results.push({ entryId: added.entry.id, before: null, after: amountOf(added.entry) });
+  }
+  return results;
+}
+
+/** „Rückgängig“ nach topUpLists. Was inzwischen jemand geändert, abgehakt oder entfernt hat, bleibt, wie es ist. */
+export async function undoTopUpLists(db: HomebaseDB, results: readonly ListTopUpResult[], now = new Date()) {
+  for (const { entryId, before, after } of results) {
+    const entry = (await db.rows('shopping_list_entries').get(entryId)) as ShoppingEntryRow | undefined;
+    if (!entry || entry.deleted_at || entry.checked_at) continue;
+    if (entry.quantity !== after.quantity || entry.unit !== after.unit || entry.note !== after.note) continue;
+    if (before) await updateEntry(db, entryId, before, now);
+    else await removeEntry(db, entryId, now);
+  }
 }

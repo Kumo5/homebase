@@ -158,7 +158,7 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
 - `rename_household(p_id, p_name)`: nur Eigentümer. Der persönliche Haushalt wird weiter über die Sync-Engine umbenannt.
 - `delete_household(p_id)`: nur Eigentümer, nie der persönliche (`is_personal_household`). Soft Delete von Haushalt und
   allen Mitgliedschaften; `profiles.default_household_id` wird geleert. Inhalte bleiben auf dem Server, aber
-  unsichtbar (per SQL wiederherstellbar).
+  unsichtbar (per SQL wiederherstellbar, seit `0023` ohne Fotos).
 - Regeln: `households` lesen nur als Mitglied (ohne Mitgliedschaft nur der eigene persönliche); direkt ändern nur
   der eigene persönliche Haushalt als Eigentümer und nie `deleted_at` setzen. `household_members` direkt ändern
   nur die eigene persönliche Eigentümer-Mitgliedschaft (erneutes Hochladen). Rechte-Test 131/131.
@@ -303,6 +303,7 @@ Seit `0020` (278–303): Kalender (Probelauf 2026-12-24: 303/303 grün).
 Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelauf 2026-12-24: 323/323 grün).
 `0022` (324–349, angewendet 2026-12-25): Zwei-Faktor-Anmeldung, dazu Einladen und Konto löschen mit Zwei-Faktor. Probelauf 2026-12-25: 349/349 grün;
 dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql` stellt den alten Stand genau her.
+`0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -435,9 +436,15 @@ Berechnung mit date-fns, mit Tests.
 ### Rezepte und Essensplan (Phase 8)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `recipes` | `title`, `servings`, `instructions_md`, `prep_minutes`, `image_path`, `tags text[]` |
-| `recipe_ingredients` | `recipe_id`, `item_id`, `quantity`, `unit`, `note`, `sort_order` |
-| `meal_plan_entries` | `date`, `slot` (`'breakfast' \| 'lunch' \| 'dinner' \| 'snack'`), `recipe_id` oder `title`, `servings` |
+| `recipes` | `title`, `servings` (dafür gelten die Mengen), `minutes`, `instructions` (eine Zeile = ein Schritt), `source_url`, `tags text[]`, `image_path` |
+| `recipe_ingredients` | `recipe_id`, `item_id` (bekannter Artikel), `quantity` (leer = „etwas“), `unit` (auch EL, Prise), `note`, `section`, `sort_order` |
+| `meal_plan_entries` | `planned_on` und `slot` (beide leer = vorgemerkt ohne Tag), `recipe_id` oder `title`, `servings`, `listed_at`, `cooked_at` |
+
+- Alles gemeinsam im Haushalt, ohne `visibility`. Gäste lesen mit. `items.is_staple` = „Haben wir immer da“ (leer = nein).
+- Fotos liegen unter `<haushalt>/rezepte/<uuid>.<endung>`.
+- **Haushalt löschen entfernt auch die Fotos** (alle Ordner): Die App ruft nach `delete_household` die Serverfunktion `homebase-clean-household` auf.
+  Welche Dateien weg dürfen, sagt nur `household_deletion_files`: allein für Haushalte, die schon gelöscht sind, und nur für Personen, die beim Löschen
+  Eigentümer waren. Nie rückwirkend. Folge: Ein gelöschter Haushalt lässt sich per SQL weiter zurückholen, aber **ohne Fotos**.
 
 ### Finanzplaner (Phase 9, `0021_finanzen`, angewendet 2026-12-24)
 | Tabelle | Zusätzliche Spalten |

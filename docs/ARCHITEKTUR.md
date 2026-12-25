@@ -415,6 +415,24 @@ Schritte (Checkliste):
   nicht, steht sie ganz oben (`homeOrder`).
 - **Bekannte Grenze:** Ist in einer Einkaufsliste auf diesem Gerät ein Geschäft gefiltert, kann der gefundene Eintrag dort ausgeblendet sein; die Liste sagt das.
 
+### Rezepte, Teil 1 (2026-12-25, Plan und Beispieltabelle in VISION 6.4)
+- **Aufbau:** `modules/recipes/data/`: `amounts.ts` (Mengenregel, reine Rechnung), `kitchen.ts` (liest Vorrat, Listen und Vorgemerktes und stellt sie dem Rezept
+  gegenüber), `repository.ts` (alles Schreiben), `parseIngredient.ts`/`parseRecipe.ts` (Text erkennen, nur auf dem Gerät), `similar.ts` (ähnliche Artikel),
+  `draft.ts` (Formular). Adressen: `/rezepte?rezept=<id>`, `&modus=neu|bearbeiten`, einmalig `?neu=rezept`. Ab 1024 px Liste und Rezept nebeneinander.
+- **Mengenregel:** Verglichen wird nur Gewicht mit Gewicht, Volumen mit Volumen, Stück mit Stück oder gleiche Einheit. Küchenmaße (EL, Prise …) werden nie
+  gerechnet. Lässt sich etwas nicht vergleichen, steht „Reicht das?“ da und die Zutat ist nicht ausgewählt. Jede Zeile der Beispieltabelle ist ein Test (`amounts.test.ts`).
+- **Ein Tipp:** schreibt fehlende Mengen auf die Liste (vorhandene Einträge werden erhöht, nie verringert, Abgehaktes bleibt) und merkt das Gericht vor, in einem
+  Schritt. „Rückgängig“ nimmt genau das zurück und lässt stehen, was inzwischen jemand anders geändert hat.
+  Steht der Artikel in einer nicht vergleichbaren Einheit auf der Liste, kommt der Bedarf je Gericht in die Notiz („Für „Suppe“: 2“); eine frühere desselben Gerichts wird ersetzt.
+- **Einkauf und Vorrat** nur über ihre `api.ts`: `readShopping`, `topUpLists`, `undoTopUpLists`, `readStock`. Eintragen läuft über die Warteschlange des Einkaufs.
+- **Speichern** schreibt nur, was sich gegenüber dem Stand beim Öffnen geändert hat; Änderungen anderer an anderen Feldern bleiben. Öffnen speichert nie.
+  Neue Artikel entstehen erst beim Speichern. Ungespeichertes bleibt beim Zurückgehen im Arbeitsspeicher („Weiterschreiben“), samt dem Stand, auf dem es aufbaut, nach dem Schließen der App ist es weg.
+- **Umbenannte Artikel:** `repairMergedIngredients` zieht Zutaten mit um, wie bei Liste und Vorrat.
+- **Texterkennung fragt nach**, statt zu raten: „2–3 Eier“, „gr.“ unter 50 (Gramm oder groß?), ähnliche Artikel („Apfel“, „Äpfel“). Ab 50 gilt „gr.“ als Gramm.
+- **Export/Import:** Rezepte und Zutaten ja, Fotos und Vorgemerktes nein.
+- **Grenzen:** „Gekocht“ ändert den Vorrat noch nicht (Teil 3). Vorgemerktes ohne Tag zählt 14 Tage. Zwei Rezepte mit gleichem Titel teilen sich ihre Notiz auf der
+  Liste; passt sie nicht mehr in 200 Zeichen, bleibt die alte stehen.
+
 ## 5. Wichtige Entscheidungen
 
 | # | Entscheidung | Begründung |

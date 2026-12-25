@@ -1,0 +1,22 @@
+import { lazy } from 'react';
+import { UtensilsCrossed } from 'lucide-react';
+import type { ModuleManifest } from '@/shared/modules/types';
+import { recipeTables } from './data/tables';
+
+/** Rezepte (Phase 8, Teil 1): Zutaten sind bekannte Artikel und werden mit Vorrat und Einkaufslisten abgeglichen. */
+export const recipesModule: ModuleManifest = {
+  id: 'recipes',
+  title: 'module.recipes',
+  description: 'module.recipes.description',
+  icon: UtensilsCrossed,
+  accent: 'recipes',
+  path: '/rezepte',
+  nav: 'more',
+  order: 50,
+  hideable: true,
+  page: lazy(() => import('./pages/RecipesPage')),
+  search: () => import('./search').then((m) => m.search),
+  quickAdd: { label: 'quickAdd.recipe', to: '/rezepte?neu=rezept' },
+  syncTables: recipeTables,
+  importRules: () => import('./data/importRules').then((m) => m.importRules),
+};

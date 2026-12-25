@@ -56,6 +56,8 @@ export const itemSchema = z.looseObject({
   image_path: z.string().max(200).nullable().optional(),
   // ab 0010: ungefähre Haltbarkeit in Tagen (Vorrat schlägt damit das Ablaufdatum vor); null = unbekannt
   shelf_life_days: z.number().int().min(1).max(3650).nullable().optional(),
+  // ab 0023: „Haben wir immer da“ (Salz, Öl): Rezepte setzen ihn nie von selbst auf die Liste; null = nein
+  is_staple: z.boolean().nullable().optional(),
 });
 
 export type CategoryRow = z.infer<typeof categorySchema>;

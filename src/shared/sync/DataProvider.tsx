@@ -20,6 +20,7 @@ import {
   type MyHousehold,
 } from '@/shared/household/households';
 import { personalHouseholdId } from '@/shared/household/ids';
+import { cleanDeletedHouseholds } from '@/shared/household/cleanHousehold';
 import { purgeGuestData, purgeLostHouseholds } from '@/shared/household/purge';
 import type { HouseholdRole } from '@/shared/household/tables';
 import { t } from '@/shared/i18n';
@@ -63,8 +64,8 @@ const DataContext = createContext<DataContextValue | null>(null);
 /** Alles, was nach dem Start feststeht; Haushalt und Rolle kommen live dazu. */
 type BaseValue = Omit<DataContextValue, 'householdId' | 'role' | 'canWrite' | 'households' | 'switchHousehold'>;
 
-/** Tabellen mit der Spalte image_path (Migrationen 0007, 0010). Nur diese prüft das Löschen von Bildern. */
-const IMAGE_TABLES = ['items', 'categories', 'storage_locations'];
+/** Tabellen mit der Spalte image_path (Migrationen 0007, 0010, 0023). Nur diese prüft das Löschen von Bildern. */
+const IMAGE_TABLES = ['items', 'categories', 'storage_locations', 'recipes'];
 /** Notizen nennen ihre Fotos im Text (0019) */
 const TEXT_COLUMNS = { notes: 'body_md' };
 
@@ -118,6 +119,8 @@ export function DataProvider({
       // Haushalt verloren (gelöscht, entfernt)? Dann seine Daten vom Gerät räumen (docs/SYNC.md 4e)
       afterSuccess: async () => {
         await purgeLostHouseholds(db, tables, userId);
+        // Der Abgleich wartet nicht darauf: Klappt es nicht, versucht es ein späterer Lauf
+        cleanDeletedHouseholds(db, userId).catch((error: unknown) => reportError(error, 'Fotos eines gelöschten Haushalts'));
       },
     });
     const imageTables = IMAGE_TABLES.filter((name) => tables.some((t) => t.name === name));

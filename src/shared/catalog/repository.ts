@@ -162,6 +162,7 @@ export async function renameItem(
         default_store_id: old.default_store_id ?? null,
         image_path: old.image_path ?? null,
         shelf_life_days: old.shelf_life_days ?? null,
+        is_staple: old.is_staple ?? null,
       },
       ctx,
       now,
@@ -188,6 +189,7 @@ export async function renameItem(
         shelf_life_days: wasActive
           ? (target.shelf_life_days ?? old.shelf_life_days ?? null)
           : (old.shelf_life_days ?? null),
+        is_staple: wasActive ? (target.is_staple ?? old.is_staple ?? null) : (old.is_staple ?? null),
         use_count: target.use_count + old.use_count,
         last_used_at: lastUsed,
       },
@@ -330,4 +332,9 @@ export function setItemCategory(db: HomebaseDB, id: string, categoryId: string |
 export const SHELF_LIFE_MAX = 3650;
 export function setItemShelfLife(db: HomebaseDB, id: string, days: number | null, now = new Date()) {
   return updateRow(db, 'items', id, { shelf_life_days: days }, now);
+}
+
+/** „Haben wir immer da“ (Migration 0023): kommt aus Rezepten nie von selbst auf die Liste */
+export function setItemStaple(db: HomebaseDB, id: string, staple: boolean, now = new Date()) {
+  return updateRow(db, 'items', id, { is_staple: staple ? true : null }, now);
 }

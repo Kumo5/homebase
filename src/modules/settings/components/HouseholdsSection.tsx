@@ -4,6 +4,7 @@ import { Check, House, KeyRound, Lock, Pencil, Plus, UserPlus, Users } from 'luc
 import { useNavigate } from 'react-router';
 import { notify } from '@/shared/ui/notify';
 import { createHousehold, deleteHousehold, householdErrorMessage, renameHousehold } from '@/shared/household/actions';
+import { rememberCleanup } from '@/shared/household/cleanHousehold';
 import { HouseholdDialog } from '@/shared/household/HouseholdDialog';
 import { householdMembers, type MyHousehold } from '@/shared/household/households';
 import { t } from '@/shared/i18n';
@@ -64,6 +65,7 @@ export function HouseholdsSection() {
     const household = toDelete;
     if (!household) return;
     try {
+      await rememberCleanup(db, household.id);
       await deleteHousehold(household);
       // Erst nach dem Löschen wechseln: Schlägt es fehl, bleibst du, wo du warst
       const personal = households.find((h) => h.personal);

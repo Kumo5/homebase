@@ -1,6 +1,5 @@
 -- =====================================================================================================
--- ENTWURF 0023 Rezepte und Essensplan (Phase 8). NICHT ANGEWENDET, noch nicht freigegeben.
--- Konzept: docs/VISION.md 6.4. Nach der Freigabe zieht die Datei nach supabase/migrations/0023_rezepte.sql um.
+-- 0023_rezepte: Rezepte und Essensplan (Phase 8). Konzept: docs/VISION.md 6.4.
 --
 --   * Drei neue Tabellen: Rezepte, Zutaten, Essensplan. Alles gemeinsam im Haushalt, ohne „Nur für mich“ (wie Einkauf und
 --     Vorrat). Eigene Rezepte gehören in den persönlichen Haushalt. Gäste lesen mit, ändern aber nichts.

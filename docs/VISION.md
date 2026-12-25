@@ -299,7 +299,7 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - g/kg und ml/l lassen sich umrechnen, „2 EL“ oder „1 Packung“ nicht. Dort fragt die App nach, statt still falsch zu rechnen.
 - „Was kann ich kochen?“ sortiert nach fehlenden Zutaten („alles da“, „2 fehlen“).
 
-**Plan (bestätigt am 2026-12-25, auch: Rezepte gemeinsam im Haushalt, Vorgemerktes ohne Tag höchstens 14 Tage, Abgelaufenes zählt nicht; Vorschau `docs/vorschau-rezepte.html`, Datenbank-Entwurf `docs/entwurf-0023-rezepte.sql`)**
+**Plan (bestätigt am 2026-12-25, auch: Rezepte gemeinsam im Haushalt, Vorgemerktes ohne Tag höchstens 14 Tage, Abgelaufenes zählt nicht; Vorschau `docs/vorschau-rezepte.html`, Datenbank `supabase/migrations/0023_rezepte.sql`)**
 - **Teil 1:** Rezepte (Zutaten, Portionen, Schritte, Foto, Tags, Link), Rezept aus kopiertem Text einfügen, Zutaten mit einem Tipp auf die Einkaufsliste,
   Vorgemerktes. Dazu Suche, Plus, Export und Import. **Teil 2:** Wochenplan, Einkauf für die Woche, Kachel „Heute gibt es …“, Essensplan im Kalender.
   **Teil 3:** Kochmodus, „Gekocht“ zieht auf Wunsch vom Vorrat ab, „Was kann ich kochen?“. Jeder Teil mit eigenem Handytest, eine Migration für alle drei.
@@ -360,7 +360,7 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
   Rezepte bekommen eine **eigene Zutaten-Erkennung**, die Schnelleingabe des Einkaufs bleibt unverändert (sie liest „1 EL Öl“ als 1 Stück „EL Öl“). Sie versteht
   Esslöffel, EL, Teelöffel, Prisen, Zehen, Msp., „gestr. EL“, ¾ und 3/4; „2–3“ und „gr.“ (Gramm oder groß?) lässt sie prüfen. Küchenmaße werden **vor** `unitBase`
   aussortiert (sonst würde EL mit EL verrechnet). „Ohne Menge“ heißt wirklich ohne: `addToList` würde sonst die übliche Menge des Artikels einsetzen.
-- **Haushalt löschen entfernt Fotos (Wunsch 2026-12-25, Entwurf):** `household_deletion_files` (0023, Abschnitt 6) und Serverfunktion `homebase-clean-household`.
+- **Haushalt löschen entfernt Fotos (Wunsch 2026-12-25, umgesetzt mit Teil 1):** `household_deletion_files` (0023, Abschnitt 6) und Serverfunktion `homebase-clean-household`.
   Die App merkt sich die Haushalts-ID vor `delete_household`, ruft die Funktion danach auf und versucht es bei Abbruch später erneut. Bei `not_allowed` prüft sie,
   ob der Haushalt noch besteht. Nur eben gelöschte Haushalte, nie rückwirkend. Dialogtext: „Fotos werden endgültig gelöscht“. Danach DATENBANK.md anpassen
   (Wiederherstellen per SQL gilt dann nicht mehr für Fotos). Reihenfolge: Migration, Serverfunktion, App. Ordner „rezepte“ auch in `storageUsage`.

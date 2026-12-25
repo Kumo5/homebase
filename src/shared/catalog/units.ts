@@ -34,7 +34,20 @@ export function unitFromText(text: string): Unit | null {
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 });
 
 /** Mehrzahl einer Einheit (Wunsch 2026-12-19). Becher, Beutel, Bund und Maße (g, kg, ml, l) bleiben gleich. */
-const PLURAL = new Map<string, string>(UNITS.flatMap((u) => ('plural' in u ? [[u.value, u.plural] as const] : [])));
+const PLURAL = new Map<string, string>([
+  ...UNITS.flatMap((u) => ('plural' in u ? [[u.value, u.plural] as const] : [])),
+  // nur aus Rezepten, nicht in der Auswahl von Einkauf und Vorrat
+  ['Portion', 'Portionen'],
+  ['Prise', 'Prisen'],
+  ['Messerspitze', 'Messerspitzen'],
+  ['Zehe', 'Zehen'],
+  ['Tasse', 'Tassen'],
+  ['Scheibe', 'Scheiben'],
+  ['Stange', 'Stangen'],
+  ['Zweig', 'Zweige'],
+  ['Blatt', 'Blätter'],
+  ['Knolle', 'Knollen'],
+]);
 
 /** Einheit passend zur Menge: genau 1 (und ohne Menge) Einzahl, sonst Mehrzahl („0,5 Packungen“, „2 Dosen“) */
 export function unitLabel(unit: string, quantity: number | null | undefined): string {
