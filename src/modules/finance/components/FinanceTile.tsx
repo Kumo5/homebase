@@ -2,7 +2,7 @@ import { CalendarClock, Plus, Wallet } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { useToday } from '@/shared/lib/useToday';
 import type { TileProps } from '@/shared/modules/types';
-import { HomeTile, HomeTileSkeleton, TileAction, TileFrame, TileLink, TileList, TileLock, TileNote, TileText } from '@/shared/ui/home-tile';
+import { HomeTileSkeleton, TileAction, TileFrame, TileLink, TileList, TileLock, TileNote, TileText } from '@/shared/ui/home-tile';
 import { monthOf, summary } from '../data/finance';
 import { useFinance, useHiddenAmounts } from '../data/hooks';
 import type { FinanceRow } from '../data/tables';
@@ -12,8 +12,8 @@ import { Money } from './Money';
 import { soonNotices, upcoming } from './Overview';
 
 /**
- * Kachel „Finanzen“: der eigene Topf mit den nächsten Abbuchungen; der gemeinsame nur als eine Zeile, nie vermischt. Breit: dazu bald ablaufende
- * Fristen. Groß: dazu Einnahmen, Ausgaben und ein Diagramm, alles aus demselben Topf wie oben.
+ * Kachel „Finanzen“: was im eigenen Topf frei ist; der gemeinsame nur als eine Zeile, nie vermischt. Klein zeigt bewusst keine Abbuchungen (Wunsch
+ * vom 2026-12-26, ein iPad liegt herum). Breit: dazu die nächsten Abbuchungen und bald ablaufende Fristen. Groß: dazu Einnahmen, Ausgaben und ein Diagramm, alles aus demselben Topf wie oben.
  */
 export default function FinanceTile({ size }: TileProps) {
   const data = useFinance();
@@ -72,13 +72,9 @@ export default function FinanceTile({ size }: TileProps) {
   );
 
   if (size === 'small' || !main.length) {
-    return size === 'small' ? (
-      <HomeTile {...head} {...list} lead={lead} empty={t('finance.tile.none')}>
-        {debit}
-      </HomeTile>
-    ) : (
+    return (
       <TileFrame {...head} size={size}>
-        <TileNote>{t('finance.tile.none')}</TileNote>
+        {main.length ? lead : <TileNote>{t('finance.tile.none')}</TileNote>}
       </TileFrame>
     );
   }

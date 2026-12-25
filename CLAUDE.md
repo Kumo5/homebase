@@ -194,8 +194,8 @@ du eine neue Phase beginnst.
   **Neue Startseite (Handy: Symbole in 4 Spalten mit Pinnwand „Heute“; iPad/PC: gleich große Kacheln, Rezepte- und „Heute“-Kachel): umgesetzt und hochgeladen** (2026-12-26, `c9c2c64`, Checkliste Handy und iPad beim Nutzer offen).
   Plan in VISION 6.6b, Verhalten in ARCHITEKTUR.md „Startseite“ und DESIGN.md §4. Handy-Leiste = „Start“ + bis zu vier Bereiche, „Alle“ nur noch auf iPad/PC. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13,
   1041 Tests, Browser-Test (320, 360, 375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer.
-  **Symbolgröße, Seitenleiste direkt bearbeiten, Kachelgrößen (VISION 6.6c, Plan bestätigt 2026-12-26): Teil 1 umgesetzt, NICHT hochgeladen** (2026-12-26; Hochladen erst nach Freigabe des Nutzers).
-  Handy 3/4/5 Symbole je Reihe, Seitenleiste und Kacheln wie der Handy-Homescreen bearbeiten, Kalender und Finanzen in Klein/Breit/Groß. **Finanzen starten klein, nur der Kalender breit.** Verhalten in
+  **Symbolgröße, Seitenleiste direkt bearbeiten, Kachelgrößen (VISION 6.6c, Plan bestätigt 2026-12-26): Teil 1 umgesetzt und hochgeladen** (2026-12-26, Checkliste Handy und iPad beim Nutzer offen; **Teil 2 erst nach seiner Rückmeldung**).
+  Handy 3/4/5 Symbole je Reihe, Seitenleiste und Kacheln wie der Handy-Homescreen bearbeiten, Kalender und Finanzen in Klein/Breit/Groß. **Finanzen starten klein und zeigen dort keine Abbuchungen (erst ab Breit), nur der Kalender startet breit.** Verhalten in
   ARCHITEKTUR.md „Startseite“, Regeln in DESIGN.md §4. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1050 Tests, Browser-Test (360, 820, 1100, 1280 px, auch Gast und offline) mit
   erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. Danach Teil 2 davon: Breit/Groß für die übrigen Bereiche.
   **Danach:** Teil 2 der Rezepte (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.

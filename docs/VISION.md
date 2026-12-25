@@ -486,7 +486,7 @@ rechten Kante bzw. Ecke; antippen zeigt „Davor“/„Dahinter“, in der App a
 | Kalender | nächste Termine | vier Tage nebeneinander | Monat, darunter die vier Tage | Breit |
 | Vorrat | Lagerorte | dazu „Läuft bald ab“ | dazu „Nachkaufen“ in zwei Spalten | Klein |
 | Notizen | Titel der angehefteten | drei Zettel mit Text | sechs Zettel | Klein |
-| Finanzen | frei verfügbar, nächste Abbuchungen | links frei verfügbar und nahende Kündigungsfristen, rechts die Abbuchungen | dazu Einnahmen, Ausgaben und Diagramm „Ausgaben der nächsten 12 Monate“ | Klein |
+| Finanzen | nur frei verfügbar (Wunsch 2026-12-26: Abbuchungen erst ab Breit) | links frei verfügbar und nahende Kündigungsfristen, rechts die Abbuchungen | dazu Einnahmen, Ausgaben und Diagramm „Ausgaben der nächsten 12 Monate“ | Klein |
 | Rezepte | drei Namen | drei Karten mit Foto und Dauer | sechs Karten | Klein |
 | Heute | Termine und Aufgaben in Kurzform | links Termine, rechts Aufgaben | gibt es nicht | Klein, anfangs aus |
 

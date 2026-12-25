@@ -203,7 +203,7 @@ Jede Kachel zeigt **das Wichtigste direkt antippbar**, **keine Statistik**: also
 Dringendes als kleiner Punkt in der Warnfarbe statt als Zähler. Die Überschrift der Kachel öffnet das Modul.
 Die Regel „keine Zahlen“ gilt für Kacheln, nicht für die Symbole am Handy.
 **Kacheln gibt es in drei festen Größen** (Wunsch 2026-12-26, `shared/ui/home-tile.tsx`): Klein 1×1 (Kopf, genau fünf Zeilen zu 44 px, Fuß), Breit 2×1 und Groß 2×2 (so hoch wie zwei Kacheln mit
-Abstand). Größer heißt mehr Inhalt, nie dasselbe größer. Start ist klein, nur der Kalender breit; Finanzen klein, weil ein iPad herumliegen kann. Bisher bieten Kalender und Finanzen alle drei an. Lange Texte enden mit „…“, bei mehr als fünf
+Abstand). Größer heißt mehr Inhalt, nie dasselbe größer. Start ist klein, nur der Kalender breit; Finanzen klein und dort ohne Abbuchungen (erst ab Breit), weil ein iPad herumliegen kann. Bisher bieten Kalender und Finanzen alle drei an. Lange Texte enden mit „…“, bei mehr als fünf
 Einträgen ist die fünfte Zeile „… 3 weitere“ (öffnet alle). Eine neue Kachel benutzt immer diese Bausteine (`HomeTile`, sonst `TileFrame` mit `TileList`), keine Kachel wächst mit ihrem Inhalt. Kacheln gibt es nur auf iPad und PC.
 Erste Umsetzung: Einkauf-Kachel, Variante B (`shopping/components/ShoppingTile.tsx`): Überschrift-Zeile (öffnet
 seit 2026-12-20 die Übersicht „Alle Listen“, `?listen=alle`), darunter bis zu 5 Listen als eigene Zeilen (Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
