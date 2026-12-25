@@ -171,8 +171,8 @@ du eine neue Phase beginnst.
     Browser-Test mit gebauter App und erfundenen Konten (360, 820, 1280 px; Signale, Fotos, App-Update unter der CSP), Prüfagent. ARCHITEKTUR.md §7.
   - **Teil 2 (Zwei-Faktor): `0022_zwei_faktor` angewendet** (2026-12-25; Probelauf **349/349**, Text byte-gleich mit der Datei, alle Konten sehen gleich viel wie vorher,
     Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 7× Unused Index). Echte Anmeldung danach vom Nutzer bestätigt, Protokolle sauber.
-    **Neue `homebase-delete-account` veröffentlicht** (2026-12-25, Version 2, `verify_jwt` aus). **App-Teil: fertig, NICHT hochgeladen.** Reihenfolge: Nutzer löscht ein Testkonto ohne
-    Zwei-Faktor → Freigabe → App hochladen → Nutzer löscht ein zweites Testkonto mit Code. Code `shared/auth/secondFactor.ts`, `TwoFactorDialog.tsx`, Verhalten in ARCHITEKTUR.md §7. Keine DB-Änderung, keine Pakete, 818 Tests,
+    **Neue `homebase-delete-account` veröffentlicht** (2026-12-25, Version 2, `verify_jwt` aus). Löschen ohne Zwei-Faktor vom Nutzer mit Testkonto
+    bestätigt, Protokolle sauber. **App-Teil: umgesetzt und hochgeladen** (2026-12-25, `bfed74b`). Offen beim Nutzer: Zwei-Faktor mit einem Testkonto einrichten, damit anmelden, Konto mit Code löschen. Code `shared/auth/secondFactor.ts`, `TwoFactorDialog.tsx`, Verhalten in ARCHITEKTUR.md §7. Keine DB-Änderung, keine Pakete, 818 Tests,
     Browser-Test (360, 820, 1280 px) mit erfundenen Konten und der echten Serverfunktion auf dem Testserver, Prüfagent (Befunde behoben). Ersatzcodes weggelassen (bei Supabase experimentell).
   - **Teil 3 (Passwort vergessen, eigenes Postfach): später** (Wunsch 2026-12-25).
   Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. Danach Teil 2 der Finanzen, globale Suche, „Schnell hinzufügen“.
