@@ -5,9 +5,9 @@ import { useHiddenAmounts } from '../data/hooks';
 import { money } from './describe';
 
 /** Ein Betrag. Sind Beträge verborgen, steht er auch nicht im Seiteninhalt (Bildschirmleser, Kopieren). */
-export function Money({ cents }: { cents: number }) {
+export function Money({ cents, signed = false }: { cents: number; /** auch das Plus zeigen */ signed?: boolean }) {
   const [hidden] = useHiddenAmounts();
-  if (!hidden) return <span className="whitespace-nowrap tabular-nums">{money(cents)}</span>;
+  if (!hidden) return <span className="whitespace-nowrap tabular-nums">{signed && cents > 0 ? `+${money(cents)}` : money(cents)}</span>;
   return (
     <span className="whitespace-nowrap">
       <span aria-hidden>{t('finance.amounts.masked')}</span>
@@ -27,12 +27,12 @@ export function EyeButton() {
 }
 
 /** Satz mit einem Betrag darin, z. B. „{amount} im Monat“ */
-export function WithMoney({ text, cents }: { text: string; cents: number }) {
+export function WithMoney({ text, cents, signed }: { text: string; cents: number; signed?: boolean }) {
   const [before = '', after = ''] = text.split('{amount}');
   return (
     <>
       {before}
-      <Money cents={cents} />
+      <Money cents={cents} signed={signed} />
       {after}
     </>
   );

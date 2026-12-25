@@ -7,7 +7,7 @@ import type { Step } from './tables';
 const today = '2027-02-10';
 const month = '2027-02-01';
 const input = (steps: Step[], more: Partial<FinanceInput> = {}): FinanceInput => ({
-  kind: 'expense', title: 'Strom', category: null, steps, ends_on: null, cancel_by: null, notes: null, visibility: 'private', ...more,
+  kind: 'expense', title: 'Strom', category: null, steps, once_on: null, ends_on: null, cancel_by: null, notes: null, visibility: 'private', ...more,
 });
 const open = (value: FinanceInput) => {
   const start = startOf(value, today, month)!;

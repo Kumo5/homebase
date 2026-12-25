@@ -5,7 +5,7 @@ import { useData } from '@/shared/sync/DataProvider';
 import type { FinanceRow } from './tables';
 
 export type FinanceData = {
-  /** Einnahmen und Fixkosten, eigene private und gemeinsame */
+  /** Einnahmen, Ausgaben, Budgets und Einmaliges, eigene private und gemeinsame */
   entries: FinanceRow[];
   /** Im persönlichen Haushalt liest niemand mit: dort gibt es nur einen Topf */
   personal: boolean;
@@ -23,9 +23,7 @@ export function useFinance(): FinanceData | undefined {
     // Beim Haushaltswechsel liefert die Abfrage kurz noch den alten Stand: nichts davon zeigen
     if (!raw || raw.householdId !== householdId) return undefined;
     return {
-      entries: raw.rows.filter(
-        (r) => !r.deleted_at && !r.once_on && r.kind !== 'budget' && (r.visibility === 'household' || r.created_by === userId),
-      ),
+      entries: raw.rows.filter((r) => !r.deleted_at && (r.visibility === 'household' || r.created_by === userId)),
       personal: householdId === personalHouseholdId(userId),
     };
   }, [raw, householdId, userId]);

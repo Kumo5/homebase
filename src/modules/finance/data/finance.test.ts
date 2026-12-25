@@ -30,9 +30,9 @@ describe('Rechnen im Monat', () => {
     expect(monthlySum([entry('expense', [step(DEC, 9000, 3)]), entry('expense', [step(DEC, 6000, 6)])], DEC)).toBe(4000);
   });
 
-  it('frei = Einnahmen − Fixkosten, auch negativ; Budgets zählen noch nicht', () => {
-    const list = [entry('income', [step(DEC, 100_00)]), entry('expense', [step(DEC, 150_00)]), entry('budget', [step(DEC, 999_00)])];
-    expect(summary(list, DEC)).toEqual({ income: 100_00, fixed: 150_00, free: -50_00 });
+  it('frei = Einnahmen − Fixkosten − Budgets, auch negativ', () => {
+    const list = [entry('income', [step(DEC, 100_00)]), entry('expense', [step(DEC, 150_00)]), entry('budget', [step(DEC, 20_00)])];
+    expect(summary(list, DEC)).toEqual({ income: 100_00, fixed: 150_00, budgets: 20_00, once: 0, free: -70_00 });
   });
 
   it('der Endmonat zählt noch ganz, danach nichts mehr', () => {

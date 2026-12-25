@@ -1,4 +1,5 @@
 import { CalendarClock, TrendingUp } from 'lucide-react';
+import { nameKey } from '@/shared/catalog/names';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { activeStep, byCategory, currentStep, isOver, monthOf, nextDue, nextStep, noticeOf, perMonth, type Kind } from '../data/finance';
@@ -8,15 +9,31 @@ import { Money, WithMoney } from './Money';
 
 const card = 'rounded-2xl border border-border bg-card px-2 py-1';
 
-/** Einnahmen oder Fixkosten nach Kategorie, Beendetes am Ende */
+/** Einnahmen oder Fixkosten nach Kategorie, Budgets in einer Karte, Beendetes am Ende */
 export function EntryList({ kind, entries, today, onOpen }: { kind: Kind; entries: readonly FinanceRow[]; today: string; onOpen: (row: FinanceRow) => void }) {
   const month = monthOf(today);
-  const own = entries.filter((e) => e.kind === kind);
+  const own = entries.filter((e) => e.kind === kind && !e.once_on);
   // Im letzten Monat zählt der Eintrag noch ganz und bleibt deshalb in seiner Kategorie
   const past = (e: FinanceRow) => e.ends_on !== null && e.ends_on < month;
   const over = own.filter(past).sort((a, b) => (a.ends_on! < b.ends_on! ? 1 : -1));
-  const groups = byCategory(own.filter((e) => !past(e)), month);
+  const current = own.filter((e) => !past(e));
+  const groups = byCategory(current, month);
+  const list = (rows: readonly FinanceRow[]) => rows.map((row) => <Entry key={row.id} row={row} today={today} month={month} onOpen={onOpen} />);
   if (!own.length) return <p className={cn(card, 'px-4 py-4 text-muted-foreground')}>{t(`finance.empty.${kind}`)}</p>;
+  if (kind === 'budget') {
+    // Bezeichnung und Kategorie sind hier dasselbe, eine Überschrift je Budget wäre doppelt
+    return (
+      <div className="flex flex-col gap-4">
+        {current.length ? <ul className={cn(card, '[&>li:first-child]:border-t-0')}>{list(groups.flatMap((g) => g.entries))}</ul> : null}
+        {over.length ? (
+          <section className={card}>
+            <h3 className="px-2 pt-2 pb-1 font-semibold text-muted-foreground">{t('finance.over')}</h3>
+            <ul>{list(over)}</ul>
+          </section>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       {groups.map((group) => (
@@ -57,6 +74,13 @@ function Entry({ row, today, month, onOpen }: { row: FinanceRow; today: string; 
   const starts = !activeStep(row, month) && !ended;
   const change = ended ? null : nextStep(row, starts ? step.from : month);
   const kind = row.kind === 'income' ? 'income' : 'expense';
+  const details = [
+    row.kind === 'budget' && step.every === 1 ? null : t(`finance.rhythm.${step.every}`),
+    row.kind === 'budget' && row.category && nameKey(row.category) !== nameKey(row.title) ? row.category : null,
+    ended ? t('finance.row.ended', { day: dayName(row.ends_on!, today) }) : null,
+    starts ? t('finance.row.starts', { month: monthName(step.from, today) }) : null,
+    due && row.kind !== 'budget' ? t(`finance.row.next.${kind}`, { day: dayName(due.day, today) }) : null,
+  ].filter(Boolean);
   return (
     <li className="border-t border-border">
       <button
@@ -66,16 +90,7 @@ function Entry({ row, today, month, onOpen }: { row: FinanceRow; today: string; 
       >
         <span className="min-w-0 flex-1">
           <span className="block [overflow-wrap:anywhere]">{row.title}</span>
-          <span className="block text-sm text-muted-foreground">
-            {[
-              t(`finance.rhythm.${step.every}`),
-              ended ? t('finance.row.ended', { day: dayName(row.ends_on!, today) }) : null,
-              starts ? t('finance.row.starts', { month: monthName(step.from, today) }) : null,
-              due ? t(`finance.row.next.${kind}`, { day: dayName(due.day, today) }) : null,
-            ]
-              .filter(Boolean)
-              .join(', ')}
-          </span>
+          {details.length ? <span className="block text-sm text-muted-foreground">{details.join(', ')}</span> : null}
           {notice ? (
             <span className={cn('mt-0.5 flex items-center gap-1.5 text-sm', notice.soon ? 'font-medium text-prio-orange' : 'text-muted-foreground')}>
               <CalendarClock aria-hidden className="size-4 shrink-0" />

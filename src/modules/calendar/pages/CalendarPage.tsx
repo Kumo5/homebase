@@ -15,12 +15,13 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { calendarTasks, completeTask, taskAddress, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
+import { calendarMoney, FINANCE_MODULE_ID, financeAddress, hasCalendarDay, moneyLines, useFinance, type MoneyEntry, type MoneyLine } from '@/modules/finance/api';
 import { holidayOn } from '@/shared/lib/holidays';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { AgendaView } from '../components/AgendaView';
 import { EventDetails } from '../components/EventDetails';
 import { EventForm } from '../components/EventForm';
-import { NO_TASKS, type DayExtras } from '../components/DayExtras';
+import { NO_MONEY, NO_TASKS, type DayExtras } from '../components/DayExtras';
 import { fullDay, shortWhen } from '../components/describe';
 import type { Zoom } from '../components/CalendarMenu';
 import { MonthView } from '../components/MonthView';
@@ -30,7 +31,7 @@ import { JumpDialog } from '../components/JumpDialog';
 import { ScopeDialog } from '../components/ScopeDialog';
 import { GestureZone, type Gestures } from '../components/GestureZone';
 import { MoveZone } from '../components/MoveZone';
-import { eventMatches, rememberTasks, showsTasks, taskMatches } from '../data/filter';
+import { eventMatches, moneyMatches, rememberMoney, rememberTasks, showsMoney, showsTasks, taskMatches } from '../data/filter';
 import { newEvent, newEventOn } from '../data/form';
 import {
   defaultMonthLevel,
@@ -115,7 +116,8 @@ function CalendarContent() {
 
   // Aufgaben: nur gerechnet, nie kopiert. Ist der Bereich auf diesem Gerät ausgeblendet, fehlen sie auch hier.
   const tasksData = useTasks();
-  const tasksAvailable = !useHiddenModules().hidden.has(TASKS_MODULE_ID);
+  const hiddenModules = useHiddenModules().hidden;
+  const tasksAvailable = !hiddenModules.has(TASKS_MODULE_ID);
   const [tasksOn, setTasksOn] = useState(showsTasks);
   const visibleTasks = tasksAvailable && tasksOn ? tasksData : undefined;
   const tasksIn = useMemo(() => {
@@ -136,12 +138,39 @@ function CalendarContent() {
       return days;
     };
   }, [visibleTasks, person, today]);
+  // Abbuchungen und Fristen: ebenso nur gerechnet. Gäste bekommen aus useFinance nichts.
+  const finance = useFinance();
+  const moneyAvailable = canWrite && !hiddenModules.has(FINANCE_MODULE_ID);
+  const [moneyOn, setMoneyOn] = useState(showsMoney);
+  const visibleMoney = moneyAvailable && moneyOn ? finance?.entries : undefined;
+  const money = useMemo(() => {
+    const list = (from: string, to: string) => (visibleMoney ? calendarMoney(visibleMoney, from, to, today).filter((e) => !person || moneyMatches(e, person)) : []);
+    // Je Monat gemerkt: Monat, Woche und Agenda fragen Tag für Tag
+    const months = new Map<string, ReadonlyMap<string, readonly MoneyLine[]>>();
+    const monthOf = (day: string) => {
+      const key = day.slice(0, 7);
+      const known = months.get(key);
+      if (known) return known;
+      const days = new Map<string, MoneyEntry[]>();
+      for (const e of list(`${key}-01`, `${key}-31`)) days.set(e.day, [...(days.get(e.day) ?? []), e]);
+      const lines = new Map([...days].map(([d, entries]) => [d, moneyLines(entries)]));
+      months.set(key, lines);
+      return lines;
+    };
+    return {
+      money: (d: string) => monthOf(d).get(d) ?? NO_MONEY,
+      moneyDays: (from: string, to: string) => [...new Set(list(from, to).map((e) => e.day))],
+    };
+  }, [visibleMoney, person, today]);
   const region = households.find((h) => h.id === householdId)?.region ?? null;
   const holiday = useCallback((d: string) => holidayOn(region, d), [region]);
   const extras = useMemo<DayExtras>(
     () => ({
       tasksIn,
       holiday,
+      ...money,
+      showPot: !finance?.personal,
+      onOpenMoney: ({ row }) => void navigate(financeAddress(row.id)),
       ...(canWrite
         ? {
             onComplete: ({ task }: TaskEntry) => {
@@ -151,7 +180,7 @@ function CalendarContent() {
           }
         : {}),
     }),
-    [tasksIn, holiday, canWrite, db, userId, householdId, navigate],
+    [tasksIn, holiday, money, finance?.personal, canWrite, db, userId, householdId, navigate],
   );
 
   // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (untere Leiste) beginnt der Kalender immer mit dem Monat, ohne Tag heute.
@@ -268,8 +297,8 @@ function CalendarContent() {
     );
   }, [rows, openId, openDay, wantsNew, canWrite, today, setParams]);
 
-  // Auch auf die Aufgaben warten, sonst blitzt in der Agenda kurz „Noch keine Termine“ auf
-  if (!data || !rows || (tasksAvailable && tasksOn && !tasksData)) return <LoadingScreen label={t('module.calendar')} />;
+  // Auch auf Aufgaben und Finanzen warten, sonst blitzt in der Agenda kurz „Noch keine Termine“ auf
+  if (!data || !rows || (tasksAvailable && tasksOn && !tasksData) || (moneyAvailable && moneyOn && !finance)) return <LoadingScreen label={t('module.calendar')} />;
 
   const others = data.members.some((m) => !m.isMe);
   const active = new Set(data.members.map((m) => m.id));
@@ -373,8 +402,9 @@ function CalendarContent() {
   };
   const movingAll = moving ? movedSeries(seriesInput(moving.item.event), moving.item.originalOn, moving.to) : null;
 
-  /** Weder Termine noch Aufgaben noch Feiertage: Einladung zum ersten Termin statt leerer Agenda */
-  const blank = !rows.events.length && !region && !visibleTasks?.open.some((task) => task.due_on);
+  const hasMoney = Boolean(finance?.entries.some(hasCalendarDay));
+  /** Weder Termine noch Aufgaben, Finanzen oder Feiertage: Einladung zum ersten Termin statt leerer Agenda */
+  const blank = !rows.events.length && !region && !visibleTasks?.open.some((task) => task.due_on) && !(visibleMoney && hasMoney);
   const viewProps: ViewProps = {
     rows,
     day,
@@ -416,6 +446,17 @@ function CalendarContent() {
                   onToggle: () => {
                     setTasksOn(!tasksOn);
                     rememberTasks(!tasksOn);
+                  },
+                }
+              : null
+          }
+          money={
+            moneyAvailable && hasMoney && view !== 'jahr'
+              ? {
+                  shown: moneyOn,
+                  onToggle: () => {
+                    setMoneyOn(!moneyOn);
+                    rememberMoney(!moneyOn);
                   },
                 }
               : null

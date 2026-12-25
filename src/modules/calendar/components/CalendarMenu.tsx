@@ -31,6 +31,8 @@ export type Zoom = {
 export type Filters = {
   /** null = hier gibt es keine Aufgaben */
   tasks: { shown: boolean; onToggle: () => void } | null;
+  /** null = keine Finanzen (Gäste, ausgeblendet, nichts eingetragen) */
+  money: { shown: boolean; onToggle: () => void } | null;
   /** leer, wenn man allein im Haushalt ist */
   members: readonly HouseholdMember[];
   person: HouseholdMember | null;
@@ -39,8 +41,8 @@ export type Filters = {
 
 export const nameOf = (m: HouseholdMember) => (m.isMe ? t('calendar.person.me') : (m.name ?? t('members.unnamed')));
 
-/** Alles, was man nicht ständig braucht: Ansichten, Größe, Aufgaben, Person */
-export function CalendarMenu({ view, onView, zoom, tasks, members, person, onPerson }: Filters & { view: CalendarView; onView: (view: CalendarView) => void; zoom: Zoom | null }) {
+/** Alles, was man nicht ständig braucht: Ansichten, Größe, Aufgaben, Finanzen, Person */
+export function CalendarMenu({ view, onView, zoom, tasks, money, members, person, onPerson }: Filters & { view: CalendarView; onView: (view: CalendarView) => void; zoom: Zoom | null }) {
   // Mehrmals tippen können, ohne das Menü neu zu öffnen
   const zoomItem = (go: (() => void) | null, label: string, icon: ReactNode) => (
     <DropdownMenuItem
@@ -81,12 +83,19 @@ export function CalendarMenu({ view, onView, zoom, tasks, members, person, onPer
             {zoomItem(zoom.onOut, t('calendar.zoom.out'), <ZoomOut aria-hidden />)}
           </>
         ) : null}
-        {tasks ? (
+        {tasks || money ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem checked={tasks.shown} onCheckedChange={tasks.onToggle}>
-              {t('calendar.tasks.show')}
-            </DropdownMenuCheckboxItem>
+            {tasks ? (
+              <DropdownMenuCheckboxItem checked={tasks.shown} onCheckedChange={tasks.onToggle}>
+                {t('calendar.tasks.show')}
+              </DropdownMenuCheckboxItem>
+            ) : null}
+            {money ? (
+              <DropdownMenuCheckboxItem checked={money.shown} onCheckedChange={money.onToggle}>
+                {t('calendar.money.show')}
+              </DropdownMenuCheckboxItem>
+            ) : null}
           </>
         ) : null}
         {members.length ? (

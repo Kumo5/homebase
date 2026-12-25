@@ -40,7 +40,7 @@ export const stepsSchema = z
 
 const day = z.string().refine(isMoneyDay).nullable();
 const content = {
-  /** `budget` und `once_on` (Einmaliges) kommen mit Teil 2 */
+  /** `once_on` gesetzt = einmalig; `budget` = fester Betrag im Monat, wird immer voll abgezogen */
   kind: z.enum(['income', 'expense', 'budget']),
   title: z.string().min(1).refine(maxChars(FINANCE_TITLE_MAX)),
   category: z.string().min(1).refine(maxChars(FINANCE_CATEGORY_MAX)).nullable(),

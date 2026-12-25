@@ -23,7 +23,7 @@ async function openDb(role = 'owner') {
 }
 const input = (more: Partial<FinanceInput> = {}): FinanceInput => ({
   kind: 'expense', title: ' Strom ', category: ' Energie ', steps: [{ from: '2026-12-01', cents: 100, every: 1 }],
-  ends_on: null, cancel_by: null, notes: null, visibility: 'private', ...more,
+  once_on: null, ends_on: null, cancel_by: null, notes: null, visibility: 'private', ...more,
 });
 const rows = async (db: HomebaseDB) => (await db.rows('finance_entries').toArray()) as FinanceRow[];
 
@@ -34,6 +34,19 @@ describe('Einträge speichern', () => {
     expect(row).toMatchObject({ title: 'Strom', category: 'Energie', visibility: 'private', once_on: null });
     expect(financeSchema.safeParse({ ...row, server_updated_at: row.updated_at }).success).toBe(true);
     expect(await db._outbox.count()).toBe(1);
+  });
+
+  it('Budgets und Einmaliges: gespeichert wie eingetragen, bleiben es auch beim Privatstellen', async () => {
+    const db = await openDb();
+    await expect(createEntry(db, ctx, input({ kind: 'budget', category: ' ' }))).rejects.toThrow();
+    const budget = await createEntry(db, ctx, input({ kind: 'budget', title: 'Essen', category: 'Essen', once_on: '2026-12-09' }));
+    expect(budget).toMatchObject({ kind: 'budget', once_on: null });
+    const row = await createEntry(db, ctx, input({ once_on: '2026-12-09', ends_on: '2027-01-01', cancel_by: '2027-01-01', visibility: 'household' }));
+    expect(row).toMatchObject({ once_on: '2026-12-09', ends_on: null, cancel_by: null });
+    const base = toInput(row);
+    const moved = await updateEntry(db, ctx, row.id, { ...base, visibility: 'private' }, base);
+    expect(moved).toMatchObject({ kind: 'expense', once_on: '2026-12-09', visibility: 'private' });
+    expect((await updateEntry(db, ctx, moved.id, { ...toInput(moved), once_on: '2026-12-10' }, toInput(moved))).once_on).toBe('2026-12-10');
   });
 
   it('lehnt eine IBAN und kaputte Stufen ab und speichert dann nichts', async () => {

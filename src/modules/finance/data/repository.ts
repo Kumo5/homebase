@@ -13,6 +13,8 @@ export type FinanceInput = {
   title: string;
   category: string | null;
   steps: Step[];
+  /** gesetzt = einmalig an diesem Tag */
+  once_on: string | null;
   ends_on: string | null;
   /** nur bei Fixkosten */
   cancel_by: string | null;
@@ -27,13 +29,17 @@ export function cleanInput(input: FinanceInput): FinanceInput {
   const title = oneLine(input.title, FINANCE_TITLE_MAX);
   if (!title) throw new AppError('validation.required');
   if ([input.title, input.category, input.notes].some(containsIban)) throw new AppError('finance.error.iban');
+  const category = oneLine(input.category, FINANCE_CATEGORY_MAX) || null;
+  if (input.kind === 'budget' && !category) throw new AppError('validation.required');
+  const once = input.kind === 'budget' ? null : input.once_on || null;
   return {
     kind: input.kind,
     title,
-    category: oneLine(input.category, FINANCE_CATEGORY_MAX) || null,
+    category,
     steps: input.steps,
-    ends_on: input.ends_on || null,
-    cancel_by: input.kind === 'expense' ? input.cancel_by || null : null,
+    once_on: once,
+    ends_on: once ? null : input.ends_on || null,
+    cancel_by: input.kind === 'expense' && !once ? input.cancel_by || null : null,
     notes: input.notes?.trim() || null,
     visibility: input.visibility,
   };
@@ -50,16 +56,17 @@ async function openEntry(db: HomebaseDB, ctx: FinanceContext, id: string): Promi
 }
 
 export async function createEntry(db: HomebaseDB, ctx: FinanceContext, input: FinanceInput, now = new Date()): Promise<FinanceRow> {
-  const data = { ...cleanInput(input), once_on: null, moved_to_private: false };
+  const data = { ...cleanInput(input), moved_to_private: false };
   financeWriteSchema.parse({ ...data, deleted_at: null });
   return (await createRow(db, 'finance_entries', data, ctx, now)) as FinanceRow;
 }
 
 export const toInput = (row: FinanceRow): FinanceInput => ({
-  kind: row.kind === 'income' ? 'income' : 'expense',
+  kind: row.kind,
   title: row.title,
   category: row.category,
   steps: row.steps,
+  once_on: row.once_on,
   ends_on: row.ends_on,
   cancel_by: row.cancel_by,
   notes: row.notes,

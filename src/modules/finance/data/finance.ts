@@ -6,8 +6,8 @@ import { RHYTHMS, type FinanceRow, type Rhythm, type Step } from './tables';
  * Rechnen mit Einnahmen und Fixkosten. Monate stehen als ihr erster Tag („2026-12-01“), Beträge in ganzen Cent.
  */
 export type Pot = FinanceRow['visibility'];
-export type Kind = 'income' | 'expense';
-type Entry = Pick<FinanceRow, 'kind' | 'steps' | 'ends_on'>;
+export type Kind = FinanceRow['kind'];
+type Entry = Pick<FinanceRow, 'kind' | 'steps' | 'ends_on'> & Partial<Pick<FinanceRow, 'once_on'>>;
 
 export const HINT_DAYS = 30;
 
@@ -27,8 +27,9 @@ export function stepAt(steps: readonly Step[], month: string): Step | null {
 /** Die Stufe, die man beim Bearbeiten vor sich hat: die jetzige, bei Künftigem die erste */
 export const currentStep = (steps: readonly Step[], month: string): Step => stepAt(steps, month) ?? steps[0]!;
 
-/** Zählt der Eintrag in diesem Monat? Der letzte Monat zählt noch ganz mit. */
+/** Zählt der regelmäßige Eintrag in diesem Monat? Der letzte Monat zählt noch ganz mit. Einmaliges rechnet onceSum. */
 export function activeStep(entry: Entry, month: string): Step | null {
+  if (entry.once_on) return null;
   return entry.ends_on && entry.ends_on < month ? null : stepAt(entry.steps, month);
 }
 
@@ -42,12 +43,26 @@ export function monthlySum(entries: readonly Entry[], month: string): number {
   return Math.round(entries.reduce((sum, e) => sum + twelfths(activeStep(e, month)), 0) / 12);
 }
 
-export type Summary = { income: number; fixed: number; free: number };
+export const onceIn = (entry: Pick<Entry, 'once_on'>, month: string): boolean => Boolean(entry.once_on) && monthOf(entry.once_on!) === month;
+
+/** Mit Vorzeichen: Einnahmen plus, Ausgaben minus */
+export const onceCents = (entry: Entry): number => (entry.kind === 'income' ? 1 : -1) * entry.steps[0]!.cents || 0;
+
+export type Summary = {
+  income: number;
+  fixed: number;
+  /** fest eingeplant, wird immer voll abgezogen */
+  budgets: number;
+  /** Einmaliges dieses Monats, Einnahmen minus Ausgaben */
+  once: number;
+  free: number;
+};
 
 export function summary(entries: readonly Entry[], month: string): Summary {
-  const income = monthlySum(entries.filter((e) => e.kind === 'income'), month);
-  const fixed = monthlySum(entries.filter((e) => e.kind === 'expense'), month);
-  return { income, fixed, free: income - fixed };
+  const of = (kind: Kind) => monthlySum(entries.filter((e) => e.kind === kind), month);
+  const [income, fixed, budgets] = [of('income'), of('expense'), of('budget')];
+  const once = entries.filter((e) => onceIn(e, month)).reduce((sum, e) => sum + onceCents(e), 0);
+  return { income, fixed, budgets, once, free: income - fixed - budgets + once };
 }
 
 const lastDay = (month: string): number => Number(addDays(addMonths(month, 1), -1).slice(8));
@@ -58,6 +73,7 @@ const dayIn = (month: string, anchor: string): string =>
 
 /** Nächste Buchung ab `today`, mit dem Betrag, der dann gilt */
 export function nextDue(entry: Entry, today: string): { day: string; cents: number } | null {
+  if (entry.once_on) return entry.once_on < today ? null : { day: entry.once_on, cents: entry.steps[0]!.cents };
   const first = monthIndex(today);
   const latest = Math.max(first, ...entry.steps.map((s) => monthIndex(s.due && s.due > s.from ? s.due : s.from)));
   for (let index = first; index <= latest + 12; index++) {
@@ -70,6 +86,82 @@ export function nextDue(entry: Entry, today: string): { day: string; cents: numb
     return entry.ends_on && day > entry.ends_on ? null : { day, cents: step.cents };
   }
   return null;
+}
+
+export type Debit = { day: string; cents: number };
+
+/** Buchungen von `from` bis `to`. Vor dem ersten eingetragenen Termin steht keine: Ob es sie gab, weiß die App nicht. */
+export function debitsIn(entry: Entry, from: string, to: string): Debit[] {
+  if (entry.once_on) return entry.once_on >= from && entry.once_on <= to ? [{ day: entry.once_on, cents: entry.steps[0]!.cents }] : [];
+  const days: Debit[] = [];
+  const start = entry.steps[0]!.from > from ? entry.steps[0]!.from : from;
+  for (let index = monthIndex(start); index <= monthIndex(to); index++) {
+    const month = fromIndex(index);
+    const step = activeStep(entry, month);
+    if (!step?.due || (index - monthIndex(step.due)) % step.every !== 0) continue;
+    const day = dayIn(month, step.due);
+    if (day < from || day > to || day < step.due || (entry.ends_on && day > entry.ends_on)) continue;
+    days.push({ day, cents: step.cents });
+  }
+  return days;
+}
+
+export type YearMonth<T> = {
+  month: string;
+  fixed: number;
+  once: number;
+  /** was diesen Monat besonders macht: Einmaliges und alles, was nicht jeden Monat kommt */
+  special: { entry: T; cents: number }[];
+};
+
+/**
+ * Was in zwölf Monaten ab `first` wirklich abgeht (ohne Budgets). Anders als im Kalender zählt der Takt zurück bis „gilt ab“:
+ * Steht „nächste Abbuchung 1. Januar“, gehört die Miete auch in den Dezember. `undated`: Bei ihnen fehlt der Monat.
+ */
+export function yearOf<T extends Entry>(entries: readonly T[], first: string): { months: YearMonth<T>[]; undated: T[] } {
+  const undated = new Set<T>();
+  const expenses = entries.filter((e) => e.kind === 'expense');
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const month = addMonths(first, i);
+    const result: YearMonth<T> = { month, fixed: 0, once: 0, special: [] };
+    for (const entry of expenses) {
+      if (onceIn(entry, month)) {
+        result.once += entry.steps[0]!.cents;
+        result.special.push({ entry, cents: entry.steps[0]!.cents });
+      }
+      const step = activeStep(entry, month);
+      if (!step) continue;
+      if (!step.due && step.every > 1) {
+        if (step.cents) undated.add(entry);
+        continue;
+      }
+      if (step.due) {
+        if ((monthIndex(month) - monthIndex(step.due)) % step.every !== 0) continue;
+        if (entry.ends_on && dayIn(month, step.due) > entry.ends_on) continue;
+      }
+      result.fixed += step.cents;
+      if (step.every > 1 && step.cents) result.special.push({ entry, cents: step.cents });
+    }
+    result.special.sort((a, b) => b.cents - a.cents);
+    return result;
+  });
+  return { months, undated: [...undated] };
+}
+
+/** Runde Linien für die Achse: höchstens vier, die oberste liegt auf oder über dem größten Wert */
+export function axisOf(max: number): { top: number; lines: number[] } {
+  if (max <= 0) return { top: 1, lines: [] };
+  let unit = 1000;
+  while (max / unit > 4) unit = String(unit).startsWith('2') ? (unit / 2) * 5 : unit * 2;
+  const count = Math.ceil(max / unit);
+  return { top: count * unit, lines: Array.from({ length: count }, (_, i) => (i + 1) * unit) };
+}
+
+/** Budget im selben Topf für diese Kategorie, das in dem Monat gilt (nur für einen Hinweis im Formular) */
+export function budgetFor<T extends Pick<FinanceRow, 'kind' | 'steps' | 'ends_on' | 'category' | 'title'>>(entries: readonly T[], category: string, month: string): T | null {
+  const key = nameKey(category);
+  if (!key) return null;
+  return entries.find((e) => e.kind === 'budget' && [e.category, e.title].some((name) => name && nameKey(name) === key) && activeStep(e, month)) ?? null;
 }
 
 /** Nächste angekündigte Änderung („ab Januar 15,99 €“) */

@@ -1,3 +1,4 @@
+import type { MoneyEntry } from '@/modules/finance/api';
 import type { TaskEntry } from '@/modules/tasks/api';
 import type { HouseholdMember } from '@/shared/household/households';
 import type { EventRow } from './tables';
@@ -21,21 +22,31 @@ export function taskMatches({ task }: Pick<TaskEntry, 'task'>, person: PersonFil
   return !task.assignee || task.assignee.id === person.id;
 }
 
-const TASKS_KEY = 'homebase.calendar.tasks';
+/** Gemeinsame Finanzen gehören niemandem allein und bleiben sichtbar, private gehören zu mir */
+export const moneyMatches = ({ row }: Pick<MoneyEntry, 'row'>, person: PersonFilter): boolean => row.visibility !== 'private' || person.isMe;
 
-/** Aufgaben im Kalender zeigen? Je Gerät gemerkt, anfangs an */
-export function showsTasks(): boolean {
+const TASKS_KEY = 'homebase.calendar.tasks';
+const MONEY_KEY = 'homebase.calendar.finance';
+
+function shows(key: string): boolean {
   try {
-    return localStorage.getItem(TASKS_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
   }
 }
 
-export function rememberTasks(show: boolean): void {
+function remember(key: string, show: boolean): void {
   try {
-    localStorage.setItem(TASKS_KEY, show ? '1' : '0');
+    localStorage.setItem(key, show ? '1' : '0');
   } catch {
     // privater Modus: gilt dann nur, solange die Seite offen ist
   }
 }
+
+/** Aufgaben im Kalender zeigen? Je Gerät gemerkt, anfangs an */
+export const showsTasks = () => shows(TASKS_KEY);
+export const rememberTasks = (show: boolean) => remember(TASKS_KEY, show);
+/** Abbuchungen und Kündigungsfristen zeigen? Ebenso */
+export const showsMoney = () => shows(MONEY_KEY);
+export const rememberMoney = (show: boolean) => remember(MONEY_KEY, show);

@@ -9,10 +9,11 @@ import { Button } from '@/shared/ui/button';
 import { colorClasses } from '@/shared/ui/colors';
 import type { CalendarRows, Occurrence } from '../data/occurrences';
 import { dayLayout, eventsByDay, monthGrid, weekDays, weekStart, yearMonths } from '../data/periods';
+import { moneyName, type MoneyLine } from '@/modules/finance/api';
 import type { TaskEntry } from '@/modules/tasks/api';
 import { holidayLabel, type Holiday } from '@/shared/lib/holidays';
 import { AgendaItem } from './AgendaItem';
-import { HolidayName, holidayText, NO_TASKS, TaskRows, type DayExtras } from './DayExtras';
+import { HolidayName, holidayText, MoneyRows, NO_TASKS, TaskRows, type DayExtras } from './DayExtras';
 import { fullDay } from './describe';
 import { dropClass } from './MoveZone';
 import { TimeGrid } from './TimeGrid';
@@ -39,7 +40,7 @@ export function useDays(rows: CalendarRows, from: string, to: string) {
   return useMemo(() => eventsByDay(rows, from, to), [rows, from, to]);
 }
 
-/** Karte eines Tages: Termine, darunter Aufgaben */
+/** Karte eines Tages: Termine, darunter Aufgaben, Abbuchungen und Fristen */
 export function DayList({
   items,
   tasks,
@@ -50,13 +51,14 @@ export function DayList({
   extras,
   canMove,
 }: Pick<ViewProps, 'day' | 'today' | 'members' | 'onOpen' | 'extras'> & { items: readonly Occurrence[]; tasks: readonly TaskEntry[]; canMove?: boolean }) {
-  if (!items.length && !tasks.length) return null;
+  if (!items.length && !tasks.length && !extras.money(day).length) return null;
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
       {items.map((item) => (
         <AgendaItem key={item.key} item={item} day={day} today={today} members={members} onOpen={onOpen} canMove={canMove} />
       ))}
       <TaskRows entries={tasks} today={today} showAssignee={members.length > 0} extras={extras} />
+      <MoneyRows day={day} extras={extras} />
     </ul>
   );
 }
@@ -91,12 +93,13 @@ export function WeekStrip({ rows, day, today, extras, onSelect }: Pick<ViewProps
           const items = byDay.get(d) ?? [];
           const tasks = tasksByDay.get(d) ?? NO_TASKS;
           const holiday = extras.holiday(d);
+          const money = extras.money(d);
           return (
             <button
               key={d}
               type="button"
               data-day={d}
-              aria-label={dayText(d, items, tasks, holiday)}
+              aria-label={dayText(d, items, tasks, holiday, money)}
               aria-current={d === today ? 'date' : undefined}
               aria-pressed={d === day}
               onClick={() => onSelect(d)}
@@ -107,7 +110,7 @@ export function WeekStrip({ rows, day, today, extras, onSelect }: Pick<ViewProps
               )}
             >
               <DayNumber day={d} today={today} muted={false} holiday={Boolean(holiday)} />
-              <DayDots items={items} tasks={tasks} />
+              <DayDots items={items} tasks={tasks} money={money} />
             </button>
           );
         })}
@@ -125,7 +128,7 @@ export function DayBlock({
 }: Pick<ViewProps, 'day' | 'today' | 'members' | 'onOpen' | 'onOpenDay' | 'onCreate' | 'extras'> & { items: readonly Occurrence[]; tasks: readonly TaskEntry[]; headClassName?: string }) {
   const { day, today, onOpenDay, onCreate } = props;
   const holiday = props.extras.holiday(day);
-  const empty = !items.length && !tasks.length;
+  const empty = !items.length && !tasks.length && !props.extras.money(day).length;
   return (
     <section aria-label={fullDay(day)} className="flex flex-col gap-1">
       <div className={cn('flex min-h-11 items-center justify-between gap-2', headClassName)}>
@@ -155,11 +158,12 @@ export function DayBlock({
 }
 
 /** Für Bildschirmleser: „Donnerstag, 24. Dezember 2026, Termine: Chor, Urlaub“ */
-export function dayText(day: string, items: readonly Occurrence[], tasks: readonly TaskEntry[], holiday: Holiday | null): string {
+export function dayText(day: string, items: readonly Occurrence[], tasks: readonly TaskEntry[], holiday: Holiday | null, money: readonly MoneyLine[]): string {
   let text = fullDay(day);
   if (holiday) text = t('calendar.day.withHoliday', { day: text, name: holidayLabel(holiday) });
   if (items.length) text = t('calendar.day.with', { day: text, titles: items.map((i) => i.title).join(', ') });
   if (tasks.length) text = t('calendar.day.withTasks', { day: text, titles: tasks.map((e) => e.task.title).join(', ') });
+  if (money.length) text = t('calendar.day.withMoney', { day: text, titles: money.map(moneyName).join(', ') });
   return text;
 }
 
@@ -175,14 +179,17 @@ export const WeekdayRow = () => (
 
 const MAX_DOTS = 3;
 
-/** Bis zu drei Punkte: Termine in ihrer Farbe, Aufgaben hohl */
-export const DayDots = ({ items, tasks }: { items: readonly Occurrence[]; tasks: readonly TaskEntry[] }) => (
+/** Bis zu drei Punkte: Termine in ihrer Farbe, Aufgaben hohl, Abbuchungen eckig, Fristen als Raute */
+export const DayDots = ({ items, tasks, money }: { items: readonly Occurrence[]; tasks: readonly TaskEntry[]; money: readonly MoneyLine[] }) => (
   <span aria-hidden className="flex h-1.5 shrink-0 gap-0.5">
     {items.slice(0, MAX_DOTS).map((item) => (
       <span key={item.key} className={cn('size-1.5 rounded-full', colorClasses(item.color).swatch)} />
     ))}
     {tasks.slice(0, Math.max(0, MAX_DOTS - items.length)).map((entry) => (
       <span key={entry.key} className="size-1.5 rounded-full border border-mod-tasks" />
+    ))}
+    {money.slice(0, Math.max(0, MAX_DOTS - items.length - tasks.length)).map((line) => (
+      <span key={line.key} className={cn('size-1.5 rounded-[1px]', line.entry?.type === 'cancel' ? 'rotate-45 bg-prio-orange' : 'bg-mod-finance')} />
     ))}
   </span>
 );

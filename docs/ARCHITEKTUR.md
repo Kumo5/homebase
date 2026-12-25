@@ -50,7 +50,7 @@ Datei-Up-/Download (`shared/files`, seit Phase 3d für Bilder, siehe `SYNC.md` 7
 | Supabase (supabase-js) | Auth, Postgres, RLS, Storage | Schema `homebase` |
 | zod | Prüfung aller Eingaben und aller Daten, die aus Supabase kommen | Ein Schema je Tabelle, gemeinsam für Formular und Datenzugriff |
 | date-fns (+ Locale de) | Datum, Wiederholungen | |
-| Recharts | Diagramme | erst ab Finanzmodul |
+| – | Diagramme | von Hand gezeichnet, Recharts wird nicht gebraucht |
 | Vitest | Tests für Sync, Rechte, Rechenlogik | dazu `fake-indexeddb` für Dexie-Tests (Rückfrage vor Installation) |
 | GitHub Actions + Pages | Veröffentlichung | Phase 2 |
 
@@ -349,17 +349,30 @@ erscheinen von selbst am Ende der Startseite. Ändern zwei Geräte kurz nacheina
 (`at` = Änderungszeit je Feld, `mergeProfiles`, SYNC.md 4g); nur beim selben Feld gilt die neuere Änderung.
 Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchstens etwa eine Minute, solange die App offen ist).
 
-**Finanzen (Phase 9, Teil 1, `src/modules/finance/`, `/finanzen`):** Eine Tabelle `finance_entries`; Teil 1 zeigt Einnahmen und Fixkosten, Budgets und Einmaliges
-(`kind = 'budget'`, `once_on`) überliest er bis Teil 2.
+**Finanzen (Phase 9, Teil 1, `src/modules/finance/`, `/finanzen`):** Eine Tabelle `finance_entries`; `kind` = Einnahme, Ausgabe oder Budget,
+`once_on` gesetzt = einmalig (Teil 2 unten).
 - **Rechnen** (`data/finance.ts`): Beträge stehen als Stufen „gilt ab“ (`steps`). Summen laufen in Zwölftel-Cent, gerundet wird erst die Summe. Der Monat von
   „läuft bis“ zählt noch ganz. Abbuchungen ergeben sich aus einem Tag und dem Rhythmus; der 31. wird in kurzen Monaten der letzte Tag.
 - **Ändern** (`data/form.ts`): Bei neuem Betrag oder Rhythmus fragt das Blatt „Ab einem Monat“ (Früheres und schon Geplantes bleibt) oder „Die alte Angabe war falsch“.
   Nur ein neuer Tag gilt sofort. Öffnen und Speichern ohne Änderung schreibt nichts.
-- **Zwei Töpfe**, nie zusammengerechnet; Adresse `?topf=alle`, `?ansicht=einnahmen|fixkosten`, einmalig `?eintrag=<id>` und `?neu=eintrag`. Im persönlichen Haushalt gibt es nur einen.
+- **Zwei Töpfe**, nie zusammengerechnet; Adresse `?topf=alle`, `?ansicht=einnahmen|fixkosten|budgets|einmalig`, einmalig `?eintrag=<id>` und `?neu=eintrag`. Im persönlichen Haushalt gibt es nur einen.
 - **Gäste:** `membersOnly` im Manifest nimmt den Bereich aus Leisten, Kacheln und Einstellungen (`RoleModules`) und schickt die Adresse zur Startseite; `membersOnly` an der
   Tabelle räumt das Gerät auf (SYNC.md 4b). Eigentlicher Schutz ist die RLS.
 - **Beträge verbergen:** je Gerät (`homebase.finance.hidden`), überall über `<Money>`; der Betrag steht dann auch nicht im Seiteninhalt. Neue Stellen mit Beträgen müssen `<Money>` benutzen.
 - **IBAN** (`data/iban.ts`): Bezeichnung, Kategorie, Notiz und Import lehnen sie ab.
+
+**Finanzen, Teil 2 (Budgets, Einmaliges, Diagramme, Kalender):** Keine DB-Änderung, `0021` kannte `budget` und `once_on` schon.
+- **Frei verfügbar** = Einnahmen − Fixkosten − Budgets ± Einmaliges des Monats (`summary`). Einmaliges zählt nur im Monat von `once_on`; `activeStep` liefert dafür
+  nie eine Stufe, damit es nirgends monatlich mitläuft. Budgets und Einmaliges werden nicht verrechnet, das Formular weist nur darauf hin (`budgetFor`, je Topf).
+- **Formular:** Ein Budget hat nur „Wofür?“, das ist Bezeichnung und Kategorie zugleich. Einmaliges und Regelmäßiges lassen sich nicht ineinander umwandeln.
+- **Jahresdiagramm** (`yearOf`): Der Takt zählt innerhalb von „gilt ab“ auch vor der eingetragenen „nächsten Abbuchung“, sonst wäre der laufende Monat leer. Nicht
+  Monatliches ohne Abbuchungstag fehlt und wird darunter genannt. Von Hand gezeichnet (kein Recharts), bei „Beträge verbergen“ gibt es beide Diagramme nicht.
+- **Kalender** nur über `finance/api.ts`, gerechnet, nie kopiert: `debitsIn` zeigt Abbuchungen erst ab dem eingetragenen Termin (Vergangenes wird nicht erfunden),
+  höchstens 366 Tage voraus. Schalter je Gerät (`homebase.calendar.finance`), nicht im Jahr, nichts bei Gästen oder ausgeblendetem Bereich. Privates gehört beim
+  Personenfilter zu mir, Gemeinsames bleibt immer sichtbar.
+- Bekannte Grenzen: Trägt man eine spätere „nächste Abbuchung“ ein, verschwinden die früheren dieser Stufe aus dem Kalender (Summen und Diagramm bleiben).
+  Endet ein Eintrag vor seinem Abbuchungstag, zählt „frei verfügbar“ den Monat noch ganz, das Jahresdiagramm nicht.
+- Geräte mit der alten App-Fassung zeigen und zählen Budgets und Einmaliges erst nach dem Update.
 
 **Zurück-Taste:** Blätter „Alle Bereiche“ und „Startseite bearbeiten“ sind ein eigener Verlaufsschritt
 (`shared/lib/useHistoryOverlay.ts`), Zurück schließt sie.

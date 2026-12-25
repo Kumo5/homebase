@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Square, SquareDashed } from 'lucide-react';
+import { MoneyIcon, moneyName } from '@/modules/finance/api';
 import { t } from '@/shared/i18n';
 import { animate, calm } from '@/shared/lib/motion';
 import { useIsPhone } from '@/shared/lib/useMediaQuery';
@@ -93,7 +94,8 @@ export function MonthView({
                 const items = byDay.get(d) ?? [];
                 const tasks = tasksByDay.get(d) ?? NO_TASKS;
                 const holiday = extras.holiday(d);
-                const total = items.length + tasks.length;
+                const money = extras.money(d);
+                const total = items.length + tasks.length + money.length;
                 const outside = !onlyWeek && d.slice(0, 7) !== month;
                 const selected = !big && d === day;
                 const extra = total > titles ? total - titles + 1 : 0;
@@ -103,7 +105,7 @@ export function MonthView({
                     key={d}
                     type="button"
                     data-day={d}
-                    aria-label={dayText(d, items, tasks, holiday)}
+                    aria-label={dayText(d, items, tasks, holiday, money)}
                     aria-current={d === today ? 'date' : undefined}
                     aria-pressed={big ? undefined : selected}
                     aria-haspopup={big ? 'dialog' : undefined}
@@ -126,7 +128,7 @@ export function MonthView({
                       ) : null}
                     </span>
                     {!titles ? (
-                      <DayDots items={items} tasks={tasks} />
+                      <DayDots items={items} tasks={tasks} money={money} />
                     ) : (
                       <span aria-hidden className={cn('flex min-w-0 flex-col gap-0.5 text-left', phone ? 'text-[11px] leading-4' : 'text-xs')}>
                         {items.slice(0, space).map((item) => (
@@ -140,6 +142,12 @@ export function MonthView({
                           <span key={entry.key} className={cn('flex items-center', phone ? 'gap-0.5' : 'gap-1 px-1 py-0.5', entry.preview && 'text-muted-foreground', entry.overdue && 'text-destructive')}>
                             {entry.preview ? <SquareDashed className="size-3 shrink-0" /> : <Square className="size-3 shrink-0 text-mod-tasks" />}
                             <span className={phone ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{entry.task.title}</span>
+                          </span>
+                        ))}
+                        {money.slice(0, Math.max(0, space - items.length - tasks.length)).map((line) => (
+                          <span key={line.key} className={cn('flex items-center', phone ? 'gap-0.5' : 'gap-1 px-1 py-0.5')}>
+                            <MoneyIcon line={line} className="size-3" />
+                            <span className={phone ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{moneyName(line)}</span>
                           </span>
                         ))}
                         {extra ? <span className="px-1 text-muted-foreground">{phone ? `+${extra}` : t('calendar.day.more', { count: extra })}</span> : null}

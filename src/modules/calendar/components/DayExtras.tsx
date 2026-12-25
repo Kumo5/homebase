@@ -1,19 +1,28 @@
+import { MoneyRow, type MoneyEntry, type MoneyLine } from '@/modules/finance/api';
 import { TaskItem, type TaskEntry } from '@/modules/tasks/api';
 import { holidayLabel, type Holiday } from '@/shared/lib/holidays';
 import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 
-/** Was der Kalender neben den Terminen an einem Tag zeigt: Aufgaben (mit Putzplan) und Feiertage */
+/** Was der Kalender neben den Terminen an einem Tag zeigt: Aufgaben (mit Putzplan), Abbuchungen, Fristen und Feiertage */
 export type DayExtras = {
   /** Aufgaben in [from, to] je Tag; leer, wenn sie ausgeblendet sind */
   tasksIn: (from: string, to: string) => ReadonlyMap<string, readonly TaskEntry[]>;
   holiday: (day: string) => Holiday | null;
+  /** Abbuchungen und Kündigungsfristen des Tages; leer bei Gästen und wenn ausgeblendet */
+  money: (day: string) => readonly MoneyLine[];
+  /** Tage damit in [from, to], aufsteigend */
+  moneyDays: (from: string, to: string) => readonly string[];
+  /** Private Einträge kennzeichnen? Im persönlichen Haushalt liest niemand mit */
+  showPot: boolean;
+  onOpenMoney: (entry: MoneyEntry) => void;
   /** fehlen bei Gästen */
   onComplete?: (entry: TaskEntry) => void;
   onOpenTask?: (entry: TaskEntry) => void;
 };
 
 export const NO_TASKS: readonly TaskEntry[] = [];
+export const NO_MONEY: readonly MoneyLine[] = [];
 const nothing = () => undefined;
 
 /** Farbe der Feiertage: rot wie im Wandkalender */
@@ -22,6 +31,10 @@ export const holidayText = colorClasses('rot').text;
 export function HolidayName({ holiday, className }: { holiday: Holiday; className?: string }) {
   return <span className={cn('text-sm font-medium [overflow-wrap:anywhere]', holidayText, className)}>{holidayLabel(holiday)}</span>;
 }
+
+/** Zeilen aus den Finanzen, ganz unten in derselben Karte */
+export const MoneyRows = ({ day, extras }: { day: string; extras: DayExtras }) =>
+  extras.money(day).map((line) => <MoneyRow key={line.key} line={line} showPot={extras.showPot} onOpen={extras.onOpenMoney} />);
 
 /** Zeilen für Aufgaben, stehen in derselben Karte unter den Terminen */
 export function TaskRows({ entries, today, showAssignee, extras }: { entries: readonly TaskEntry[]; today: string; showAssignee: boolean; extras: DayExtras }) {

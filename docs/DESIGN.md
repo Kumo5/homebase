@@ -119,7 +119,8 @@ Schreibweise, gedämpfte Farbe.
 ## 4. Bedienung und Layout
 
 - **Touch-Flächen mindestens 44 × 44 px**, Listenzeilen 48 px hoch. Ausnahme: die Tage der Jahresansicht im Kalender (zwölf Monate auf einen
-  Blick); dort öffnet auch der Monatsname den Monat mit großen Feldern.
+  Blick); dort öffnet auch der Monatsname den Monat mit großen Feldern. Ebenso die zwölf Monatssäulen im Finanz-Jahresdiagramm: am Handy
+  schmaler, dafür über die ganze Höhe antippbar.
 - **Mobile first.**
   - Handy (< 768 px): untere Leiste mit **Start**, bis zu drei **selbst gewählten** Bereichen und **Alle** (seit 2026-12-23).
     „Start“ und „Alle“ sind fest, dazwischen darf auch nichts stehen. „Alle“ öffnet ein Blatt mit **allen** Bereichen als
