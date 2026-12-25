@@ -191,7 +191,7 @@ du eine neue Phase beginnst.
   **`0023_rezepte` angewendet** (2026-12-25; Probelauf **387/387**, Text byte-gleich mit der Datei, alle 20 bisherigen Tabellen, Konten, Dateien und Regeln vorher und nachher gleich,
   Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 16× Unused Index). **Serverfunktion `homebase-clean-household` veröffentlicht** (2026-12-25, Version 1,
   `verify_jwt` aus; prüft Anmeldung, Eigentümer und zweiten Faktor selbst; live geprüft: ohne echte Anmeldung 401). Neues Rezept überschreibt nie ein vorhandenes (`saveRecipe`, mit Tests).
-  **Neue Startseite (Handy: Symbole in 4 Spalten mit Pinnwand „Heute“; iPad/PC: gleich große Kacheln, Rezepte- und „Heute“-Kachel): umgesetzt, NOCH NICHT hochgeladen** (2026-12-26, wartet auf die Freigabe des Nutzers).
+  **Neue Startseite (Handy: Symbole in 4 Spalten mit Pinnwand „Heute“; iPad/PC: gleich große Kacheln, Rezepte- und „Heute“-Kachel): umgesetzt und hochgeladen** (2026-12-26, `c9c2c64`, Checkliste Handy und iPad beim Nutzer offen).
   Plan in VISION 6.6b, Verhalten in ARCHITEKTUR.md „Startseite“ und DESIGN.md §4. Handy-Leiste = „Start“ + bis zu vier Bereiche, „Alle“ nur noch auf iPad/PC. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13,
   1041 Tests, Browser-Test (320, 360, 375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer.
   **Danach:** Teil 2 (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
