@@ -415,7 +415,7 @@ Haushalts-Ereignisse.
 - Plus: Einkauf direkt im Blatt (`AddItemBar`, Liste einmal vorbelegt, Vorlagen erst beim Öffnen des Blatts); Aufgabe, Termin, Notiz öffnen ihr leeres Blatt.
 - Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12.
 
-### 6.6b Startseite am Handy als Homescreen (Plan 2026-12-25, noch nicht gebaut; Vorschau `docs/vorschau-homescreen.html`)
+### 6.6b Startseite am Handy als Homescreen (Plan bestätigt 2026-12-25, noch nicht gebaut; Vorschau `docs/vorschau-homescreen.html`)
 **Gebaut wird erst, wenn der Nutzer die Rezepte freigegeben hat. Hochladen erst nach eigener Freigabe.**
 
 Bestätigt vom Nutzer:
@@ -423,17 +423,33 @@ Bestätigt vom Nutzer:
 - Begrüßung, Zahnrad, Suche und Plus bleiben. Am Handy fällt „Alle“ weg, die Leiste hat „Start“ plus bis zu vier Bereiche.
 - Zahlen nur bei Einkauf, Aufgaben und Kalender, Punkte bei Vorrat und Finanzen, abschaltbar. Zeile „Heute“ zuschaltbar.
 - „Startseite bearbeiten“: gedrückt halten und ziehen, aus- und einblenden. Ausgeblendetes lässt sich dort immer wieder einschalten.
+- „Alle“ bleibt auf iPad und PC. Die Anordnung wird für Handy und iPad/PC getrennt gespeichert. Die Zeile „Heute“ ist anfangs aus.
+- **Rezepte** bekommen am Handy ein Symbol und auf iPad/PC eine Kachel. Später gilt das auch für den Essensplan.
+- **Bearbeiten direkt auf der Startseite** (Handy, wie am Samsung-Handy): Symbol lange drücken, die Symbole wackeln leicht, ziehen verschiebt, „–“ blendet aus, „+“ holt
+  Ausgeblendetes zurück. „Fertig“ oder ein Tipp ins Leere beendet. Der Knopf „Startseite bearbeiten“ öffnet denselben Modus.
 - Sonst 3 Spalten, bei kleinen Handys automatisch 4.
 
-Vorschläge zur Umsetzung (unbestätigt):
-- **iPad/PC behalten „Alle“ in der Seitenleiste.** Ohne „Alle“ wäre ein Bereich, der aus der Seitenleiste genommen ist und keine sichtbare Kachel hat, nur noch über
+Umsetzung:
+- **Warum „Alle“ auf iPad/PC bleibt:** Ohne „Alle“ wäre ein Bereich, der aus der Seitenleiste genommen ist und keine sichtbare Kachel hat, nur noch über
   „Seitenleiste anpassen“ zurückzuholen (Rezepte haben noch gar keine Kachel, die Suche listet keine Bereiche).
 - **Eigene Felder fürs Handy** in `profiles.settings.layout` (Reihenfolge, Ausgeblendetes, Zahlen, Zeile „Heute“). `tileOrder` und `hiddenTiles` gelten dann nur noch für die
   Kacheln auf iPad/PC und bleiben unverändert. Beim ersten Mal sind am Handy alle Symbole sichtbar.
 - Was zählt: Einkauf = offene Einträge aller Listen; Aufgaben = heute fällig und überfällig, meine und nicht zugeteilte (wie die Kachel); Kalender = Termine heute; Vorrat = etwas läuft
   bald ab oder ist abgelaufen; Finanzen = Frist naht (wie der Hinweis im Bereich), nie Beträge. Immer nur der aktive Haushalt, über dieselben Funktionen wie die Kacheln.
-- Zeile „Heute“: nächster Termin und Zahl der Aufgaben; anfangs aus. Suche am Handy fest, nicht ausblendbar.
-- Verschieben auch ohne Ziehen (antippen, „Davor“/„Dahinter“). „Leiste anpassen“ in „Startseite bearbeiten“ und in den Einstellungen.
+- Zeile „Heute“: nächster Termin und Zahl der Aufgaben. Suche am Handy fest, nicht ausblendbar.
+- **Langes Drücken** gegen Antippen und Scrollen: 500 ms ruhig halten startet das Bearbeiten, und derselbe Finger kann gleich weiterziehen. Bewegt er sich vorher mehr als 10 px, ist es
+  Scrollen, und es passiert nichts. Kürzer = Antippen, öffnet den Bereich. Nach langem Drücken löst das Loslassen kein Öffnen aus. Das Menü des Browsers für Links bleibt
+  auf den Symbolen aus. Im Bearbeiten-Modus öffnet Antippen nie einen Bereich, und die Seite scrollt weiter, solange kein Symbol gehalten wird.
+- Beim Wechsel in den Modus **verrutscht nichts**: Der Kopf behält seine Höhe, Haushalt, Suche und „Heute“ werden nur blass und sind gesperrt. Die Symbole werden beim Verschieben nicht
+  neu aufgebaut, sonst verlöre der Finger seines.
+- „–“ ist 24 px groß zu sehen, die Tippfläche hat 44 px. „+“ erscheint nur, wenn etwas ausgeblendet ist. Zahlen und Punkte sind währenddessen weg. Zurück-Taste und Esc beenden auch.
+- **„Bewegungen reduzieren“** schaltet das Wackeln ab, „–“ und die Überschrift zeigen den Modus trotzdem. Kein Wackeln im Hintergrund.
+- Verschieben auch ohne Ziehen (antippen, dann „Davor“/„Dahinter“), auch für Tastatur und Vorlesen. Zahlen, „Heute“ und „Leiste anpassen“ liegen im Modus unten hinter einem Knopf;
+  „Leiste anpassen“ steht auch weiter in den Einstellungen.
+- **Rezepte-Kachel** (iPad/PC): die drei zuletzt angesehenen Rezepte, Tipp öffnet sie, darunter „+ Neues Rezept“ (nicht für Gäste). „Zuletzt angesehen“ merkt sich nur dieses Gerät je Haushalt,
+  im Haushalt sieht es niemand; am Rezept selbst wird nichts gespeichert, Abmelden löscht es. Noch nichts angesehen: die neuesten Rezepte. Gelöschte fallen heraus. In einer schon eigenen Anordnung erscheint die Kachel am Ende.
+- **Essensplan** (mit Rezepte Teil 2): eigener Bereich mit Symbol und Kachel. Dann zeigt seine Kachel „Heute gibt es …“ und die Rezepte-Kachel nur Rezepte. Im Plan von Teil 2 festlegen.
+- **Platz:** 360 × 780 mit Haushalts-Wechsler und Zeile „Heute“ passt mit 3 Spalten knapp. Reicht die Höhe nicht (auch durch die Export-Erinnerung), gelten 4 Spalten, danach wird gescrollt.
 - In den Einstellungen → Bereiche auf diesem Gerät Abgeschaltetes steht in „Startseite bearbeiten“ ebenfalls, mit Weg dorthin.
 - Keine DB-Änderung, keine Pakete. DESIGN.md: Die Regel „keine Zahlen“ gilt weiter für Kacheln, nicht für die Symbole.
 
