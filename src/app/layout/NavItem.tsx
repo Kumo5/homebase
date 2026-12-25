@@ -25,7 +25,7 @@ export function isInside(pathname: string, path: string): boolean {
 
 const bottomItem = (active: boolean, accent: ModuleAccent) =>
   cn(
-    'flex min-h-14 min-w-16 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium transition-colors',
+    'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium transition-colors',
     active ? cn('font-bold', accentClasses[accent].text) : 'text-muted-foreground hover:text-foreground',
   );
 
@@ -45,7 +45,7 @@ function BottomIcon({ icon: Icon, active, accent }: { icon: LucideIcon; active: 
 /**
  * Punkt in der unteren Leiste (Handy): Symbol über kurzer Beschriftung.
  * `active` überschreibt die Hervorhebung (nur optisch; für Screenreader bleibt die tatsächlich offene Seite „aktuell“).
- * `sheet`: Das Blatt „Alle Bereiche“ ist offen. Der Tipp ersetzt dann dessen Verlaufsschritt; ist man schon genau dort,
+ * `sheet`: Das Blatt „Leiste anpassen“ ist offen. Der Tipp ersetzt dann dessen Verlaufsschritt; ist man schon genau dort,
  * schließt er nur das Blatt.
  */
 export function BottomNavItem({ item, active, sheet }: { item: Item; active?: boolean; sheet?: { close: () => void } }) {
@@ -70,22 +70,6 @@ export function BottomNavItem({ item, active, sheet }: { item: Item; active?: bo
         </>
       )}
     </NavLink>
-  );
-}
-
-/** Fester letzter Punkt der Leiste: öffnet und schließt das Blatt „Alle Bereiche“ */
-export function AllAreasButton({ active, open, onClick }: { active: boolean; open: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      className={bottomItem(active, 'default')}
-    >
-      <BottomIcon icon={LayoutGrid} active={active} accent="default" />
-      {t('nav.all')}
-    </button>
   );
 }
 

@@ -27,7 +27,9 @@ import {
   hasSingleChanges,
   laterEnd,
   occurrencesIn,
+  overAt,
   tileDays,
+  todaysEvents,
 } from './occurrences';
 import {
   cancelDay,
@@ -219,16 +221,34 @@ describe('Termine berechnen', () => {
     expect(findOccurrence(rows, e.id, 'abc')).toBeUndefined();
   });
 
-  it('Kachel: heute und morgen, höchstens fünf, Ganztägiges zuerst', async () => {
+  it('Kachel: heute und morgen, Ganztägiges zuerst', async () => {
     const { db, ctx } = await device();
     for (const hour of ['12', '08', '10', '09']) await createEvent(db, ctx, input({ title: hour, start_time: `${hour}:00`, end_time: null }), NOW);
     await createEvent(db, ctx, input({ title: 'ganz', start_time: null, end_time: null }), NOW);
     await createEvent(db, ctx, input({ title: 'übermorgen', starts_on: '2026-12-26', ends_on: '2026-12-26' }), NOW);
-    expect(tileDays(await load(db), TODAY)).toMatchObject({ more: false });
     await createEvent(db, ctx, input({ title: 'morgen', starts_on: '2026-12-25', ends_on: '2026-12-25' }), NOW);
-    const tile = tileDays(await load(db), TODAY);
-    expect(tile.more).toBe(true);
-    expect(tile.days.map((d) => d.items.map((i) => i.title))).toEqual([['ganz', '08', '09', '10', '12']]);
+    const rows = await load(db);
+    expect(tileDays(rows, TODAY).map((d) => d.item.title)).toEqual(['ganz', '08', '09', '10', '12', 'morgen']);
+    expect(todaysEvents(rows, TODAY).map((i) => i.title)).toEqual(['ganz', '08', '09', '10', '12']);
+    // Seit gestern Abend: steht unter dem Ganztägigen, nicht darüber
+    await createEvent(db, ctx, input({ title: 'Feier', starts_on: '2026-12-23', start_time: '20:00', ends_on: TODAY, end_time: '02:00' }), NOW);
+    expect(todaysEvents(await load(db), TODAY).map((i) => i.title)).toEqual(['ganz', 'Feier', '08', '09', '10', '12']);
+  });
+
+  it('Karte „Heute“: ab wann ein Termin vorbei ist', () => {
+    const over = (starts_on: string, start_time: string | null, ends_on: string, end_time: string | null) => overAt({ starts_on, start_time, ends_on, end_time }, TODAY);
+    expect(over(TODAY, '09:00', TODAY, '10:30')).toBe('10:30');
+    expect(over(TODAY, null, TODAY, null)).toBeNull();
+    // Ohne Ende eine Stunde, kurz vor Mitternacht bis zum Schluss
+    expect(over(TODAY, '09:15', TODAY, null)).toBe('10:15');
+    expect(over(TODAY, '09:15', TODAY, '09:15')).toBe('10:15');
+    expect(over(TODAY, '23:15', TODAY, null)).toBeNull();
+    // Über Nacht: bis Mitternacht oder weiter bleibt er stehen, seit gestern endet er heute
+    expect(over(TODAY, '20:00', '2026-12-25', '00:00')).toBeNull();
+    expect(over(TODAY, '20:00', '2026-12-25', '02:00')).toBeNull();
+    expect(over('2026-12-23', '20:00', TODAY, '02:00')).toBe('02:00');
+    expect(over('2026-12-23', '20:00', TODAY, '20:00')).toBe('20:00');
+    expect(over('2026-12-23', '20:00', TODAY, null)).toBeNull();
   });
 
   it('fremdes Privates wird nie gezeigt, auch wenn es lokal läge', async () => {

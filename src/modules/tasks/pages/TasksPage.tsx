@@ -186,7 +186,7 @@ function TasksContent() {
     ? cleaningPlan(open, data.completions, data.categories, data.views).filter((a) => !found || a.tasks.length > 0)
     : [];
   const nothingYet = !data.views.some((v) => tabOf(v) === tab);
-  const due = (which: TaskTab) => tileTasks(openTasks(data.views).filter((v) => tabOf(v) === which), today).tasks.length > 0;
+  const due = (which: TaskTab) => tileTasks(openTasks(data.views).filter((v) => tabOf(v) === which), today).length > 0;
 
   const complete = (task: TaskView) => {
     glide();

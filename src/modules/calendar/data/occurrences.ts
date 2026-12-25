@@ -235,16 +235,27 @@ export function nearestOccurrence(rows: CalendarRows, event: EventRow, today: st
   return null;
 }
 
-export const TILE_MAX = 5;
+/** Kachel „Heute und morgen“, mit dem Tag, unter dem der Termin steht */
+export function tileDays(rows: CalendarRows, today: string): { day: string; item: Occurrence }[] {
+  return agenda(rows, today, addDays(today, 1)).flatMap(({ day, items }) => items.map((item) => ({ day, item })));
+}
 
-/** Kachel „Heute und morgen“: höchstens fünf Termine */
-export function tileDays(rows: CalendarRows, today: string): { days: AgendaDay[]; more: boolean } {
-  const all = agenda(rows, today, addDays(today, 1));
-  let left = TILE_MAX;
-  const days: AgendaDay[] = [];
-  for (const { day, items } of all) {
-    if (left > 0) days.push({ day, items: items.slice(0, left) });
-    left -= items.length;
-  }
-  return { days, more: left < 0 };
+/** Zahl am Symbol und Karte „Heute“: Ganztägiges zuerst, dann nach Uhrzeit; was gestern begonnen hat, zählt ab Mitternacht */
+export function todaysEvents(rows: CalendarRows, today: string): Occurrence[] {
+  const from = (o: Occurrence) => (o.start_time ? (o.starts_on < today ? '00:00' : o.start_time) : '');
+  return agenda(rows, today, today)
+    .flatMap((d) => d.items)
+    .sort((a, b) => from(a).localeCompare(from(b)) || a.title.localeCompare(b.title, 'de'));
+}
+
+/**
+ * Ab wann ein heutiger Termin vorbei ist („14:00“); null = den ganzen Tag zeigen (ganztägig oder geht morgen weiter).
+ * Ohne Ende zählt er eine Stunde.
+ */
+export function overAt(item: Pick<DayContent, 'starts_on' | 'start_time' | 'ends_on' | 'end_time'>, today: string): string | null {
+  if (lastShownDay(item) > today || item.end_time === '00:00') return null;
+  if (item.end_time && (item.starts_on < today || item.end_time !== item.start_time)) return item.end_time;
+  if (!item.start_time || item.starts_on < today) return null;
+  const hour = Number(item.start_time.slice(0, 2)) + 1;
+  return hour > 23 ? null : `${String(hour).padStart(2, '0')}${item.start_time.slice(2)}`;
 }

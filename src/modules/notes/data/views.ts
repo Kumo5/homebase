@@ -43,10 +43,5 @@ export function preview(note: Pick<NoteRow, 'title' | 'body_md'>): string {
   return lines.join(' ').slice(0, 200);
 }
 
-export const TILE_MAX = 5;
-
 /** Startseite: nur Angeheftetes */
-export function tileNotes(notes: readonly NoteRow[]): { notes: NoteRow[]; more: boolean } {
-  const pinned = notes.filter((n) => n.pinned);
-  return { notes: pinned.slice(0, TILE_MAX), more: pinned.length > TILE_MAX };
-}
+export const tileNotes = (notes: readonly NoteRow[]): NoteRow[] => notes.filter((n) => n.pinned);

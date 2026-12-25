@@ -447,7 +447,7 @@ describe('Notizen: Inhalt', () => {
     expect(searchNotes(notes, '#reise').map((n) => n.title)).toEqual(['Urlaub']);
     expect(preview(notes[1]!)).toBe('Passwort im Flur');
     expect(plainText('# A\n\n- [x] [Link](https://x.de)\n```\ncode_mit_strich\n```')).toBe('A\nLink\ncode_mit_strich');
-    expect(tileNotes(notes)).toMatchObject({ notes: [{ title: 'Urlaub' }], more: false });
+    expect(tileNotes(notes)).toMatchObject([{ title: 'Urlaub' }]);
     // Ohne Änderung wird nichts geschrieben
     const before = await get(db, notes[0]!.id);
     await saveContent(db, ctx, before.id, before, before, later(9));

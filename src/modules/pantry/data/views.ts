@@ -157,13 +157,10 @@ export function summarizeLocations(views: readonly StockView[], locations: reado
 
 // ------------------------------------------------------------------------------------------------ Startseite (4d)
 
-/** Höchstens so viele Lagerorte zeigt die Kachel (wie die Einkauf-Kachel) */
-export const TILE_MAX_LOCATIONS = 5;
-
 export type TileLocation = { key: string; name: string; attention: boolean };
 
 /**
- * Inhalt der Vorrat-Kachel (Wunsch 2026-12-19, wie die Einkauf-Kachel): die ersten Lagerorte in ihrer Reihenfolge,
+ * Inhalt der Vorrat-Kachel (Wunsch 2026-12-19, wie die Einkauf-Kachel): die Lagerorte in ihrer Reihenfolge,
  * je Ort nur „läuft dort etwas bald ab ja/nein“. „Ohne Lagerort“ steht zuletzt und nur, wenn dort etwas liegt.
  * `locations` kommt schon sortiert und ohne gelöschte (useLocations).
  */
@@ -172,13 +169,12 @@ export function tileLocations(
   locations: readonly LocationRow[],
   today: string,
   looseName: string,
-  max = TILE_MAX_LOCATIONS,
-): { locations: TileLocation[]; more: boolean } {
+): TileLocation[] {
   const summary = summarizeLocations(views, locations, today);
   const all: TileLocation[] = locations.map((l) => ({ key: l.id, name: l.name, attention: Boolean(summary.get(l.id)?.attention) }));
   const loose = summary.get(null);
   if (loose) all.push({ key: 'ohne', name: looseName, attention: loose.attention });
-  return { locations: all.slice(0, max), more: all.length > max };
+  return all;
 }
 
 // ------------------------------------------------------------------------------------------------ Oft weggeworfen (4d)

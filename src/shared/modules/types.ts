@@ -18,9 +18,30 @@ export type ModuleAccent =
   | 'contracts'
   | 'documents';
 
+/** Zahl oder Punkt am Symbol (Handy). `show` = false: nichts zeigen, Hintergrundarbeit läuft weiter */
+export type HomeMarkProps = { show: boolean };
+
+/** Eine Zeile der Karte „Heute“ */
+export type TodayPoint = {
+  key: string;
+  /** öffnet den Bereich */
+  to: string;
+  /** vorn und fett, z. B. „18:00“ */
+  lead: string;
+  text: string;
+  /** ab diesem Zeitpunkt („2026-12-26T19:00“) fällt sie weg; null = den ganzen Tag */
+  overAt: string | null;
+  /** wird nie zugunsten von „+N weitere“ gekürzt */
+  keep: boolean;
+  private: boolean;
+};
+
+/** Zeigt selbst nichts, meldet nur seine Punkte; null = lädt noch */
+export type TodaySourceProps = { onPoints: (points: TodayPoint[] | null) => void };
+
 /**
  * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
- * Die App baut daraus Routen und Navigation (Seitenleiste, Handy-Leiste, Blatt „Alle Bereiche“).
+ * Die App baut daraus Routen und Navigation (Seitenleiste, Handy-Leiste, Symbole der Startseite, Blatt „Alle Bereiche“).
  */
 export type ModuleManifest = {
   id: string;
@@ -50,12 +71,16 @@ export type ModuleManifest = {
   /** Was ein Import aus den Tabellen dieses Moduls übernimmt (shared/import); Tabellen ohne Regel kommen nicht mit */
   importRules?: () => Promise<ImportRules>;
   /**
-   * Kachel für die Startseite (ab Phase 3c), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
+   * Kachel für die Startseite auf iPad und PC (Baustein shared/ui/home-tile.tsx, alle gleich groß), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
    * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der selbst gewählten Reihenfolge (sonst nach `order`).
    * Wichtig: Eine Kachel zeigt nur, was alle im aktiven Haushalt sehen dürfen (nichts Privates).
    * Eigenes Privates („Nur für mich“) darf bei der Person selbst erscheinen, mit Schloss gekennzeichnet.
    */
   dashboardTile?: LazyExoticComponent<ComponentType>;
+  /** Zahl oder Punkt am Symbol auf der Startseite am Handy; für den Inhalt gilt dieselbe Regel wie für die Kachel */
+  homeMark?: LazyExoticComponent<ComponentType<HomeMarkProps>>;
+  /** Was dieser Bereich zur Karte „Heute“ beiträgt */
+  todaySource?: LazyExoticComponent<ComponentType<TodaySourceProps>>;
   /** Was die globale Suche in diesem Bereich findet (shared/search), wird erst beim Suchen geladen */
   search?: () => Promise<SearchProvider>;
   /**

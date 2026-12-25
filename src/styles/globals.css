@@ -107,6 +107,19 @@
   }
 }
 
+/* Symbole im Bearbeiten-Modus der Startseite (Handy); bei „Bewegungen reduzieren“ steht alles still */
+@keyframes wiggle {
+  from {
+    rotate: -1.6deg;
+  }
+  to {
+    rotate: 1.6deg;
+  }
+}
+@utility wiggle {
+  animation: wiggle 0.17s ease-in-out infinite alternate;
+}
+
 /* Waagerecht wischbare Chip-Reihen (Filter): ohne sichtbare Bildlaufleiste, Wischen/Scrollen bleibt */
 @utility scrollbar-none {
   scrollbar-width: none;

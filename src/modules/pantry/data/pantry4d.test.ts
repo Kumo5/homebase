@@ -248,16 +248,12 @@ describe('4d: Startseiten-Kachel', () => {
     const views = toStockViews(stock, (await db.rows('items').toArray()) as ItemRow[], TODAY);
 
     const all = tileLocations(views, locs, TODAY, 'Ohne Lagerort');
-    expect(all.locations.map((l) => [l.name, l.attention])).toEqual([
+    expect(all.map((l) => [l.name, l.attention])).toEqual([
       ['Kühlschrank', true],
       ['Gefrierschrank', false],
       ['Vorratsschrank', false],
       ['Keller', false],
       ['Ohne Lagerort', false],
     ]);
-    expect(all.more).toBe(false);
-    const few = tileLocations(views, locs, TODAY, 'Ohne Lagerort', 3);
-    expect(few.locations).toHaveLength(3);
-    expect(few.more).toBe(true);
   });
 });

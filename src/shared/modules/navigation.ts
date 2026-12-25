@@ -6,9 +6,9 @@ type NavModule = Pick<ModuleManifest, 'id' | 'nav' | 'order' | 'hideable'>;
 export type Navigation<M extends NavModule> = {
   /** fester erster Punkt überall */
   start: M | undefined;
-  /** alle Bereiche außer Start: Blatt „Alle Bereiche“ */
+  /** alle Bereiche außer Start: am Handy die Symbole der Startseite, auf iPad/PC das Blatt „Alle Bereiche“ */
   areas: M[];
-  /** selbst gewählte Plätze der unteren Leiste (Handy), ohne die festen Punkte „Start“ und „Alle“ */
+  /** selbst gewählte Plätze der unteren Leiste (Handy), ohne den festen Punkt „Start“ */
   bar: M[];
   /** selbst gewählte Bereiche der Seitenleiste (iPad/PC), ohne die festen Punkte „Start“, „Alle“ und „Einstellungen“ */
   side: M[];

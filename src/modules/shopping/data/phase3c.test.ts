@@ -41,7 +41,7 @@ import {
 } from './priorities';
 import { addToList, createList, ensureShoppingDefaults, finishShopping, setChecked, setEntriesPriority, updateEntry } from './repository';
 import { shoppingTables, type PriorityRow, type ShoppingEntryRow } from './tables';
-import { tileLists } from './tile';
+import { openEntryCount, tileLists } from './tile';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
@@ -413,18 +413,17 @@ describe('Kachel „Einkauf“', () => {
       { id: other.id, name: 'Drogerie', deleted_at: null },
       { id: 'weg', name: 'Gelöscht', deleted_at: '2026-01-01T00:00:00Z' },
     ];
-    expect(tileLists(lists, await entries(db), info)).toEqual({
-      lists: [
-        { id: LIST, name: 'Einkaufsliste', urgent: true },
-        { id: other.id, name: 'Drogerie', urgent: false },
-      ],
-      more: false,
-    });
-    const many = Array.from({ length: 6 }, (_, i) => ({ id: `l${i}`, name: `Liste ${i}` }));
-    const result = tileLists(many, [], info);
-    expect(result.lists.map((l) => l.id)).toEqual(['l0', 'l1', 'l2', 'l3', 'l4']);
-    expect(result.more).toBe(true);
-    expect(tileLists(many.slice(0, 5), [], info).more).toBe(false);
+    expect(tileLists(lists, await entries(db), info)).toEqual([
+      { id: LIST, name: 'Einkaufsliste', urgent: true },
+      { id: other.id, name: 'Drogerie', urgent: false },
+    ]);
+  });
+  it('Zahl am Symbol: offene Einträge aller Listen, ohne Erledigtes, Gelöschtes und gelöschte Listen', () => {
+    const lists = [{ id: 'a' }, { id: 'b' }, { id: 'weg', deleted_at: '2026-12-14' }];
+    const entry = (list_id: string, change = {}) => ({ list_id, checked_at: null, deleted_at: null, ...change });
+    const entries = [entry('a'), entry('b'), entry('a', { checked_at: '2026-12-14' }), entry('a', { deleted_at: '2026-12-14' }), entry('weg')];
+    expect(openEntryCount(lists, entries)).toBe(2);
+    expect(openEntryCount([], entries)).toBe(0);
   });
 });
 

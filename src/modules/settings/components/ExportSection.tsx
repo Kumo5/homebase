@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { notify } from '@/shared/ui/notify';
 import { Download } from 'lucide-react';
-import { NEVER, nextExportDue } from '@/shared/db/exportReminder';
+import { LATER_DAYS, NEVER, nextExportDue } from '@/shared/db/exportReminder';
+import { useExportDue } from '@/shared/db/useExportDue';
 import { buildExport, downloadJson, exportFileName, hasPrivateRows } from '@/shared/db/exportData';
 import { reportError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
@@ -19,6 +20,7 @@ export function ExportSection() {
   const { db, tables, householdId, userId } = useData();
   const { layout, change } = useLayout();
   const reminds = layout.exportDue !== NEVER;
+  const due = useExportDue();
   const [busy, setBusy] = useState(false);
   const [includePrivate, setIncludePrivate] = useState(false);
   const hasPrivate = useLiveQuery(() => hasPrivateRows(db, tables, householdId), [db, tables, householdId]);
@@ -41,7 +43,7 @@ export function ExportSection() {
   }
 
   return (
-    <SettingsSheetRow name="export" icon={Download} title={t('settings.export')} text={t('settings.export.short')} hint={t('settings.export.hint')}>
+    <SettingsSheetRow name="export" icon={Download} title={t('settings.export')} text={t(due ? 'settings.export.due' : 'settings.export.short')} due={due} hint={t('settings.export.hint')}>
       <div className="flex flex-col items-start gap-2">
         {hasPrivate ? (
           <label className="flex min-h-11 cursor-pointer items-center gap-3">
@@ -49,10 +51,17 @@ export function ExportSection() {
             <span>{t('settings.export.private')}</span>
           </label>
         ) : null}
-        <Button variant="outline" disabled={busy} onClick={() => void handleExport()}>
-          <Download />
-          {t('settings.export.button')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => void handleExport()}>
+            <Download />
+            {t('settings.export.button')}
+          </Button>
+          {due ? (
+            <Button variant="ghost" onClick={() => change(() => ({ exportDue: nextExportDue(localToday(), LATER_DAYS) }))}>
+              {t('settings.export.later')}
+            </Button>
+          ) : null}
+        </div>
         <label className="mt-2 flex min-h-11 w-full cursor-pointer items-center gap-3 border-t border-border pt-3">
           <span className="flex-1">{t('export.reminder.switch')}</span>
           <Switch checked={reminds} onCheckedChange={(on) => change(() => ({ exportDue: on ? nextExportDue(localToday()) : NEVER }))} />

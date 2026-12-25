@@ -15,13 +15,13 @@ import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { SEARCH_PATH } from '@/shared/search/types';
 import { SessionBanner, SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
 import { AreasSheet } from './AreasSheet';
-import { AllAreasButton, BottomNavItem, isInside, SideAllButton, SideNavItem, toItem } from './NavItem';
+import { BottomNavItem, isInside, SideAllButton, SideNavItem, toItem } from './NavItem';
 import { Logo } from './Logo';
 import { useSearchKey } from './useSearchKey';
 
 /**
  * App-Rahmen:
- * - Handy (< 768 px): Inhalt + untere Leiste („Start“, bis zu drei selbst gewählte Bereiche, „Alle“)
+ * - Handy (< 768 px): Inhalt + untere Leiste („Start“ und bis zu vier selbst gewählte Bereiche; alle Bereiche stehen als Symbole auf der Startseite)
  * - Tablet (768–1023 px): schmale Seitenleiste nur mit Symbolen
  * - PC (≥ 1024 px): Seitenleiste mit Symbol und Namen
  * Seitenleiste: „Start“, „Suche“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen.
@@ -32,8 +32,8 @@ export function AppShell() {
   const { layout } = useLayout();
   const nav = useMemo(() => buildNavigation(modules, hidden, layout), [modules, hidden, layout]);
   const { pathname, state } = useLocation();
-  // Handy: Einstellungen und Suche gehören zur Startseite, also leuchtet währenddessen „Start“
-  const atHome = pathname === '/' || pathname === SEARCH_PATH || nav.fromHome.some((m) => isInside(pathname, m.path));
+  // Handy: Was nicht in der Leiste steht (auch Einstellungen und Suche), öffnet man über die Startseite, also leuchtet dort „Start“
+  const atHome = !nav.bar.some((m) => isInside(pathname, m.path));
   useSearchKey();
   const activeFor = (id: string) => (id === nav.start?.id ? atHome : undefined);
 
@@ -45,7 +45,7 @@ export function AppShell() {
   const barRef = useRef<HTMLElement>(null);
   const sideRef = useRef<HTMLElement>(null);
   const shown = isPhone ? nav.bar : nav.side;
-  const inOtherArea = nav.areas.some((m) => isInside(pathname, m.path) && !shown.includes(m));
+  const inOtherArea = nav.areas.some((m) => isInside(pathname, m.path) && !nav.side.includes(m));
   const searchItem = { path: SEARCH_PATH, label: t('search.title'), icon: Search, accent: 'default' as const, shortcut: '/' };
   const sideItem = (m: ModuleManifest) => sideRow(m.id, toItem(m));
   const sideRow = (key: string, item: ReturnType<typeof toItem>) => (
@@ -138,11 +138,6 @@ export function AppShell() {
               sheet={sheet}
             />
           ))}
-          <AllAreasButton
-            active={sheetOpen || inOtherArea}
-            open={sheetOpen}
-            onClick={sheetOpen ? overlay.hide : overlay.show}
-          />
         </div>
       </nav>
       <AreasSheet

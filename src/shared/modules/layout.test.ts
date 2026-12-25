@@ -6,10 +6,11 @@ import { personalHouseholdId } from '@/shared/household/ids';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, homeOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, SEARCH_TILE, sortBySaved, toggleId } from './layout';
+import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, homeOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, SEARCH_TILE, sortBySaved, TODAY_TILE, toggleId } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
-const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, side: null, barKnown: null, sideKnown: null, name: null };
+const HOME = { tilesToday: false, phoneOrder: [], phoneHidden: [], phoneMarks: true, phoneToday: false };
+const STANDARD = { ...HOME, tileOrder: [], hiddenTiles: [], bar: null, side: null, barKnown: null, sideKnown: null, name: null };
 
 let counter = 0;
 const open: HomebaseDB[] = [];
@@ -33,12 +34,14 @@ const profile = (settings: Record<string, unknown>) => ({
 
 describe('readLayout', () => {
   it('nichts gespeichert oder beschädigt: Standard', () => {
-    for (const value of [undefined, null, 'x', [], {}, { layout: 5 }, { layout: { tileOrder: 'a', hiddenTiles: [1], bar: {} } }]) {
+    const broken = { tileOrder: 'a', hiddenTiles: [1], bar: {}, phoneOrder: 3, phoneHidden: 'x', phoneMarks: 'nein', phoneToday: 1, tilesToday: null };
+    for (const value of [undefined, null, 'x', [], {}, { layout: 5 }, { layout: broken }]) {
       expect(readLayout(value)).toEqual(STANDARD);
     }
   });
   it('ein kaputtes Feld verdirbt die anderen nicht, Doppelte fallen weg', () => {
     expect(readLayout({ layout: { tileOrder: ['a', 'b', 'a'], hiddenTiles: 7, bar: [] } })).toEqual({
+      ...HOME,
       tileOrder: ['a', 'b'],
       hiddenTiles: [],
       bar: [],
@@ -72,6 +75,11 @@ describe('Suche auf der Startseite', () => {
     const moved = mergeOrder(homeOrder(['b', 'a'], [SEARCH_TILE, 'a', 'b']), ['b', SEARCH_TILE, 'a']);
     expect(homeOrder(moved, [SEARCH_TILE, 'a', 'b'])).toEqual(['b', SEARCH_TILE, 'a']);
   });
+  it('„Heute“ steht ohne eigenen Platz direkt unter der Suche', () => {
+    expect(homeOrder([], [SEARCH_TILE, 'a', TODAY_TILE])).toEqual([SEARCH_TILE, TODAY_TILE, 'a']);
+    expect(homeOrder(['b', SEARCH_TILE, 'a'], [SEARCH_TILE, 'a', 'b', TODAY_TILE])).toEqual(['b', SEARCH_TILE, TODAY_TILE, 'a']);
+    expect(homeOrder(['a', TODAY_TILE], [SEARCH_TILE, 'a', TODAY_TILE])).toEqual([SEARCH_TILE, 'a', TODAY_TILE]);
+  });
   it('mischt sich nicht in andere Reihenfolgen ein', () => expect(homeOrder(['b'], ['a', 'b'])).toEqual(['b', 'a']));
 });
 
@@ -80,9 +88,9 @@ describe('nextBar', () => {
     { id: 'a', nav: 'primary' as const },
     { id: 'b', nav: 'more' as const },
   ];
-  it('merkt sich hier nicht angezeigte Bereiche, höchstens drei', () => {
+  it('merkt sich hier nicht angezeigte Bereiche, höchstens vier', () => {
     expect(nextBar(areas, ['x', 'a'], ['b', 'a'])).toEqual(['b', 'a', 'x']);
-    expect(nextBar(areas, ['x', 'y', 'a'], ['b', 'a'])).toEqual(['b', 'a', 'x']);
+    expect(nextBar(areas, ['x', 'y', 'z', 'a'], ['b', 'a'])).toEqual(['b', 'a', 'x', 'y']);
   });
   it('herausgenommene Bereiche sind wirklich weg, auch der letzte', () => {
     expect(nextBar(areas, ['a'], [])).toEqual([]);
@@ -144,9 +152,10 @@ describe('Neue Bereiche nach einem Update', () => {
     const side = nextSide(after, now, now.filter((id) => id !== 'finance'));
     expect(currentSide(bars({ side, sideKnown: nowKnown(null, after) }), after)).toEqual(['notes', 'recipes']);
   });
-  it('Handy: nur auf freie Plätze, sonst nur unter „Alle“', () => {
-    expect(currentBar(bars({ bar: ['notes', 'tasks'] }), after)).toEqual(['notes', 'tasks', 'finance']);
-    expect(currentBar(bars({ bar: ['notes', 'tasks', 'shopping'] }), after)).toEqual(['notes', 'tasks', 'shopping']);
+  it('Handy: nur auf freie Plätze, sonst nur auf der Startseite', () => {
+    expect(currentBar(bars({ bar: ['notes', 'tasks'] }), after)).toEqual(['notes', 'tasks', 'finance', 'recipes']);
+    expect(currentBar(bars({ bar: ['notes', 'tasks', 'shopping'] }), after)).toEqual(['notes', 'tasks', 'shopping', 'finance']);
+    expect(currentBar(bars({ bar: ['notes', 'tasks', 'shopping', 'pantry'] }), after)).toEqual(['notes', 'tasks', 'shopping', 'pantry']);
     // Wird später ein Platz frei, rückt der neue Bereich nicht ungefragt nach
     expect(currentBar(bars({ bar: ['notes', 'tasks'], barKnown: nowKnown(null, after) }), after)).toEqual(['notes', 'tasks']);
   });
@@ -229,7 +238,7 @@ describe('Zwei Geräte desselben Kontos', () => {
     await pc.engine.sync();
     expect((await phone.engine.sync()).ok).toBe(true);
     await pc.engine.sync();
-    const expected = { tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, barKnown: null, sideKnown: null, name: null };
+    const expected = { ...HOME, tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, barKnown: null, sideKnown: null, name: null };
     expect(await phone.layout()).toEqual(expected);
     expect(await pc.layout()).toEqual(expected);
     expect(readLayout(server.table('profiles').get(ME)!.settings)).toEqual(expected);
@@ -292,6 +301,17 @@ describe('Zwei Geräte desselben Kontos', () => {
     await late.engine.sync();
     const row = server.table('profiles').get(ME)!;
     expect(row.display_name).toBe('Kim echt');
-    expect(readLayout(row.settings)).toEqual({ tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, barKnown: null, sideKnown: null, name: null });
+    expect(readLayout(row.settings)).toEqual({ ...HOME, tileOrder: ['b', 'a'], hiddenTiles: [], bar: ['notes'], side: null, barKnown: null, sideKnown: null, name: null });
+  });
+
+  it('Startseite am Handy und Kacheln auf dem iPad sind getrennt: beide Änderungen bleiben, keine überträgt sich', async () => {
+    const { pc, phone } = await two();
+    await changeLayout(pc.db, ME, () => ({ tileOrder: ['b', 'a'], hiddenTiles: ['c'], tilesToday: true }), at('10:01:00'));
+    await changeLayout(phone.db, ME, () => ({ phoneOrder: ['a', 'c', 'b'], phoneHidden: ['a'], phoneMarks: false }), at('10:00:00'));
+    await pc.engine.sync();
+    await phone.engine.sync();
+    await pc.engine.sync();
+    const expected = { tileOrder: ['b', 'a'], hiddenTiles: ['c'], tilesToday: true, phoneOrder: ['a', 'c', 'b'], phoneHidden: ['a'], phoneMarks: false, phoneToday: false };
+    for (const layout of [await pc.layout(), await phone.layout()]) expect(layout).toMatchObject(expected);
   });
 });

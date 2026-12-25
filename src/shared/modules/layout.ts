@@ -16,6 +16,15 @@ export type Layout = {
   tileOrder: string[];
   /** auf der Startseite ausgeblendete Kacheln (der Bereich selbst bleibt erreichbar) */
   hiddenTiles: string[];
+  /** Karte „Heute“ als Kachel auf iPad und PC; anfangs aus */
+  tilesToday: boolean;
+  /** Symbole auf der Startseite am Handy, unabhängig von den Kacheln auf iPad und PC (docs/VISION.md 6.6b) */
+  phoneOrder: string[];
+  phoneHidden: string[];
+  /** Zahlen und Punkte an den Symbolen */
+  phoneMarks: boolean;
+  /** Karte „Heute“ über den Symbolen; anfangs aus */
+  phoneToday: boolean;
   /** Bereiche in der unteren Leiste (Handy); null = noch nie angepasst, dann gilt der Standard */
   bar: string[] | null;
   /** Bereiche in der Seitenleiste (iPad/PC), unabhängig vom Handy; null = noch nie angepasst, dann stehen alle da */
@@ -29,13 +38,18 @@ export type Layout = {
   exportDue?: string;
 };
 
-/** Zwischen „Start“ und „Alle“ passen auf dem Handy höchstens drei Bereiche */
-export const MAX_BAR_ITEMS = 3;
+/** Neben „Start“ passen auf dem Handy höchstens vier Bereiche */
+export const MAX_BAR_ITEMS = 4;
 
 const ids = z.array(z.string()).transform((list) => [...new Set(list)]);
 const layoutSchema = z.object({
   tileOrder: ids.catch([]),
   hiddenTiles: ids.catch([]),
+  tilesToday: z.boolean().catch(false),
+  phoneOrder: ids.catch([]),
+  phoneHidden: ids.catch([]),
+  phoneMarks: z.boolean().catch(true),
+  phoneToday: z.boolean().catch(false),
   bar: ids.nullable().catch(null),
   side: ids.nullable().catch(null),
   barKnown: ids.nullable().catch(null),
@@ -73,7 +87,21 @@ export async function changeLayout(
   });
 }
 
-const FIELDS = ['tileOrder', 'hiddenTiles', 'bar', 'side', 'barKnown', 'sideKnown', 'name', 'exportDue'] as const;
+const FIELDS = [
+  'tileOrder',
+  'hiddenTiles',
+  'tilesToday',
+  'phoneOrder',
+  'phoneHidden',
+  'phoneMarks',
+  'phoneToday',
+  'bar',
+  'side',
+  'barKnown',
+  'sideKnown',
+  'name',
+  'exportDue',
+] as const satisfies readonly (keyof Layout)[];
 
 /** Wann wurde dieses Feld zuletzt geändert? (`layout.at.<feld>`) */
 function changedAt(layout: Record<string, unknown>, field: string): string | undefined {
@@ -128,10 +156,18 @@ export function fullOrder(saved: readonly string[], known: readonly string[]): s
 /** Zeile mit Suchfeld und Plus: auf der Startseite ein Element wie jede Kachel (Wunsch vom 2026-12-25) */
 export const SEARCH_TILE = 'search';
 
-/** Reihenfolge der Startseite. Solange niemand sie verschoben hat, steht die Suche ganz oben, auch über einer schon eigenen Reihenfolge. */
+/** Karte „Heute“ als Kachel auf iPad und PC. Ob sie zu sehen ist, steht in `tilesToday`, nicht in `hiddenTiles`: Sie ist anfangs aus. */
+export const TODAY_TILE = 'today';
+
+/**
+ * Reihenfolge der Startseite auf iPad und PC. Solange niemand sie verschoben hat, steht die Suche ganz oben und „Heute“ direkt darunter,
+ * auch über einer schon eigenen Reihenfolge.
+ */
 export function homeOrder(saved: readonly string[], known: readonly string[]): string[] {
-  const search = known.includes(SEARCH_TILE) && !saved.includes(SEARCH_TILE) ? [SEARCH_TILE] : [];
-  return fullOrder([...search, ...saved], known);
+  const order = [...saved];
+  if (known.includes(SEARCH_TILE) && !saved.includes(SEARCH_TILE)) order.unshift(SEARCH_TILE);
+  if (known.includes(TODAY_TILE) && !saved.includes(TODAY_TILE)) order.splice(order.indexOf(SEARCH_TILE) + 1, 0, TODAY_TILE);
+  return fullOrder(order, known);
 }
 
 /** Sortiert Module nach der gespeicherten Reihenfolge */
@@ -164,7 +200,7 @@ export function defaultBar(modules: readonly Pick<ModuleManifest, 'id' | 'nav' |
     .map((m) => m.id);
 }
 
-/** Was in der Leiste steht (ohne „Start“ und „Alle“). `areas` = alle Bereiche, die dieses Gerät anzeigt, sortiert */
+/** Was in der Leiste steht (ohne „Start“). `areas` = alle Bereiche, die dieses Gerät anzeigt, sortiert */
 export function barAreas<M extends BarModule>(areas: readonly M[], bar: readonly string[]): M[] {
   return sideAreas(areas, bar).slice(0, MAX_BAR_ITEMS);
 }

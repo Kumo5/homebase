@@ -1,18 +1,21 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { homeOrder, mergeOrder, toggleId } from '@/shared/modules/layout';
+import { homeOrder, mergeOrder, TODAY_TILE, toggleId, type Layout } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import type { ModuleManifest } from '@/shared/modules/types';
-import { ArrangeList, InactiveRow, isSorting, useKeepFocus } from '@/shared/ui/arrange-list';
+import { ArrangeList, InactiveRow, useKeepFocus } from '@/shared/ui/arrange-list';
 import { Button } from '@/shared/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
-import { Switch } from '@/shared/ui/switch';
 
-/** Spalten der Kacheln; die Zeilen beim Bearbeiten stehen genauso, damit die Reihenfolge erkennbar bleibt */
-export const TILE_GRID = 'sm:grid-cols-2 lg:grid-cols-3';
+/**
+ * Spalten der Kacheln: so viele, wie nebeneinander passen, alle gleich breit. Die Zeilen beim Bearbeiten stehen genauso, damit die
+ * Reihenfolge erkennbar bleibt.
+ */
+export const TILE_GRID = 'grid-cols-[repeat(auto-fill,minmax(min(16.5rem,100%),1fr))]';
 
-/** Element der Startseite: Kachel eines Bereichs oder die Zeile mit der Suche */
+export const isShown = (layout: Layout, id: string): boolean => (id === TODAY_TILE ? layout.tilesToday : !layout.hiddenTiles.includes(id));
+
+/** Element der Startseite: Kachel eines Bereichs, „Heute“ oder die Zeile mit der Suche */
 export type HomeItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent'>;
 
 type Props = {
@@ -23,9 +26,9 @@ type Props = {
 function useTileActions(tiles: HomeItem[]) {
   const { layout, change } = useLayout();
   return {
-    shown: tiles.filter((m) => !layout.hiddenTiles.includes(m.id)),
-    hidden: tiles.filter((m) => layout.hiddenTiles.includes(m.id)),
-    setShown: (id: string, shown: boolean) => change((l) => ({ hiddenTiles: toggleId(l.hiddenTiles, id, !shown) })),
+    shown: tiles.filter((m) => isShown(layout, m.id)),
+    hidden: tiles.filter((m) => !isShown(layout, m.id)),
+    setShown: (id: string, shown: boolean) => change((l) => (id === TODAY_TILE ? { tilesToday: shown } : { hiddenTiles: toggleId(l.hiddenTiles, id, !shown) })),
     reorder: (ids: string[]) =>
       change((l) => ({ tileOrder: mergeOrder(homeOrder(l.tileOrder, tiles.map((m) => m.id)), ids) })),
   };
@@ -80,61 +83,5 @@ export function TilesList({ tiles }: Props) {
         </>
       ) : null}
     </>
-  );
-}
-
-/** Handy: Blatt von unten mit Schaltern. Die Startseite dahinter bleibt sichtbar und ändert sich sofort mit. */
-export function TilesSheet({
-  tiles,
-  open,
-  onClose,
-  openerRef,
-}: Props & {
-  open: boolean;
-  onClose: () => void;
-  /** Knopf, der das Blatt geöffnet hat: bekommt danach den Fokus zurück */
-  openerRef: React.RefObject<HTMLButtonElement | null>;
-}) {
-  const { shown, setShown, reorder } = useTileActions(tiles);
-  return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent
-        side="bottom"
-        showCloseButton={false}
-        overlayClassName="bg-transparent supports-backdrop-filter:backdrop-blur-none"
-        className="max-h-[60dvh] gap-0"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          (event.currentTarget as HTMLElement | null)?.focus();
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          openerRef.current?.focus({ preventScroll: true });
-        }}
-        onEscapeKeyDown={(event) => isSorting() && event.preventDefault()}
-      >
-        <SheetHeader className="flex-row items-center justify-between gap-3 py-3">
-          <div className="min-w-0">
-            <SheetTitle>{t('home.sheet.title')}</SheetTitle>
-            <SheetDescription>{t('home.sheet.hint')}</SheetDescription>
-          </div>
-          <Button onClick={onClose}>{t('common.done')}</Button>
-        </SheetHeader>
-        <div className="overflow-y-auto overscroll-contain px-4 pb-4">
-          <ArrangeList
-            items={tiles}
-            label={t('home.sheet.title')}
-            onReorder={reorder}
-            renderAction={(m) => (
-              <Switch
-                checked={shown.includes(m)}
-                onCheckedChange={(on) => setShown(m.id, on)}
-                aria-label={t('settings.modules.visible', { name: t(m.title) })}
-              />
-            )}
-          />
-        </div>
-      </SheetContent>
-    </Sheet>
   );
 }

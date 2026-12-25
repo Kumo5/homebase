@@ -415,8 +415,8 @@ Haushalts-Ereignisse.
 - Plus: Einkauf direkt im Blatt (`AddItemBar`, Liste einmal vorbelegt, Vorlagen erst beim Öffnen des Blatts); Aufgabe, Termin, Notiz öffnen ihr leeres Blatt.
 - Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12.
 
-### 6.6b Startseite am Handy als Homescreen (Plan bestätigt 2026-12-25, noch nicht gebaut; Vorschau `docs/vorschau-homescreen.html`)
-**Gebaut wird, sobald der Nutzer die Vorschau mit der Pinnwand „Heute“ freigibt, ohne auf den Rezepte-Test zu warten (Wunsch 2026-12-25). Hochladen erst nach eigener Freigabe.**
+### 6.6b Startseite am Handy als Homescreen (freigegeben und gebaut 2026-12-25; Vorschau `docs/vorschau-homescreen.html`)
+**Hochladen erst nach eigener Freigabe.** Verhalten in ARCHITEKTUR.md „Startseite“.
 
 Bestätigt vom Nutzer:
 - **Nur am Handy** (unter 768 px): Symbole aller Bereiche statt Kacheln, Antippen öffnet den Bereich. **iPad und PC behalten die Startseite mit Kacheln.**
@@ -429,12 +429,14 @@ Bestätigt vom Nutzer:
 - **Rezepte** bekommen am Handy ein Symbol und auf iPad/PC eine Kachel. Später gilt das auch für den Essensplan.
 - **Bearbeiten direkt auf der Startseite** (Handy, wie am Samsung-Handy): Symbol lange drücken, die Symbole wackeln leicht, ziehen verschiebt, „–“ blendet aus, „+“ holt
   Ausgeblendetes zurück. „Fertig“ oder ein Tipp ins Leere beendet. Der Knopf „Startseite bearbeiten“ öffnet denselben Modus.
-- Die **Export-Erinnerung** belegt am Handy keinen Platz: nur ein kleiner Punkt am Zahnrad und in den Einstellungen beim Export. So bleibt es bei 3 Spalten.
-- Sonst 3 Spalten, bei kleinen Handys automatisch 4.
+- Die **Export-Erinnerung** belegt am Handy keinen Platz: nur ein kleiner Punkt am Zahnrad und in den Einstellungen beim Export.
+- **Immer 4 Spalten** am Handy (gewählt 2026-12-25).
+- **iPad und PC (2026-12-25): alle Kacheln gleich groß** in einem einheitlichen Raster. Was nicht passt, wird mit „… weitere“ gekürzt, keine Kachel wird größer. „Heute“ gibt es dort
+  als Kachel im selben Raster, mit eigenem Schalter, anfangs aus.
 
 Umsetzung:
 - **Warum „Alle“ auf iPad/PC bleibt:** Ohne „Alle“ wäre ein Bereich, der aus der Seitenleiste genommen ist und keine sichtbare Kachel hat, nur noch über
-  „Seitenleiste anpassen“ zurückzuholen (Rezepte haben noch gar keine Kachel, die Suche listet keine Bereiche).
+  „Seitenleiste anpassen“ zurückzuholen (die Suche listet keine Bereiche).
 - **Eigene Felder fürs Handy** in `profiles.settings.layout` (Reihenfolge, Ausgeblendetes, Zahlen, Karte „Heute“). `tileOrder` und `hiddenTiles` gelten dann nur noch für die
   Kacheln auf iPad/PC und bleiben unverändert. Beim ersten Mal sind am Handy alle Symbole sichtbar.
 - Was zählt: Einkauf = offene Einträge aller Listen; Aufgaben = heute fällig und überfällig, meine und nicht zugeteilte (wie die Kachel); Kalender = Termine heute; Vorrat = etwas läuft
@@ -454,8 +456,7 @@ Umsetzung:
 - **Rezepte-Kachel** (iPad/PC): die drei zuletzt angesehenen Rezepte, Tipp öffnet sie, darunter „+ Neues Rezept“ (nicht für Gäste). „Zuletzt angesehen“ merkt sich nur dieses Gerät je Haushalt,
   im Haushalt sieht es niemand; am Rezept selbst wird nichts gespeichert, Abmelden löscht es. Noch nichts angesehen: die neuesten Rezepte. Gelöschte fallen heraus. In einer schon eigenen Anordnung erscheint die Kachel am Ende.
 - **Essensplan** (mit Rezepte Teil 2): eigener Bereich mit Symbol und Kachel. Dann zeigt seine Kachel „Heute gibt es …“ und die Rezepte-Kachel nur Rezepte. Im Plan von Teil 2 festlegen.
-- **Platz:** 360 × 780 mit Haushalts-Wechsler und Karte „Heute“ passt mit 3 Spalten und 3 Zeilen gerade so (Symbole 56 statt 72 px, 2 px Luft in der Vorschau). Mit 5 Zeilen fehlen rund
-  90 px. Mit 4 Spalten passt auch das. **Offen, entscheidet der Nutzer:** 3 Spalten (an vollen Tagen etwas scrollen) oder 4. Die Spaltenzahl wechselt nie wegen der Zeilen in der Karte, sonst sprängen die Symbole.
+- **Platz:** Mit 4 Spalten (Symbole 56 px) passt 360 × 780 samt Haushalts-Wechsler und voller Karte „Heute“ ohne Scrollen.
 - **Export-Erinnerung am Handy:** Punkt am Zahnrad mit Vorlesetext („Einstellungen, Export fällig“), unabhängig vom Schalter für Zahlen und Punkte. In den Einstellungen trägt die Zeile
   „Daten exportieren“ denselben Punkt und „Wieder Zeit für einen Export“. Im Blatt dazu steht „Später“ (eine Woche Ruhe), das am Handy sonst wegfiele. Der Punkt geht erst nach Export,
   „Später“ oder Abschalten der Erinnerung weg, nicht durch bloßes Öffnen. Rechnung und Speicherort bleiben. iPad/PC behalten den Hinweis auf der Startseite.

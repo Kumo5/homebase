@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, Plus, Search, UtensilsCrossed, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { resolveMergedItem } from '@/shared/catalog/repository';
+import { reportError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
@@ -22,6 +23,7 @@ import { draftKey, keepDraft, keptDraft, type RecipeDraft } from '../data/draft'
 import { showError, useKitchen } from '../data/hooks';
 import { activeMeals, type Kitchen } from '../data/kitchen';
 import { deleteRecipe, restoreRecipe } from '../data/repository';
+import { rememberRecipe } from '../data/recent';
 import type { RecipeRow } from '../data/tables';
 
 export default function RecipesPage() {
@@ -97,6 +99,12 @@ function RecipesContent() {
   const found = kitchen?.recipes.find((r) => r.id === id) ?? null;
   if (found && mode === 'bearbeiten') lastEdited.current = found;
   const edited = found ?? (lastEdited.current?.id === id ? lastEdited.current : null);
+
+  // Für die Kachel auf der Startseite, nur auf diesem Gerät
+  const viewed = found && !editing ? found.id : null;
+  useEffect(() => {
+    if (viewed) rememberRecipe(db, householdId, viewed).catch((error: unknown) => reportError(error, 'Zuletzt angesehen merken'));
+  }, [db, householdId, viewed]);
 
   if (!kitchen || wantsNew || isRetired) return <LoadingScreen label={t('module.recipes')} />;
 

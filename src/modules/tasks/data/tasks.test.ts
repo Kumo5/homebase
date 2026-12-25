@@ -411,11 +411,11 @@ describe('Aufgaben: Regeln und Ansichten', () => {
       ['today', ['früh', 'spät', 'fremd']],
     ]);
     expect(groupTasks(views, 'alle', '2026-12-22').map((g) => g.key)).toEqual(['overdue', 'today', 'tomorrow', 'undated']);
-    expect(tileTasks(views, '2026-12-22').tasks.map((t) => t.title)).toEqual(['überfällig', 'früh', 'spät']);
+    expect(tileTasks(views, '2026-12-22').map((t) => t.title)).toEqual(['überfällig', 'früh', 'spät']);
 
     const withGuest = [members[0]!, member(OTHER_MEMBERSHIP, { role: 'guest' })];
     expect(assignableMembers(withGuest)).toHaveLength(1);
-    expect(tileTasks(toTaskViews(rows, [], withGuest, ME), '2026-12-22').tasks.map((t) => t.title)).toContain('fremd');
+    expect(tileTasks(toTaskViews(rows, [], withGuest, ME), '2026-12-22').map((t) => t.title)).toContain('fremd');
     // zweite Sicherung: fremde private Zeile (käme nie vom Server) wird nicht gezeigt
     expect(toTaskViews(rows, [], members, OTHER).map((t) => t.title)).not.toContain('früh');
   });
@@ -544,7 +544,7 @@ describe('Putzplan: reihum', () => {
     for (const { db } of [a, b]) {
       const [view] = toTaskViews([await task(db, row.id)], await completions(db), people(), ME);
       expect(view).toMatchObject({ due_on: '2026-12-29', assigned_to: OTHER_MEMBERSHIP, mine: false });
-      expect(tileTasks([view!], '2026-12-29').tasks).toHaveLength(0);
+      expect(tileTasks([view!], '2026-12-29')).toHaveLength(0);
     }
     // Wer danach irgendetwas speichert, schreibt beides zusammen fest
     const shown = input({ ...opened, due_on: '2026-12-29', assigned_to: OTHER_MEMBERSHIP, notes: 'Essig' });

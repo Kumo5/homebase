@@ -48,9 +48,10 @@ describe('buildNavigation', () => {
     expect(ids(nav.fromHome)).toEqual(['settings']);
   });
 
-  it('höchstens drei Plätze; Unbekanntes, Start und Einstellungen kommen nicht in die Leiste', () => {
+  it('höchstens vier Plätze; Unbekanntes, Start und Einstellungen kommen nicht in die Leiste', () => {
     const nav = buildNavigation(modules, new Set(), bars(many, many));
-    expect(ids(nav.bar)).toEqual(['notes', 'pantry', 'tasks']);
+    expect(ids(nav.bar)).toEqual(['notes', 'pantry', 'tasks', 'shopping']);
+    expect(ids(buildNavigation([...modules, m('finance', 'more', 40)], new Set(), bars([...many, 'finance'], many)).bar)).toHaveLength(4);
     // Die Seitenleiste hat keine Höchstzahl
     expect(ids(nav.side)).toEqual(['notes', 'pantry', 'tasks', 'shopping']);
   });

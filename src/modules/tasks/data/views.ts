@@ -228,10 +228,8 @@ export function cleaningPlan(
     }));
 }
 
-export const TILE_MAX = 5;
 
 /** Kachel: fällige Aufgaben (überfällig + heute), die mir oder niemandem zugeteilt sind */
-export function tileTasks(open: readonly TaskView[], today: string): { tasks: TaskView[]; more: boolean } {
-  const due = open.filter((t) => t.due_on && t.due_on <= today && (t.mine || !t.assignee)).sort(compareTasks);
-  return { tasks: due.slice(0, TILE_MAX), more: due.length > TILE_MAX };
+export function tileTasks(open: readonly TaskView[], today: string): TaskView[] {
+  return open.filter((t) => t.due_on && t.due_on <= today && (t.mine || !t.assignee)).sort(compareTasks);
 }

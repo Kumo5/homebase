@@ -122,11 +122,11 @@ Schreibweise, gedämpfte Farbe.
   Blick); dort öffnet auch der Monatsname den Monat mit großen Feldern. Ebenso die zwölf Monatssäulen im Finanz-Jahresdiagramm: am Handy
   schmaler, dafür über die ganze Höhe antippbar.
 - **Mobile first.**
-  - Handy (< 768 px): untere Leiste mit **Start**, bis zu drei **selbst gewählten** Bereichen und **Alle** (seit 2026-12-23).
-    „Start“ und „Alle“ sind fest, dazwischen darf auch nichts stehen. „Alle“ öffnet ein Blatt mit **allen** Bereichen als
-    Raster (auch denen aus der Leiste) und „Leiste anpassen“. Das Blatt endet über der Leiste, die bedienbar bleibt.
+  - Handy (< 768 px): untere Leiste mit **Start** und bis zu vier **selbst gewählten** Bereichen (seit 2026-12-25 ohne „Alle“). „Start“ ist fest, daneben darf auch
+    nichts stehen. Alle Bereiche stehen als Symbole auf der Startseite; in einem Bereich, der nicht in der Leiste ist, leuchtet „Start“. „Leiste anpassen“ (über
+    „Startseite bearbeiten“ oder die Einstellungen) ist ein Blatt über der Leiste, die bedienbar bleibt.
   - iPad/PC (≥ 768 px): **Seitenleiste** links mit **Start**, den **selbst gewählten** Bereichen (anfangs alle, ohne Höchstzahl) und **Alle**; fest
-    ganz unten **Einstellungen** (seit 2026-12-24). Diese drei lassen sich nicht herausnehmen. „Alle“ öffnet das Blatt neben der Leiste, die bedienbar
+    ganz unten **Einstellungen** (seit 2026-12-24). Diese drei lassen sich nicht herausnehmen. „Alle“ öffnet ein Blatt mit allen Bereichen und „Leiste anpassen“ neben der Leiste, die bedienbar
     bleibt. Reicht die Höhe nicht, rollen nur die Bereiche. Seitenleiste und Handy-Leiste sind **unabhängig** voneinander.
   - Tablet/PC (≥ 1024 px): Seitenleiste mit Symbol und Namen, Inhalt mehrspaltig, wo es
     nützt (z. B. Einkauf: Listen links, Einträge rechts; Dashboard: Kacheln im Raster).
@@ -136,11 +136,15 @@ Schreibweise, gedämpfte Farbe.
 - **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite (fest in der Datumszeile, die Begrüßung steht darunter und
   bricht bei langen Namen um, Wunsch 2026-12-25); dort führt „← Startseite“ zurück, in der Leiste leuchtet
   „Start“. Auf iPad und PC stehen sie fest unten in der Seitenleiste, Zahnrad und „← Startseite“ entfallen (Wunsch 2026-12-24).
-- **Suche und Plus:** eine Zeile auf der Startseite, verschiebbar und ausblendbar wie die Kacheln (Wunsch 2026-12-25). Dazu am Handy oben im Blatt „Alle“, auf
-  iPad und PC „Suche“ in der Seitenleiste (Taste „/“). Gefundene Wörter sind in der Farbe des Bereichs hinterlegt (`accentClasses.mark`).
-- **Startseite bearbeiten** (Knopf unter den Kacheln): Handy = Blatt von unten mit Griff und Schalter je Kachel, die Seite
-  dahinter ändert sich sofort mit; Tablet/PC = kompakte Liste im selben Raster wie die Kacheln, Auge blendet aus und ein.
-- Anordnung der Kacheln und Belegung der beiden Leisten gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
+- **Suche und Plus:** eine Zeile auf der Startseite, am Handy fest, auf iPad und PC verschiebbar und ausblendbar wie die Kacheln (Wunsch 2026-12-25). Dort zusätzlich
+  „Suche“ in der Seitenleiste (Taste „/“). Gefundene Wörter sind in der Farbe des Bereichs hinterlegt (`accentClasses.mark`).
+- **Startseite am Handy** (seit 2026-12-25) wie ein Homescreen: alle Bereiche als Symbole (56 px, vier je Zeile), darüber auf Wunsch die Karte „Heute“ (Platz für 3 Zeilen, wächst bis 5).
+  Am Symbol eine Zahl (Einkauf, Aufgaben, Kalender) oder ein oranger Punkt (Vorrat, Finanzen), nie ein Betrag.
+- **Startseite bearbeiten:** Handy = direkt auf der Seite, durch langes Drücken oder den Knopf unten. Symbole wackeln (nicht bei „Bewegungen reduzieren“), ziehen verschiebt, „–“ blendet aus,
+  „Hinzufügen“ holt zurück, Antippen bietet „Davor“/„Dahinter“. „Fertig“, ein Tipp ins Leere, Zurück und Esc beenden. Dabei darf nichts verrutschen. Tablet/PC = kompakte Liste
+  im selben Raster wie die Kacheln, Auge blendet aus und ein.
+- **Export-Erinnerung:** am Handy nur ein oranger Punkt am Zahnrad, auf iPad und PC ein Hinweis auf der Startseite; in den Einstellungen überall ein Punkt an „Daten exportieren“.
+- Anordnung der Startseite (Handy und iPad/PC getrennt) und Belegung der beiden Leisten gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
   Einstellungen → Bereiche abschaltet, verschwindet dagegen **auf diesem Gerät ganz** (Startseite, Leiste, „Alle“, Seitenleiste).
 - Hauptaktion je Seite gut erreichbar: auf dem Handy unten (Eingabezeile „Artikel eingeben“ bzw. runder
   Knopf), auf dem PC oben.
@@ -196,12 +200,15 @@ die Frage nach einer neuen Version; auch kein „Rückgängig“). Neue Meldunge
 Jede Kachel zeigt **das Wichtigste direkt antippbar**, **keine Statistik**: also z. B. die Einkaufslisten selbst
 (max. 5, dann „Alle Listen“) statt „12 Einträge, 3 erledigt“. Zahlen nur, wenn sie eine Handlung auslösen;
 Dringendes als kleiner Punkt in der Warnfarbe statt als Zähler. Die Überschrift der Kachel öffnet das Modul.
+Die Regel „keine Zahlen“ gilt für Kacheln, nicht für die Symbole am Handy.
+**Alle Kacheln sind gleich groß** (Wunsch 2026-12-25, `shared/ui/home-tile.tsx`): Kopf, genau fünf Zeilen zu 44 px, Fuß. Lange Texte enden mit „…“, bei mehr als fünf
+Einträgen ist die fünfte Zeile „… 3 weitere“ (öffnet alle). Eine neue Kachel benutzt immer diesen Baustein, keine Kachel wächst mit ihrem Inhalt. Kacheln gibt es nur auf iPad und PC.
 Erste Umsetzung: Einkauf-Kachel, Variante B (`shopping/components/ShoppingTile.tsx`): Überschrift-Zeile (öffnet
-seit 2026-12-20 die Übersicht „Alle Listen“, `?listen=alle`), darunter bis zu 5 Listen als eigene Zeilen (min. 44 px, Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
-„Alle Listen“ (nur bei mehr als 5) und „+ Neue Liste“. Die Kachel ist eine `section`, kein großer Link.
+seit 2026-12-20 die Übersicht „Alle Listen“, `?listen=alle`), darunter bis zu 5 Listen als eigene Zeilen (Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
+„+ Neue Liste“. Die Kachel ist eine `section`, kein großer Link.
 Vorrat-Kachel (`pantry/components/PantryTile.tsx`, seit 4d wie die Einkauf-Kachel): bis zu 5 Lagerorte als Zeilen
 („Ohne Lagerort“ zuletzt, nur wenn dort etwas liegt), oranger Punkt `bg-prio-orange` + Screenreader-Text, wenn dort
-etwas abgelaufen ist oder in höchstens 3 Tagen abläuft; „Alle Lagerorte“ nur bei mehr als 5. Die Überschrift öffnet
+etwas abgelaufen ist oder in höchstens 3 Tagen abläuft. Die Überschrift öffnet
 die Lagerort-Übersicht (`?lagerorte=alle`).
 Aufgaben-Kachel (`tasks/components/TasksTile.tsx`, seit 5a): bis zu 5 fällige Aufgaben (überfällig + heute), die mir oder
 niemandem zugeteilt sind, direkt abhakbar; Tipp auf den Titel öffnet das Blatt. Roter Punkt = überfällig, Schloss = nur für mich.
@@ -215,6 +222,8 @@ Die Kachel zeigt Fälliges aus beiden Reitern (Putzaufgaben mit ihrem Bereich) u
 Notizen-Kachel (`notes/components/NotesTile.tsx`, seit 5c): bis zu 5 angeheftete Notizen, Tipp öffnet sie, darunter „+ Neue Notiz“.
 Kalender-Kachel (`calendar/components/CalendarTile.tsx`, seit 6a): Termine von heute und morgen (max. 5) mit farbigem Streifen und Uhrzeit, Tipp öffnet
 die Einzelheiten, Schloss = nur für mich, darunter „+ Neuer Termin“. Die Terminfarbe ist nur Schmuck und trägt keine eigene Bedeutung.
+Rezepte-Kachel (`recipes/components/RecipesTile.tsx`, seit 2026-12-25): die drei auf diesem Gerät zuletzt angesehenen Rezepte, sonst die neuesten, darunter „+ Neues Rezept“.
+„Heute“-Kachel (`dashboard/components/Today.tsx`, anfangs aus): dieselben Zeilen wie die Karte am Handy.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

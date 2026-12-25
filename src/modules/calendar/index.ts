@@ -16,6 +16,8 @@ export const calendarModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/CalendarPage')),
   dashboardTile: lazy(() => import('./components/CalendarTile')),
+  homeMark: lazy(() => import('./components/CalendarMark')),
+  todaySource: lazy(() => import('./components/CalendarToday')),
   search: () => import('./search').then((m) => m.search),
   quickAdd: { label: 'quickAdd.event', to: '/kalender?neu=termin' },
   syncTables: calendarTables,

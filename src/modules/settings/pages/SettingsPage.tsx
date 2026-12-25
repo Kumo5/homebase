@@ -110,7 +110,7 @@ function StartGroup() {
       <SettingsRow
         icon={LayoutDashboard}
         title={t('home.edit')}
-        text={t('settings.start.edit.hint')}
+        text={t(isPhone ? 'settings.start.edit.phone' : 'settings.start.edit.hint')}
         onClick={() => void navigate('/', { state: { overlay: 'home-edit' } })}
       />
       <SettingsRow

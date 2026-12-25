@@ -20,6 +20,8 @@ type RowProps = {
   icon: LucideIcon;
   title: string;
   text?: ReactNode;
+  /** oranger Punkt vor dem Pfeil: Hier ist etwas zu tun (der Text sagt, was) */
+  due?: boolean;
   destructive?: boolean;
   /** Knöpfe rechts; die Zeile selbst ist dann nicht antippbar */
   end?: ReactNode;
@@ -28,7 +30,7 @@ type RowProps = {
 };
 
 /** Eine Zeile. Mit `onClick` ist die ganze Zeile ein Knopf mit Pfeil. */
-export function SettingsRow({ icon: Icon, title, text, destructive, end, onClick, disabled }: RowProps) {
+export function SettingsRow({ icon: Icon, title, text, due, destructive, end, onClick, disabled }: RowProps) {
   const inner = (
     <>
       <Icon className={cn('size-5 shrink-0 text-muted-foreground', destructive && 'text-destructive')} aria-hidden />
@@ -55,6 +57,7 @@ export function SettingsRow({ icon: Icon, title, text, destructive, end, onClick
       className={cn(className, 'outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-60')}
     >
       {inner}
+      {due ? <span aria-hidden className="size-[11px] shrink-0 rounded-full bg-prio-orange" /> : null}
       <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   );

@@ -83,7 +83,7 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    ├─ app/
    │  ├─ App.tsx                 Provider, HashRouter, Routen (aus der Modul-Registry erzeugt)
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
-   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), AreasSheet („Alle“ und „Leiste anpassen“), Logo
+   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), AreasSheet („Alle“ auf iPad/PC und „Leiste anpassen“), Logo
    │  ├─ pages/                  404, alte Adresse `/mehr` (leitet zur Startseite), Einladung (`/einladung`, öffentlich), Beitreten (`/haushalt-beitreten`)
    │  ├─ auth/                   Seite Anmelden/Registrieren
    │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
@@ -181,14 +181,25 @@ export const notesModule: ModuleManifest = {
   hideable: true,                // in den Einstellungen ausblendbar?
   page: lazy(() => import('./pages/NotesPage')),
   syncTables: [notesTable],      // meldet Tabellen bei der Sync-Engine an (ab 1b)
-  dashboardTile: lazy(() => import('./components/NotesTile')), // Kachel für die Startseite (ab 3c)
+  dashboardTile: lazy(() => import('./components/NotesTile')), // Kachel für die Startseite auf iPad und PC (Baustein HomeTile)
+  // homeMark:                   // Zahl oder Punkt am Symbol am Handy (HomeMark)
+  // todaySource:                // Zeilen für die Karte „Heute“ (meldet Punkte, zeigt selbst nichts)
   // kommen dazu, sobald gebraucht:
   // search: searchNotes,        // Anbieter für die globale Suche
   // notifications: dueNotes,    // Einträge für die Benachrichtigungsübersicht
 };
 ```
 
-**Startseiten-Kachel (ab 3c):** Die Startseite zeigt die `dashboardTile` aller Bereiche, die auf diesem Gerät
+**Startseite (seit 2026-12-25 zwei Fassungen, `modules/dashboard/`, Plan in VISION 6.6b):**
+- **Handy** (`PhoneHome.tsx`): Symbole aller Bereiche. Langes Drücken und Ziehen stecken in `useIconDrag.ts`: 500 ms ruhig halten startet das Bearbeiten, mehr als 10 px
+  vorher ist Scrollen; im Bearbeiten-Modus greift ein Finger nach 180 ms, die Maus sofort. Jedes Symbol bleibt derselbe Link, und beim Ziehen ordnet nur CSS (`order`) um, das
+  Dokument erst beim Loslassen, sonst verlöre der Finger seines. Der Modus ist ein Verlaufsschritt (`home-edit`), seine Blätter weitere darüber.
+- **iPad/PC** (`DashboardPage.tsx`, `TilesEditor.tsx`): Kacheln, alle über `HomeTile`. Datenfunktionen liefern alles, `fit` (`shared/lib/fit.ts`) kürzt.
+- **„Heute“** (`Today.tsx`, `data/today.ts`): sammelt die `todaySource` der Bereiche. Beendetes fällt minütlich weg (`overAt`, ohne Ende eine Stunde nach Beginn), gekürzt werden nur Zeilen
+  ohne `keep`. Kachel `today` in `tileOrder`; ob sie zu sehen ist, steht in `tilesToday`, nie in `hiddenTiles`.
+- **Zuletzt angesehene Rezepte** (`recipes/data/recent.ts`): in `_meta` je Haushalt, also nur auf diesem Gerät; Abmelden löscht sie.
+
+**Startseiten-Kachel (ab 3c):** iPad und PC zeigen die `dashboardTile` aller Bereiche, die auf diesem Gerät
 nicht ausgeblendet sind, in der selbst gewählten Reihenfolge (sonst nach `order`), sonst den Leerzustand. Eine Kachel liest selbst lokal (Dexie)
 und zeigt **nur, was alle im aktiven Haushalt sehen dürfen** (keine privaten Zeilen anderer zählen).
 Erste Kachel: `shopping/components/ShoppingTile.tsx` (Inhalt aus `shopping/data/tile.ts`). Eine Kachel darf auf
@@ -313,7 +324,7 @@ Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven
 und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.
 Private Einträge („Nur für mich“) kommen nur mit, wenn man es ankreuzt (die Frage erscheint nur, wenn es welche gibt).
 Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Vergessene Artikel kommen nur mit, wenn sie noch auf einer Liste oder
-im Vorrat stehen (sonst hätte der Eintrag keinen Namen). Einmal im Monat erinnert die Startseite daran (`shared/db/exportReminder.ts`; der nächste Tag
+im Vorrat stehen (sonst hätte der Eintrag keinen Namen). Einmal im Monat erinnert die App daran (`shared/db/exportReminder.ts`, `useExportDue`; am Handy nur ein Punkt am Zahnrad; der nächste Tag
 steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
 
 **Import (seit 2026-12-24, `shared/import/`, Tests in `src/app/import.test.ts`):** Einstellungen → „Daten importieren“ liest einen HOMEBASE-Export ein.
@@ -334,13 +345,13 @@ steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
   einmal gelöscht“ und ist beim nächsten Mal nicht angekreuzt.
 
 Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
-zeigt „Start“, höchstens drei Bereiche und „Alle“. Solange jemand sie nicht angepasst hat, sind das die `primary`-Module.
+zeigt „Start“ und höchstens vier Bereiche. Solange jemand sie nicht angepasst hat, sind das die `primary`-Module.
 Die Seitenleiste (iPad/PC) zeigt „Start“, die gewählten Bereiche (Standard: alle), „Alle“ und fest unten die Einstellungen.
 Leere Platzhalterseiten gibt es nicht.
 
 **Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
-`profiles.settings.layout` = `{ tileOrder, hiddenTiles, bar, side, barKnown, sideKnown, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
-„Start“ und „Alle“; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, tilesToday, phoneOrder, phoneHidden, phoneMarks, phoneToday, bar, side, barKnown, sideKnown, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
+„Start“; `phone…` gilt nur für die Startseite am Handy, `tile…`/`hiddenTiles` nur für iPad und PC; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es
 auch in einer schon angepassten Leiste am Ende, am Handy nur auf einem freien Platz (`withNew`; `barKnown`/`sideKnown` = Bereiche, die es beim letzten
 Anpassen gab). Gespeichert wird das erst mit der nächsten eigenen Änderung; einmal herausgenommen, bleibt es weg. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
 lesbar; auch Gäste dürfen ihre Anordnung ändern. Geändert wird immer über `useLayout().change(…)`: liest, ändert und
@@ -411,7 +422,7 @@ Schritte (Checkliste):
 - **Taste „/“** (`useSearchKey`): nie beim Schreiben, bei offenem Blatt oder Menü.
 - **Plus:** `quickAdd` im Manifest: eine einmalige Adresse (Aufgabe, Termin, Notiz) oder ein eigener Inhalt (Einkauf, `QuickAddToList`). Eintragen
   läuft mit der Einkaufsseite über dieselbe Warteschlange (`shopping/data/addQueue.ts`). Vorlagen entstehen erst beim Öffnen von „Einkauf“.
-- **Startseite:** Die Zeile ist ein Element mit der ID `search` (`SEARCH_TILE`) in `tileOrder`/`hiddenTiles`. Kennt eine gespeicherte Reihenfolge sie noch
+- **Startseite:** Die Zeile ist ein Element mit der ID `search` (`SEARCH_TILE`) in `tileOrder`/`hiddenTiles` (am Handy steht sie fest). Kennt eine gespeicherte Reihenfolge sie noch
   nicht, steht sie ganz oben (`homeOrder`).
 - **Bekannte Grenze:** Ist in einer Einkaufsliste auf diesem Gerät ein Geschäft gefiltert, kann der gefundene Eintrag dort ausgeblendet sein; die Liste sagt das.
 
