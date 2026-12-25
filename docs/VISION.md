@@ -330,11 +330,24 @@ Haushalts-Ereignisse.
 - Die monatliche Export-Erinnerung kommt beim Import mit; globale Suche und „Schnell hinzufügen“ nach dem Finanzplaner.
 - **Spätere Idee (Wunsch 2026-12-24, jetzt nicht bauen):** Fotos in Export und Import, z. B. als ZIP, damit der Export eine vollständige Sicherung ist.
 
+### 6.6a Globale Suche und „Schnell hinzufügen“ (Vorschlag 2026-12-25, noch nicht bestätigt; Vorschau `docs/vorschau-suche.html`)
+- Startseite: Zeile „Überall suchen“ mit Plus. iPad/PC zusätzlich „Suche“ in der Seitenleiste und Taste „/“, Handy oben im Blatt „Alle“.
+- Eigene Seite `/suche?q=`, nach Bereich gruppiert. Alle Wörter müssen vorkommen (`searchKey`); Titel zuerst, Erledigtes und Vergangenes zuletzt. Der Treffer zeigt,
+  wo das Wort steht. Nur der aktive Haushalt, nur lokal, nur gelesen. Ohne Ausgeblendetes, bei Gästen ohne Finanzen.
+- Zurück führt zu denselben Treffern (Aufgeklapptes und Rollstand im Verlauf, `q` per `replace`), auch über den Pfeil in Notizen. Blätter ersetzen ihren Verlaufsschritt.
+- Module liefern Treffer und ihren Punkt fürs Plus über das Manifest, nachgeladen. Nie rohe Zeilen: immer über die Funktionen, die Fremdes und Privates
+  aussieben; bei Notizen kommt dieser Filter neu dazu (mit Test).
+- Gäste: Aufgaben und Vorrat haben kein Leseblatt, ein Treffer öffnet dort die passende Ansicht bzw. den Lagerort.
+- Serien: ein Treffer mit dem nächsten Termin (sonst dem letzten), Adresse mit dem ursprünglichen Tag.
+- Plus: Einkauf direkt im Blatt (`AddItemBar`, Liste einmal vorbelegt, Vorlagen erst beim Öffnen des Blatts); Aufgabe, Termin, Notiz öffnen ihr leeres Blatt.
+- Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12.
+
 ### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)
 - **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,
   Startseite & Leiste, Benachrichtigungen, Daten & Export, Über die App. Gewählt: Entwurf A in `docs/vorschau-einstellungen.html`.
 - **Begrüßung** unter dem Datum mit Namen und lockeren Sprüchen, höchstens drei Wörter vor dem Namen. Tageszeiten: 5–11, 11–17, 17–22
   und 22–5 Uhr. Der Spruch wechselt einmal je Tageszeit, nicht beim Neuladen. Neue Sprüche: `greeting.*` in `de.ts`, mit `|` getrennt.
+  Seit 2026-12-25 höchstens 14 Zeichen (Test), damit sie mit Namen am Handy in eine Zeile passen.
 - **Notizen: einfache Tabellen** anlegen und ausfüllen, Zeilen und Spalten hinzufügen und löschen, am Handy seitlich wischbar und gut
   bedienbar. Vorhandene Notizen bleiben unverändert.
 - **Notizen: Unterstreichen** als weiterer Knopf.

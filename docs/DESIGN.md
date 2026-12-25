@@ -133,7 +133,8 @@ Schreibweise, gedämpfte Farbe.
   - Dazwischen (768–1023 px): schmale Seitenleiste nur mit Symbolen.
 - **Aufbau der Einstellungen** (Entwurf A, 2026-12-23): eine Seite, sieben Gruppen mit Überschrift und Karte (`SettingsGroup`), darin
   Zeilen (`SettingsRow`). Selten Gebrauchtes öffnet ein Blatt (`SettingsSheetRow`, Zurück-Taste schließt es). Ab 1024 px zwei Spalten.
-- **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite; dort führt „← Startseite“ zurück, in der Leiste leuchtet
+- **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite (fest in der Datumszeile, die Begrüßung steht darunter und
+  bricht bei langen Namen um, Wunsch 2026-12-25); dort führt „← Startseite“ zurück, in der Leiste leuchtet
   „Start“. Auf iPad und PC stehen sie fest unten in der Seitenleiste, Zahnrad und „← Startseite“ entfallen (Wunsch 2026-12-24).
 - **Startseite bearbeiten** (Knopf unter den Kacheln): Handy = Blatt von unten mit Griff und Schalter je Kachel, die Seite
   dahinter ändert sich sofort mit; Tablet/PC = kompakte Liste im selben Raster wie die Kacheln, Auge blendet aus und ein.

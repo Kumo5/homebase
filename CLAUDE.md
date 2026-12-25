@@ -180,7 +180,9 @@ du eine neue Phase beginnst.
   **Finanzen Teil 2 (Budgets, Einmaliges, zwei Diagramme, Abbuchungen und Fristen im Kalender): umgesetzt und hochgeladen** (2026-12-25, Checkliste Handy und iPad
   beim Nutzer offen). Entscheidungen F–H in VISION 6.3, Verhalten in ARCHITEKTUR.md „Finanzen, Teil 2“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 838 Tests,
   Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben).
-  Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. Danach globale Suche, „Schnell hinzufügen“.
+  Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. Danach globale Suche, „Schnell hinzufügen“ (Plan und Vorschau erstellt,
+  VISION 6.6a, wartet auf Bestätigung).
+  **Begrüßung kürzer, Zahnrad fest in der Datumszeile: umgesetzt, lokal committet, noch nicht hochgeladen** (2026-12-25, Nutzer will erst die Sprüche sehen).
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

@@ -29,10 +29,15 @@ describe('Begrüßung', () => {
     const texts = Array.from({ length: 60 }, (_, i) => [greeting(at(i + 1, 23), 'Alex'), greeting(at(i + 1, 23), null)]);
     expect(texts).toContainEqual(['Noch wach, Alex?', 'Noch wach?']);
     expect(texts).toContainEqual(['Ab ins Bett, Alex!', 'Ab ins Bett!']);
-    expect(texts).toContainEqual(['Nachteule unterwegs, Alex', 'Nachteule unterwegs']);
+    expect(texts).toContainEqual(['Schlaf gut, Alex', 'Schlaf gut']);
   });
 
-  it('höchstens drei Wörter vor dem Namen', () => {
-    for (const part of PARTS) for (const text of t(`greeting.${part}`).split('|')) expect(text.split(' ').length, text).toBeLessThanOrEqual(3);
+  it('kurz genug für eine Zeile mit Namen am Handy: höchstens drei Wörter und 14 Zeichen', () => {
+    for (const part of PARTS) {
+      for (const text of t(`greeting.${part}`).split('|')) {
+        expect(text.split(' ').length, text).toBeLessThanOrEqual(3);
+        expect(text.length, text).toBeLessThanOrEqual(14);
+      }
+    }
   });
 });

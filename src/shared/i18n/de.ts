@@ -30,10 +30,10 @@ export const de = {
   'module.settings.description': 'Darstellung, Bereiche, Sync, Konto',
 
   // Sprüche mit | getrennt, höchstens drei Wörter; der Name kommt dahinter (shared/lib/greeting.ts)
-  'greeting.morning': 'Guten Morgen|Moin moin|Frisch ans Werk|Ausgeschlafen?|Gut geschlafen?|Auf geht’s|Schönen guten Morgen',
-  'greeting.day': 'Hallo|Na, alles klar?|Mahlzeit|Läuft bei dir?|Schönen Tag|Alles im Griff?|Hallöchen|Schon was geschafft?',
-  'greeting.evening': 'Guten Abend|Feierabend in Sicht?|Schönen Abend|Couch wartet schon|Füße hoch!|Was gibt’s Leckeres?|Gemütlichen Abend',
-  'greeting.night': 'Noch wach?|Nachteule unterwegs|Ab ins Bett!|Psst, leise!|Sterne schon gezählt?|Noch nicht müde?',
+  'greeting.morning': 'Guten Morgen|Moin moin|Schon munter?|Auf geht’s|Gut geruht?|Frühstück?|Na, fit?',
+  'greeting.day': 'Hallo|Alles klar?|Mahlzeit|Läuft’s?|Guten Tag|Schönen Tag|Hallöchen|Schon fertig?',
+  'greeting.evening': 'Guten Abend|Feierabend?|Ab aufs Sofa|Füße hoch!|Schon Hunger?|’n Abend|Na, geschafft?',
+  'greeting.night': 'Noch wach?|Ab ins Bett!|Psst, leise!|Na, müde?|Schlaf gut|Süße Träume',
   'home.edit': 'Startseite bearbeiten',
   'home.edit.hint': 'Am Griff ziehen, mit dem Auge aus- und einblenden. Gilt auf allen deinen Geräten.',
   'home.edit.shown': 'Sichtbare Kacheln',
