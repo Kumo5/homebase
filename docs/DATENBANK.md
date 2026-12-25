@@ -489,7 +489,9 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 
 ## 7. Konto löschen (Phase 7e, `0015_konto_loeschen`, angewendet am 2026-12-21, Rechte-Test 200/200 grün)
 
-Die App ruft die Serverfunktion `homebase-delete-account` auf. Sie prüft Anmeldung und Passwort, löscht die Fotos der
+Die App ruft die Serverfunktion `homebase-delete-account` auf. Sie prüft Anmeldung, Passwort und, wenn für das Konto ein zweiter
+Faktor bestätigt ist, immer auch den Code der Authenticator-App (`code_required`/`wrong_code`; ist der Stand der Faktoren nicht
+lesbar, wird nicht gelöscht). Erst danach löscht sie die Fotos der
 Haushalte, die verschwinden, und danach mit `homebase.delete_account` Daten und Konto in **einer** Transaktion.
 
 | Haushalt | Was passiert |

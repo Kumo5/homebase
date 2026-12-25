@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { authErrorMessage, signIn, signUpWithInvitation } from '@/shared/auth/auth';
+import { authErrorMessage, signUpWithInvitation } from '@/shared/auth/auth';
+import { startSignIn } from '@/shared/auth/secondFactor';
 import { useAuth } from '@/shared/auth/AuthProvider';
 import { PASSWORD_MIN_LENGTH } from '@/shared/auth/schemas';
 import {
@@ -126,7 +127,8 @@ function SignupForm({ code, onBack }: { code: string; onBack: () => void }) {
     // Konto steht und ist Mitglied: anmelden, danach führt die App von selbst in den Haushalt
     rememberPendingSignupName(fields.name);
     try {
-      await signIn(fields.email, fields.password);
+      // ein eben angelegtes Konto hat noch keinen zweiten Faktor
+      await startSignIn(fields.email, fields.password);
     } catch (error) {
       setErrors({ form: authErrorMessage(error) });
       setBusy(false);

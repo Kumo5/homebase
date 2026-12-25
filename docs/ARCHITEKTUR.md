@@ -438,6 +438,17 @@ Schritte (Checkliste):
   zweiter Client (`createTemporaryClient`), nie der normale. Eine Anmeldung dort würde die Sitzung des Geräts ersetzen. Danach `updateUser` und
   `signOut({ scope: 'others' })`. Vorher fragt `getUser` den Server, weil `signOut` eine ungültige Sitzung verschweigt. Andere Geräte behalten ihre
   lokalen Daten und gleichen nach höchstens etwa 1 Stunde nicht mehr ab.
+- **Zwei-Faktor-Anmeldung** (`shared/auth/secondFactor.ts`, Einstellungen → Konto, freiwillig je Konto; den Code verlangt der Server, `0022`):
+  - Anmelden läuft in einem vorläufigen Client ohne Speicher. Erst nach dem richtigen Code bekommt das Gerät die Sitzung (`startSignIn`).
+    Bei mehreren Authenticator-Apps wird der Code bei jeder probiert.
+  - Eine gespeicherte Sitzung ohne Code (`needsCode`) zählt wie eine abgelaufene: Daten bleiben, App bleibt benutzbar, Bitte um neue Anmeldung.
+    Lehnt der Server mit `second_factor_required` ab (auf einem anderen Gerät eingeschaltet), fragt `refreshSession` erst mit
+    `getUser` nach (nur das entfernt eine beendete Sitzung sofort) und erneuert sonst. Danach bittet die App um eine neue Anmeldung.
+  - Vor dem Hochladen und Löschen von Fotos fragt `assertSecondFactor` den Server: Ohne Code löscht der Speicher still nichts, der Auftrag wäre
+    sonst verloren.
+  - Geht beim Einschalten die Antwort verloren, sieht die App nach, ob der Faktor schon gilt, statt „fehlgeschlagen“ zu melden.
+  - Einrichten und Entfernen verlangen das Passwort. Abgebrochenes Einrichten zählt nirgends und wird weggeräumt.
+  - Handy verloren und keine zweite App: Der Projektinhaber entfernt den Faktor in Supabase (Authentication → Users), nachdem er die Person erkannt hat.
 - **Content-Security-Policy** (`csp.ts`, `<meta>` nur im Build): Skripte nur aus der App (Inline-Skript in `index.html` per Prüfsumme, wird beim Bauen
   berechnet), Verbindungen nur zur App und zum Supabase-Projekt (https und wss), Bilder App/`blob:`/`data:`. zod läuft deshalb mit `jitless`
   (`shared/lib/zodSetup.ts`). **Wer etwas von einer fremden Adresse laden will, muss `csp.ts` erweitern**, und das fällt nur in `npm run preview` auf,

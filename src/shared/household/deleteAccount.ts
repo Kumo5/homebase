@@ -4,7 +4,7 @@ import { callRpc } from '@/shared/sync/rpc';
 
 /**
  * Konto löschen (Phase 7e, docs/DATENBANK.md Abschnitt 7). Nur online. Welches Konto gelöscht wird, entscheidet
- * allein die Anmeldung; die Serverfunktion homebase-delete-account prüft zusätzlich das Passwort.
+ * allein die Anmeldung; die Serverfunktion homebase-delete-account prüft zusätzlich das Passwort und, falls eingerichtet, den Code der Authenticator-App.
  */
 
 /** Haushaltsnamen: verschwinden / bleiben für die anderen / verhindern das Löschen (einziger Eigentümer) */
@@ -22,6 +22,8 @@ export function loadDeletionOverview(): Promise<DeletionOverview> {
  */
 export type DeleteFailure =
   | 'wrong_password'
+  | 'code_required'
+  | 'wrong_code'
   | 'too_many_attempts'
   | 'last_owner'
   | 'not_signed_in'
@@ -34,6 +36,8 @@ export type DeleteResult = 'deleted' | DeleteFailure;
 
 const FROM_SERVER = new Map<string, DeleteResult>([
   ['wrong_password', 'wrong_password'],
+  ['code_required', 'code_required'],
+  ['wrong_code', 'wrong_code'],
   ['too_many_attempts', 'too_many_attempts'],
   ['last_owner', 'last_owner'],
   ['not_signed_in', 'not_signed_in'],
@@ -62,6 +66,8 @@ export function deleteFailureText(failure: DeleteFailure, startedBefore: boolean
 
 const CAUSE_TEXT: Record<DeleteFailure, TextKey> = {
   wrong_password: 'deleteAccount.error.wrong_password',
+  code_required: 'deleteAccount.error.code_required',
+  wrong_code: 'deleteAccount.error.wrong_code',
   too_many_attempts: 'deleteAccount.error.too_many_attempts',
   last_owner: 'deleteAccount.error.last_owner',
   not_signed_in: 'deleteAccount.error.not_signed_in',
@@ -73,19 +79,20 @@ const CAUSE_TEXT: Record<DeleteFailure, TextKey> = {
 
 type InvokeResult = { data: unknown; error: unknown };
 
-function invokeDelete(password: string): Promise<InvokeResult> {
-  return getSupabase().functions.invoke('homebase-delete-account', { body: { password } });
+function invokeDelete(password: string, code: string): Promise<InvokeResult> {
+  return getSupabase().functions.invoke('homebase-delete-account', { body: code ? { password, code } : { password } });
 }
 
 export async function deleteOwnAccount(
   password: string,
-  invoke: (password: string) => Promise<InvokeResult> = invokeDelete,
+  code = '',
+  invoke: (password: string, code: string) => Promise<InvokeResult> = invokeDelete,
   online: () => boolean = () => navigator.onLine,
 ): Promise<DeleteResult> {
   if (!online()) return 'offline';
   let result: InvokeResult;
   try {
-    result = await invoke(password);
+    result = await invoke(password, code);
   } catch {
     return 'no_answer';
   }

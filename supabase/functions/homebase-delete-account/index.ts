@@ -8,7 +8,9 @@
 // Welches Konto gelöscht wird, ergibt sich nur aus der Anmeldung, nie aus einer Eingabe.
 //
 // Ablauf:
-//   1. Anmeldung prüfen, dann das Passwort (als erneute Anmeldung mit derselben Adresse).
+//   1. Anmeldung prüfen, dann das Passwort (als erneute Anmeldung mit derselben Adresse) und, wenn das Konto einen
+//      zweiten Faktor hat, den Code der Authenticator-App. Der Code wird immer verlangt, auch wenn die Sitzung ihn
+//      beim Anmelden schon hatte.
 //   2. homebase.account_deletion_files: Sperre prüfen (einziger Eigentümer?) und Dateien nennen (0015).
 //   3. Fotos der Haushalte löschen, die verschwinden. Fotos in gemeinsamen Haushalten bleiben.
 //   4. homebase.delete_account: Daten und Konto in einer Transaktion löschen (ganz oder gar nicht).
@@ -16,9 +18,10 @@
 // Bricht es in 3 oder 4 ab, besteht das Konto weiter und ein neuer Versuch ist jederzeit möglich:
 // {error: 'incomplete'} = angefangen (Fotos können schon weg sein), {error: 'server_error'} = nichts passiert.
 // {error: 'last_owner'} = gesperrt; kommt in letzter Sekunde jemand dazu, können Fotos ebenfalls schon weg sein.
+// {error: 'code_required' | 'wrong_code'} = zweiter Faktor fehlt oder stimmt nicht, nichts passiert.
 // {error: 'account_gone'} = Konto gibt es nicht mehr (z. B. Antwort des ersten Versuchs verloren gegangen).
 // =====================================================================================================
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type Factor, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2';
 
 const ALLOWED_ORIGINS = ['https://kumo5.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 const BUCKET = 'homebase-files';
@@ -52,12 +55,55 @@ async function removeFiles(admin: SupabaseClient, paths: string[]): Promise<bool
   return true;
 }
 
+/**
+ * Zweiter Faktor. `login` ist gerade mit dem Passwort angemeldet, `code` kommt aus der App.
+ * Zählt dieselben Faktoren wie homebase_private.second_factor_ok (0022): bestätigt, keine Ersatzcodes.
+ * null = in Ordnung (oder keiner eingerichtet), sonst Status und Fehler.
+ */
+async function secondFactorProblem(
+  admin: SupabaseClient,
+  login: SupabaseClient,
+  user: User,
+  code: string,
+): Promise<[number, string] | null> {
+  // Die Liste kommt vom Server-Zugang, nicht aus der Eingabe. Lässt sie sich nicht lesen, wird nicht gelöscht
+  const list = await admin.auth.admin.mfa.listFactors({ userId: user.id });
+  // Ohne Faktoren kann der Auth-Server null statt einer leeren Liste schicken. Alles andere gilt als nicht lesbar
+  const raw: unknown = list.data?.factors;
+  const listed = raw === null && !list.error ? [] : raw;
+  if (list.error || !Array.isArray(listed)) {
+    console.error('Faktoren lesen', list.error?.message ?? 'unerwartete Antwort');
+    return [500, 'server_error'];
+  }
+  // Zur Sicherheit auch die Faktoren aus der Anmeldung eben: Nennt nur eine Quelle einen, zählt er
+  const active = [...(listed as Factor[]), ...(user.factors ?? [])].filter(
+    (f) => f.status === 'verified' && (f.factor_type as string) !== 'recovery_code',
+  );
+  const factors = [...new Map(active.map((f) => [f.id, f])).values()];
+  if (!factors.length) return null;
+  if (!code) return [400, 'code_required'];
+  if (!/^\d{6}$/.test(code)) return [400, 'wrong_code'];
+  // Mehrere Authenticator-Apps: Der Code passt nur zu einer davon
+  for (const factor of factors.filter((f) => f.factor_type === 'totp')) {
+    const { error } = await login.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+    if (!error) return null;
+    if (error.status === 429) return [429, 'too_many_attempts'];
+    if (error.code !== 'mfa_verification_failed') {
+      console.error('Code prüfen', error.message);
+      return [500, 'server_error'];
+    }
+  }
+  return [400, 'wrong_code'];
+}
+
 async function handle(req: Request, origin: string | null): Promise<Response> {
   const token = /^Bearer (.+)$/i.exec(req.headers.get('authorization') ?? '')?.[1];
   if (!token) return reply(origin, 401, { error: 'not_signed_in' });
-  const body = (await req.json().catch(() => null)) as { password?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { password?: unknown; code?: unknown } | null;
   const password = typeof body?.password === 'string' ? body.password : '';
   if (!password || password.length > 200) return reply(origin, 400, { error: 'wrong_password' });
+
+  const code = typeof body?.code === 'string' ? body.code : '';
 
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -99,6 +145,12 @@ async function handle(req: Request, origin: string | null): Promise<Response> {
     await login.auth.signOut({ scope: 'local' }).catch(() => undefined);
     return reply(origin, status, { error });
   };
+
+  const problem = await secondFactorProblem(admin, login, check.data.user, code).catch((error: unknown): [number, string] => {
+    console.error('Zweiter Faktor', error instanceof Error ? error.message : error);
+    return [500, 'server_error'];
+  });
+  if (problem) return await fail(...problem);
 
   // 2) Sperre und Dateien. Ab hier wurde noch nichts gelöscht
   const files = await admin.rpc('account_deletion_files', { p_user: user.id });

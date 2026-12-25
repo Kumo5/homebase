@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { MailCheck } from 'lucide-react';
 import { t } from '@/shared/i18n';
-import { authErrorMessage, signIn, signUp } from '@/shared/auth/auth';
+import { authErrorMessage, signUp } from '@/shared/auth/auth';
+import { CodeField } from '@/shared/auth/CodeField';
+import { startSignIn, type CodeStep } from '@/shared/auth/secondFactor';
 import { readPendingInvite } from '@/shared/household/invitations';
 import { useAuth } from '@/shared/auth/AuthProvider';
-import { PASSWORD_MIN_LENGTH, fieldErrors, loginSchema, registerSchema } from '@/shared/auth/schemas';
+import { PASSWORD_MIN_LENGTH, codeSchema, fieldErrors, loginSchema, registerSchema } from '@/shared/auth/schemas';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Logo } from '@/app/layout/Logo';
@@ -18,6 +20,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Passwort stimmt, es fehlt noch der Code der Authenticator-App */
+  const [codeStep, setCodeStep] = useState<CodeStep | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
   if (status === 'signedIn' && !expired) return <Navigate to="/" replace />;
@@ -33,8 +37,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       setErrors({});
       setBusy(true);
       try {
-        await signIn(result.data.email, result.data.password);
-        // Weiter geht es automatisch: Die Anmeldung meldet sich, die Seite wechselt zum Start.
+        setCodeStep(await startSignIn(result.data.email, result.data.password));
+        // Ohne zweiten Faktor: Weiter geht es automatisch: Die Anmeldung meldet sich, die Seite wechselt zum Start.
       } catch (error) {
         setFormError(authErrorMessage(error));
       } finally {
@@ -57,6 +61,30 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     }
   }
 
+  async function onCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !codeStep) return;
+    setFormError(null);
+    const result = codeSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+    if (!result.success) return setErrors(fieldErrors(result.error));
+    setErrors({});
+    setBusy(true);
+    try {
+      await codeStep.submit(result.data.code);
+    } catch (error) {
+      setFormError(authErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function backToPassword() {
+    codeStep?.cancel();
+    setCodeStep(null);
+    setErrors({});
+    setFormError(null);
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-background px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-10">
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-8">
@@ -66,11 +94,13 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             <h1 className="text-[26px] leading-tight font-bold tracking-[-0.015em]">
               {registeredEmail
                 ? t('auth.register.done.title')
-                : t(isLogin ? 'auth.login.title' : 'auth.register.title')}
+                : t(codeStep ? 'twoFactor.login.title' : isLogin ? 'auth.login.title' : 'auth.register.title')}
             </h1>
             {registeredEmail ? null : (
               <p className="pt-1 text-muted-foreground">
-                {isLogin && readPendingInvite()
+                {codeStep
+                  ? t('twoFactor.login.text')
+                  : isLogin && readPendingInvite()
                   ? t('inviteEntry.haveAccountHint')
                   : t(isLogin ? 'auth.login.intro' : 'auth.register.intro')}
               </p>
@@ -78,7 +108,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </div>
         </div>
 
-        {isLogin ? <LoginNoticeBox expiredUserId={expired ? user?.id : undefined} /> : null}
+        {isLogin && !codeStep ? <LoginNoticeBox expiredUserId={expired ? user?.id : undefined} /> : null}
 
         {status === 'unconfigured' ? (
           <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3">
@@ -96,9 +126,25 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               <Link to="/anmelden">{t('auth.register.done.toLogin')}</Link>
             </Button>
           </div>
+        ) : codeStep ? (
+          <form key="code" noValidate onSubmit={(e) => void onCode(e)} className="flex flex-col gap-5" aria-busy={busy}>
+            <CodeField id="code" autoFocus error={errors.code} readOnly={busy} />
+            {formError ? (
+              <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2.5 text-[15px] text-destructive">
+                {formError}
+              </p>
+            ) : null}
+            <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
+              {t(busy ? 'auth.submitting' : 'auth.login.submit')}
+            </Button>
+            <Button type="button" variant="link" className="self-center" disabled={busy} onClick={backToPassword}>
+              {t('twoFactor.login.back')}
+            </Button>
+            <p className="text-sm text-muted-foreground">{t('twoFactor.login.lost')}</p>
+          </form>
         ) : (
           <>
-            <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy}>
+            <form key="password" noValidate onSubmit={onSubmit} className="flex flex-col gap-5" aria-busy={busy}>
               <FormField
                 id="email"
                 name="email"

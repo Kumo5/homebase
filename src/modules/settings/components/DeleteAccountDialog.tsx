@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { isAccountGone } from '@/shared/auth/auth';
+import { CodeField } from '@/shared/auth/CodeField';
 import { useAuth } from '@/shared/auth/AuthProvider';
+import { secondFactorCount } from '@/shared/auth/secondFactor';
 import { setLoginNotice } from '@/shared/auth/deviceCleanup';
 import { countPending } from '@/shared/db/database';
 import { reportError } from '@/shared/errors/errors';
@@ -57,6 +59,8 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
   const [loadFailed, setLoadFailed] = useState(false);
   const [step, setStep] = useState<'overview' | 'password'>('overview');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [askCode, setAskCode] = useState(() => secondFactorCount() > 0);
   const [failure, setFailure] = useState<{ kind: DeleteFailure; text: string } | null>(null);
   /** Anzahl nicht übertragener Änderungen, vor denen gewarnt wird (null = noch nicht geprüft) */
   const [pending, setPending] = useState<number | null>(null);
@@ -102,7 +106,7 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !password) return;
+    if (busy || !password || (askCode && !code)) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -118,10 +122,12 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
         // Seite während des Übertragens verlassen: nicht hinter dem Rücken des Nutzers löschen
         if (left > 0 || !mounted.current) return;
       }
-      const result = await deleteOwnAccount(password);
+      const result = await deleteOwnAccount(password, code.replace(/\s/g, ''));
       if (result === 'deleted') return await leave();
       fail(result);
       if (result === 'wrong_password') setPassword('');
+      if (result === 'code_required') setAskCode(true);
+      if (result === 'wrong_code') setCode('');
       if (result === 'last_owner') {
         setStep('overview');
         await load();
@@ -191,6 +197,8 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
 
   const warnPending = pending !== null && pending > 0;
   const wrongPassword = failure?.kind === 'wrong_password';
+  const codeProblem = failure?.kind === 'wrong_code' || failure?.kind === 'code_required';
+  const inField = wrongPassword || codeProblem;
   return (
     <form noValidate onSubmit={(e) => void submit(e)} className="flex min-w-0 flex-col gap-5" aria-busy={busy}>
       <DialogHeader>
@@ -214,12 +222,15 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
         onChange={(e) => setPassword(e.target.value)}
         error={wrongPassword ? failure.text : undefined}
       />
+      {askCode ? (
+        <CodeField id={`${id}-code`} value={code} disabled={busy} onChange={(e) => setCode(e.target.value)} error={codeProblem ? failure.text : undefined} />
+      ) : null}
 
       {busy ? (
         <p role="status" className="text-[15px] text-muted-foreground">
           {t(syncing ? 'deleteAccount.syncing' : 'deleteAccount.busy')}
         </p>
-      ) : failure && !wrongPassword ? (
+      ) : failure && !inField ? (
         <Problem text={failure.text} />
       ) : warnPending ? (
         <Problem text={t('deleteAccount.pending', { count: pending })} />
@@ -231,9 +242,9 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
             {t('common.cancel')}
           </Button>
         </DialogClose>
-        <Button type="submit" variant="destructive" disabled={busy || !password}>
+        <Button type="submit" variant="destructive" disabled={busy || !password || (askCode && !code)}>
           {t(
-            failure && !wrongPassword
+            failure && !inField
               ? 'deleteAccount.retry'
               : warnPending
                 ? 'deleteAccount.confirmAnyway'

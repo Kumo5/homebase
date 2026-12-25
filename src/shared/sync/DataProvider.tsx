@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { notify } from '@/shared/ui/notify';
-import { isAccountGone, signOutThisDevice } from '@/shared/auth/auth';
+import { isAccountGone, refreshSession, signOutThisDevice } from '@/shared/auth/auth';
+import { assertSecondFactor, isSecondFactorError, needsCode } from '@/shared/auth/secondFactor';
 import { readStoredUser } from '@/shared/auth/AuthProvider';
 import { markForWipe, setLoginNotice, wipeDevice } from '@/shared/auth/deviceCleanup';
 import { openDatabase, type HomebaseDB } from '@/shared/db/database';
@@ -110,7 +111,7 @@ export function DataProvider({
     const engine = createSyncEngine({
       db,
       transport: createSupabaseTransport(getSupabase(), () =>
-        ownAccessToken(userId, async () => (await getSupabase().auth.getSession()).data.session),
+        ownAccessToken(userId, async () => (await getSupabase().auth.getSession()).data.session, needsCode),
       ),
       tables,
       getHouseholdIds: () => activeHouseholdIds(db, userId),
@@ -121,13 +122,26 @@ export function DataProvider({
     });
     const imageTables = IMAGE_TABLES.filter((name) => tables.some((t) => t.name === name));
     const textColumns = Object.fromEntries(Object.entries(TEXT_COLUMNS).filter(([name]) => tables.some((t) => t.name === name)));
+    const fileTransport = createSupabaseFileTransport(getSupabase());
     const files = createFileSync({
       db,
-      transport: createSupabaseFileTransport(getSupabase()),
+      transport: {
+        ...fileTransport,
+        // Ohne Code sähe die Ablehnung wie ein Datenfehler aus, und das Foto käme erst nach langer Wartezeit an
+        upload: async (path, data, type) => {
+          await assertSecondFactor(getSupabase());
+          await fileTransport.upload(path, data, type);
+        },
+      },
       imageTables,
       textColumns,
-      referencedOnServer: createSupabaseReferenceCheck(getSupabase(), imageTables, textColumns),
+      // Ohne Code würde der Server beim Löschen still nichts tun, und die Datei bliebe liegen: vorher nachfragen
+      referencedOnServer: async (path) => {
+        await assertSecondFactor(getSupabase());
+        return referenced(path);
+      },
     });
+    const referenced = createSupabaseReferenceCheck(getSupabase(), imageTables, textColumns);
     const fileError = (error: unknown): FileRunResult => ({
       ok: false,
       uploaded: 0,
@@ -142,7 +156,10 @@ export function DataProvider({
     const runAll = async (options?: { manual?: boolean }): Promise<SyncRunResult> => {
       const problem = await sessionProblem({
         online: () => navigator.onLine,
-        hasSession: async () => (await getSupabase().auth.getSession()).data.session?.user.id === userId,
+        hasSession: async () => {
+          const session = (await getSupabase().auth.getSession()).data.session;
+          return session?.user.id === userId && !needsCode(session);
+        },
         isStored: ownSessionStored,
       });
       if (problem) {
@@ -174,6 +191,9 @@ export function DataProvider({
           // Mitgliedschaften können sich mit jedem Lauf ändern (beigetreten, entfernt): Kanäle anpassen
           if (!cancelled && ownSessionStored() && document.visibilityState === 'visible') void signals?.refresh().catch(() => undefined);
           if (result.error) reportError(result.error, 'Sync');
+          // Auf einem anderen Gerät wurde Zwei-Faktor eingeschaltet: Der Server hat diese Sitzung beendet; gleich nachfragen,
+          // damit die App um eine neue Anmeldung bittet, statt bis zu einer Stunde still nicht abzugleichen
+          if (!cancelled && isSecondFactorError(result.error) && ownSessionStored()) void refreshSession();
           return result;
         })
         .catch((error: unknown) => {

@@ -25,8 +25,11 @@ export async function sessionProblem(options: {
 export async function ownAccessToken(
   userId: string,
   getSession: () => Promise<{ access_token: string; user: { id: string } } | null>,
+  /** Zweiter Faktor eingerichtet, aber diese Sitzung hat keinen Code (secondFactor.ts) */
+  needsCode: (session: { access_token: string; user: { id: string } }) => boolean = () => false,
 ): Promise<string> {
   const session = await getSession();
   if (session?.user.id !== userId) throw new TransportError('auth', 'Sitzung gehört nicht (mehr) zu diesem Konto');
+  if (needsCode(session)) throw new TransportError('auth', 'second_factor_required');
   return session.access_token;
 }

@@ -275,7 +275,8 @@ Reihenfolge: Teil 1 → Handytest → Teil 2 → Handytest → Teil 3. Danach Fi
   dem Gerät. Die App prüft die Stufe der Sitzung vor jedem Abgleich (Daten und Fotos) und führt zur Code-Eingabe.
 - Reihenfolge: `0022` → neue Fassung von `homebase-delete-account` (verlangt auch den Code, eigene Freigabe) → erst dann die App, in der man den Faktor einrichten kann.
 - Handy verloren: 1. Ersatzcodes, 2. zweites Gerät, 3. der Projektinhaber entfernt den Faktor in Supabase, nachdem er die Person persönlich erkannt hat.
-  Ersatzcodes sind bei Supabase noch experimentell; lassen sie sich im Projekt nicht einschalten, bleiben Weg 2 und 3.
+  Ersatzcodes sind bei Supabase noch experimentell, deshalb vorerst weggelassen: Es bleiben Weg 2 und 3. Die App rät beim Einrichten zu einer zweiten Authenticator-App.
+- Umgesetzt am 2026-12-25 (Verhalten in ARCHITEKTUR.md §7), noch nicht veröffentlicht.
 
 **Teil 3: „Passwort vergessen“**
 - Code per E-Mail in der App eintippen (kein Link: Der öffnet auf dem iPad Safari statt der installierten App), bei Zwei-Faktor zusätzlich deren Code, dann neues Passwort.

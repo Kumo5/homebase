@@ -2,18 +2,13 @@ import { t, type TextKey } from '@/shared/i18n';
 import { AUTH_STORAGE_KEY, getSupabase } from '@/shared/supabase/client';
 
 /**
- * Anmelden, Registrieren, Abmelden (E-Mail + Passwort, kein Magic Link).
+ * Registrieren, Abmelden und Fehlermeldungen (E-Mail + Passwort, kein Magic Link). Anmelden: secondFactor.ts.
  * Fehler werden in verständliche deutsche Meldungen übersetzt (authErrorMessage).
  */
 
 /** Adresse, zu der der Bestätigungslink aus der E-Mail zurückführt (muss in Supabase erlaubt sein). */
 export function appUrl(): string {
   return `${window.location.origin}${import.meta.env.BASE_URL}`;
-}
-
-export async function signIn(email: string, password: string): Promise<void> {
-  const { error } = await getSupabase().auth.signInWithPassword({ email, password });
-  if (error) throw error;
 }
 
 export async function signUp(email: string, password: string): Promise<void> {
@@ -77,6 +72,15 @@ const CODE_TO_TEXT: Record<string, TextKey> = {
   refresh_token_already_used: 'auth.error.sessionExpired',
   bad_jwt: 'auth.error.sessionExpired',
   no_authorization: 'auth.error.sessionExpired',
+  insufficient_aal: 'auth.error.sessionExpired',
+  mfa_verification_failed: 'auth.error.wrongCode',
+  mfa_verification_rejected: 'auth.error.wrongCode',
+  mfa_challenge_expired: 'auth.error.wrongCode',
+  two_factor_unknown: 'twoFactor.error.unknown',
+  mfa_factor_name_conflict: 'twoFactor.error.name',
+  too_many_enrolled_mfa_factors: 'twoFactor.error.tooMany',
+  mfa_totp_enroll_not_enabled: 'twoFactor.error.disabled',
+  mfa_totp_verify_not_enabled: 'twoFactor.error.disabled',
   reauthentication_needed: 'auth.error.reauthenticate',
 };
 
@@ -96,13 +100,17 @@ export function authErrorMessage(error: unknown): string {
 }
 
 /**
- * Sitzung erneuern (z. B. wenn der Sync „Sitzung abgelaufen“ meldet). Ist sie endgültig ungültig,
+ * Sitzung erneuern (z. B. wenn der Sync „Sitzung abgelaufen“ meldet). Vorher den Server fragen, ob es sie noch gibt:
+ * Nur dann entfernt supabase-js eine beendete Sitzung sofort. Scheitert allein das Erneuern, behält es sie, bis der
+ * Zugang abläuft (bis zu 1 Stunde), und die App könnte nicht um eine neue Anmeldung bitten. Ist sie endgültig ungültig,
  * meldet supabase-js die Abmeldung und die App wechselt von selbst zur Anmeldeseite.
  * Ohne Netz passiert nichts – dann einfach später erneut.
  */
 export async function refreshSession(): Promise<void> {
   try {
-    await getSupabase().auth.refreshSession();
+    const { auth } = getSupabase();
+    await auth.getUser();
+    if ((await auth.getSession()).data.session) await auth.refreshSession();
   } catch {
     // bewusst still: der nächste Sync-Lauf zeigt den Zustand weiter an
   }

@@ -27,6 +27,7 @@
   --border: #dfe3da;
   --input: #cfd5c9;
   --ring: #4f6b55;
+  --qr: #ffffff; /* Papier hinter QR-Codes: auch im dunklen Design hell, sonst nicht lesbar */
 
   /* Akzentfarben je Modul (hell) */
   --mod-shopping: #8a6324;

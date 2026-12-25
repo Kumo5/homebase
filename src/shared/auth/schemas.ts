@@ -42,6 +42,14 @@ export const changePasswordSchema = z
   .refine((v) => v.password === v.passwordRepeat, { message: t('validation.passwordMismatch'), path: ['passwordRepeat'] })
   .refine((v) => v.password !== v.current, { message: t('auth.error.samePassword'), path: ['password'] });
 
+/** Code der Authenticator-App; Leerzeichen („123 456“) sind erlaubt */
+export const codeSchema = z.object({
+  code: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^\d{6}$/, t('twoFactor.codeFormat'))),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 

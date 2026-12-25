@@ -170,7 +170,10 @@ du eine neue Phase beginnst.
   - **Teil 1 (Passwort ändern, andere Geräte abmelden, Content-Security-Policy): umgesetzt und hochgeladen** (2026-12-25, `1d2e372`, Checkliste Handy und iPad beim Nutzer offen). Keine DB-Änderung, keine Pakete, 799 Tests,
     Browser-Test mit gebauter App und erfundenen Konten (360, 820, 1280 px; Signale, Fotos, App-Update unter der CSP), Prüfagent. ARCHITEKTUR.md §7.
   - **Teil 2 (Zwei-Faktor): `0022_zwei_faktor` angewendet** (2026-12-25; Probelauf **349/349**, Text byte-gleich mit der Datei, alle Konten sehen gleich viel wie vorher,
-    Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 7× Unused Index). Echte Anmeldung danach noch zu bestätigen. Als Nächstes neue `homebase-delete-account` (eigene Freigabe), dann App-Teil.
+    Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 7× Unused Index). Echte Anmeldung danach vom Nutzer bestätigt, Protokolle sauber.
+    **App-Teil und neue `homebase-delete-account`: fertig, NICHT veröffentlicht** (2026-12-25, warten auf Freigabe). Reihenfolge: erst Serverfunktion, mit Testkonto ohne und mit
+    Zwei-Faktor wirklich prüfen, dann App. Code `shared/auth/secondFactor.ts`, `TwoFactorDialog.tsx`, Verhalten in ARCHITEKTUR.md §7. Keine DB-Änderung, keine Pakete, 818 Tests,
+    Browser-Test (360, 820, 1280 px) mit erfundenen Konten und der echten Serverfunktion auf dem Testserver, Prüfagent (Befunde behoben). Ersatzcodes weggelassen (bei Supabase experimentell).
   - **Teil 3 (Passwort vergessen, eigenes Postfach): später** (Wunsch 2026-12-25).
   Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. Danach Teil 2 der Finanzen, globale Suche, „Schnell hinzufügen“.
   Verlauf der letzten Bausteine:

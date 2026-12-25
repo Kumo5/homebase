@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { reportError } from '@/shared/errors/errors';
 import { AUTH_STORAGE_KEY, getSupabase, isSupabaseConfigured } from '@/shared/supabase/client';
+import { needsCode } from './secondFactor';
 import { finishPendingWipes, readLastUser, rememberSignIn, subscribeLoginNotice } from './deviceCleanup';
 
 export type AuthUser = { id: string; email: string | null };
@@ -21,14 +22,17 @@ export type AuthState = {
   expired?: boolean;
 };
 
-/** Gespeicherte Sitzung lesen, ohne Netz. So startet die App offline sofort angemeldet. */
+/**
+ * Gespeicherte Sitzung lesen, ohne Netz. So startet die App offline sofort angemeldet.
+ * Fehlt ihr der Code der Zwei-Faktor-Anmeldung, zählt sie nicht: Der Server würde alles ablehnen (secondFactor.ts).
+ */
 export function readStoredUser(storage: Pick<Storage, 'getItem'> = localStorage): AuthUser | null {
   try {
     const raw = storage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { user?: { id?: unknown; email?: unknown } };
+    const parsed = JSON.parse(raw) as { access_token?: unknown; user?: { id?: unknown; email?: unknown; factors?: unknown } };
     const user = parsed.user;
-    if (!user || typeof user.id !== 'string') return null;
+    if (!user || typeof user.id !== 'string' || needsCode(parsed)) return null;
     return { id: user.id, email: typeof user.email === 'string' ? user.email : null };
   } catch {
     return null;
@@ -68,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured()) return;
     const { data } = getSupabase().auth.onAuthStateChange((event, session) => {
       // Achtung: hier keine weiteren Supabase-Aufrufe abwarten (supabase-js würde blockieren).
-      if (session?.user) {
+      if (session?.user && !needsCode(session)) {
         const user = { id: session.user.id, email: session.user.email ?? null };
         setState((prev) =>
           prev.status === 'signedIn' && !prev.expired && prev.user?.id === user.id && prev.user.email === user.email
