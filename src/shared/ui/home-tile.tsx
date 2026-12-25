@@ -4,12 +4,12 @@ import { Link } from 'react-router';
 import { t } from '@/shared/i18n';
 import { fit } from '@/shared/lib/fit';
 import { cn } from '@/shared/lib/utils';
-import type { ModuleAccent } from '@/shared/modules/types';
+import type { ModuleAccent, TileSize } from '@/shared/modules/types';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 
 /**
- * Kacheln der Startseite auf iPad und PC (docs/DESIGN.md „Startseiten-Kacheln“): alle gleich groß, weil jede aus Kopf, fünf Zeilen
- * und Fuß besteht. Was nicht passt, wird gekürzt: lange Zeilen mit „…“, lange Listen mit „… 3 weitere“.
+ * Kacheln der Startseite auf iPad und PC (docs/DESIGN.md „Startseiten-Kacheln“): Jede besteht aus Kopf, fünf Zeilen und Fuß; Groß ist genau so
+ * hoch wie zwei Kacheln mit dem Abstand dazwischen. Was nicht passt, wird gekürzt: lange Zeilen mit „…“, lange Listen mit „… 3 weitere“.
  */
 const TILE_ROWS = 5;
 
@@ -39,8 +39,31 @@ type HomeTileProps<T> = {
 };
 
 export function HomeTile<T>({ title, icon, accent, to, label, items, keep, itemKey, children, lead = [], empty, more, footer }: HomeTileProps<T>) {
+  return (
+    <TileFrame title={title} icon={icon} accent={accent} to={to} footer={footer}>
+      {lead}
+      {items.length ? (
+        <TileList label={label} items={items} max={TILE_ROWS - lead.length} keep={keep} itemKey={itemKey} more={more}>
+          {children}
+        </TileList>
+      ) : lead.length ? null : (
+        <TileNote>{empty}</TileNote>
+      )}
+    </TileFrame>
+  );
+}
+
+/** Rahmen jeder Kachel mit Kopf und Fuß; was dazwischen steht, füllt fünf Zeilen (Klein, Breit) oder den Platz von zwei Kacheln (Groß) */
+export function TileFrame({
+  size = 'small',
+  title,
+  icon,
+  accent,
+  to,
+  footer,
+  children,
+}: Pick<HomeTileProps<never>, 'title' | 'icon' | 'accent' | 'to' | 'footer'> & { size?: TileSize; children: ReactNode }) {
   const titleId = useId();
-  const { shown, more: rest } = fit(items, TILE_ROWS - lead.length, keep);
   const head = (
     <>
       <ModuleIcon icon={icon} accent={accent} size="sm" />
@@ -49,8 +72,6 @@ export function HomeTile<T>({ title, icon, accent, to, label, items, keep, itemK
       </span>
     </>
   );
-  const moreClass = cn(tileRow, 'w-full text-sm font-semibold text-muted-foreground');
-  const moreText = t('tile.more', { count: rest });
   return (
     <section aria-labelledby={titleId} className={frame}>
       {to ? (
@@ -61,38 +82,46 @@ export function HomeTile<T>({ title, icon, accent, to, label, items, keep, itemK
       ) : (
         <div className="flex h-12 min-w-0 items-center gap-3 px-3">{head}</div>
       )}
-      <div className="mt-1 h-[calc(13.75rem+5px)] overflow-hidden border-t border-border pt-1">
-        {lead}
-        {items.length ? (
-          <ul aria-label={label}>
-            {shown.map((item) => (
-              <li key={itemKey(item)}>{children(item)}</li>
-            ))}
-          </ul>
-        ) : lead.length ? null : (
-          <p className="px-3 pt-2.5 text-sm text-muted-foreground">{empty}</p>
-        )}
-        {rest ? (
-          typeof more === 'string' ? (
-            <Link to={more} className={moreClass}>
-              {moreText}
-            </Link>
-          ) : (
-            <button type="button" onClick={more} aria-haspopup="dialog" className={cn(moreClass, 'text-left')}>
-              {moreText}
-            </button>
-          )
-        ) : null}
-      </div>
-      {/* Auch ohne Knöpfe gleich hoch, damit alle Kacheln gleich groß sind */}
-      <div className={cn("mt-1 flex h-[calc(2.75rem+5px)] items-center border-t pt-1", footer ? "border-border" : "border-transparent")}>{footer}</div>
+      <div className={cn('mt-1 overflow-hidden border-t border-border pt-1', size === 'large' ? 'h-[calc(34.25rem+41px)]' : 'h-[calc(13.75rem+5px)]')}>{children}</div>
+      {/* Auch ohne Knöpfe gleich hoch, damit alle Kacheln einer Reihe gleich hoch sind */}
+      <div className={cn('mt-1 flex h-[calc(2.75rem+5px)] items-center border-t pt-1', footer ? 'border-border' : 'border-transparent')}>{footer}</div>
     </section>
   );
 }
 
-/** Platzhalter beim Laden, so groß wie eine Kachel (Kopf 48, Zeilen 5 × 44, Fuß 44 und die Abstände) */
-export function HomeTileSkeleton() {
-  return <div aria-hidden className={cn(frame, 'h-[calc(19.5rem+36px)]')} />;
+/** Liste mit höchstens `max` Zeilen; passt nicht alles, ist die letzte „… 3 weitere“ */
+export function TileList<T>({ label, items, max, keep, itemKey, more, compact = false, children }: Pick<HomeTileProps<T>, 'label' | 'items' | 'keep' | 'itemKey' | 'more' | 'children'> & { max: number; /** in schmalen Spalten */ compact?: boolean }) {
+  const { shown, more: rest } = fit(items, max, keep);
+  const moreClass = cn(tileRow, 'w-full text-sm font-semibold text-muted-foreground', compact && 'px-2');
+  const moreText = t('tile.more', { count: rest });
+  return (
+    <>
+      <ul aria-label={label}>
+        {shown.map((item) => (
+          <li key={itemKey(item)}>{children(item)}</li>
+        ))}
+      </ul>
+      {rest ? (
+        typeof more === 'string' ? (
+          <Link to={more} className={moreClass}>
+            {moreText}
+          </Link>
+        ) : (
+          <button type="button" onClick={more} aria-haspopup="dialog" className={cn(moreClass, 'text-left')}>
+            {moreText}
+          </button>
+        )
+      ) : null}
+    </>
+  );
+}
+
+/** Hinweis statt einer Liste */
+export const TileNote = ({ children }: { children: ReactNode }) => <p className="px-3 pt-2.5 text-sm text-muted-foreground">{children}</p>;
+
+/** Platzhalter beim Laden, so groß wie die Kachel (Kopf 48, Zeilen 5 × 44, Fuß 44 und die Abstände) */
+export function HomeTileSkeleton({ size = 'small' }: { size?: TileSize }) {
+  return <div aria-hidden className={cn(frame, size === 'large' ? 'h-[calc(40rem+72px)]' : 'h-[calc(19.5rem+36px)]')} />;
 }
 
 /** Text einer Zeile: eine Zeile, darunter auf Wunsch eine kleinere, beide gekürzt */

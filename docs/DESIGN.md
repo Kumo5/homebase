@@ -126,8 +126,9 @@ Schreibweise, gedämpfte Farbe.
     nichts stehen. Alle Bereiche stehen als Symbole auf der Startseite; in einem Bereich, der nicht in der Leiste ist, leuchtet „Start“. „Leiste anpassen“ (über
     „Startseite bearbeiten“ oder die Einstellungen) ist ein Blatt über der Leiste, die bedienbar bleibt.
   - iPad/PC (≥ 768 px): **Seitenleiste** links mit **Start**, den **selbst gewählten** Bereichen (anfangs alle, ohne Höchstzahl) und **Alle**; fest
-    ganz unten **Einstellungen** (seit 2026-12-24). Diese drei lassen sich nicht herausnehmen. „Alle“ öffnet ein Blatt mit allen Bereichen und „Leiste anpassen“ neben der Leiste, die bedienbar
-    bleibt. Reicht die Höhe nicht, rollen nur die Bereiche. Seitenleiste und Handy-Leiste sind **unabhängig** voneinander.
+    ganz unten **Einstellungen** (seit 2026-12-24). Diese drei und „Suche“ lassen sich nicht herausnehmen. „Alle“ öffnet ein Blatt mit allen Bereichen neben der Leiste, die bedienbar
+    bleibt. **Bearbeiten in der Leiste selbst** (seit 2026-12-26): Bereich lange drücken, „Alle“ → „Leiste anpassen“ oder Einstellungen; ziehen, „–“, „Hinzufügen“, „Höher“/„Tiefer“, „Fertig“. Die schmale
+    Leiste klappt dabei über der Seite auf, die Seite darunter ist abgedunkelt und verrutscht nicht. Reicht die Höhe nicht, rollen nur die Bereiche. Seitenleiste und Handy-Leiste sind **unabhängig** voneinander.
   - Tablet/PC (≥ 1024 px): Seitenleiste mit Symbol und Namen, Inhalt mehrspaltig, wo es
     nützt (z. B. Einkauf: Listen links, Einträge rechts; Dashboard: Kacheln im Raster).
   - Dazwischen (768–1023 px): schmale Seitenleiste nur mit Symbolen.
@@ -138,11 +139,11 @@ Schreibweise, gedämpfte Farbe.
   „Start“. Auf iPad und PC stehen sie fest unten in der Seitenleiste, Zahnrad und „← Startseite“ entfallen (Wunsch 2026-12-24).
 - **Suche und Plus:** eine Zeile auf der Startseite, am Handy fest, auf iPad und PC verschiebbar und ausblendbar wie die Kacheln (Wunsch 2026-12-25). Dort zusätzlich
   „Suche“ in der Seitenleiste (Taste „/“). Gefundene Wörter sind in der Farbe des Bereichs hinterlegt (`accentClasses.mark`).
-- **Startseite am Handy** (seit 2026-12-25) wie ein Homescreen: alle Bereiche als Symbole (56 px, vier je Zeile), darüber auf Wunsch die Karte „Heute“ (Platz für 3 Zeilen, wächst bis 5).
+- **Startseite am Handy** (seit 2026-12-25) wie ein Homescreen: alle Bereiche als Symbole (3, 4 oder 5 je Zeile: 72, 56 oder 48 px, Vorgabe 4), darüber auf Wunsch die Karte „Heute“ (Platz für 3 Zeilen, wächst bis 5).
   Am Symbol eine Zahl (Einkauf, Aufgaben, Kalender) oder ein oranger Punkt (Vorrat, Finanzen), nie ein Betrag.
 - **Startseite bearbeiten:** Handy = direkt auf der Seite, durch langes Drücken oder den Knopf unten. Symbole wackeln (nicht bei „Bewegungen reduzieren“), ziehen verschiebt, „–“ blendet aus,
-  „Hinzufügen“ holt zurück, Antippen bietet „Davor“/„Dahinter“. „Fertig“, ein Tipp ins Leere, Zurück und Esc beenden. Dabei darf nichts verrutschen. Tablet/PC = kompakte Liste
-  im selben Raster wie die Kacheln, Auge blendet aus und ein.
+  „Hinzufügen“ holt zurück, Antippen bietet „Davor“/„Dahinter“. „Fertig“, ein Tipp ins Leere, Zurück und Esc beenden. Dabei darf nichts verrutschen. Tablet/PC (seit 2026-12-26) = genauso
+  direkt an den Kacheln (ohne Wackeln), dazu die Größe: „Klein | Breit | Groß“ in der Kachel oder Ziehen an Kante und Ecke; ein gestrichelter Rahmen zeigt die Stufe. „Fertig“ bleibt beim Scrollen oben.
 - **Export-Erinnerung:** am Handy nur ein oranger Punkt am Zahnrad, auf iPad und PC ein Hinweis auf der Startseite; in den Einstellungen überall ein Punkt an „Daten exportieren“.
 - Anordnung der Startseite (Handy und iPad/PC getrennt) und Belegung der beiden Leisten gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
   Einstellungen → Bereiche abschaltet, verschwindet dagegen **auf diesem Gerät ganz** (Startseite, Leiste, „Alle“, Seitenleiste).
@@ -201,8 +202,9 @@ Jede Kachel zeigt **das Wichtigste direkt antippbar**, **keine Statistik**: also
 (max. 5, dann „Alle Listen“) statt „12 Einträge, 3 erledigt“. Zahlen nur, wenn sie eine Handlung auslösen;
 Dringendes als kleiner Punkt in der Warnfarbe statt als Zähler. Die Überschrift der Kachel öffnet das Modul.
 Die Regel „keine Zahlen“ gilt für Kacheln, nicht für die Symbole am Handy.
-**Alle Kacheln sind gleich groß** (Wunsch 2026-12-25, `shared/ui/home-tile.tsx`): Kopf, genau fünf Zeilen zu 44 px, Fuß. Lange Texte enden mit „…“, bei mehr als fünf
-Einträgen ist die fünfte Zeile „… 3 weitere“ (öffnet alle). Eine neue Kachel benutzt immer diesen Baustein, keine Kachel wächst mit ihrem Inhalt. Kacheln gibt es nur auf iPad und PC.
+**Kacheln gibt es in drei festen Größen** (Wunsch 2026-12-26, `shared/ui/home-tile.tsx`): Klein 1×1 (Kopf, genau fünf Zeilen zu 44 px, Fuß), Breit 2×1 und Groß 2×2 (so hoch wie zwei Kacheln mit
+Abstand). Größer heißt mehr Inhalt, nie dasselbe größer. Start ist klein, nur der Kalender breit; Finanzen klein, weil ein iPad herumliegen kann. Bisher bieten Kalender und Finanzen alle drei an. Lange Texte enden mit „…“, bei mehr als fünf
+Einträgen ist die fünfte Zeile „… 3 weitere“ (öffnet alle). Eine neue Kachel benutzt immer diese Bausteine (`HomeTile`, sonst `TileFrame` mit `TileList`), keine Kachel wächst mit ihrem Inhalt. Kacheln gibt es nur auf iPad und PC.
 Erste Umsetzung: Einkauf-Kachel, Variante B (`shopping/components/ShoppingTile.tsx`): Überschrift-Zeile (öffnet
 seit 2026-12-20 die Übersicht „Alle Listen“, `?listen=alle`), darunter bis zu 5 Listen als eigene Zeilen (Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
 „+ Neue Liste“. Die Kachel ist eine `section`, kein großer Link.

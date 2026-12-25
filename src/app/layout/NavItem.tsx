@@ -76,8 +76,23 @@ export function BottomNavItem({ item, active, sheet }: { item: Item; active?: bo
 const sideItem = 'flex min-h-11 items-center gap-3 rounded-lg text-[15px] font-medium transition-colors';
 const sideIdle = 'text-muted-foreground hover:bg-accent hover:text-foreground';
 
-/** Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` und `sheet` wie bei BottomNavItem. */
-export function SideNavItem({ item, compact, active, sheet }: { item: Item; compact: boolean; active?: boolean; sheet?: { close: () => void } }) {
+/**
+ * Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` und `sheet` wie bei BottomNavItem. `choose`: Die Leiste wird
+ * gerade bearbeitet, ein Tipp wählt den Bereich zum Verschieben, statt ihn zu öffnen.
+ */
+export function SideNavItem({
+  item,
+  compact,
+  active,
+  sheet,
+  choose,
+}: {
+  item: Item;
+  compact: boolean;
+  active?: boolean;
+  sheet?: { close: () => void };
+  choose?: { on: boolean; toggle: () => void };
+}) {
   const Icon = item.icon;
   const { pathname, search } = useLocation();
   return (
@@ -85,7 +100,20 @@ export function SideNavItem({ item, compact, active, sheet }: { item: Item; comp
       to={item.path}
       end={item.path === '/'}
       replace={sheet ? true : undefined}
+      draggable={false}
+      role={choose ? 'button' : undefined}
+      aria-pressed={choose?.on}
+      onKeyDown={(event) => {
+        if (!choose || event.key !== ' ') return;
+        event.preventDefault();
+        choose.toggle();
+      }}
       onClick={(event) => {
+        if (choose) {
+          event.preventDefault();
+          choose.toggle();
+          return;
+        }
         if (!sheet || pathname + search !== item.path) return;
         event.preventDefault();
         sheet.close();
@@ -104,12 +132,12 @@ export function SideNavItem({ item, compact, active, sheet }: { item: Item; comp
       {({ isActive }) => (
         <>
           <Icon
-            className={cn('size-5 shrink-0', (active ?? isActive) && accentClasses[item.accent].text)}
+            className={cn('size-5 shrink-0', choose && 'motion-safe:wiggle', (active ?? isActive) && accentClasses[item.accent].text)}
             strokeWidth={(active ?? isActive) ? 2.2 : 1.8}
             aria-hidden
           />
           {compact ? null : <span className="truncate">{item.label}</span>}
-          {item.shortcut && !compact ? (
+          {item.shortcut && !compact && !choose ? (
             <kbd aria-hidden className="ml-auto rounded-md border border-border px-1.5 text-sm [@media(pointer:coarse)]:hidden">
               {item.shortcut}
             </kbd>
@@ -121,22 +149,24 @@ export function SideNavItem({ item, compact, active, sheet }: { item: Item; comp
 }
 
 /** „Alle“ in der Seitenleiste, unter den gewählten Bereichen */
-export function SideAllButton({ active, open, onClick }: { active: boolean; open: boolean; onClick: () => void }) {
+export function SideAllButton({ compact, active, open, onClick }: { compact: boolean; active: boolean; open: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={t('nav.allTitle')}
+      data-side-all
       aria-haspopup="dialog"
       aria-expanded={open}
       className={cn(
         sideItem,
-        'w-full shrink-0 justify-center lg:justify-start lg:px-3',
+        'w-full shrink-0',
+        compact ? 'justify-center' : 'px-3',
         active ? cn(accentClasses.default.soft, 'text-foreground') : sideIdle,
       )}
     >
       <LayoutGrid className={cn('size-5 shrink-0', active && accentClasses.default.text)} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
-      <span className="sr-only lg:not-sr-only">{t('nav.all')}</span>
+      <span className={cn(compact && 'sr-only')}>{t('nav.all')}</span>
     </button>
   );
 }

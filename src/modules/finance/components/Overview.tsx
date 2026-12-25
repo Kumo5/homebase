@@ -23,6 +23,15 @@ export const upcoming = (entries: readonly FinanceRow[], today: string) =>
     })
     .sort((a, b) => (a.day === b.day ? a.entry.title.localeCompare(b.entry.title, 'de') : a.day < b.day ? -1 : 1));
 
+/** Fristen und Enden, die bald kommen, nächste zuerst */
+export const soonNotices = (entries: readonly FinanceRow[], today: string) =>
+  entries
+    .flatMap((entry) => {
+      const notice = noticeOf(entry, today);
+      return notice?.soon ? [{ entry, notice }] : [];
+    })
+    .sort((a, b) => a.notice.days - b.notice.days);
+
 /** „1 Einnahme, 2 Ausgaben“ */
 function onceText(entries: readonly FinanceRow[], month: string): string {
   const parts = (['income', 'expense'] as const).flatMap((kind) => {
@@ -73,12 +82,7 @@ export function Overview({
     if (view === 'once') return onceText(entries, month);
     return entries.some((e) => e.kind === view && !e.once_on && e.steps.some((s) => s.every > 1)) ? t('finance.converted') : null;
   };
-  const notices = entries
-    .flatMap((entry) => {
-      const notice = noticeOf(entry, today);
-      return notice?.soon ? [{ entry, notice }] : [];
-    })
-    .sort((a, b) => a.notice.days - b.notice.days);
+  const notices = soonNotices(entries, today);
   const next = upcoming(entries, today);
 
   return (

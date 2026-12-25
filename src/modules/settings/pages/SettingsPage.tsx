@@ -117,7 +117,7 @@ function StartGroup() {
         icon={isPhone ? PanelBottom : PanelLeft}
         title={t(isPhone ? 'settings.start.bar' : 'settings.start.side')}
         text={shown.length ? shown.map((m) => t(m.title)).join(', ') : t(isPhone ? 'settings.start.bar.empty' : 'settings.start.side.empty')}
-        onClick={() => void navigate('/einstellungen', { state: { overlay: 'areas', adapt: true } })}
+        onClick={() => void navigate('/einstellungen', { state: { overlay: isPhone ? 'areas' : 'side-edit' } })}
       />
       <AreasRow />
     </SettingsGroup>

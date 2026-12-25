@@ -430,8 +430,8 @@ Bestätigt vom Nutzer:
 - **Bearbeiten direkt auf der Startseite** (Handy, wie am Samsung-Handy): Symbol lange drücken, die Symbole wackeln leicht, ziehen verschiebt, „–“ blendet aus, „+“ holt
   Ausgeblendetes zurück. „Fertig“ oder ein Tipp ins Leere beendet. Der Knopf „Startseite bearbeiten“ öffnet denselben Modus.
 - Die **Export-Erinnerung** belegt am Handy keinen Platz: nur ein kleiner Punkt am Zahnrad und in den Einstellungen beim Export.
-- **Immer 4 Spalten** am Handy (gewählt 2026-12-25).
-- **iPad und PC (2026-12-25): alle Kacheln gleich groß** in einem einheitlichen Raster. Was nicht passt, wird mit „… weitere“ gekürzt, keine Kachel wird größer. „Heute“ gibt es dort
+- **Immer 4 Spalten** am Handy (gewählt 2026-12-25; seit 2026-12-26 wählbar 3, 4 oder 5, siehe 6.6c).
+- **iPad und PC (2026-12-25; seit 2026-12-26 drei feste Größen, siehe 6.6c): alle Kacheln gleich groß** in einem einheitlichen Raster. Was nicht passt, wird mit „… weitere“ gekürzt, keine Kachel wird größer. „Heute“ gibt es dort
   als Kachel im selben Raster, mit eigenem Schalter, anfangs aus.
 
 Umsetzung:
@@ -463,10 +463,11 @@ Umsetzung:
 - In den Einstellungen → Bereiche auf diesem Gerät Abgeschaltetes steht in „Startseite bearbeiten“ ebenfalls, mit Weg dorthin.
 - Keine DB-Änderung, keine Pakete. DESIGN.md: Die Regel „keine Zahlen“ gilt weiter für Kacheln, nicht für die Symbole.
 
-### 6.6c Symbolgröße, Seitenleiste und Kachelgrößen (VORSCHLAG vom 2026-12-26, noch nicht bestätigt, nichts gebaut; Vorschau `docs/vorschau-startseite-groessen.html`)
+### 6.6c Symbolgröße, Seitenleiste und Kachelgrößen (Plan vom Nutzer bestätigt 2026-12-26, Teil 1 gebaut; Vorschau `docs/vorschau-startseite-groessen.html`)
 **Wünsche des Nutzers (2026-12-26):** Symbolgröße am Handy in festen Stufen; Seitenleiste auf iPad/PC bearbeiten wie den Handy-Homescreen („Einstellungen“ fest unten);
 Kacheln auf iPad/PC genauso bedienen, dazu Größen in festen Stufen. Größere Kacheln zeigen sinnvoll mehr, vor allem in der Breite. Startgrößen vorbelegt. Handy und iPad/PC
-getrennt, „Bewegungen reduzieren“ gilt, möglichst keine DB-Änderung. Ersetzt nach der Bestätigung „immer 4 Spalten“ und „alle Kacheln gleich groß“ aus 6.6b.
+getrennt, „Bewegungen reduzieren“ gilt, möglichst keine DB-Änderung. **Änderung des Nutzers bei der Bestätigung: Finanzen starten bei allen „Klein“**, damit auf einem
+herumliegenden iPad nicht gleich Abbuchungen zu sehen sind; der Kalender darf breit starten. Ersetzt „immer 4 Spalten“ und „alle Kacheln gleich groß“ aus 6.6b.
 
 **Handy, Symbole pro Reihe:** 3, 4 (Vorgabe) oder 5, im Bearbeiten-Modus unten unter „Pro Reihe“. Gemessen bei 360 px: Felder 109, 82 und 66 px breit, Symbole 72, 56 und 48 px,
 Schrift 15, 14 und 12,5 px. Alle drei bleiben bedienbar, die Flächen von „–“ überschneiden sich nicht. 6 pro Reihe gibt es nicht: Namen und „–“ passen dann nicht mehr.
@@ -485,7 +486,7 @@ rechten Kante bzw. Ecke; antippen zeigt „Davor“/„Dahinter“, in der App a
 | Kalender | nächste Termine | vier Tage nebeneinander | Monat, darunter die vier Tage | Breit |
 | Vorrat | Lagerorte | dazu „Läuft bald ab“ | dazu „Nachkaufen“ in zwei Spalten | Klein |
 | Notizen | Titel der angehefteten | drei Zettel mit Text | sechs Zettel | Klein |
-| Finanzen | frei verfügbar, nächste Abbuchungen | links frei verfügbar und nahende Kündigungsfristen, rechts die Abbuchungen | dazu Einnahmen, Ausgaben und Diagramm „Ausgaben der nächsten 12 Monate“ | Breit |
+| Finanzen | frei verfügbar, nächste Abbuchungen | links frei verfügbar und nahende Kündigungsfristen, rechts die Abbuchungen | dazu Einnahmen, Ausgaben und Diagramm „Ausgaben der nächsten 12 Monate“ | Klein |
 | Rezepte | drei Namen | drei Karten mit Foto und Dauer | sechs Karten | Klein |
 | Heute | Termine und Aufgaben in Kurzform | links Termine, rechts Aufgaben | gibt es nicht | Klein, anfangs aus |
 
@@ -500,14 +501,14 @@ rechten Kante bzw. Ecke; antippen zeigt „Davor“/„Dahinter“, in der App a
 2. **iPad hochkant und kleinere iPads quer** (z. B. 1080 oder 1133 px) haben zwei Spalten: Breit füllt die ganze Zeile, Groß fast den ganzen Bildschirm.
 3. **Eine Einstellung für iPad und PC gemeinsam.** Getrennt je Gerät wäre möglich, müsste man dann aber überall einzeln pflegen.
 4. **Wenig Inhalt:** Groß wirkt bei nur zwei Notizen oder Rezepten leer.
-5. **Mit dem Update** werden Kalender und Finanzen bei allen Mitgliedern breit, solange sie keine Größe gewählt haben. Reihenfolge und Ausgeblendetes bleiben, gespeichert wird dabei nichts.
+5. **Mit dem Update** wird nur der Kalender bei allen Mitgliedern breit, solange sie keine Größe gewählt haben. Reihenfolge und Ausgeblendetes bleiben, gespeichert wird dabei nichts.
 6. **Mehr zu sehen heißt mehr für andere zu sehen:** Notizen zeigen in Breit und Groß den Text, auch von privaten Notizen; Finanzen zeigen in Groß Einnahmen und Ausgaben. Beides nur nach
    eigener Wahl, nie durch das Update.
 7. **5 pro Reihe:** kleinere Namen; auf sehr schmalen Handys (320 px) enden lange mit „…“. Bei 3 pro Reihe mit Karte „Heute“ muss man auf kleinen Handys eventuell scrollen.
 
-**Umsetzung (nach dem OK):** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt. Zwei neue Felder in `profiles.settings.layout`: `phoneColumns` und `tileSizes` (nur selbst gewählte
-Größen), mit eigenem Zeitstempel für den Abgleich (SYNC.md 4g; ändern zwei Geräte fast gleichzeitig Größen, gilt die neuere Fassung). `shared/ui/home-tile.tsx` kann heute nur eine
-Liste mit fünf Zeilen und wird erweitert; die Regel „alle Kacheln gleich groß“ in DESIGN.md wird angepasst. Vorgeschlagen in zwei Teilen: **Teil 1** Symbolgröße, Seitenleiste, Kacheln bearbeiten und Größen samt Kalender und Finanzen in allen
+**Umsetzung:** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt. Zwei neue Felder in `profiles.settings.layout`: `phoneColumns` und `tileSizes` (nur selbst gewählte
+Größen), mit eigenem Zeitstempel für den Abgleich (SYNC.md 4g; ändern zwei Geräte fast gleichzeitig Größen, gilt die neuere Fassung). Verhalten in ARCHITEKTUR.md „Startseite“,
+Regeln in DESIGN.md. Zwei Teile: **Teil 1** Symbolgröße, Seitenleiste, Kacheln bearbeiten und Größen samt Kalender und Finanzen in allen
 drei Größen (die übrigen zunächst nur klein); **Teil 2** Breit und Groß für die anderen Bereiche. Beide erst zusammen oder einzeln hochladen, wie der Nutzer möchte.
 
 ### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)

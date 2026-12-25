@@ -54,6 +54,62 @@ function CategoryChart({ entries, month }: { entries: readonly FinanceRow[]; mon
   );
 }
 
+function AxisLines({ lines, top }: { lines: readonly number[]; top: number }) {
+  return lines.map((value) => (
+    <span key={value} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(value / top) * 100}%` }}>
+      <span className="absolute -top-2 right-full pr-1.5 text-xs leading-4 whitespace-nowrap text-muted-foreground tabular-nums">{formatNumber(value / 100)}</span>
+    </span>
+  ));
+}
+
+/** Fixkosten, darauf Einmaliges */
+const MonthBar = ({ fixed, once, top }: { fixed: number; once: number; top: number }) => (
+  <>
+    {once ? <span className={cn('min-h-0.5 w-3/5 max-w-6 rounded-t', light)} style={{ height: `${(once / top) * 100}%` }} /> : null}
+    {fixed ? <span className={cn('min-h-0.5 w-3/5 max-w-6 bg-mod-finance', !once && 'rounded-t')} style={{ height: `${(fixed / top) * 100}%` }} /> : null}
+  </>
+);
+
+/** Kleines Diagramm in der großen Kachel: Ausgaben dieses und der nächsten elf Monate, nur zum Ansehen. Füllt die Höhe. */
+export function TileChart({ entries, today, className }: { entries: readonly FinanceRow[]; today: string; className?: string }) {
+  const { months, undated } = yearOf(entries, monthOf(today));
+  const { top, lines } = axisOf(Math.max(...months.map((m) => m.fixed + m.once)));
+  const text = (m: (typeof months)[number]) => t('finance.chart.month', { month: monthName(m.month, today, true), amount: money(m.fixed + m.once) });
+  return (
+    <>
+      <div className="flex shrink-0 flex-wrap justify-between gap-x-4 pt-3 pb-3.5 text-sm">
+        <h3 className="font-semibold">{t('finance.tile.chart')}</h3>
+        {months.some((m) => m.once) ? (
+          <p className="flex items-center gap-1.5 text-muted-foreground">
+            <span aria-hidden className={cn('size-3 rounded', light)} />
+            {t('finance.chart.once')}
+          </p>
+        ) : null}
+      </div>
+      <div role="img" aria-label={`${t('finance.tile.chart')}. ${months.map(text).join(', ')}`} className={cn('flex flex-col', className)}>
+        <div className="relative ml-11 flex min-h-0 flex-1 border-b border-input">
+          <AxisLines lines={lines} top={top} />
+          {months.map((m) => (
+            <span key={m.month} title={text(m)} className="relative flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5 hover:bg-muted/50">
+              <MonthBar fixed={m.fixed} once={m.once} top={top} />
+            </span>
+          ))}
+        </div>
+        <div className="ml-11 flex">
+          {months.map((m) => (
+            <span key={m.month} className="min-w-0 flex-1 pt-1 text-center text-[11px] leading-4 text-muted-foreground">
+              {shortMonth(m.month).slice(0, 3)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {undated.length ? (
+        <p className="shrink-0 truncate pb-1 text-sm text-muted-foreground">{t('finance.tile.undated', { names: undated.map((e) => e.title).join(', ') })}</p>
+      ) : null}
+    </>
+  );
+}
+
 function YearChart({ entries, today, onOpen }: { entries: readonly FinanceRow[]; today: string; onOpen: (row: FinanceRow) => void }) {
   const id = useId();
   const now = monthOf(today);
@@ -96,11 +152,7 @@ function YearChart({ entries, today, onOpen }: { entries: readonly FinanceRow[];
 
       <div className="relative mt-3 pl-11">
         <div aria-hidden className="absolute inset-x-0 top-0 left-11" style={{ height: PLOT_PX }}>
-          {lines.map((value) => (
-            <span key={value} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(value / top) * 100}%` }}>
-              <span className="absolute -top-2 right-full pr-1.5 text-xs leading-4 whitespace-nowrap text-muted-foreground tabular-nums">{formatNumber(value / 100)}</span>
-            </span>
-          ))}
+          <AxisLines lines={lines} top={top} />
         </div>
         <div role="group" aria-label={t('finance.chart.year')} className="relative flex">
           {months.map((m) => {
@@ -118,8 +170,7 @@ function YearChart({ entries, today, onOpen }: { entries: readonly FinanceRow[];
                 )}
               >
                 <span className="flex flex-col items-center justify-end gap-0.5 border-b border-input" style={{ height: PLOT_PX }}>
-                  {m.once ? <span className={cn('min-h-0.5 w-3/5 max-w-6 rounded-t', light)} style={{ height: `${(m.once / top) * 100}%` }} /> : null}
-                  {m.fixed ? <span className={cn('min-h-0.5 w-3/5 max-w-6 bg-mod-finance', !m.once && 'rounded-t')} style={{ height: `${(m.fixed / top) * 100}%` }} /> : null}
+                  <MonthBar fixed={m.fixed} once={m.once} top={top} />
                 </span>
                 <span className={cn('block pt-1 text-center text-[11px] leading-4', on ? 'font-bold' : 'text-muted-foreground')}>{shortMonth(m.month).slice(0, 3)}</span>
               </button>

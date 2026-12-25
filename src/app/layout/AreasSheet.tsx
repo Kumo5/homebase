@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Minus, Plus, SlidersHorizontal } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { barAreas, currentBar, currentSide, MAX_BAR_ITEMS, nextBar, nextSide, nowKnown, sideAreas } from '@/shared/modules/layout';
+import { barAreas, currentBar, MAX_BAR_ITEMS, nextBar, nowKnown } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest } from '@/shared/modules/types';
@@ -14,41 +13,34 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { isInside } from './NavItem';
 
 /**
- * iPad und PC: „Alle“ öffnet dieses Blatt neben der Seitenleiste mit allen Bereichen als Raster, von hier aus lässt sie sich auch anpassen.
- * Handy: nur „Leiste anpassen“, über der unteren Leiste (alle Bereiche stehen dort auf der Startseite). Die Leiste bleibt
- * währenddessen bedienbar.
+ * iPad und PC: „Alle“ öffnet dieses Blatt neben der Seitenleiste mit allen Bereichen als Raster; „Leiste anpassen“ führt von hier zum Bearbeiten
+ * in der Leiste selbst (SideBar). Handy: „Leiste anpassen“ über der unteren Leiste (alle Bereiche stehen dort auf der Startseite). Die Leiste
+ * bleibt währenddessen bedienbar.
  */
 export function AreasSheet({
   phone,
   open,
-  adapt,
   onClose,
   areas,
-  shown,
+  bar,
   barRef,
 }: {
   phone: boolean;
   open: boolean;
-  /** gleich mit „Leiste anpassen“ beginnen (aus den Einstellungen) */
-  adapt: boolean;
   onClose: () => void;
   /** alle Bereiche außer Start */
   areas: ModuleManifest[];
-  /** was gerade in der Leiste dieses Geräts steht */
-  shown: ModuleManifest[];
+  /** was in der unteren Leiste steht (Handy) */
+  bar: ModuleManifest[];
   barRef: React.RefObject<HTMLElement | null>;
 }) {
-  const [chosen, setAdapting] = useState(false);
-  // Beim nächsten Öffnen wieder mit dem Raster beginnen
-  if (!open && chosen) setAdapting(false);
-  const direct = adapt || phone;
-  const adapting = chosen || direct;
-
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side={phone ? 'bottom' : 'left'}
-        showCloseButton={!adapting}
+        showCloseButton={!phone}
         className={cn(
           'gap-0 outline-none',
           phone
@@ -62,7 +54,7 @@ export function AreasSheet({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          barRef.current?.querySelector<HTMLElement>(phone ? 'a' : '[aria-haspopup=dialog]')?.focus({ preventScroll: true });
+          barRef.current?.querySelector<HTMLElement>(phone ? 'a' : '[data-side-done], [data-side-all]')?.focus({ preventScroll: true });
         }}
         onEscapeKeyDown={(event) => isSorting() && event.preventDefault()}
         onInteractOutside={(event) => {
@@ -71,12 +63,12 @@ export function AreasSheet({
         }}
       >
         <SheetHeader className="min-h-[68px] flex-row items-center justify-between gap-3 py-3">
-          <SheetTitle>{adapting ? t(phone ? 'bar.adapt' : 'settings.start.side') : t('nav.allTitle')}</SheetTitle>
-          {adapting ? <Button onClick={() => (direct ? onClose() : setAdapting(false))}>{t('common.done')}</Button> : null}
+          <SheetTitle>{t(phone ? 'bar.adapt' : 'nav.allTitle')}</SheetTitle>
+          {phone ? <Button onClick={onClose}>{t('common.done')}</Button> : null}
         </SheetHeader>
         <div className="overflow-y-auto overscroll-contain px-4 pb-4">
-          {adapting ? (
-            <BarEditor phone={phone} areas={areas} bar={shown} />
+          {phone ? (
+            <BarEditor areas={areas} bar={bar} />
           ) : (
             <>
               <SheetDescription className="sr-only">{t('nav.allHint')}</SheetDescription>
@@ -84,7 +76,8 @@ export function AreasSheet({
               <Button
                 variant="ghost"
                 className="mx-auto mt-3 flex text-muted-foreground"
-                onClick={() => setAdapting(true)}
+                // Ersetzt den Verlaufsschritt des Blatts: „Fertig“ führt danach zur Seite, nicht zurück zum Blatt
+                onClick={() => void navigate({ pathname, search }, { replace: true, state: { overlay: 'side-edit' } })}
               >
                 <SlidersHorizontal aria-hidden />
                 {t('bar.adapt')}
@@ -128,25 +121,17 @@ function AreaGrid({ areas, onClose }: { areas: ModuleManifest[]; onClose: () => 
   );
 }
 
-/**
- * Leiste belegen: herausnehmen, hineinlegen, sortieren. Gilt sofort und für das Konto: am Handy die untere Leiste
- * (höchstens vier Bereiche), sonst die Seitenleiste (beliebig viele). Beide sind unabhängig voneinander.
- */
-function BarEditor({ phone, areas, bar }: { phone: boolean; areas: ModuleManifest[]; bar: ModuleManifest[] }) {
+/** Untere Leiste am Handy belegen: herausnehmen, hineinlegen, sortieren (höchstens vier Bereiche). Gilt sofort und für das Konto. */
+function BarEditor({ areas, bar }: { areas: ModuleManifest[]; bar: ModuleManifest[] }) {
   const { change } = useLayout();
   const modules = useModules();
   const keepFocus = useKeepFocus(bar);
   const free = areas.filter((m) => !bar.includes(m));
-  const max = phone ? MAX_BAR_ITEMS : Infinity;
-  const places = max - bar.length;
+  const places = MAX_BAR_ITEMS - bar.length;
   const update = (next: (ids: string[]) => string[]) =>
     change((l) => {
-      if (phone) {
-        const now = currentBar(l, modules);
-        return { bar: nextBar(areas, now, next(barAreas(areas, now).map((m) => m.id))), barKnown: nowKnown(l.barKnown, modules) };
-      }
-      const now = currentSide(l, modules);
-      return { side: nextSide(areas, now, next(sideAreas(areas, now).map((m) => m.id))), sideKnown: nowKnown(l.sideKnown, modules) };
+      const now = currentBar(l, modules);
+      return { bar: nextBar(areas, now, next(barAreas(areas, now).map((m) => m.id))), barKnown: nowKnown(l.barKnown, modules) };
     });
 
   const hint = places === 0 ? t('bar.full', { max: MAX_BAR_ITEMS }) : t('bar.free', { free: places, max: MAX_BAR_ITEMS });
@@ -154,13 +139,7 @@ function BarEditor({ phone, areas, bar }: { phone: boolean; areas: ModuleManifes
   return (
     <>
       <SheetDescription className="pb-3 text-[15px]">
-        {phone ? (
-          <>
-            {t('bar.fixed')} <span aria-live="polite">{hint}</span>
-          </>
-        ) : (
-          t('bar.fixed.side')
-        )}
+        {t('bar.fixed')} <span aria-live="polite">{hint}</span>
       </SheetDescription>
       {bar.length ? (
         <ArrangeList
@@ -183,9 +162,7 @@ function BarEditor({ phone, areas, bar }: { phone: boolean; areas: ModuleManifes
           )}
         />
       ) : (
-        <p className="rounded-xl border border-dashed border-input px-4 py-4 text-[15px] text-muted-foreground">
-          {t(phone ? 'bar.empty' : 'bar.empty.side')}
-        </p>
+        <p className="rounded-xl border border-dashed border-input px-4 py-4 text-[15px] text-muted-foreground">{t('bar.empty')}</p>
       )}
       {free.length ? (
         <>
@@ -204,7 +181,7 @@ function BarEditor({ phone, areas, bar }: { phone: boolean; areas: ModuleManifes
                       data-area-action={m.id}
                       onClick={() => {
                         keepFocus(m.id);
-                        update((ids) => (ids.length < max && !ids.includes(m.id) ? [...ids, m.id] : ids));
+                        update((ids) => (ids.length < MAX_BAR_ITEMS && !ids.includes(m.id) ? [...ids, m.id] : ids));
                       }}
                     >
                       <Plus aria-hidden />

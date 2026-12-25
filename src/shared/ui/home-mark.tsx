@@ -13,9 +13,9 @@ export function HomeMark({ label, count, accent = 'default' }: { label: string |
       <span
         aria-hidden
         className={cn(
-          'absolute left-[calc(50%+11px)] grid place-items-center rounded-full ring-[2.5px] ring-background',
+          'absolute left-[calc(50%+var(--icon,56px)/2-17px)] grid place-items-center rounded-full ring-[2.5px] ring-background',
           count === undefined
-            ? 'top-0.5 left-[calc(50%+17px)] size-[15px] bg-prio-orange'
+            ? 'top-0.5 left-[calc(50%+var(--icon,56px)/2-11px)] size-[15px] bg-prio-orange'
             : cn('-top-0.5 h-6 min-w-6 px-1.5 text-[13px] leading-none font-bold tabular-nums', accentClasses[accent].solid),
         )}
       >

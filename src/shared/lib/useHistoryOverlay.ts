@@ -5,12 +5,14 @@ type OverlayState = { overlay?: string } | null;
 
 /**
  * Blatt oder Bearbeiten-Ansicht als eigener Verlaufsschritt: Die Zurück-Taste schließt sie, statt die Seite zu
- * verlassen. Die Adresse bleibt gleich.
+ * verlassen. Die Adresse bleibt gleich. Ist gerade `replaces` offen, tritt sie an dessen Stelle.
  */
-export function useHistoryOverlay(name: string) {
+export function useHistoryOverlay(name: string, replaces?: string) {
   const location = useLocation();
   const navigate = useNavigate();
-  const open = (location.state as OverlayState)?.overlay === name;
+  const current = (location.state as OverlayState)?.overlay;
+  const open = current === name;
+  const replace = Boolean(current) && current === replaces;
   const closing = useRef(false);
   useEffect(() => {
     closing.current = false;
@@ -18,8 +20,8 @@ export function useHistoryOverlay(name: string) {
 
   const { pathname, search } = location;
   const show = useCallback(() => {
-    if (!open) void navigate({ pathname, search }, { state: { overlay: name } });
-  }, [open, navigate, pathname, search, name]);
+    if (!open) void navigate({ pathname, search }, { replace, state: { overlay: name } });
+  }, [open, replace, navigate, pathname, search, name]);
 
   const hide = useCallback(() => {
     // Zweimal schnell getippt darf nicht zwei Schritte zurückgehen

@@ -83,7 +83,7 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    ├─ app/
    │  ├─ App.tsx                 Provider, HashRouter, Routen (aus der Modul-Registry erzeugt)
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
-   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), AreasSheet („Alle“ auf iPad/PC und „Leiste anpassen“), Logo
+   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), SideBar (Seitenleiste, wird direkt bearbeitet), AreasSheet („Alle“ auf iPad/PC, „Leiste anpassen“ am Handy), Logo
    │  ├─ pages/                  404, alte Adresse `/mehr` (leitet zur Startseite), Einladung (`/einladung`, öffentlich), Beitreten (`/haushalt-beitreten`)
    │  ├─ auth/                   Seite Anmelden/Registrieren
    │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
@@ -190,11 +190,14 @@ export const notesModule: ModuleManifest = {
 };
 ```
 
-**Startseite (seit 2026-12-25 zwei Fassungen, `modules/dashboard/`, Plan in VISION 6.6b):**
-- **Handy** (`PhoneHome.tsx`): Symbole aller Bereiche. Langes Drücken und Ziehen stecken in `useIconDrag.ts`: 500 ms ruhig halten startet das Bearbeiten, mehr als 10 px
+**Startseite (seit 2026-12-25 zwei Fassungen, `modules/dashboard/`, Plan in VISION 6.6b und 6.6c):**
+- **Anordnen** ist überall derselbe Baustein (`shared/ui/useArrange.ts`, Bedienelemente in `arranging.tsx`): Symbole am Handy, Seitenleiste und Kacheln. Bearbeitet wird immer nur eines davon,
+  weil jeder Modus ein Verlaufsschritt ist (`home-edit`, `side-edit`; ihre Blätter `home-add`, `side-add`).
+- **Handy** (`PhoneHome.tsx`): Symbole aller Bereiche, 3, 4 oder 5 je Reihe (`phoneColumns`). Langes Drücken und Ziehen stecken in `useHoldDrag.ts`: 500 ms ruhig halten startet das Bearbeiten, mehr als 10 px
   vorher ist Scrollen; im Bearbeiten-Modus greift ein Finger nach 180 ms, die Maus sofort. Jedes Symbol bleibt derselbe Link, und beim Ziehen ordnet nur CSS (`order`) um, das
   Dokument erst beim Loslassen, sonst verlöre der Finger seines. Der Modus ist ein Verlaufsschritt (`home-edit`), seine Blätter weitere darüber.
-- **iPad/PC** (`DashboardPage.tsx`, `TilesEditor.tsx`): Kacheln, alle über `HomeTile`. Datenfunktionen liefern alles, `fit` (`shared/lib/fit.ts`) kürzt.
+- **iPad/PC** (`TilesHome.tsx`): Kacheln, alle über `HomeTile` oder `TileFrame`. Größen nennt das Manifest (`tileSizes`, Start `tileStart`, sonst klein); die Kachel bekommt `size`. Gespeichert werden nur
+  selbst gewählte (`tileSizes` in der Anordnung, gelesen über `tileSizeOf`). Die Stufe beim Ziehen an Kante und Ecke rechnet `data/resize.ts` (mit Tests). Kleine rücken in Lücken nach (`grid-flow-dense`). Datenfunktionen liefern alles, `fit` (`shared/lib/fit.ts`) kürzt.
 - **„Heute“** (`Today.tsx`, `data/today.ts`): sammelt die `todaySource` der Bereiche. Beendetes fällt minütlich weg (`overAt`, ohne Ende eine Stunde nach Beginn), gekürzt werden nur Zeilen
   ohne `keep`. Kachel `today` in `tileOrder`; ob sie zu sehen ist, steht in `tilesToday`, nie in `hiddenTiles`.
 - **Zuletzt angesehene Rezepte** (`recipes/data/recent.ts`): in `_meta` je Haushalt, also nur auf diesem Gerät; Abmelden löscht sie.
@@ -350,7 +353,7 @@ Die Seitenleiste (iPad/PC) zeigt „Start“, die gewählten Bereiche (Standard:
 Leere Platzhalterseiten gibt es nicht.
 
 **Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
-`profiles.settings.layout` = `{ tileOrder, hiddenTiles, tilesToday, phoneOrder, phoneHidden, phoneMarks, phoneToday, bar, side, barKnown, sideKnown, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, tilesToday, tileSizes, phoneOrder, phoneHidden, phoneColumns, phoneMarks, phoneToday, bar, side, barKnown, sideKnown, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
 „Start“; `phone…` gilt nur für die Startseite am Handy, `tile…`/`hiddenTiles` nur für iPad und PC; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es
 auch in einer schon angepassten Leiste am Ende, am Handy nur auf einem freien Platz (`withNew`; `barKnown`/`sideKnown` = Bereiche, die es beim letzten
 Anpassen gab). Gespeichert wird das erst mit der nächsten eigenen Änderung; einmal herausgenommen, bleibt es weg. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst

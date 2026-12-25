@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import type { ModuleManifest } from '@/shared/modules/types';
@@ -8,20 +8,17 @@ import { DragHandle, moveKey, SortableRoot, useSortableRow } from '@/shared/ui/s
 
 type AreaItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent'>;
 
-/** Bereiche ordnen: eine Zeile je Bereich mit Griff links und einer Aktion rechts (Startseite, Leisten). */
+/** Bereiche ordnen: eine Zeile je Bereich mit Griff links und einer Aktion rechts (untere Leiste am Handy). */
 export function ArrangeList<M extends AreaItem>({
   items,
   label,
   onReorder,
   renderAction,
-  gridClassName,
 }: {
   items: readonly M[];
   label: string;
   onReorder: (ids: string[]) => void;
   renderAction: (item: M) => ReactNode;
-  /** mehrspaltig (Tablet/PC), dann darf auch seitlich gezogen werden */
-  gridClassName?: string;
 }) {
   // Sofort umsortieren; sobald die gespeicherten Daten zurückkommen, gelten diese
   const [order, setOrder] = useState(items);
@@ -38,11 +35,11 @@ export function ArrangeList<M extends AreaItem>({
   }
 
   return (
-    <SortableRoot onMove={handleMove} freeDirection={Boolean(gridClassName)}>
-      <ul aria-label={label} className={cn('grid gap-2', gridClassName)}>
+    <SortableRoot onMove={handleMove}>
+      <ul aria-label={label} className="grid gap-2">
         <SortableContext
           items={order.map((m) => `area:${m.id}`)}
-          strategy={gridClassName ? rectSortingStrategy : verticalListSortingStrategy}
+          strategy={verticalListSortingStrategy}
         >
           {order.map((m) => (
             <ArrangeRow key={m.id} item={m} action={renderAction(m)} />

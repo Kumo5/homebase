@@ -194,14 +194,18 @@ du eine neue Phase beginnst.
   **Neue Startseite (Handy: Symbole in 4 Spalten mit Pinnwand „Heute“; iPad/PC: gleich große Kacheln, Rezepte- und „Heute“-Kachel): umgesetzt und hochgeladen** (2026-12-26, `c9c2c64`, Checkliste Handy und iPad beim Nutzer offen).
   Plan in VISION 6.6b, Verhalten in ARCHITEKTUR.md „Startseite“ und DESIGN.md §4. Handy-Leiste = „Start“ + bis zu vier Bereiche, „Alle“ nur noch auf iPad/PC. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13,
   1041 Tests, Browser-Test (320, 360, 375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer.
-  **Danach:** Teil 2 (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
+  **Symbolgröße, Seitenleiste direkt bearbeiten, Kachelgrößen (VISION 6.6c, Plan bestätigt 2026-12-26): Teil 1 umgesetzt, NICHT hochgeladen** (2026-12-26; Hochladen erst nach Freigabe des Nutzers).
+  Handy 3/4/5 Symbole je Reihe, Seitenleiste und Kacheln wie der Handy-Homescreen bearbeiten, Kalender und Finanzen in Klein/Breit/Groß. **Finanzen starten klein, nur der Kalender breit.** Verhalten in
+  ARCHITEKTUR.md „Startseite“, Regeln in DESIGN.md §4. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1050 Tests, Browser-Test (360, 820, 1100, 1280 px, auch Gast und offline) mit
+  erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. Danach Teil 2 davon: Breit/Groß für die übrigen Bereiche.
+  **Danach:** Teil 2 der Rezepte (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
      Einstellungen überall nur über das Zahnrad auf der Startseite; Handy-Leiste = „Start“, 0–3 frei gewählte Bereiche, „Alle“
      (Blatt mit allen Bereichen, dort „Leiste anpassen“). Gespeichert je Konto in `profiles.settings.layout`, keine DB-Änderung,
      `LOCAL_DB_VERSION` bleibt 10. Code: `shared/modules/layout.ts`, `LayoutProvider.tsx`, `app/layout/AreasSheet.tsx`,
-     `dashboard/components/TilesEditor.tsx`; Zusammenführen zweier Geräte je Feld (SYNC.md 4g). 407 Tests, Browser-Test
+     `dashboard/components/TilesEditor.tsx` (seit 2026-12-26 `TilesHome.tsx`); Zusammenführen zweier Geräte je Feld (SYNC.md 4g). 407 Tests, Browser-Test
      (360 px, 820 px, 1280 px) und Prüfagent ok. „Bereiche“ in den Einstellungen schaltet weiter je Gerät ganz ab.
   2) **Notizen: Formatierung direkt beim Schreiben sehen: umgesetzt und hochgeladen** (2026-12-23, Handy-Checkliste ok). Tiptap (`@tiptap/react`, `pm`, `starter-kit`, `extension-list`; `@tiptap/markdown` war freigegeben,
      wird aber nicht gebraucht). Keine DB-Änderung, `LOCAL_DB_VERSION` bleibt 10, gespeichert wird weiter Markdown. Code:

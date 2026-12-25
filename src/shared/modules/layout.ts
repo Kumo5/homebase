@@ -4,7 +4,7 @@ import { nextUpdatedAt, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
 import { compareTs } from '@/shared/sync/time';
 import type { SyncRow } from '@/shared/sync/types';
-import type { ModuleManifest } from './types';
+import type { ModuleManifest, TileSize } from './types';
 
 /**
  * Eigene Anordnung von Startseite, Handy-Leiste und Seitenleiste (Wünsche vom 2026-12-23 und 2026-12-24). Gespeichert im eigenen Profil unter
@@ -18,9 +18,13 @@ export type Layout = {
   hiddenTiles: string[];
   /** Karte „Heute“ als Kachel auf iPad und PC; anfangs aus */
   tilesToday: boolean;
+  /** selbst gewählte Größen der Kacheln, je Bereich; was fehlt, hat seine Startgröße (`tileSizeOf`) */
+  tileSizes: Record<string, string>;
   /** Symbole auf der Startseite am Handy, unabhängig von den Kacheln auf iPad und PC (docs/VISION.md 6.6b) */
   phoneOrder: string[];
   phoneHidden: string[];
+  /** Symbole je Reihe am Handy */
+  phoneColumns: PhoneColumns;
   /** Zahlen und Punkte an den Symbolen */
   phoneMarks: boolean;
   /** Karte „Heute“ über den Symbolen; anfangs aus */
@@ -38,6 +42,10 @@ export type Layout = {
   exportDue?: string;
 };
 
+/** So viele Symbole passen am Handy nebeneinander, ohne dass Namen und Tippflächen zu klein werden */
+export const PHONE_COLUMNS = [3, 4, 5] as const;
+export type PhoneColumns = (typeof PHONE_COLUMNS)[number];
+
 /** Neben „Start“ passen auf dem Handy höchstens vier Bereiche */
 export const MAX_BAR_ITEMS = 4;
 
@@ -46,8 +54,10 @@ const layoutSchema = z.object({
   tileOrder: ids.catch([]),
   hiddenTiles: ids.catch([]),
   tilesToday: z.boolean().catch(false),
+  tileSizes: z.record(z.string(), z.string()).catch({}),
   phoneOrder: ids.catch([]),
   phoneHidden: ids.catch([]),
+  phoneColumns: z.literal(PHONE_COLUMNS).catch(4),
   phoneMarks: z.boolean().catch(true),
   phoneToday: z.boolean().catch(false),
   bar: ids.nullable().catch(null),
@@ -91,8 +101,10 @@ const FIELDS = [
   'tileOrder',
   'hiddenTiles',
   'tilesToday',
+  'tileSizes',
   'phoneOrder',
   'phoneHidden',
+  'phoneColumns',
   'phoneMarks',
   'phoneToday',
   'bar',
@@ -168,6 +180,11 @@ export function homeOrder(saved: readonly string[], known: readonly string[]): s
   if (known.includes(SEARCH_TILE) && !saved.includes(SEARCH_TILE)) order.unshift(SEARCH_TILE);
   if (known.includes(TODAY_TILE) && !saved.includes(TODAY_TILE)) order.splice(order.indexOf(SEARCH_TILE) + 1, 0, TODAY_TILE);
   return fullOrder(order, known);
+}
+
+/** Größe einer Kachel: die selbst gewählte, sonst die Startgröße. Was der Bereich (noch) nicht anbietet, zählt nicht. */
+export function tileSizeOf(tile: Pick<ModuleManifest, 'id' | 'tileSizes' | 'tileStart'>, chosen: Readonly<Record<string, string>>): TileSize {
+  return tile.tileSizes?.find((size) => size === chosen[tile.id]) ?? tile.tileStart ?? 'small';
 }
 
 /** Sortiert Module nach der gespeicherten Reihenfolge */

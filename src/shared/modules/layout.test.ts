@@ -6,10 +6,10 @@ import { personalHouseholdId } from '@/shared/household/ids';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, homeOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, SEARCH_TILE, sortBySaved, TODAY_TILE, toggleId } from './layout';
+import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, homeOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, SEARCH_TILE, sortBySaved, tileSizeOf, TODAY_TILE, toggleId } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
-const HOME = { tilesToday: false, phoneOrder: [], phoneHidden: [], phoneMarks: true, phoneToday: false };
+const HOME = { tilesToday: false, tileSizes: {}, phoneOrder: [], phoneHidden: [], phoneColumns: 4, phoneMarks: true, phoneToday: false };
 const STANDARD = { ...HOME, tileOrder: [], hiddenTiles: [], bar: null, side: null, barKnown: null, sideKnown: null, name: null };
 
 let counter = 0;
@@ -34,7 +34,7 @@ const profile = (settings: Record<string, unknown>) => ({
 
 describe('readLayout', () => {
   it('nichts gespeichert oder beschädigt: Standard', () => {
-    const broken = { tileOrder: 'a', hiddenTiles: [1], bar: {}, phoneOrder: 3, phoneHidden: 'x', phoneMarks: 'nein', phoneToday: 1, tilesToday: null };
+    const broken = { tileOrder: 'a', hiddenTiles: [1], bar: {}, phoneOrder: 3, phoneHidden: 'x', phoneMarks: 'nein', phoneToday: 1, tilesToday: null, phoneColumns: 6, tileSizes: ['large'] };
     for (const value of [undefined, null, 'x', [], {}, { layout: 5 }, { layout: broken }]) {
       expect(readLayout(value)).toEqual(STANDARD);
     }
@@ -50,6 +50,19 @@ describe('readLayout', () => {
       sideKnown: null,
       name: null,
     });
+  });
+});
+
+describe('Kachelgröße', () => {
+  const calendar = { id: 'calendar', tileSizes: ['small', 'wide', 'large'], tileStart: 'wide' } as const;
+  it('ohne eigene Wahl gilt die Startgröße, sonst die gewählte', () => {
+    expect(tileSizeOf(calendar, {})).toBe('wide');
+    expect(tileSizeOf(calendar, { calendar: 'small' })).toBe('small');
+    expect(tileSizeOf({ id: 'finance', tileSizes: calendar.tileSizes }, {})).toBe('small');
+  });
+  it('was der Bereich nicht anbietet oder die App nicht kennt, zählt nicht', () => {
+    expect(tileSizeOf({ id: 'notes' }, { notes: 'large' })).toBe('small');
+    expect(tileSizeOf(calendar, { calendar: 'riesig' })).toBe('wide');
   });
 });
 
@@ -274,6 +287,16 @@ describe('Zwei Geräte desselben Kontos', () => {
     expect(await phone.layout()).toMatchObject({ bar: ['notes'], name: 'Alex' });
     expect(await pc.layout()).toMatchObject({ bar: ['notes'], name: 'Alex' });
     expect(readLayout({ layout: { name: '  ' } }).name).toBeNull();
+  });
+
+  it('Kachelgrößen vom PC und Symbolgröße vom Handy: beide bleiben', async () => {
+    const { pc, phone } = await two();
+    await changeLayout(pc.db, ME, (l) => ({ tileSizes: { ...l.tileSizes, finance: 'large' } }), at('10:01:00'));
+    await changeLayout(phone.db, ME, () => ({ phoneColumns: 5 }), at('10:00:00'));
+    await pc.engine.sync();
+    await phone.engine.sync();
+    await pc.engine.sync();
+    for (const layout of [await pc.layout(), await phone.layout()]) expect(layout).toMatchObject({ tileSizes: { finance: 'large' }, phoneColumns: 5 });
   });
 
   it('dasselbe Feld auf beiden: die neuere Änderung gilt überall', async () => {
