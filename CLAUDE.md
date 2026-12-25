@@ -180,9 +180,9 @@ du eine neue Phase beginnst.
   **Finanzen Teil 2 (Budgets, Einmaliges, zwei Diagramme, Abbuchungen und Fristen im Kalender): umgesetzt und hochgeladen** (2026-12-25, Checkliste Handy und iPad
   beim Nutzer offen). Entscheidungen F–H in VISION 6.3, Verhalten in ARCHITEKTUR.md „Finanzen, Teil 2“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 838 Tests,
   Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben).
-  Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte. 
+  Entschieden: Alte Commits bleiben, wie sie sind, kein Umschreiben der Git-Geschichte.
   **Begrüßung kürzer, Zahnrad fest in der Datumszeile: umgesetzt und hochgeladen** (2026-12-25, `edabf68`).
-  **Globale Suche und „Schnell hinzufügen“: umgesetzt, lokal committet, noch nicht hochgeladen** (2026-12-25, wartet auf Freigabe). Plan mit zwei Ergänzungen in VISION 6.6a,
+  **Globale Suche und „Schnell hinzufügen“: umgesetzt und hochgeladen** (2026-12-25, `bd13026`, Checkliste Handy und iPad beim Nutzer offen). Plan mit zwei Ergänzungen in VISION 6.6a,
   Verhalten in ARCHITEKTUR.md „Globale Suche“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 862 Tests, Browser-Test (360, 820, 1280 px, auch Gast und
   offline) mit erfundenen Konten, Prüfagent (Befunde behoben).
   Verlauf der letzten Bausteine:
