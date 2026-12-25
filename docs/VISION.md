@@ -427,6 +427,7 @@ Bestätigt vom Nutzer:
 - **Rezepte** bekommen am Handy ein Symbol und auf iPad/PC eine Kachel. Später gilt das auch für den Essensplan.
 - **Bearbeiten direkt auf der Startseite** (Handy, wie am Samsung-Handy): Symbol lange drücken, die Symbole wackeln leicht, ziehen verschiebt, „–“ blendet aus, „+“ holt
   Ausgeblendetes zurück. „Fertig“ oder ein Tipp ins Leere beendet. Der Knopf „Startseite bearbeiten“ öffnet denselben Modus.
+- Die **Export-Erinnerung** belegt am Handy keinen Platz: nur ein kleiner Punkt am Zahnrad und in den Einstellungen beim Export. So bleibt es bei 3 Spalten.
 - Sonst 3 Spalten, bei kleinen Handys automatisch 4.
 
 Umsetzung:
@@ -449,7 +450,10 @@ Umsetzung:
 - **Rezepte-Kachel** (iPad/PC): die drei zuletzt angesehenen Rezepte, Tipp öffnet sie, darunter „+ Neues Rezept“ (nicht für Gäste). „Zuletzt angesehen“ merkt sich nur dieses Gerät je Haushalt,
   im Haushalt sieht es niemand; am Rezept selbst wird nichts gespeichert, Abmelden löscht es. Noch nichts angesehen: die neuesten Rezepte. Gelöschte fallen heraus. In einer schon eigenen Anordnung erscheint die Kachel am Ende.
 - **Essensplan** (mit Rezepte Teil 2): eigener Bereich mit Symbol und Kachel. Dann zeigt seine Kachel „Heute gibt es …“ und die Rezepte-Kachel nur Rezepte. Im Plan von Teil 2 festlegen.
-- **Platz:** 360 × 780 mit Haushalts-Wechsler und Zeile „Heute“ passt mit 3 Spalten knapp. Reicht die Höhe nicht (auch durch die Export-Erinnerung), gelten 4 Spalten, danach wird gescrollt.
+- **Platz:** 360 × 780 mit Haushalts-Wechsler und Zeile „Heute“ passt mit 3 Spalten knapp. Reicht die Höhe nicht, gelten 4 Spalten, danach wird gescrollt.
+- **Export-Erinnerung am Handy:** Punkt am Zahnrad mit Vorlesetext („Einstellungen, Export fällig“), unabhängig vom Schalter für Zahlen und Punkte. In den Einstellungen trägt die Zeile
+  „Daten exportieren“ denselben Punkt und „Wieder Zeit für einen Export“. Im Blatt dazu steht „Später“ (eine Woche Ruhe), das am Handy sonst wegfiele. Der Punkt geht erst nach Export,
+  „Später“ oder Abschalten der Erinnerung weg, nicht durch bloßes Öffnen. Rechnung und Speicherort bleiben. iPad/PC behalten den Hinweis auf der Startseite.
 - In den Einstellungen → Bereiche auf diesem Gerät Abgeschaltetes steht in „Startseite bearbeiten“ ebenfalls, mit Weg dorthin.
 - Keine DB-Änderung, keine Pakete. DESIGN.md: Die Regel „keine Zahlen“ gilt weiter für Kacheln, nicht für die Symbole.
 
