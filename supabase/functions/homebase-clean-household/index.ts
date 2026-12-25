@@ -7,12 +7,13 @@
 //
 // Die App ruft sie nach homebase.delete_household auf. Welche Dateien weg dürfen, entscheidet allein die Datenbank
 // (household_deletion_files, 0023): nur, wenn der Haushalt gelöscht ist und die angemeldete Person dabei Eigentümer war.
-// Der Code der Authenticator-App wird hier nicht noch einmal verlangt: Das Löschen selbst hat ihn schon verlangt
-// (0022). An bestehende Haushalte kommt diese Funktion nie. Die App ruft sie nur für eben gelöschte auf, nie rückwirkend.
+// Wer fragt, kommt nur aus der geprüften Anmeldung, nie aus der Anfrage. Hat das Konto einen zweiten Faktor, muss die
+// Sitzung ihn beim Anmelden bestätigt haben („aal2“), dieselbe Regel wie bei Daten und Fotos (0022).
+// An bestehende Haushalte kommt diese Funktion nie. Die App ruft sie nur für eben gelöschte auf, nie rückwirkend.
 //
 // Beliebig oft wiederholbar: Was schon weg ist, stört nicht. {error: 'incomplete'} = später noch einmal versuchen.
 // =====================================================================================================
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type Factor, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2';
 
 const ALLOWED_ORIGINS = ['https://kumo5.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 const BUCKET = 'homebase-files';
@@ -33,6 +34,34 @@ function reply(origin: string | null, status: number, body: Record<string, unkno
     status,
     headers: { ...corsHeaders(origin), 'Content-Type': 'application/json' },
   });
+}
+
+/** Stufe der Anmeldung aus dem Token. Erst aufrufen, NACHDEM der Auth-Server das Token geprüft hat (getUser) */
+function assuranceLevel(token: string): string {
+  try {
+    const part = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '='))) as { aal?: unknown };
+    return typeof claims.aal === 'string' ? claims.aal : 'aal1';
+  } catch {
+    return 'aal1';
+  }
+}
+
+/** Wie homebase_private.second_factor_ok (0022): bestätigte Faktoren zählen, Ersatzcodes nicht. Unlesbar = nichts löschen */
+async function secondFactorProblem(admin: SupabaseClient, user: User, token: string): Promise<[number, string] | null> {
+  if (assuranceLevel(token) === 'aal2') return null;
+  const list = await admin.auth.admin.mfa.listFactors({ userId: user.id });
+  // Ohne Faktoren kann der Auth-Server null statt einer leeren Liste schicken. Alles andere gilt als nicht lesbar
+  const raw: unknown = list.data?.factors;
+  const listed = raw === null && !list.error ? [] : raw;
+  if (list.error || !Array.isArray(listed)) {
+    console.error('Faktoren lesen', list.error?.message ?? 'unerwartete Antwort');
+    return [500, 'server_error'];
+  }
+  const active = [...(listed as Factor[]), ...(user.factors ?? [])].some(
+    (f) => f.status === 'verified' && (f.factor_type as string) !== 'recovery_code',
+  );
+  return active ? [403, 'second_factor_required'] : null;
 }
 
 async function handle(req: Request, origin: string | null): Promise<Response> {
@@ -62,6 +91,9 @@ async function handle(req: Request, origin: string | null): Promise<Response> {
     }
     return reply(origin, 401, { error: 'not_signed_in' });
   }
+
+  const problem = await secondFactorProblem(admin, who.data.user, token);
+  if (problem) return reply(origin, problem[0], { error: problem[1] });
 
   const files = await admin.rpc('household_deletion_files', { p_id: id, p_user: who.data.user.id });
   if (files.error) {

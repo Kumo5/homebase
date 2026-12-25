@@ -444,7 +444,8 @@ Berechnung mit date-fns, mit Tests.
 - Fotos liegen unter `<haushalt>/rezepte/<uuid>.<endung>`.
 - **Haushalt löschen entfernt auch die Fotos** (alle Ordner): Die App ruft nach `delete_household` die Serverfunktion `homebase-clean-household` auf.
   Welche Dateien weg dürfen, sagt nur `household_deletion_files`: allein für Haushalte, die schon gelöscht sind, und nur für Personen, die beim Löschen
-  Eigentümer waren. Nie rückwirkend. Folge: Ein gelöschter Haushalt lässt sich per SQL weiter zurückholen, aber **ohne Fotos**.
+  Eigentümer waren. Wer fragt, kommt nur aus dem geprüften Token; mit zweitem Faktor muss die Sitzung `aal2` sein. Nie rückwirkend. Folge: Ein gelöschter Haushalt lässt sich per SQL weiter zurückholen, aber **ohne Fotos**.
+  Bekannte Grenze: Vorgemerkt ist das Aufräumen nur auf dem Gerät, das gelöscht hat. Meldet man sich dort ab, bevor es klappt, bleiben die Fotos liegen.
 
 ### Finanzplaner (Phase 9, `0021_finanzen`, angewendet 2026-12-24)
 | Tabelle | Zusätzliche Spalten |
