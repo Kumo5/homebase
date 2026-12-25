@@ -415,6 +415,28 @@ Haushalts-Ereignisse.
 - Plus: Einkauf direkt im Blatt (`AddItemBar`, Liste einmal vorbelegt, Vorlagen erst beim Öffnen des Blatts); Aufgabe, Termin, Notiz öffnen ihr leeres Blatt.
 - Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12.
 
+### 6.6b Startseite am Handy als Homescreen (Plan 2026-12-25, noch nicht gebaut; Vorschau `docs/vorschau-homescreen.html`)
+**Gebaut wird erst, wenn der Nutzer die Rezepte freigegeben hat. Hochladen erst nach eigener Freigabe.**
+
+Bestätigt vom Nutzer:
+- **Nur am Handy** (unter 768 px): Symbole aller Bereiche statt Kacheln, Antippen öffnet den Bereich. **iPad und PC behalten die Startseite mit Kacheln.**
+- Begrüßung, Zahnrad, Suche und Plus bleiben. Am Handy fällt „Alle“ weg, die Leiste hat „Start“ plus bis zu vier Bereiche.
+- Zahlen nur bei Einkauf, Aufgaben und Kalender, Punkte bei Vorrat und Finanzen, abschaltbar. Zeile „Heute“ zuschaltbar.
+- „Startseite bearbeiten“: gedrückt halten und ziehen, aus- und einblenden. Ausgeblendetes lässt sich dort immer wieder einschalten.
+- Sonst 3 Spalten, bei kleinen Handys automatisch 4.
+
+Vorschläge zur Umsetzung (unbestätigt):
+- **iPad/PC behalten „Alle“ in der Seitenleiste.** Ohne „Alle“ wäre ein Bereich, der aus der Seitenleiste genommen ist und keine sichtbare Kachel hat, nur noch über
+  „Seitenleiste anpassen“ zurückzuholen (Rezepte haben noch gar keine Kachel, die Suche listet keine Bereiche).
+- **Eigene Felder fürs Handy** in `profiles.settings.layout` (Reihenfolge, Ausgeblendetes, Zahlen, Zeile „Heute“). `tileOrder` und `hiddenTiles` gelten dann nur noch für die
+  Kacheln auf iPad/PC und bleiben unverändert. Beim ersten Mal sind am Handy alle Symbole sichtbar.
+- Was zählt: Einkauf = offene Einträge aller Listen; Aufgaben = heute fällig und überfällig, meine und nicht zugeteilte (wie die Kachel); Kalender = Termine heute; Vorrat = etwas läuft
+  bald ab oder ist abgelaufen; Finanzen = Frist naht (wie der Hinweis im Bereich), nie Beträge. Immer nur der aktive Haushalt, über dieselben Funktionen wie die Kacheln.
+- Zeile „Heute“: nächster Termin und Zahl der Aufgaben; anfangs aus. Suche am Handy fest, nicht ausblendbar.
+- Verschieben auch ohne Ziehen (antippen, „Davor“/„Dahinter“). „Leiste anpassen“ in „Startseite bearbeiten“ und in den Einstellungen.
+- In den Einstellungen → Bereiche auf diesem Gerät Abgeschaltetes steht in „Startseite bearbeiten“ ebenfalls, mit Weg dorthin.
+- Keine DB-Änderung, keine Pakete. DESIGN.md: Die Regel „keine Zahlen“ gilt weiter für Kacheln, nicht für die Symbole.
+
 ### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)
 - **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,
   Startseite & Leiste, Benachrichtigungen, Daten & Export, Über die App. Gewählt: Entwurf A in `docs/vorschau-einstellungen.html`.
