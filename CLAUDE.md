@@ -191,7 +191,7 @@ du eine neue Phase beginnst.
   **`0023_rezepte` angewendet** (2026-12-25; Probelauf **387/387**, Text byte-gleich mit der Datei, alle 20 bisherigen Tabellen, Konten, Dateien und Regeln vorher und nachher gleich,
   Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 16× Unused Index). **Serverfunktion `homebase-clean-household` veröffentlicht** (2026-12-25, Version 1,
   `verify_jwt` aus; prüft Anmeldung, Eigentümer und zweiten Faktor selbst; live geprüft: ohne echte Anmeldung 401). Neues Rezept überschreibt nie ein vorhandenes (`saveRecipe`, mit Tests).
-  **Startseite am Handy als Homescreen: Plan in VISION 6.6b** (2026-12-25), noch nichts gebaut. **Bauen, sobald der Nutzer einen Entwurf für „Heute“ gewählt hat** (nicht mehr auf den Rezepte-Test warten), hochladen erst nach eigener Freigabe. iPad/PC behalten die Kacheln.
+  **Startseite am Handy als Homescreen: Plan in VISION 6.6b** (2026-12-25), noch nichts gebaut. **Bauen, sobald der Nutzer die Vorschau mit der Pinnwand „Heute“ freigibt** (nicht mehr auf den Rezepte-Test warten), hochladen erst nach eigener Freigabe. iPad/PC behalten die Kacheln.
   **Danach:** Teil 2 (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
