@@ -185,8 +185,9 @@ du eine neue Phase beginnst.
   **Globale Suche und „Schnell hinzufügen“: umgesetzt und hochgeladen** (2026-12-25, `bd13026`, Checkliste Handy und iPad beim Nutzer offen). Plan mit zwei Ergänzungen in VISION 6.6a,
   Verhalten in ARCHITEKTUR.md „Globale Suche“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 862 Tests, Browser-Test (360, 820, 1280 px, auch Gast und
   offline) mit erfundenen Konten, Prüfagent (Befunde behoben).
-  **Rezepte und Essensplan (Phase 8): Plan und Vorschau liegen beim Nutzer zur Bestätigung** (2026-12-25, VISION 6.4, `docs/vorschau-rezepte.html`, Datenbank-Entwurf
-  `docs/entwurf-0023-rezepte.sql`, **nicht angewendet**). Noch nichts gebaut. Nach dem OK: Rechte-Test erweitern, Probelauf mit Rollback zeigen, dann Teil 1.
+  **Rezepte und Essensplan (Phase 8): Plan bestätigt** (2026-12-25, VISION 6.4, `docs/vorschau-rezepte.html`, Datenbank-Entwurf
+  `docs/entwurf-0023-rezepte.sql`, **nicht angewendet**). Noch nichts gebaut. Rechte-Test auf 382 erweitert (noch nicht ausgeführt, Prüfagent hat ihn gelesen, Befunde behoben).
+  Nächster Schritt: SQL im Chat zeigen, OK abwarten, dann Probelauf mit Rollback. Mengenregel mit Beispieltabelle in VISION 6.4 (wird zu Tests).
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

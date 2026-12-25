@@ -299,7 +299,7 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - g/kg und ml/l lassen sich umrechnen, „2 EL“ oder „1 Packung“ nicht. Dort fragt die App nach, statt still falsch zu rechnen.
 - „Was kann ich kochen?“ sortiert nach fehlenden Zutaten („alles da“, „2 fehlen“).
 
-**Plan (2026-12-25, noch nicht bestätigt; Vorschau `docs/vorschau-rezepte.html`, Datenbank-Entwurf `docs/entwurf-0023-rezepte.sql`)**
+**Plan (bestätigt am 2026-12-25, auch: Rezepte gemeinsam im Haushalt, Vorgemerktes ohne Tag höchstens 14 Tage, Abgelaufenes zählt nicht; Vorschau `docs/vorschau-rezepte.html`, Datenbank-Entwurf `docs/entwurf-0023-rezepte.sql`)**
 - **Teil 1:** Rezepte (Zutaten, Portionen, Schritte, Foto, Tags, Link), Rezept aus kopiertem Text einfügen, Zutaten mit einem Tipp auf die Einkaufsliste,
   Vorgemerktes. Dazu Suche, Plus, Export und Import. **Teil 2:** Wochenplan, Einkauf für die Woche, Kachel „Heute gibt es …“, Essensplan im Kalender.
   **Teil 3:** Kochmodus, „Gekocht“ zieht auf Wunsch vom Vorrat ab, „Was kann ich kochen?“. Jeder Teil mit eigenem Handytest, eine Migration für alle drei.
@@ -307,21 +307,60 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
   fragt die App, sie führt nie still zusammen. Neue Artikel entstehen erst beim Speichern des Rezepts. Umbenennen zieht die Zutaten mit (Reparatur wie im Vorrat).
 - **Abgleich** für die gewählten Portionen, schon auf der Rezeptseite zu sehen. Derselbe Artikel an zwei Stellen im Rezept wird vorher zusammengezählt.
   1. „Haben wir immer da“ (Salz, Öl): nie auf die Liste. 2. Vorrat reicht: nicht auf die Liste. 3. Vorrat reicht nur teilweise: nur die fehlende Menge.
-  4. Steht schon offen auf einer Liste: zählt wie Vorrat. Steht er dort ohne Menge oder in anderer Einheit („1 Netz“), gilt er als eingetragen und bleibt unverändert.
+  4. Steht schon auf einer Liste: zählt wie Vorrat, über alle Listen zusammen, auch abgehakt, solange der Einkauf nicht abgeschlossen ist (Abgehaktes wird nie erhöht).
+  Steht er dort nur ohne Menge oder in anderer Einheit („1 Netz“), braucht das Rezept aber z. B. 500 g: „Bitte prüfen“ mit dem Hinweis, was gebraucht wird.
   5. Vorrat nicht vergleichbar („2 Zwiebeln“, im Vorrat „1 Netz“, ohne Menge, oder nur zum Teil vergleichbar und der Rest reicht nicht): „Bitte prüfen“, nicht
-  ausgewählt, mit einem Tipp dazu. 6. Fehlt: auf die Liste.
+  ausgewählt, mit einem Tipp dazu. Der Tipp trägt nur ein, was nach Abzug des vergleichbaren Teils von Vorrat und Liste fehlt. 6. Fehlt: auf die Liste.
 - **Rechnung:** fehlt = Bedarf + Bedarf aller anderen vorgemerkten Gerichte − Vorrat − offene Listeneinträge, mindestens 0 und höchstens der eigene Bedarf.
-  So teilen sich zwei Rezepte nicht dieselben 500 g. Das eigene Gericht zählt nie bei den anderen mit. g↔kg und ml↔l werden umgerechnet, Zählbares
-  aufgerundet. Abgelaufenes zählt nicht (Hinweis). EL, TL, Prise und Zehe kommen ohne Menge auf die Liste. Steht der Artikel dort schon, wird die fehlende
-  Menge dazugezählt (kein zweiter Eintrag).
+  So teilen sich zwei Rezepte nicht dieselben 500 g. Das eigene Gericht zählt nie bei den anderen mit. Abgelaufenes zählt nicht (Hinweis). Steht
+  der Artikel schon offen auf der Liste, wird die fehlende Menge dazugezählt (kein zweiter Eintrag):
+  zuerst auf der gewählten Liste, sonst dort, wo er schon steht. Ein Eintrag ohne Menge bekommt die fehlende Menge; einer in anderer Einheit bleibt, der Bedarf
+  kommt als Notiz dazu. Wie Einheiten zählen, steht unten bei „Mengenregel“.
+- **Mengenregel** (Wunsch 2026-12-25: richtig umrechnen, „1 EL“ oder „1 Prise“ nie falsch verrechnen). Jede Zeile der Tabelle wird ein automatischer Test.
+  - Gerechnet wird nur innerhalb derselben Art: Gewicht (g, kg), Volumen (ml, l), Stück (auch ohne Einheit), sonst nur gleiche Einheit mit gleicher Einheit.
+    Nie zwischen Gewicht und Volumen (200 g Milch sind nicht 200 ml), nie zwischen Packung und Gramm.
+  - **Küchenmaße** (EL, TL, Prise, Messerspitze, Zehe, Tasse, Schuss, Handvoll) und Zutaten ohne Menge werden nie gerechnet: weder als Bedarf anderer Gerichte
+    noch gegen Vorrat oder Liste, und nie vom Vorrat abgezogen. Sie zählen auch nie als „1 Stück“. Auf die Liste kommt nur der Artikel ohne Menge.
+  - Ein Posten im Vorrat ohne Menge zählt hier nicht als 1 Stück (anders als beim Mindestbestand), sondern führt zu „Bitte prüfen“.
+  - Braucht ein anderes vorgemerktes Gericht denselben Artikel in einer nicht vergleichbaren Einheit und würde der Vorrat sonst reichen: ebenfalls „Bitte prüfen“.
+  - Steht ein Artikel im Rezept mit Menge und mit Küchenmaß („200 ml Öl“ und „2 EL Öl“), wird nur die Menge gerechnet, das Küchenmaß steht als Hinweis dabei.
+    Zwei nicht vergleichbare Mengen („2 Zwiebeln“ und „100 g Zwiebeln“) werden nicht zusammengezählt: „Bitte prüfen“, beide Mengen stehen da.
+  - Gerundet wird erst ganz am Ende die fehlende Menge, immer auf: auf ganze Stück, Packungen usw., bei Gewicht und Volumen auf ganze g und ml
+    (mit kleiner Toleranz, damit 0,1 + 0,2 nicht 1 zu viel ergibt; Summen auf 3 Nachkommastellen). Angezeigt in kg/l ab 1000.
+
+  | Rezept braucht | Vorrat | Offen auf der Liste | Ergebnis |
+  |---|---|---|---|
+  | 500 g Mehl | 1 kg | – | reicht |
+  | 1,5 kg Kartoffeln | 750 g | – | 750 g fehlen |
+  | 750 ml Milch | 0,5 l | – | 250 ml fehlen |
+  | 500 g Mehl | 200 g | 0,1 kg | 200 g fehlen, auf der Liste stehen danach 0,3 kg |
+  | 200 g Milch | 1 l | – | Bitte prüfen |
+  | 500 g Spaghetti | 1 Packung | – | Bitte prüfen |
+  | 500 g Spaghetti | 200 g und 1 Packung | – | Bitte prüfen |
+  | 500 g Spaghetti | 600 g und 1 Packung | – | reicht |
+  | 1 EL Öl | 1 l | – | Bitte prüfen, nicht ausgewählt |
+  | 1 EL Zucker | 1 Stück, 1 g oder ohne Menge | – | Bitte prüfen, nicht ausgewählt |
+  | 1 Prise Zimt | nichts | – | „Zimt“ ohne Menge auf die Liste |
+  | 1 Prise Zimt | nichts | Zimt, egal wie viel | steht schon auf der Liste, bleibt unverändert |
+  | 1,5 Zwiebeln | 1 | – | 1 fehlt (0,5 aufgerundet) |
+  | 2 Zwiebeln | – | 1 Netz | Bitte prüfen („steht als 1 Netz auf der Liste“) |
+  | 500 g Mehl | – | Mehl ohne Menge | Bitte prüfen, der Tipp setzt 500 g |
+  | 500 g Spaghetti | 200 g und 1 Packung | – | nach dem Tipp: 300 g |
+  | 2 Zwiebeln | 1 Netz | 1 | Bitte prüfen, der Tipp erhöht auf 2 |
+  | 2 Zwiebeln und 100 g Zwiebeln | 5 | – | Bitte prüfen |
+  | 500 g Mehl | – | 500 g, abgehakt | reicht |
 - **Vorgemerkt:** Der Knopf merkt das Gericht immer vor (ohne Tag, später im Wochenplan verschiebbar), auch wenn alles da ist („Nichts zu kaufen, vormerken“).
-  Es zählen alle vorgemerkten Gerichte, ob schon eingekauft oder nicht, bis sie gekocht oder entfernt sind oder ihr Tag vorbei ist, ohne Tag höchstens 14 Tage.
-  Ein einfaches „Gekocht“ gibt es deshalb schon in Teil 1, Teil 3 ergänzt das Abziehen vom Vorrat.
+  Es zählen alle vorgemerkten Gerichte, ob schon eingekauft oder nicht, bis sie gekocht oder entfernt sind oder ihr Tag vorbei ist, ohne Tag höchstens 14 Tage
+  (ab der letzten Änderung der Vormerkung). Ein einfaches „Gekocht“ gibt es deshalb schon in Teil 1, Teil 3 ergänzt das Abziehen vom Vorrat. Bis dahin erinnert
+  die Meldung nach „Gekocht“ daran, den Vorrat selbst anzupassen.
 - **Nachträglich ändern:** Mehr Portionen tragen nur den Rest nach, weniger Portionen verringern auf der Liste nichts (Hinweis). „Rückgängig“ nimmt neue Einträge,
   erhöhte Mengen und die Vormerkung zurück. Wird ein vorgemerktes Gericht entfernt, bleiben die Einträge auf der Liste (Hinweis).
 - **Für die Umsetzung:** `shopping/api.ts` und `pantry/api.ts` bekommen neue Funktionen (dazuzählen, Bestand lesen); die vorhandenen verhalten sich unverändert.
   Eintragen belebt vergessene Artikel wieder. Links ohne „https://“ ergänzt die App. Import kennt `is_staple`. Rechte-Test für die drei Tabellen vor dem Probelauf.
-- **Grenzen:** Gekauftes, das nicht in den Vorrat eingebucht wird, kennt die App nicht. Tragen zwei Geräte offline dasselbe Rezept ein, kann etwas doppelt stehen.
+  Rezepte bekommen eine **eigene Zutaten-Erkennung**, die Schnelleingabe des Einkaufs bleibt unverändert (sie liest „1 EL Öl“ als 1 Stück „EL Öl“). Sie versteht
+  Esslöffel, EL, Teelöffel, Prisen, Zehen, Msp., „gestr. EL“, ¾ und 3/4; „2–3“ und „gr.“ (Gramm oder groß?) lässt sie prüfen. Küchenmaße werden **vor** `unitBase`
+  aussortiert (sonst würde EL mit EL verrechnet). „Ohne Menge“ heißt wirklich ohne: `addToList` würde sonst die übliche Menge des Artikels einsetzen.
+- **Grenzen:** Gekauftes, das nicht in den Vorrat eingebucht wird, kennt die App nicht. Wird gekocht, ohne den Vorrat anzupassen, zeigt sie danach zu viel Vorrat an. Tragen zwei Geräte offline dasselbe Rezept ein, kann etwas doppelt stehen.
 - **Gemeinsam im Haushalt**, ohne „Nur für mich“; eigene Rezepte im persönlichen Haushalt. Gäste lesen mit.
 - **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
 - Bestehendes ändert sich nur an drei Stellen (leere Spalte an `items`, Fotoordner, „Konto löschen“). Keine Pakete. `LOCAL_DB_VERSION` wird 13.

@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender und Finanzen (Phase 1b, erweitert um 0003 bis 0022)
--- Spielt die Testnutzer A bis G durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0023)
+-- Spielt die Testnutzer A bis L durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -42,7 +42,8 @@ declare
 begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
     'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
-    'tasks', 'task_completions', 'task_categories', 'notes', 'calendar_events', 'calendar_event_changes', 'finance_entries'] loop
+    'tasks', 'task_completions', 'task_categories', 'notes', 'calendar_events', 'calendar_event_changes', 'finance_entries',
+    'recipes', 'recipe_ingredients', 'meal_plan_entries'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -3213,6 +3214,304 @@ begin
     '347 Nicht angemeldete Besucher dürfen die Prüfung nicht aufrufen');
 end $$;
 
-select 'Alle 349 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0023: Rezepte und Essensplan. Eigene Testnutzer: H Eigentümer, J Mitglied, K Gast, L fremd
+-- -----------------------------------------------------------------------------------------------------
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', x.id::uuid, 'authenticated', 'authenticated', x.mail, '{}', '{}', now(), now()
+  from (values ('88888888-0000-4000-8000-000000000008', 'test-h@homebase.invalid'),
+               ('88888888-0000-4000-8000-000000000009', 'test-j@homebase.invalid'),
+               ('88888888-0000-4000-8000-00000000000a', 'test-k@homebase.invalid'),
+               ('88888888-0000-4000-8000-00000000000b', 'test-l@homebase.invalid')) as x (id, mail);
+
+do $$
+declare
+  h  uuid := '88888888-0000-4000-8000-000000000008';
+  j  uuid := '88888888-0000-4000-8000-000000000009';
+  k  uuid := '88888888-0000-4000-8000-00000000000a';
+  l  uuid := '88888888-0000-4000-8000-00000000000b';
+  hh uuid := gen_random_uuid();   -- gemeinsamer Haushalt von H, J und K
+  hp uuid;                        -- persönlicher Haushalt von H
+  im uuid;                        -- Artikel Mehl im gemeinsamen Haushalt (feste ID wie in 0004)
+  ip uuid;                        -- Artikel Zucker im persönlichen Haushalt
+  rg uuid := gen_random_uuid();   -- gemeinsames Rezept
+  rx uuid := gen_random_uuid();   -- gemeinsames Rezept, gelöscht (deleted_at)
+  rp uuid := gen_random_uuid();   -- Rezept im persönlichen Haushalt
+  zg uuid := gen_random_uuid();   -- Zutat zu rg
+  zp uuid := gen_random_uuid();   -- Zutat zu rp
+  eg uuid := gen_random_uuid();   -- Essensplan mit Rezept, ohne Tag
+  et uuid := gen_random_uuid();   -- Essensplan mit eigenem Text und Tag
+  mj uuid;                        -- J's Mitgliedschaft
+  mf uuid := gen_random_uuid();   -- zweiter Faktor von J
+  bg text;                        -- Rezeptfoto im gemeinsamen Haushalt
+  bp text;                        -- Rezeptfoto im persönlichen Haushalt
+  code_j text;
+  code_k text;
+  tbl text;
+  sql text;
+  res jsonb;
+  vorher jsonb;
+  n int;
+begin
+  -- Aufbau: H legt an, J kommt als Mitglied dazu, K als Gast
+  perform pg_temp.als(h);
+  hp := homebase_private.personal_household_id();
+  im := extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989'::uuid, hh::text || ':item:mehl');
+  ip := extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989'::uuid, hp::text || ':item:zucker');
+  insert into homebase.households (id, name) values (hp, 'Haushalt H');
+  insert into homebase.household_members (id, household_id, user_id, role)
+    values (homebase_private.personal_membership_id(), hp, h, 'owner');
+  perform homebase.create_household(hh, 'Gemeinsam H');
+  code_j := homebase.create_invitation(hh, 'member', 7, null) ->> 'code';
+  code_k := homebase.create_invitation(hh, 'guest', 7, null) ->> 'code';
+  insert into homebase.items (id, household_id, name, name_key) values (im, hh, 'Mehl', 'mehl'), (ip, hp, 'Zucker', 'zucker');
+  perform pg_temp.als(j);
+  perform homebase.accept_invitation(code_j, 'Jo');
+  perform pg_temp.als(k);
+  perform homebase.accept_invitation(code_k, 'Kai');
+
+  -- Anlegen und Signale (send_household_signal ist oben im Test durch die Tabelle signale ersetzt)
+  execute 'reset role';
+  delete from signale;
+  perform pg_temp.als(h);
+  insert into homebase.recipes (id, household_id, title, servings, minutes, instructions, source_url, tags)
+    values (rg, hh, 'Pfannkuchen', 4, 20, E'Rühren.\n\nBacken.', 'https://example.com/rezept', '{Schnell}'),
+           (rx, hh, 'Altes Rezept', 2, null, '', null, '{}');
+  insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id, quantity, unit, note, section)
+    values (zg, hh, rg, im, 400, 'g', 'gesiebt', 'Für den Teig');
+  insert into homebase.meal_plan_entries (id, household_id, recipe_id, servings) values (eg, hh, rg, 4);
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale) = 3
+      and (select count(distinct payload ->> 't') from signale where topic = 'homebase:household:' || hh
+            and payload ->> 't' in ('recipes', 'recipe_ingredients', 'meal_plan_entries')) = 3,
+    '350 Rezept, Zutat und Essensplan senden je Befehl genau ein Signal an den Haushalt');
+  delete from signale;
+  perform pg_temp.als(h);
+  update homebase.recipes set deleted_at = now(), updated_at = '2100-01-01' where id = rx;
+  insert into homebase.recipes (id, household_id, title, servings) values (rp, hp, 'Nur für H', 1);
+  insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (zp, hp, rp, ip);
+  insert into homebase.meal_plan_entries (id, household_id, planned_on, slot, title) values (gen_random_uuid(), hp, '2027-01-01', 'lunch', 'Reste');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where topic = 'homebase:household:' || hh) = 1
+      and (select count(*) from signale where topic = 'homebase:household:' || hp) = 3,
+    '351 auch das Löschen meldet sich; Persönliches geht nur an den persönlichen Haushalt');
+
+  -- Mitglied J: sieht und ändert Gemeinsames, sieht Persönliches von H nicht
+  perform pg_temp.als(j);
+  perform pg_temp.pruefe((select count(*) from homebase.recipes) = 2 and (select count(*) from homebase.recipe_ingredients) = 1
+      and (select count(*) from homebase.meal_plan_entries) = 1 and not exists (select 1 from homebase.recipes where id = rp),
+    '352 ein Mitglied sieht alles Gemeinsame und nichts aus dem persönlichen Haushalt von H');
+  update homebase.recipes set title = 'Eierkuchen', created_by = j, household_id = homebase_private.personal_household_id(), updated_at = '2100-01-02' where id = rg;
+  update homebase.recipe_ingredients set quantity = 500, created_by = j, updated_at = '2100-01-02' where id = zg;
+  update homebase.meal_plan_entries set planned_on = '2027-01-02', slot = 'dinner', listed_at = now(), updated_at = '2100-01-02' where id = eg;
+  perform pg_temp.pruefe((select title = 'Eierkuchen' and created_by = h and household_id = hh from homebase.recipes where id = rg)
+      and (select quantity = 500 and created_by = h from homebase.recipe_ingredients where id = zg)
+      and (select slot = 'dinner' and created_by = h from homebase.meal_plan_entries where id = eg),
+    '353 ein Mitglied darf Gemeinsames ändern; Haushalt und Ersteller stehen fest');
+  update homebase.recipes set title = 'zu alt', updated_at = '2100-01-01' where id = rg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select title = 'Eierkuchen' from homebase.recipes where id = rg), '354 eine ältere Fassung wird verworfen');
+  update homebase.recipes set title = 'gekapert', updated_at = '2100-02-01' where id = rp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '355 Rezepte aus dem persönlichen Haushalt von H lassen sich nicht ändern');
+  begin
+    insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), hp, 'untergeschoben', 1);
+    raise exception 'FEHLER: 356 J darf im persönlichen Haushalt von H nichts anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into homebase.recipes (id, household_id, title, servings, created_by) values (gen_random_uuid(), hh, 'gefälscht', 1, h);
+    raise exception 'FEHLER: 357 J darf kein Rezept im Namen von H anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  insert into homebase.meal_plan_entries (id, household_id, planned_on, slot, title) values (et, hh, '2027-01-03', 'dinner', 'Reste');
+  perform pg_temp.pruefe((select created_by = j from homebase.meal_plan_entries where id = et), '358 ein Mitglied darf den Essensplan füllen, auch mit eigenem Text');
+
+  -- „Haben wir immer da“ am Artikel; eine ältere App, die das Feld nicht kennt, löscht es nicht
+  update homebase.items set is_staple = true, updated_at = '2100-01-01' where id = im;
+  insert into homebase.items (id, household_id, name, name_key, updated_at) values (im, hh, 'Mehl', 'mehl', '2100-01-02')
+    on conflict (id) do update set name = excluded.name, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select is_staple from homebase.items where id = im), '359 „Haben wir immer da“ bleibt, wenn eine ältere App den Artikel speichert');
+  insert into homebase.items (id, household_id, name, name_key)
+    values (extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989'::uuid, hh::text || ':item:ohne angabe'), hh, 'Ohne Angabe', 'ohne angabe');
+  perform pg_temp.pruefe((select is_staple is null from homebase.items where household_id = hh and name_key = 'ohne angabe'), '360 ohne Angabe bleibt das Feld leer');
+
+  -- Verweise bleiben im selben Haushalt, auch für jemanden, der in beiden Haushalten schreiben darf
+  perform pg_temp.als(h);
+  begin
+    insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (gen_random_uuid(), hh, rg, ip);
+    raise exception 'FEHLER: 361 eine Zutat darf nicht auf einen Artikel aus einem anderen Haushalt zeigen';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (gen_random_uuid(), hh, rp, im);
+    raise exception 'FEHLER: 362 eine Zutat darf nicht an einem Rezept aus einem anderen Haushalt hängen';
+  exception when foreign_key_violation then null;
+  end;
+  begin
+    insert into homebase.meal_plan_entries (id, household_id, recipe_id, servings) values (gen_random_uuid(), hh, rp, 2);
+    raise exception 'FEHLER: 363 der Essensplan darf nicht auf ein Rezept aus einem anderen Haushalt zeigen';
+  exception when foreign_key_violation then null;
+  end;
+
+  -- Prüfregeln: Ungültiges wird abgelehnt, Gültiges am Rand geht durch
+  foreach sql in array array[
+    format('insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), %L, '''', 4)', hh),
+    format('insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), %L, ''x'', 0)', hh),
+    format('insert into homebase.recipes (id, household_id, title, servings, source_url) values (gen_random_uuid(), %L, ''x'', 4, ''javascript:alert(1)'')', hh),
+    format('insert into homebase.recipes (id, household_id, title, servings, tags) values (gen_random_uuid(), %L, ''x'', 4, array[null]::text[])', hh),
+    format('insert into homebase.recipes (id, household_id, title, servings, tags) values (gen_random_uuid(), %L, ''x'', 4, array_fill(''a''::text, array[11]))', hh),
+    format('insert into homebase.recipes (id, household_id, title, servings, image_path) values (gen_random_uuid(), %L, ''x'', 4, ''%s/rezepte/%s.webp'')', hh, hp, gen_random_uuid()),
+    format('insert into homebase.recipes (id, household_id, title, servings, image_path) values (gen_random_uuid(), %L, ''x'', 4, ''https://example.com/bild.webp'')', hh),
+    format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id, quantity) values (gen_random_uuid(), %L, %L, %L, 0)', hh, rg, im),
+    format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id, quantity) values (gen_random_uuid(), %L, %L, %L, -5)', hh, rg, im),
+    format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id, quantity) values (gen_random_uuid(), %L, %L, %L, 100001)', hh, rg, im),
+    format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id, unit) values (gen_random_uuid(), %L, %L, %L, '''')', hh, rg, im),
+    format('insert into homebase.meal_plan_entries (id, household_id, recipe_id, title, servings) values (gen_random_uuid(), %L, %L, ''beides'', 4)', hh, rg),
+    format('insert into homebase.meal_plan_entries (id, household_id, planned_on, slot) values (gen_random_uuid(), %L, ''2027-01-01'', ''lunch'')', hh),
+    format('insert into homebase.meal_plan_entries (id, household_id, recipe_id) values (gen_random_uuid(), %L, %L)', hh, rg),
+    format('insert into homebase.meal_plan_entries (id, household_id, planned_on, title) values (gen_random_uuid(), %L, ''2027-01-01'', ''ohne Mahlzeit'')', hh),
+    format('insert into homebase.meal_plan_entries (id, household_id, slot, title) values (gen_random_uuid(), %L, ''lunch'', ''ohne Tag'')', hh),
+    format('insert into homebase.meal_plan_entries (id, household_id, planned_on, slot, title) values (gen_random_uuid(), %L, ''2027-01-01'', ''nachts'', ''x'')', hh)
+  ] loop
+    begin
+      execute sql;
+      raise exception 'FEHLER: 364 diese Eingabe muss abgelehnt werden: %', sql;
+    exception when check_violation then null;
+    end;
+  end loop;
+  insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id, quantity, unit)
+    values (gen_random_uuid(), hh, rg, im, null, null), (gen_random_uuid(), hh, rg, im, 1, 'EL'),
+           (gen_random_uuid(), hh, rg, im, 1, 'Prise'), (gen_random_uuid(), hh, rg, im, 0.5, 'l');
+  perform pg_temp.pruefe((select count(*) from homebase.recipe_ingredients where recipe_id = rg) = 5,
+    '365 ohne Menge, 1 EL, 1 Prise und 0,5 l gehen, auch derselbe Artikel mehrmals im Rezept');
+
+  -- Fotos: Ordner „rezepte“
+  bg := hh::text || '/rezepte/' || gen_random_uuid()::text || '.webp';
+  bp := hp::text || '/rezepte/' || gen_random_uuid()::text || '.webp';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', bg), ('homebase-files', bp);
+  update homebase.recipes set image_path = bg, updated_at = '2100-01-03' where id = rg;
+  perform pg_temp.pruefe((select image_path = bg from homebase.recipes where id = rg), '366 Rezeptfoto hochladen und merken');
+  begin
+    insert into storage.objects (bucket_id, name) values ('homebase-files', hh::text || '/rezepte/' || gen_random_uuid()::text || '.pdf');
+    raise exception 'FEHLER: 367 nur Bilder, keine anderen Dateien';
+  exception when insufficient_privilege then null;
+  end;
+  perform pg_temp.als(j);
+  perform pg_temp.pruefe(exists (select 1 from storage.objects where name = bg) and not exists (select 1 from storage.objects where name = bp),
+    '368 J sieht das gemeinsame Rezeptfoto, das persönliche von H nicht');
+
+  -- Gast K: liest mit, ändert nichts
+  perform pg_temp.als(k);
+  perform pg_temp.pruefe((select count(*) from homebase.recipes) = 2 and (select count(*) from homebase.recipe_ingredients) = 5
+      and (select count(*) from homebase.meal_plan_entries) = 2 and exists (select 1 from storage.objects where name = bg),
+    '369 ein Gast liest Rezepte, Zutaten, Essensplan und Fotos mit');
+  foreach tbl in array array['recipes', 'recipe_ingredients', 'meal_plan_entries'] loop
+    execute format('update homebase.%I set deleted_at = now(), updated_at = ''2100-06-01'' where household_id = $1', tbl) using hh;
+    get diagnostics n = row_count;
+    perform pg_temp.pruefe(n = 0, '370 ein Gast ändert und löscht nichts: ' || tbl);
+  end loop;
+  foreach sql in array array[
+    format('insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), %L, ''vom Gast'', 4)', hh),
+    format('insert into homebase.recipes (id, household_id, title, servings, updated_at) values (%L, %L, ''vom Gast'', 4, ''2100-06-01'')
+              on conflict (id) do update set title = excluded.title, updated_at = excluded.updated_at', rg, hh),
+    format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (gen_random_uuid(), %L, %L, %L)', hh, rg, im),
+    format('insert into homebase.meal_plan_entries (id, household_id, title) values (gen_random_uuid(), %L, ''vom Gast'')', hh),
+    format('insert into storage.objects (bucket_id, name) values (''homebase-files'', ''%s/rezepte/%s.webp'')', hh, gen_random_uuid())
+  ] loop
+    begin
+      execute sql;
+      raise exception 'FEHLER: 371 ein Gast darf nichts anlegen: %', sql;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  delete from storage.objects where name = bg;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '372 ein Gast löscht keine Rezeptfotos');
+
+  -- Fremde L: sieht nichts, legt nichts an
+  perform pg_temp.als(l);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.recipes) and not exists (select 1 from homebase.recipe_ingredients)
+      and not exists (select 1 from homebase.meal_plan_entries) and not exists (select 1 from storage.objects where name in (bg, bp)),
+    '373 ein fremdes Konto sieht weder Rezepte noch Zutaten, Essensplan oder Fotos');
+  foreach sql in array array[
+    format('insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), %L, ''fremd'', 4)', hh),
+    format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (gen_random_uuid(), %L, %L, %L)', hh, rg, im),
+    format('insert into homebase.meal_plan_entries (id, household_id, title) values (gen_random_uuid(), %L, ''fremd'')', hh),
+    format('insert into storage.objects (bucket_id, name) values (''homebase-files'', ''%s/rezepte/%s.webp'')', hh, gen_random_uuid())
+  ] loop
+    begin
+      execute sql;
+      raise exception 'FEHLER: 374 ein fremdes Konto darf nichts anlegen: %', sql;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+
+  -- Endgültig löschen darf niemand, nicht einmal der Eigentümer; Besucher ohne Anmeldung dürfen gar nichts
+  foreach tbl in array array['recipes', 'recipe_ingredients', 'meal_plan_entries'] loop
+    perform pg_temp.als(h);
+    begin
+      execute format('delete from homebase.%I where household_id = $1', tbl) using hh;
+      raise exception 'FEHLER: 375 endgültiges Löschen muss verboten sein: %', tbl;
+    exception when insufficient_privilege then null;
+    end;
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    perform set_config('role', 'anon', true);
+    begin
+      execute format('select count(*) from homebase.%I', tbl) into n;
+      raise exception 'FEHLER: 376 nicht angemeldete Besucher dürfen nichts lesen: %', tbl;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+
+  -- Zweiter Faktor: J hat einen, ist aber nur mit Passwort angemeldet
+  execute 'reset role';
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    values (mf, j, 'Test-Handy J', 'totp', 'verified', now(), now(), 'nur-ein-test');
+  perform pg_temp.als_aal(j, 'aal1');
+  foreach tbl in array array['recipes', 'recipe_ingredients', 'meal_plan_entries'] loop
+    begin
+      execute format('select count(*) from homebase.%I', tbl) into n;
+      raise exception 'FEHLER: 377 ohne Code darf % nicht lesbar sein', tbl;
+    exception when sqlstate 'PT401' then null;
+    end;
+  end loop;
+  begin
+    insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), hh, 'ohne Code', 4);
+    raise exception 'FEHLER: 377b ohne Code darf kein Rezept angelegt werden';
+  exception when sqlstate 'PT401' then null;
+  end;
+  perform pg_temp.als_aal(j, 'aal2');
+  perform pg_temp.pruefe((select count(*) from homebase.recipes) = 2, '378 mit Code sind die Rezepte wieder da');
+
+  -- Konto löschen: H geht, J ist inzwischen auch Eigentümer
+  perform pg_temp.als(h);
+  select id into mj from homebase.household_members where household_id = hh and user_id = j;
+  perform homebase.set_member_role(mj, 'owner');
+  execute 'reset role';
+  vorher := pg_temp.abdruck(array[hh, hp], h);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  res := homebase.account_deletion_files(h);
+  perform pg_temp.pruefe(res ? bp and not res ? bg and jsonb_array_length(res) = 1, '379 auf der Löschliste steht nur das Rezeptfoto aus dem persönlichen Haushalt');
+  perform homebase.delete_account(h);
+  execute 'reset role';
+  set constraints all immediate;
+  set constraints all deferred;
+  perform pg_temp.pruefe(not exists (select 1 from auth.users where id = h)
+      and not exists (select 1 from homebase.recipes where household_id = hp)
+      and not exists (select 1 from homebase.recipe_ingredients where household_id = hp)
+      and not exists (select 1 from homebase.meal_plan_entries where household_id = hp),
+    '380 der persönliche Haushalt ist samt Rezepten, Zutaten und Essensplan weg');
+  perform pg_temp.pruefe((select count(*) from homebase.recipes where household_id = hh and created_by = j) = 2
+      and (select count(*) from homebase.recipe_ingredients where household_id = hh and created_by = j) = 5
+      and (select count(*) from homebase.meal_plan_entries where household_id = hh and created_by = j) = 2
+      and (select title = 'Eierkuchen' and image_path = bg from homebase.recipes where id = rg),
+    '381 Gemeinsames bleibt unverändert und gehört jetzt J');
+  perform pg_temp.pruefe(pg_temp.abdruck(array[hh, hp], h) = vorher, '382 alle anderen Haushalte, Konten und Dateien sind unverändert');
+end $$;
+
+select 'Alle 382 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

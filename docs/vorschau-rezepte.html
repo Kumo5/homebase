@@ -183,26 +183,28 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const base=(q,u)=>u==='kg'?[q*1000,'g']:u==='l'?[q*1000,'ml']:[q,u],num=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const show=(q,u)=>q==null?'':u==='g'&&q>=1000?num(q/1000)+' kg':(num(q)+' '+u).trim();
 /* Der Abgleich, wie im Plan beschrieben */
-const LOOSE=['EL','TL','Prise'];
+const LOOSE=['EL','TL','Prise','Messerspitze','Zehe','Tasse','Schuss','Handvoll'],up=x=>Math.ceil(x-1e-6);
 const check=(name,need,unit,staple,LST,oth)=>{const loose=need==null||LOOSE.includes(unit),[q,u]=need==null?[null,'']:base(need,unit),s=STOCK[name],l=LST[name],o={name,q,u,s,l,loose,oth,miss:0};
  if(staple.has(name))return{...o,k:'staple',why:'Haben wir immer da'};
  const ow=oth&&oth.u===u?oth.q:0,li=l&&!loose&&l[1]===u?l[0]:0,on=l?'Steht schon auf der Liste'+(l[0]==null?'':': '+show(...l)):'';
- if(l&&(loose||l[1]!==u))return{...o,k:'have',why:on};
+ if(l&&loose)return{...o,k:'have',why:on};
+ if(!loose)o.miss=up(Math.min(q,Math.max(0,q+ow-li)));
+ if(l&&l[1]!==u)return{...o,k:'ask',why:on+'. Reicht das?'};
  if(s&&(loose||s[1]!==u))return li>=q+ow&&!loose?{...o,k:'have',why:on}:{...o,k:'ask',why:`Im Vorrat: ${show(...s)}. Reicht das?`};
  if(loose)return{...o,k:'need',why:'Nicht im Vorrat'};
- const h=s?s[0]:0,m=Math.min(q,Math.max(0,q+ow-h-li)),r=ow?`, ${show(ow,u)} braucht ${oth.t}`:'';o.miss=m;
+ const h=s?s[0]:0,m=up(Math.min(q,Math.max(0,q+ow-h-li))),r=ow?`, ${show(ow,u)} braucht ${oth.t}`:'';o.miss=m;
  if(!m)return{...o,k:'have',why:h>=q+ow?`Im Vorrat: ${show(...s)}`:li>=q+ow?on:'Vorrat und Liste reichen zusammen'};
  return{...o,k:'need',why:h||li?`${show(h+li,u)} ${h?li?'im Vorrat und auf der Liste':'im Vorrat':'auf der Liste'}${r}, es fehlen ${show(m,u)}`:OLD[name]||'Nicht im Vorrat'}};
 document.querySelectorAll('[data-app]').forEach(root=>{
  const pad=root.dataset.app==='pad',scr=root.querySelector('[data-scr]'),ov=root.querySelector('[data-ov]');let S={r:0,n:4,lst:{...LIST},plan:['week','shopw'].includes(root.dataset.start)?{1:4,0:4,2:4,3:4,4:2}:{},extra:new Set(),skip:new Set(),staple:new Set(STAPLE),list:'Einkaufsliste',steps:new Set([0]),tag:''},T;
  const $=(q,f)=>root.querySelectorAll(q).forEach(e=>e.onclick=()=>f(e)),close=()=>ov.innerHTML='';
  const toast=(m,undo)=>{root.querySelector('.toast')?.remove();const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.innerHTML=`<span class="g">${m}</span>${undo?'<button type="button">Rückgängig</button>':'<span style="width:10px"></span>'}`;if(undo)e.querySelector('button').onclick=()=>{e.remove();undo()};root.append(e);clearTimeout(T);T=setTimeout(()=>e.remove(),undo?6000:3000)};
- const amt=(r,n,q,u)=>q==null?null:u?q*n/r.n:Math.ceil(q*n/r.n);
+ const amt=(r,n,q,u)=>q==null?null:q*n/r.n;
  const others=(name,skip)=>{let q=0,un='',ts=[];for(const i in S.plan){if(skip(+i))continue;const r=RE[i];for(const [a,x,u] of r.ing)if(a===name&&x!=null&&!LOOSE.includes(u)){const [b,bu]=base(amt(r,S.plan[i],x,u),u);q+=b;un=bu;ts.push(r.t)}}return q?{q,u:un,t:ts.length>1?ts.length+' andere Gerichte':ts[0]}:null};
  const rows=(r,n)=>{const i=RE.indexOf(r);return r.ing.map(([a,q,u,note])=>({...check(a,amt(r,n,q,u),u,S.staple,S.lst,others(a,x=>x===i)),note}))};
  const picked=x=>!S.skip.has(x.name)&&(x.k==='need'||S.extra.has(x.name));
  const missing=r=>r.ing.filter(([a,q,u])=>!S.staple.has(a)&&['need'].includes(check(a,q,u,S.staple,{},null).k)).length;
- const put=(xs)=>{const old={lst:S.lst,plan:{...S.plan}};S.lst={...S.lst};xs.forEach(x=>{const l=S.lst[x.name],add=x.k==='ask'?x.q:x.miss;S.lst[x.name]=x.loose?[null,'']:[(l&&l[1]===x.u?l[0]:0)+add,x.u]});S.extra.clear();return()=>Object.assign(S,old)};
+ const put=(xs)=>{const old={lst:S.lst,plan:{...S.plan}};S.lst={...S.lst};xs.forEach(x=>{const l=S.lst[x.name],add=x.miss;S.lst[x.name]=x.loose?[null,'']:[(l&&l[1]===x.u?l[0]:0)+add,x.u]});S.extra.clear();return()=>Object.assign(S,old)};
  const sheet=(h,b)=>{ov.innerHTML=`<button type="button" class="dim" aria-label="Schließen"></button><div class="sheet" role="dialog" aria-label="${h}"><div class="grab"></div><div class="hd"><h3>${h}</h3><button type="button" class="b" data-x aria-label="Schließen">${I.x}</button></div>${b}</div>`;ov.querySelector('.dim').onclick=ov.querySelector('[data-x]').onclick=close};
  const head=(t,back,acts='')=>`<div class="hd">${back?`<button type="button" class="b bk" data-back aria-label="Zurück">${I.back}</button>`:''}<h3${t.length>17?' style="font-size:21px"':''}>${t}</h3>${acts}${pad?'':`<span class="b" style="margin-right:-10px">${I.cloud}</span>`}</div>`;
  const tabs=a=>`<div class="seg"${pad?' style="width:330px"':''}><button type="button" data-tab="l" class="${a==='l'?'on':''}">Rezepte</button><button type="button" data-tab="w" class="${a==='w'?'on':''}">Wochenplan</button></div>`;
@@ -224,7 +226,7 @@ document.querySelectorAll('[data-app]').forEach(root=>{
   el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{S.n=Math.min(20,Math.max(1,S.n+ +b.dataset.n));re()});
   const sel=el.querySelector('[data-list]');if(sel)sel.onchange=()=>{S.list=sel.value};
   const go=el.querySelector('[data-go]');if(go)go.onclick=()=>{const undo=put(p);S.plan[S.r]=S.n;re();toast(p.length?`${p.length===1?'1 Zutat steht':p.length+' Zutaten stehen'} auf „${S.list}“`:`${r.t} ist vorgemerkt`,()=>{undo();re()})};
-  const gk=el.querySelector('[data-gek]');if(gk)gk.onclick=()=>{const i=S.r,v=S.plan[i];delete S.plan[i];re();toast('Als gekocht vermerkt',()=>{S.plan[i]=v;re()})};
+  const gk=el.querySelector('[data-gek]');if(gk)gk.onclick=()=>{const i=S.r,v=S.plan[i];delete S.plan[i];re();toast('Als gekocht vermerkt. Vorrat bitte selbst anpassen.',()=>{S.plan[i]=v;re()})};
   el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=xs.find(y=>y.name===b.dataset.i);if(x.k==='ask'){S.extra.has(x.name)?S.extra.delete(x.name):S.extra.add(x.name);return re()}info(x,re)});
   const ck=el.querySelector('[data-cook]');if(ck)ck.onclick=cook}
  function info(x,re){const st=S.staple.has(x.name);sheet(x.name,`<div class="sum"><span>Für ${S.n} ${S.n===1?'Portion':'Portionen'}</span><b>${show(x.q,x.u)||'etwas'}</b><span>Im Vorrat</span><b>${x.s?show(...x.s):OLD[x.name]?'nur Abgelaufenes':'nichts'}</b>${x.oth?`<span>Für ${x.oth.t} eingeplant</span><b>${show(x.oth.q,x.oth.u)}</b>`:''}<span>Schon auf einer Liste</span><b>${x.l?show(...x.l)||'ja':'nichts'}</b>${st?'':`<span class="t">Fehlt</span><b class="t">${x.miss?show(x.miss,x.u):x.k==='need'?'ja, ohne Menge':x.k==='ask'?'bitte prüfen':'nichts'}</b>`}</div><button type="button" class="sw2${st?' on':''}" role="switch" aria-checked="${st}" data-st><span class="g">Haben wir immer da<small>Kommt nie von selbst auf die Liste, in keinem Rezept</small></span><i></i></button>${x.k==='need'?`<button type="button" class="go sec" data-sk>${S.skip.has(x.name)?'Doch auf die Liste':'Diesmal nicht kaufen'}</button>`:''}`);
