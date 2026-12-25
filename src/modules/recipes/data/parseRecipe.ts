@@ -14,7 +14,7 @@ export type ParsedRecipe = {
 };
 
 /** „Zutaten“, „Zutaten für 4 Personen“, „Zutaten für den Teig:“, aber nicht „Die Zutaten vermengen“ */
-const INGREDIENTS_HEAD = /^(?:die\s+)?zutaten(?:liste)?(?:\s+für\s+(?:eine?n?|\d+)\s+[^.!?]{1,40}|\s+(?:für\s+)?(?:ca\.?\s+)?\d+(?:\s*(?:-|–|bis)\s*\d+)?(?:\s+\p{L}+\.?)?|\s+für\s+\p{L}+(?:\s+\p{L}+)?|\s[^:]*(?=:$))?(?:\s*\([^()]*\))?\s*:?$/iu;
+const INGREDIENTS_HEAD = /^(?:die\s+)?zutaten(?:liste)?(?:\s+für\s+(?:eine?n?|\d+)\s+[^.!?]{1,40}|\s+(?:für\s+)?(?:(?:ca\.?|circa|etwa|rund)\s+)?\d+(?:\s*(?:-|–|bis)\s*\d+)?(?:\s+\p{L}+\.?)?|\s+für\s+\p{L}+(?:\s+\p{L}+)?|\s[^:]*(?=:$))?(?:\s*\([^()]*\))?\s*:?$/iu;
 /** alles in einer Zeile: „Zutaten: 200 g Mehl, 3 Eier“ */
 const INGREDIENTS_INLINE = /^zutaten(?:liste)?(?:\s+für\s+[^:]{1,30})?\s*:\s*(?!für\s)(\S.*)$/iu;
 /** „Für die Soße“ */

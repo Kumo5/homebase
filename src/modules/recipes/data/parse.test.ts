@@ -153,7 +153,7 @@ describe('Rezepttext', () => {
     }
   });
 
-  it.each(['Die Zutaten:', 'Zutaten für 2 große Bleche', 'Zutaten für eine Springform Ø 26 cm', 'Zutaten (4 Personen)', 'Zutatenliste'])('„%s“ ist eine Überschrift', (head) => {
+  it.each(['Die Zutaten:', 'Zutaten für 2 große Bleche', 'Zutaten für etwa 12 Muffins', 'Zutaten für eine Springform Ø 26 cm', 'Zutaten (4 Personen)', 'Zutatenliste'])('„%s“ ist eine Überschrift', (head) => {
     const r = parseRecipe(`Kuchen\n${head}\nSalz\n200 g Mehl\nZubereitung\nBacken.`);
     expect(r.ingredients.map((i) => i.name)).toEqual(['Salz', 'Mehl']);
     expect(r.instructions).toBe('Backen.');

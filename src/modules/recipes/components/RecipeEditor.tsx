@@ -33,15 +33,23 @@ export function RecipeEditor({
   /** null = neu */
   recipe: RecipeRow | null;
   kitchen: Kitchen;
-  onDone: (saved: boolean) => void;
+  /** ID des gespeicherten Rezepts, null = abgebrochen */
+  onDone: (savedId: string | null) => void;
 }) {
   const { db, userId, householdId } = useData();
   const ctx = { userId, householdId };
   const formId = useId();
   /** Schon gespeichert, auch wenn nur noch das Foto fehlt */
   const [exists, setExists] = useState(recipe !== null);
-  const key = draftKey(ctx, exists ? id : null);
-  const current = () => (recipe ? draftFromRecipe(recipe, kitchen) : EMPTY_DRAFT);
+  /** Weicht nur ab, wenn die ID eines neuen Rezepts schon vergeben war */
+  const [savedId, setSavedId] = useState(id);
+  const key = draftKey(ctx, exists ? savedId : null);
+  // Löscht jemand anders das Rezept, während es hier offen ist, gilt der letzte bekannte Stand
+  // Unter der Adresse kann auch ein fremdes Rezept stehen (zweiter Tab), dann zählt es hier nicht
+  const own = exists && savedId === id ? recipe : null;
+  const known = useRef(own);
+  if (own) known.current = own;
+  const current = () => (exists && known.current ? draftFromRecipe(known.current, kitchen) : EMPTY_DRAFT);
   const [kept] = useState(() => keptDraft(key));
   // Der Stand beim Öffnen, bei einem wiedergefundenen Entwurf der von damals: Ein Abgleich im Hintergrund ändert das Formular nicht
   const [start, setStart] = useState<RecipeDraft>(() => kept?.start ?? current());
@@ -76,9 +84,9 @@ export function RecipeEditor({
     return () => window.removeEventListener('beforeunload', ask);
   }, [dirty]);
 
-  function finish(saved: boolean) {
+  function finish(done: string | null) {
     finished.current = true;
-    onDone(saved);
+    onDone(done);
   }
 
   async function submit(event: FormEvent) {
@@ -91,25 +99,26 @@ export function RecipeEditor({
     if (Object.keys(found).length) return;
     setBusy(true);
     try {
-      const ids = await saveRecipe(db, ctx, id, inputFrom(draft), exists ? inputFrom(start) : null);
+      const { id: rowId, ingredientIds } = await saveRecipe(db, ctx, savedId, inputFrom(draft), exists ? inputFrom(start) : null);
       // Der Text ist gespeichert: Scheitert nur das Foto, bleibt das Formular mit der Meldung offen. Noch einmal speichern
       // baut dann darauf auf und legt nichts doppelt an.
-      const saved = { ...draft, ingredients: draft.ingredients.map((i, index) => ({ ...i, id: ids[index] ?? i.id })) };
+      const saved = { ...draft, ingredients: draft.ingredients.map((i, index) => ({ ...i, id: ingredientIds[index] ?? i.id })) };
       keepDraft(key, null);
       setExists(true);
+      setSavedId(rowId);
       setRestored(false);
       setStart(saved);
       setDraft(saved);
-      const change = await applyImageDraft(db, { table: 'recipes', id, householdId, folder: 'rezepte' }, image);
+      const change = await applyImageDraft(db, { table: 'recipes', id: rowId, householdId, folder: 'rezepte' }, image);
       showImageToast(db, change, draft.title);
-      finish(true);
+      finish(rowId);
     } catch (error) {
       showError(error, 'Rezept speichern');
       setBusy(false);
     }
   }
 
-  const title = recipe ? 'recipes.form.edit' : kept?.fresh ? 'recipes.form.check' : 'recipes.form.new';
+  const title = exists ? 'recipes.form.edit' : kept?.fresh ? 'recipes.form.check' : 'recipes.form.new';
   return (
     <form className="max-w-3xl" noValidate onSubmit={(event) => void submit(event)}>
       <PageHeader title={t(title)} />
@@ -185,7 +194,7 @@ export function RecipeEditor({
 
         <ImagePicker
           id={`${formId}-image`}
-          currentPath={recipe?.image_path ?? null}
+          currentPath={own?.image_path ?? null}
           draft={image}
           onChange={setImage}
           fallback={<UtensilsCrossed aria-hidden className="size-6" />}
@@ -216,7 +225,7 @@ export function RecipeEditor({
           </p>
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => (dirty ? setLeaving(true) : finish(false))}>
+          <Button type="button" variant="outline" onClick={() => (dirty ? setLeaving(true) : finish(null))}>
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
@@ -231,7 +240,7 @@ export function RecipeEditor({
         description={t('recipes.form.leave.text')}
         confirmLabel={t('recipes.form.leave.confirm')}
         destructive
-        onConfirm={() => finish(false)}
+        onConfirm={() => finish(null)}
       />
     </form>
   );

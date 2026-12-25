@@ -303,7 +303,7 @@ Seit `0020` (278–303): Kalender (Probelauf 2026-12-24: 303/303 grün).
 Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelauf 2026-12-24: 323/323 grün).
 `0022` (324–349, angewendet 2026-12-25): Zwei-Faktor-Anmeldung, dazu Einladen und Konto löschen mit Zwei-Faktor. Probelauf 2026-12-25: 349/349 grün;
 dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql` stellt den alten Stand genau her.
-`0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün.
+`0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün, danach angewendet.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)

@@ -186,11 +186,11 @@ du eine neue Phase beginnst.
   Verhalten in ARCHITEKTUR.md „Globale Suche“. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 12, 862 Tests, Browser-Test (360, 820, 1280 px, auch Gast und
   offline) mit erfundenen Konten, Prüfagent (Befunde behoben).
   **Rezepte und Essensplan (Phase 8), Plan bestätigt** (2026-12-25, VISION 6.4). **Teil 1: gebaut, nur lokal eingecheckt, NICHT hochgeladen** (2026-12-25). Modul `src/modules/recipes/`,
-  `LOCAL_DB_VERSION` = 13, keine Pakete, 1028 Tests, Browser-Test (360 px, auch Gast und offline; Ansicht auch 820 und 1280 px) mit erfundenen Konten, Prüfagent (Befunde behoben,
+  `LOCAL_DB_VERSION` = 13, keine Pakete, 1031 Tests, Browser-Test (360 px, auch Gast und offline; Ansicht auch 820 und 1280 px) mit erfundenen Konten, Prüfagent (Befunde behoben,
   Mengenregel Zeile für Zeile bestätigt). Verhalten in ARCHITEKTUR.md „Rezepte, Teil 1“.
-  **`0023_rezepte` ist noch NICHT angewendet**, vom Nutzer aber freigegeben (Abschnitte 1 bis 6, Probelauf 387/387). Das Supabase-Fenster lief nach 10 Minuten ab: nur auslösen, wenn er am PC ist.
-  Danach Vorher-nachher-Vergleich und Advisors. **Reihenfolge:** Migration → Serverfunktion `homebase-clean-household` → App. Serverfunktion und App erst nach seiner Freigabe veröffentlichen.
-  Die App nie vor der Migration hochladen (sie kennt schon die neuen Tabellen und `items.is_staple`).
+  **`0023_rezepte` angewendet** (2026-12-25; Probelauf **387/387**, Text byte-gleich mit der Datei, alle 20 bisherigen Tabellen, Konten, Dateien und Regeln vorher und nachher gleich,
+  Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 16× Unused Index). **Noch offen, jeweils erst nach Freigabe:** Serverfunktion `homebase-clean-household`
+  veröffentlichen, danach die App hochladen, dann Handy-Checkliste. Neues Rezept überschreibt nie ein vorhandenes (`saveRecipe`, mit Tests).
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

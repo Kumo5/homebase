@@ -286,10 +286,24 @@ describe('Rezept speichern', () => {
   it('noch einmal speichern (das Foto war gescheitert) verdoppelt nichts', async () => {
     const db = openDb();
     const input = recipe([ing('Mehl', [500, 'g']), ing('Eier', [2, null])]);
-    const ids = await saveRecipe(db, ctx, 'r1', input, null, NOW);
+    const { ingredientIds: ids } = await saveRecipe(db, ctx, 'r1', input, null, NOW);
     const saved = { ...input, ingredients: input.ingredients.map((i, n) => ({ ...i, id: ids[n]! })) };
-    expect(await saveRecipe(db, ctx, 'r1', saved, saved, LATER)).toEqual(ids);
+    expect(await saveRecipe(db, ctx, 'r1', saved, saved, LATER)).toEqual({ id: 'r1', ingredientIds: ids });
     expect((await load(db)).ingredients.map((i) => i.name)).toEqual(['Mehl', 'Eier']);
+  });
+
+  it.each([['ein vorhandenes', false], ['ein gelöschtes', true]])('ein neues Rezept überschreibt nie %s mit derselben ID', async (_, deleted) => {
+    const db = openDb();
+    await saveRecipe(db, ctx, 'r1', recipe([ing('Mehl', [500, 'g']), ing('Reis')], { title: 'Brot' }), null, NOW);
+    if (deleted) await deleteRecipe(db, 'r1', NOW);
+    const old = async () => JSON.stringify([await db.rows('recipes').get('r1'), await db.rows('recipe_ingredients').where('recipe_id').equals('r1').toArray()]);
+    const before = await old();
+    const saved = await saveRecipe(db, ctx, 'r1', recipe([ing('Eier')], { title: 'Anderes' }), null, LATER);
+    expect(saved.id).not.toBe('r1');
+    expect(await old()).toBe(before);
+    const kitchen = await loadKitchen(db, ctx.householdId);
+    expect(kitchen.recipes.map((r) => r.title).sort()).toEqual(deleted ? ['Anderes'] : ['Anderes', 'Brot']);
+    expect(kitchen.ingredients.get(saved.id)).toHaveLength(1);
   });
 
   it('umsortieren, entfernen, ergänzen', async () => {

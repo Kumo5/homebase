@@ -108,9 +108,9 @@ function RecipesContent() {
         // Text schon gespeichert, nur das Foto fehlte: Die Adresse sagt noch „neu“, das Rezept gibt es aber
         recipe={mode === 'neu' ? found : edited}
         kitchen={kitchen}
-        onDone={(saved) => {
+        onDone={(savedId) => {
           if (from === 'lesen') void navigate(-1);
-          else if (saved || mode === 'bearbeiten') setParams({ rezept: id }, { replace: true, state: { from } });
+          else if (savedId || mode === 'bearbeiten') setParams({ rezept: savedId ?? id }, { replace: true, state: { from } });
           else if (from === 'liste') void navigate(-1);
           else setParams({}, { replace: true });
         }}

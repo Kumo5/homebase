@@ -427,6 +427,7 @@ Schritte (Checkliste):
 - **Einkauf und Vorrat** nur über ihre `api.ts`: `readShopping`, `topUpLists`, `undoTopUpLists`, `readStock`. Eintragen läuft über die Warteschlange des Einkaufs.
 - **Speichern** schreibt nur, was sich gegenüber dem Stand beim Öffnen geändert hat; Änderungen anderer an anderen Feldern bleiben. Öffnen speichert nie.
   Neue Artikel entstehen erst beim Speichern. Ungespeichertes bleibt beim Zurückgehen im Arbeitsspeicher („Weiterschreiben“), samt dem Stand, auf dem es aufbaut, nach dem Schließen der App ist es weg.
+  Neues überschreibt nie Vorhandenes: Ist die ID aus der Adresse schon vergeben (zweiter Tab, gelöschtes Rezept), bekommt das neue Rezept eine eigene.
 - **Umbenannte Artikel:** `repairMergedIngredients` zieht Zutaten mit um, wie bei Liste und Vorrat.
 - **Texterkennung fragt nach**, statt zu raten: „2–3 Eier“, „gr.“ unter 50 (Gramm oder groß?), ähnliche Artikel („Apfel“, „Äpfel“). Ab 50 gilt „gr.“ als Gramm.
 - **Export/Import:** Rezepte und Zutaten ja, Fotos und Vorgemerktes nein.

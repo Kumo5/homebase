@@ -58,17 +58,21 @@ function sameOrder(base: readonly IngredientInput[], next: readonly IngredientIn
 
 /**
  * Neu anlegen (`base` null) oder ändern. Geschrieben wird nur, was hier geändert wurde (`base` = Stand beim Öffnen): Was in der
- * Zwischenzeit jemand anders am selben Rezept geändert oder ergänzt hat, bleibt. Rückgabe: die IDs der Zutaten in der
- * Reihenfolge der Eingabe (null = nicht mehr da), damit ein zweites Speichern nichts doppelt anlegt.
+ * Zwischenzeit jemand anders am selben Rezept geändert oder ergänzt hat, bleibt. Gibt es die ID eines neuen Rezepts schon (zweiter
+ * Tab, alte Adresse, auch gelöscht), bekommt das neue eine eigene: Neues überschreibt nie Vorhandenes.
+ * Rückgabe: die ID des Rezepts und die der Zutaten in der Reihenfolge der Eingabe (null = nicht mehr da), damit ein zweites
+ * Speichern nichts doppelt anlegt.
  */
-export async function saveRecipe(db: HomebaseDB, ctx: HouseholdContext, id: string, input: RecipeInput, base: RecipeInput | null, now = new Date()): Promise<(string | null)[]> {
+export async function saveRecipe(db: HomebaseDB, ctx: HouseholdContext, wantedId: string, input: RecipeInput, base: RecipeInput | null, now = new Date()): Promise<{ id: string; ingredientIds: (string | null)[] }> {
   return inTransaction(db, TABLES, async () => {
     const { ingredients, ...fields } = input;
-    const before = (await db.rows('recipes').get(id)) as RecipeRow | undefined;
+    const found = (await db.rows('recipes').get(wantedId)) as RecipeRow | undefined;
+    const id = found && !base ? crypto.randomUUID() : wantedId;
+    const before = base ? found : undefined;
     if (before && before.household_id !== ctx.householdId) throw new AppError('error.unknown');
     if (!before) await createRow(db, 'recipes', { id, ...fields, image_path: null }, ctx, now);
     else {
-      const patch = base ? changes(base, fields) : fields;
+      const patch = changes(base!, fields);
       // Woanders gelöscht, während hier geschrieben wurde: Gespeichertes geht nicht verloren
       if (before.deleted_at) await restoreRow(db, 'recipes', id, now);
       if (Object.keys(patch).length) await updateRow(db, 'recipes', id, patch, now);
@@ -103,7 +107,7 @@ export async function saveRecipe(db: HomebaseDB, ctx: HouseholdContext, id: stri
     }
     const left = new Set(ingredients.map((i) => i.id));
     for (const row of rows) if (old.has(row.id) && !left.has(row.id)) await softDeleteRow(db, 'recipe_ingredients', row.id, now);
-    return ids;
+    return { id, ingredientIds: ids };
   });
 }
 
