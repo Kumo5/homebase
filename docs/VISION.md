@@ -299,6 +299,33 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - g/kg und ml/l lassen sich umrechnen, „2 EL“ oder „1 Packung“ nicht. Dort fragt die App nach, statt still falsch zu rechnen.
 - „Was kann ich kochen?“ sortiert nach fehlenden Zutaten („alles da“, „2 fehlen“).
 
+**Plan (2026-12-25, noch nicht bestätigt; Vorschau `docs/vorschau-rezepte.html`, Datenbank-Entwurf `docs/entwurf-0023-rezepte.sql`)**
+- **Teil 1:** Rezepte (Zutaten, Portionen, Schritte, Foto, Tags, Link), Rezept aus kopiertem Text einfügen, Zutaten mit einem Tipp auf die Einkaufsliste,
+  Vorgemerktes. Dazu Suche, Plus, Export und Import. **Teil 2:** Wochenplan, Einkauf für die Woche, Kachel „Heute gibt es …“, Essensplan im Kalender.
+  **Teil 3:** Kochmodus, „Gekocht“ zieht auf Wunsch vom Vorrat ab, „Was kann ich kochen?“. Jeder Teil mit eigenem Handytest, eine Migration für alle drei.
+- **Zutat = bekannter Artikel.** Beim Eintippen dieselben Vorschläge wie im Einkauf. Gleich geschrieben passt von selbst; bei Ähnlichem („Zwiebel“, „Zwiebeln“)
+  fragt die App, sie führt nie still zusammen. Neue Artikel entstehen erst beim Speichern des Rezepts. Umbenennen zieht die Zutaten mit (Reparatur wie im Vorrat).
+- **Abgleich** für die gewählten Portionen, schon auf der Rezeptseite zu sehen. Derselbe Artikel an zwei Stellen im Rezept wird vorher zusammengezählt.
+  1. „Haben wir immer da“ (Salz, Öl): nie auf die Liste. 2. Vorrat reicht: nicht auf die Liste. 3. Vorrat reicht nur teilweise: nur die fehlende Menge.
+  4. Steht schon offen auf einer Liste: zählt wie Vorrat. Steht er dort ohne Menge oder in anderer Einheit („1 Netz“), gilt er als eingetragen und bleibt unverändert.
+  5. Vorrat nicht vergleichbar („2 Zwiebeln“, im Vorrat „1 Netz“, ohne Menge, oder nur zum Teil vergleichbar und der Rest reicht nicht): „Bitte prüfen“, nicht
+  ausgewählt, mit einem Tipp dazu. 6. Fehlt: auf die Liste.
+- **Rechnung:** fehlt = Bedarf + Bedarf aller anderen vorgemerkten Gerichte − Vorrat − offene Listeneinträge, mindestens 0 und höchstens der eigene Bedarf.
+  So teilen sich zwei Rezepte nicht dieselben 500 g. Das eigene Gericht zählt nie bei den anderen mit. g↔kg und ml↔l werden umgerechnet, Zählbares
+  aufgerundet. Abgelaufenes zählt nicht (Hinweis). EL, TL, Prise und Zehe kommen ohne Menge auf die Liste. Steht der Artikel dort schon, wird die fehlende
+  Menge dazugezählt (kein zweiter Eintrag).
+- **Vorgemerkt:** Der Knopf merkt das Gericht immer vor (ohne Tag, später im Wochenplan verschiebbar), auch wenn alles da ist („Nichts zu kaufen, vormerken“).
+  Es zählen alle vorgemerkten Gerichte, ob schon eingekauft oder nicht, bis sie gekocht oder entfernt sind oder ihr Tag vorbei ist, ohne Tag höchstens 14 Tage.
+  Ein einfaches „Gekocht“ gibt es deshalb schon in Teil 1, Teil 3 ergänzt das Abziehen vom Vorrat.
+- **Nachträglich ändern:** Mehr Portionen tragen nur den Rest nach, weniger Portionen verringern auf der Liste nichts (Hinweis). „Rückgängig“ nimmt neue Einträge,
+  erhöhte Mengen und die Vormerkung zurück. Wird ein vorgemerktes Gericht entfernt, bleiben die Einträge auf der Liste (Hinweis).
+- **Für die Umsetzung:** `shopping/api.ts` und `pantry/api.ts` bekommen neue Funktionen (dazuzählen, Bestand lesen); die vorhandenen verhalten sich unverändert.
+  Eintragen belebt vergessene Artikel wieder. Links ohne „https://“ ergänzt die App. Import kennt `is_staple`. Rechte-Test für die drei Tabellen vor dem Probelauf.
+- **Grenzen:** Gekauftes, das nicht in den Vorrat eingebucht wird, kennt die App nicht. Tragen zwei Geräte offline dasselbe Rezept ein, kann etwas doppelt stehen.
+- **Gemeinsam im Haushalt**, ohne „Nur für mich“; eigene Rezepte im persönlichen Haushalt. Gäste lesen mit.
+- **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
+- Bestehendes ändert sich nur an drei Stellen (leere Spalte an `items`, Fotoordner, „Konto löschen“). Keine Pakete. `LOCAL_DB_VERSION` wird 13.
+
 ### 6.5 Push-Benachrichtigungen (Phase 11)
 **Ziel:** ganz abschaltbar und einzeln je Art (Aufgaben, Putzplan, Kalender, Vorrat, Fixkosten/Kündigungsfristen, Essensplan, Haushalt) ·
 täglicher Überblick zu einstellbarer Uhrzeit statt vieler Einzelmeldungen · Ruhezeiten · Termin-Erinnerungen mit Vorlauf ·
