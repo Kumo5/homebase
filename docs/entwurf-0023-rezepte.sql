@@ -7,6 +7,7 @@
 --   * Eine Zutat zeigt auf den bekannten Artikel (items). Nur so passen Rezept, Vorrat und Einkaufsliste sicher zusammen.
 --   * Bestehendes ändert sich an drei Stellen: items bekommt eine leere Spalte, die Bilder-Regel kennt den Ordner „rezepte“,
 --     „Konto löschen“ kennt die neuen Tabellen. Keine vorhandene Zeile wird geändert oder gelöscht.
+--   * Neu dazu (Abschnitt 6): eine reine Abfrage für die Serverfunktion, die beim Löschen eines Haushalts dessen Fotos entfernt.
 -- =====================================================================================================
 
 
@@ -230,3 +231,40 @@ begin
   return files;
 end;
 $$;
+
+
+-- 6) Haushalt löschen: Fotos wirklich entfernen (alle Ordner, nicht nur Rezepte). ------------------------------
+-- Bisher wird ein gelöschter Haushalt nur markiert, seine Dateien blieben im Speicher liegen. SQL allein darf Dateien nicht
+-- löschen, das macht die Serverfunktion homebase-clean-household. Diese Funktion sagt ihr nur, welche es sind, und auch das
+-- nur, wenn der Haushalt schon gelöscht ist und die Person dabei Eigentümer war. Sie selbst ändert nichts.
+create function homebase_private.household_deletion_files(p_id uuid, p_user uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  -- Wer erst danach oder schon vorher ausgeschieden ist, hat einen anderen Zeitpunkt als der Haushalt
+  if not exists (select 1 from homebase.households h
+                   join homebase.household_members m on m.household_id = h.id
+                  where h.id = p_id and h.deleted_at is not null
+                    and m.user_id = p_user and m.role = 'owner' and m.deleted_at = h.deleted_at) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  return (
+    select coalesce(jsonb_agg(o.name), '[]')
+      from storage.objects o
+     where o.bucket_id = 'homebase-files' and split_part(o.name, '/', 1) = p_id::text
+  );
+end;
+$$;
+
+create function homebase.household_deletion_files(p_id uuid, p_user uuid)
+returns jsonb language sql stable security invoker set search_path = ''
+as $$ select homebase_private.household_deletion_files(p_id, p_user); $$;
+
+revoke execute on function homebase_private.household_deletion_files(uuid, uuid), homebase.household_deletion_files(uuid, uuid)
+  from public, anon, authenticated;
+grant execute on function homebase_private.household_deletion_files(uuid, uuid), homebase.household_deletion_files(uuid, uuid)
+  to service_role;

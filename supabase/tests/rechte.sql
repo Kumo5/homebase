@@ -3510,8 +3510,60 @@ begin
       and (select title = 'Eierkuchen' and image_path = bg from homebase.recipes where id = rg),
     '381 Gemeinsames bleibt unverändert und gehört jetzt J');
   perform pg_temp.pruefe(pg_temp.abdruck(array[hh, hp], h) = vorher, '382 alle anderen Haushalte, Konten und Dateien sind unverändert');
+
+  -- Haushalt löschen: Die Serverfunktion bekommt alle Fotos genannt, aber erst danach und nur für den Eigentümer
+  bp := hh::text || '/privat/' || j::text || '/' || gen_random_uuid()::text || '.webp';
+  insert into storage.objects (bucket_id, name) values ('homebase-files', bp);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  begin
+    perform homebase.household_deletion_files(hh, j);
+    raise exception 'FEHLER: 383 solange der Haushalt besteht, darf es keine Löschliste geben';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'not_allowed' then raise; end if;
+  end;
+  perform pg_temp.als_aal(j, 'aal2');
+  perform homebase.delete_household(hh);
+  begin
+    perform homebase.household_deletion_files(hh, j);
+    raise exception 'FEHLER: 384 die Löschliste darf nur die Serverfunktion abrufen';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  select count(*) into n from storage.objects where name like hh::text || '/%';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  res := homebase.household_deletion_files(hh, j);
+  perform pg_temp.pruefe(n = 2 and res ? bg and res ? bp and jsonb_array_length(res) = 2,
+    '385 nach dem Löschen stehen Rezeptfoto und privates Notizfoto auf der Liste, sonst nichts');
+  foreach sql in array array[k::text, l::text] loop
+    begin
+      perform homebase.household_deletion_files(hh, sql::uuid);
+      raise exception 'FEHLER: 386 Gast und fremdes Konto bekommen keine Löschliste';
+    exception when insufficient_privilege then
+      if sqlerrm <> 'not_allowed' then raise; end if;
+    end;
+  end loop;
+  -- Wer als Eigentümer schon früher ausgeschieden ist, ebenfalls nicht
+  execute 'reset role';
+  update homebase.household_members set role = 'owner', deleted_at = now() - interval '1 day', updated_at = '2100-01-01'
+   where household_id = hh and user_id = k;
+  perform pg_temp.pruefe((select role = 'owner' and deleted_at < now() from homebase.household_members where household_id = hh and user_id = k),
+    '386b Aufbau: K gilt als früherer Eigentümer');
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  begin
+    perform homebase.household_deletion_files(hh, k);
+    raise exception 'FEHLER: 386c frühere Eigentümer bekommen keine Löschliste';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'not_allowed' then raise; end if;
+  end;
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from storage.objects where name like hh::text || '/%') = n
+      and (select count(*) from homebase.recipes where household_id = hh) = 2,
+    '387 das Abfragen der Liste ändert nichts');
 end $$;
 
-select 'Alle 382 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 387 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

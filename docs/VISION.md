@@ -360,6 +360,11 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
   Rezepte bekommen eine **eigene Zutaten-Erkennung**, die Schnelleingabe des Einkaufs bleibt unverändert (sie liest „1 EL Öl“ als 1 Stück „EL Öl“). Sie versteht
   Esslöffel, EL, Teelöffel, Prisen, Zehen, Msp., „gestr. EL“, ¾ und 3/4; „2–3“ und „gr.“ (Gramm oder groß?) lässt sie prüfen. Küchenmaße werden **vor** `unitBase`
   aussortiert (sonst würde EL mit EL verrechnet). „Ohne Menge“ heißt wirklich ohne: `addToList` würde sonst die übliche Menge des Artikels einsetzen.
+- **Haushalt löschen entfernt Fotos (Wunsch 2026-12-25, Entwurf):** `household_deletion_files` (0023, Abschnitt 6) und Serverfunktion `homebase-clean-household`.
+  Die App merkt sich die Haushalts-ID vor `delete_household`, ruft die Funktion danach auf und versucht es bei Abbruch später erneut. Bei `not_allowed` prüft sie,
+  ob der Haushalt noch besteht. Nur eben gelöschte Haushalte, nie rückwirkend. Dialogtext: „Fotos werden endgültig gelöscht“. Danach DATENBANK.md anpassen
+  (Wiederherstellen per SQL gilt dann nicht mehr für Fotos). Reihenfolge: Migration, Serverfunktion, App. Ordner „rezepte“ auch in `storageUsage`.
+- **Mengenregel:** Die letzten Ergänzungen prüft der Prüfagent beim Bauen von Teil 1 noch einmal (Wunsch 2026-12-25).
 - **Grenzen:** Gekauftes, das nicht in den Vorrat eingebucht wird, kennt die App nicht. Wird gekocht, ohne den Vorrat anzupassen, zeigt sie danach zu viel Vorrat an. Tragen zwei Geräte offline dasselbe Rezept ein, kann etwas doppelt stehen.
 - **Gemeinsam im Haushalt**, ohne „Nur für mich“; eigene Rezepte im persönlichen Haushalt. Gäste lesen mit.
 - **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
