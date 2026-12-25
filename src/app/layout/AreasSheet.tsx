@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Minus, Plus, SlidersHorizontal } from 'lucide-react';
+import { Minus, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { barAreas, currentBar, currentSide, MAX_BAR_ITEMS, nextBar, nextSide, nowKnown, sideAreas } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest } from '@/shared/modules/types';
+import { SEARCH_PATH } from '@/shared/search/types';
 import { ArrangeList, InactiveRow, isSorting, useKeepFocus } from '@/shared/ui/arrange-list';
 import { Button } from '@/shared/ui/button';
 import { ModuleIcon } from '@/shared/ui/module-icon';
@@ -37,7 +38,10 @@ export function AreasSheet({
   shown: ModuleManifest[];
   barRef: React.RefObject<HTMLElement | null>;
 }) {
+  const navigate = useNavigate();
   const [chosen, setAdapting] = useState(false);
+  /** Zur Suche gegangen: Dann gehört der Fokus ins Suchfeld und nicht zurück auf „Alle“ */
+  const toSearch = useRef(false);
   // Beim nächsten Öffnen wieder mit dem Raster beginnen
   if (!open && chosen) setAdapting(false);
   const adapting = chosen || adapt;
@@ -60,6 +64,11 @@ export function AreasSheet({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          if (toSearch.current) {
+            toSearch.current = false;
+            document.querySelector<HTMLElement>('input[data-global-search]')?.focus({ preventScroll: true });
+            return;
+          }
           barRef.current?.querySelector<HTMLElement>('[aria-haspopup=dialog]')?.focus({ preventScroll: true });
         }}
         onEscapeKeyDown={(event) => isSorting() && event.preventDefault()}
@@ -78,6 +87,20 @@ export function AreasSheet({
           ) : (
             <>
               <SheetDescription className="sr-only">{t('nav.allHint')}</SheetDescription>
+              {/* iPad und PC haben die Suche in der Seitenleiste */}
+              {phone && areas.length ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toSearch.current = true;
+                    void navigate(SEARCH_PATH, { replace: true });
+                  }}
+                  className="mb-3 flex h-12 w-full items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 text-left text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <Search aria-hidden className="size-5 shrink-0" />
+                  {t('search.placeholder')}
+                </button>
+              ) : null}
               <AreaGrid areas={areas} onClose={onClose} />
               <Button
                 variant="ghost"

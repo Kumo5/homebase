@@ -36,7 +36,8 @@ import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { notify } from '@/shared/ui/notify';
-import { AddItemBar, type AddItemTexts } from '@/shared/catalog/AddItemBar';
+import { AddItemBar } from '@/shared/catalog/AddItemBar';
+import { ADD_TEXTS } from '../components/addTexts';
 import { EntryEditSheet } from '../components/EntryEditSheet';
 import { CheckedEntries, EntryGroups } from '../components/EntryGroups';
 import { FilterBar, HiddenHint } from '../components/FilterBar';
@@ -46,6 +47,7 @@ import { ListSwitcher } from '../components/ListSwitcher';
 import { colorClasses, priorityIcon } from '../components/priorityStyle';
 import { ShoppingMode } from '../components/ShoppingMode';
 import { SortEntries } from '../components/SortEntries';
+import { addQueued } from '../data/addQueue';
 import { applyEntryFilter, NO_FILTER, useEntryFilter } from '../data/filter';
 import { checkedEntries, groupOpenEntries, toEntryViews, type EntryView } from '../data/grouping';
 import {
@@ -61,7 +63,6 @@ import {
 import { saveEntryEdit } from '../data/merge';
 import { priorityInfo, storedPriorityId } from '../data/priorities';
 import {
-  addToList,
   createList,
   deleteList,
   deleteLists,
@@ -81,16 +82,6 @@ import { showImageToast } from '@/shared/files/imageToast';
 import { applyImageDraft } from '@/shared/files/store';
 import type { ImageDraft } from '@/shared/files/types';
 
-const ADD_TEXTS: AddItemTexts = {
-  label: 'shopping.add.label',
-  placeholder: 'shopping.add.placeholder',
-  submit: 'shopping.add.submit',
-  suggestions: 'shopping.suggestions',
-  newItem: 'shopping.add.new',
-  favorites: 'shopping.favorites',
-  favoriteAdd: 'shopping.favorites.add',
-};
-
 /** Schreibfehler: technische Details in die Konsole, verständliche Meldung an die Person */
 function showError(error: unknown, context: string) {
   reportError(error, context);
@@ -100,12 +91,6 @@ function showError(error: unknown, context: string) {
 function run(task: Promise<unknown>, context: string) {
   task.catch((error: unknown) => showError(error, context));
 }
-
-/**
- * Hinzufügen läuft streng nacheinander: Ein Doppeltipp auf einen Favoriten sieht beim zweiten Mal den
- * ersten Eintrag schon und legt keinen zweiten an.
- */
-let addQueue: Promise<unknown> = Promise.resolve();
 
 /**
  * Einkauf. Ansichten über die Adresse (Zurück-Taste führt jeweils zurück):
@@ -258,25 +243,10 @@ export default function ShoppingPage() {
 
   async function handleAdd(input: QuickInput) {
     if (!activeList) return;
-    const listId = activeList.id;
     glide();
-    const task = addQueue.then(() => addToList(db, ctx, listId, input));
-    addQueue = task.catch(() => undefined);
     try {
-      const result = await task;
-      if (result.status === 'exists') {
-        const name = result.item.name;
-        const priority = info.byId.get(result.entry.priority_id ?? '')?.name ?? '';
-        notify.info(
-          result.quantityChanged && result.priorityChanged
-            ? t('shopping.add.alreadyBoth', { name, priority })
-            : result.priorityChanged
-              ? t('shopping.add.alreadyPriority', { name, priority })
-              : result.updated
-                ? t('shopping.add.alreadyUpdated', { name })
-                : t('shopping.add.already', { name }),
-        );
-      }
+      const { known } = await addQueued(db, ctx, activeList.id, input);
+      if (known) notify.info(known);
     } catch (error) {
       showError(error, 'Artikel hinzufügen');
       throw error;

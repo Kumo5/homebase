@@ -395,6 +395,26 @@ Schritte (Checkliste):
 
 ---
 
+### Globale Suche und „Schnell hinzufügen“ (2026-12-25)
+- **Aufbau:** `shared/search/` rechnet und zeichnet nichts Bereichseigenes: `match.ts` (Wörter, Markieren, Ausschnitt, Reihenfolge; mit Tests),
+  `useSearch.ts` (lädt die Bereiche, liest live aus Dexie). Jeder Bereich liefert über `search` im Manifest alles Durchsuchbare als
+  `SearchEntry` (`modules/<m>/search.ts`), nachgeladen erst beim Suchen. Seite: `app/pages/SearchPage.tsx`, Adresse `/suche?q=`.
+- **Datenschutz:** nur der aktive Haushalt, nur lokal, nur gelesen. Ein Bereich gibt nie rohe Zeilen weiter, sondern nutzt seine Funktion, die
+  Gelöschtes und fremdes Privates aussiebt (`visibleNotes`, `visibleEntries`, `calendarRows`, `toTaskViews`). Test für alle Bereiche:
+  `src/app/search.test.ts`. Gäste: keine Finanzen. Auf dem Gerät ausgeblendete Bereiche fehlen.
+- **Verborgene Beträge:** Treffer der Finanzen zeigen Beträge nur über `Money`. Beim Auge bleibt auch der Notiztext verdeckt (`secret`).
+- **Treffer:** Alle Wörter müssen vorkommen (ohne Groß/Klein, Umlautpunkte, Akzente; „Aepfel“ findet „Äpfel“ nicht). Genau so Benanntes zuerst, dann
+  Titel, dann Text, zuletzt Erledigtes und Vergangenes. Serien stehen einmal da (`nearestOccurrence`), dazu Tage mit eigenem Text.
+  Je Bereich drei Treffer, dann „Alle N anzeigen“.
+- **Zurück:** Aufgeklapptes und Rollstand stehen im Verlauf (`state`), die Eingabe per `replace` in der Adresse. Notizen bekommen `state.from = 'suche'`.
+  Gäste landen bei Aufgaben und Vorrat in der passenden Ansicht, dort gibt es für sie kein Blatt.
+- **Taste „/“** (`useSearchKey`): nie beim Schreiben, bei offenem Blatt oder Menü.
+- **Plus:** `quickAdd` im Manifest: eine einmalige Adresse (Aufgabe, Termin, Notiz) oder ein eigener Inhalt (Einkauf, `QuickAddToList`). Eintragen
+  läuft mit der Einkaufsseite über dieselbe Warteschlange (`shopping/data/addQueue.ts`). Vorlagen entstehen erst beim Öffnen von „Einkauf“.
+- **Startseite:** Die Zeile ist ein Element mit der ID `search` (`SEARCH_TILE`) in `tileOrder`/`hiddenTiles`. Kennt eine gespeicherte Reihenfolge sie noch
+  nicht, steht sie ganz oben (`homeOrder`).
+- **Bekannte Grenze:** Ist in einer Einkaufsliste auf diesem Gerät ein Geschäft gefiltert, kann der gefundene Eintrag dort ausgeblendet sein; die Liste sagt das.
+
 ## 5. Wichtige Entscheidungen
 
 | # | Entscheidung | Begründung |

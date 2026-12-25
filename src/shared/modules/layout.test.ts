@@ -6,7 +6,7 @@ import { personalHouseholdId } from '@/shared/household/ids';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, sortBySaved, toggleId } from './layout';
+import { changeLayout, currentBar, currentSide, defaultBar, defaultSide, fullOrder, homeOrder, mergeOrder, nextBar, nextSide, nowKnown, readLayout, SEARCH_TILE, sortBySaved, toggleId } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const STANDARD = { tileOrder: [], hiddenTiles: [], bar: null, side: null, barKnown: null, sideKnown: null, name: null };
@@ -61,6 +61,18 @@ describe('Reihenfolge', () => {
     expect(toggleId(['a'], 'a', true)).toEqual(['a']);
     expect(toggleId(['a', 'b'], 'a', false)).toEqual(['b']);
   });
+});
+
+describe('Suche auf der Startseite', () => {
+  it('steht ohne eigenen Platz ganz oben, auch über einer schon eigenen Reihenfolge', () => {
+    expect(homeOrder([], ['a', SEARCH_TILE])).toEqual([SEARCH_TILE, 'a']);
+    expect(homeOrder(['b', 'a'], [SEARCH_TILE, 'a', 'b'])).toEqual([SEARCH_TILE, 'b', 'a']);
+  });
+  it('bleibt, wo man sie hinschiebt', () => {
+    const moved = mergeOrder(homeOrder(['b', 'a'], [SEARCH_TILE, 'a', 'b']), ['b', SEARCH_TILE, 'a']);
+    expect(homeOrder(moved, [SEARCH_TILE, 'a', 'b'])).toEqual(['b', SEARCH_TILE, 'a']);
+  });
+  it('mischt sich nicht in andere Reihenfolgen ein', () => expect(homeOrder(['b'], ['a', 'b'])).toEqual(['b', 'a']));
 });
 
 describe('nextBar', () => {

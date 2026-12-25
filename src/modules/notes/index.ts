@@ -16,6 +16,8 @@ export const notesModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/NotesPage')),
   dashboardTile: lazy(() => import('./components/NotesTile')),
+  search: () => import('./search').then((m) => m.search),
+  quickAdd: { label: 'quickAdd.note', to: '/notizen?neu=notiz' },
   syncTables: notesTables,
   importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

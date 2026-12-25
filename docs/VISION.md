@@ -330,7 +330,9 @@ Haushalts-Ereignisse.
 - Die monatliche Export-Erinnerung kommt beim Import mit; globale Suche und „Schnell hinzufügen“ nach dem Finanzplaner.
 - **Spätere Idee (Wunsch 2026-12-24, jetzt nicht bauen):** Fotos in Export und Import, z. B. als ZIP, damit der Export eine vollständige Sicherung ist.
 
-### 6.6a Globale Suche und „Schnell hinzufügen“ (Vorschlag 2026-12-25, noch nicht bestätigt; Vorschau `docs/vorschau-suche.html`)
+### 6.6a Globale Suche und „Schnell hinzufügen“ (Plan bestätigt und umgesetzt 2026-12-25; Vorschau `docs/vorschau-suche.html`)
+- **Ergänzungen des Nutzers:** (1) Sind Finanzbeträge über das Auge verborgen, zeigen auch die Suchtreffer keine Beträge (und keinen Notiztext der Finanzen, darin
+  kann einer stehen). (2) Das Suchfeld ist auf der Startseite ein Element wie die Kacheln: ausblendbar und verschiebbar.
 - Startseite: Zeile „Überall suchen“ mit Plus. iPad/PC zusätzlich „Suche“ in der Seitenleiste und Taste „/“, Handy oben im Blatt „Alle“.
 - Eigene Seite `/suche?q=`, nach Bereich gruppiert. Alle Wörter müssen vorkommen (`searchKey`); Titel zuerst, Erledigtes und Vergangenes zuletzt. Der Treffer zeigt,
   wo das Wort steht. Nur der aktive Haushalt, nur lokal, nur gelesen. Ohne Ausgeblendetes, bei Gästen ohne Finanzen.

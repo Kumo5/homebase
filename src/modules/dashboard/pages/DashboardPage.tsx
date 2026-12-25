@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { EyeOff, Pencil, Settings, Sprout } from 'lucide-react';
+import { EyeOff, Pencil, Search, Settings, Sprout } from 'lucide-react';
 import { Link } from 'react-router';
 import { t } from '@/shared/i18n';
 import { formatLongDate } from '@/shared/i18n/format';
@@ -10,7 +10,7 @@ import { greeting } from '@/shared/lib/greeting';
 import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
-import { sortBySaved } from '@/shared/modules/layout';
+import { SEARCH_TILE, sortBySaved } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { Button } from '@/shared/ui/button';
@@ -19,7 +19,12 @@ import { useData } from '@/shared/sync/DataProvider';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ExportReminder } from '../components/ExportReminder';
-import { TILE_GRID, TilesList, TilesSheet } from '../components/TilesEditor';
+import { SearchRow } from '../components/SearchRow';
+import { TILE_GRID, TilesList, TilesSheet, type HomeItem } from '../components/TilesEditor';
+
+const SEARCH_ITEM: HomeItem = { id: SEARCH_TILE, title: 'quickAdd.tile', icon: Search, accent: 'default' };
+/** Gäste haben kein Plus */
+const SEARCH_ITEM_GUEST: HomeItem = { ...SEARCH_ITEM, title: 'search.title' };
 
 /** Uhrzeit, die mitläuft: Die App bleibt am Handy oft tagelang offen */
 function useNow(): Date {
@@ -42,7 +47,7 @@ function useNow(): Date {
  */
 export default function DashboardPage() {
   const now = useNow();
-  const { db, userId, householdId } = useData();
+  const { db, userId, householdId, canWrite } = useData();
   const displayName = useLiveQuery(() => ownDisplayName(db, householdId, userId), [db, householdId, userId]);
   const modules = useModules();
   const { hidden } = useHiddenModules();
@@ -60,15 +65,11 @@ export default function DashboardPage() {
     if (!isPhone) (edit.open ? doneRef : openerRef).current?.focus({ preventScroll: true });
   }, [edit.open, isPhone]);
 
-  // Alle Kacheln der Bereiche, die auf diesem Gerät nicht ganz ausgeblendet sind
-  const tiles = useMemo(
-    () =>
-      sortBySaved(
-        modules.filter((m) => m.dashboardTile && !hidden.has(m.id)).sort((a, b) => a.order - b.order),
-        layout.tileOrder,
-      ),
-    [modules, hidden, layout.tileOrder],
-  );
+  // Die Suche und alle Kacheln der Bereiche, die auf diesem Gerät nicht ganz ausgeblendet sind
+  const tiles = useMemo(() => {
+    const areas = modules.filter((m) => m.dashboardTile && !hidden.has(m.id)).sort((a, b) => a.order - b.order);
+    return areas.length ? sortBySaved<HomeItem>([canWrite ? SEARCH_ITEM : SEARCH_ITEM_GUEST, ...areas], layout.tileOrder) : [];
+  }, [modules, hidden, layout.tileOrder, canWrite]);
   const shown = tiles.filter((m) => !layout.hiddenTiles.includes(m.id));
 
   if (edit.open && !isPhone) {
@@ -108,7 +109,8 @@ export default function DashboardPage() {
       {shown.length ? (
         <section aria-label={t('dashboard.tiles')} className={cn('grid gap-4', TILE_GRID)}>
           {shown.map((m) => {
-            const Tile = m.dashboardTile!;
+            if (m.id === SEARCH_TILE) return <SearchRow key={m.id} />;
+            const Tile = modules.find((x) => x.id === m.id)!.dashboardTile!;
             return (
               <Suspense key={m.id} fallback={<div className="h-32 rounded-2xl border border-border bg-card" aria-hidden />}>
                 <Tile />

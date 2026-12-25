@@ -76,7 +76,7 @@ function NotesContent() {
 
   if (!data || wantsNew || isRetired) return <LoadingScreen label={t('module.notes')} />;
 
-  const toList = () => (from === 'liste' ? navigate(-1) : setParams({}, { replace: true }));
+  const toList = () => (from === 'liste' || from === 'suche' ? navigate(-1) : setParams({}, { replace: true }));
   const startNew = () => setParams({ notiz: crypto.randomUUID(), modus: 'neu' }, { state: { from: 'liste' } });
 
   async function remove(note: NoteRow): Promise<boolean> {
@@ -136,6 +136,7 @@ function NotesContent() {
         note={note}
         creatorName={note.created_by === userId ? null : (data.creators.get(note.created_by) ?? t('members.former'))}
         shared={!household?.personal}
+        fromSearch={from === 'suche'}
         onBack={() => void toList()}
         onEdit={() => setParams({ notiz: id, modus: 'bearbeiten' }, { state: { from: 'lesen' } })}
         onDelete={() => void remove(note)}

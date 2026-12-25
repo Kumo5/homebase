@@ -1,5 +1,6 @@
 import { Suspense, useMemo, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import { Search } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { useFadeOnChange } from '@/shared/lib/motion';
@@ -11,17 +12,19 @@ import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest } from '@/shared/modules/types';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
+import { SEARCH_PATH } from '@/shared/search/types';
 import { SessionBanner, SyncAnnouncer, SyncIndicator } from '@/shared/sync/SyncIndicator';
 import { AreasSheet } from './AreasSheet';
 import { AllAreasButton, BottomNavItem, isInside, SideAllButton, SideNavItem, toItem } from './NavItem';
 import { Logo } from './Logo';
+import { useSearchKey } from './useSearchKey';
 
 /**
  * App-Rahmen:
  * - Handy (< 768 px): Inhalt + untere Leiste („Start“, bis zu drei selbst gewählte Bereiche, „Alle“)
  * - Tablet (768–1023 px): schmale Seitenleiste nur mit Symbolen
  * - PC (≥ 1024 px): Seitenleiste mit Symbol und Namen
- * Seitenleiste: „Start“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen.
+ * Seitenleiste: „Start“, „Suche“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen.
  */
 export function AppShell() {
   const modules = useModules();
@@ -29,9 +32,9 @@ export function AppShell() {
   const { layout } = useLayout();
   const nav = useMemo(() => buildNavigation(modules, hidden, layout), [modules, hidden, layout]);
   const { pathname, state } = useLocation();
-  // Handy: Die Einstellungen gehören zur Startseite (Zahnrad dort), also leuchtet währenddessen „Start“
-  const atHome = pathname === '/' || nav.fromHome.some((m) => isInside(pathname, m.path));
-  const sidebar = [...(nav.start ? [nav.start] : []), ...nav.side];
+  // Handy: Einstellungen und Suche gehören zur Startseite, also leuchtet währenddessen „Start“
+  const atHome = pathname === '/' || pathname === SEARCH_PATH || nav.fromHome.some((m) => isInside(pathname, m.path));
+  useSearchKey();
   const activeFor = (id: string) => (id === nav.start?.id ? atHome : undefined);
 
   const contentRef = useFadeOnChange<HTMLDivElement>(pathname);
@@ -43,13 +46,15 @@ export function AppShell() {
   const sideRef = useRef<HTMLElement>(null);
   const shown = isPhone ? nav.bar : nav.side;
   const inOtherArea = nav.areas.some((m) => isInside(pathname, m.path) && !shown.includes(m));
-  const sideItem = (m: ModuleManifest) => (
-    <div key={m.id} className="shrink-0">
+  const searchItem = { path: SEARCH_PATH, label: t('search.title'), icon: Search, accent: 'default' as const, shortcut: '/' };
+  const sideItem = (m: ModuleManifest) => sideRow(m.id, toItem(m));
+  const sideRow = (key: string, item: ReturnType<typeof toItem>) => (
+    <div key={key} className="shrink-0">
       <div className="lg:hidden">
-        <SideNavItem item={toItem(m)} compact active={sheetOpen ? false : undefined} sheet={sheet} />
+        <SideNavItem item={item} compact active={sheetOpen ? false : undefined} sheet={sheet} />
       </div>
       <div className="hidden lg:block">
-        <SideNavItem item={toItem(m)} compact={false} active={sheetOpen ? false : undefined} sheet={sheet} />
+        <SideNavItem item={item} compact={false} active={sheetOpen ? false : undefined} sheet={sheet} />
       </div>
     </div>
   );
@@ -83,7 +88,9 @@ export function AppShell() {
         <nav aria-label={t('nav.main')} className={cn('flex min-h-0 flex-1 flex-col gap-2', sheetOpen && 'pointer-events-auto')}>
           {/* Reicht die Höhe nicht, rollen nur die Bereiche; die Einstellungen bleiben immer sichtbar */}
           <div className="-m-1 flex min-h-0 flex-1 scrollbar-none flex-col gap-1 overflow-y-auto overscroll-contain p-1">
-            {sidebar.map(sideItem)}
+            {nav.start ? sideItem(nav.start) : null}
+            {sideRow('search', searchItem)}
+            {nav.side.map(sideItem)}
             <SideAllButton active={sheetOpen || inOtherArea} open={sheetOpen} onClick={sheetOpen ? overlay.hide : overlay.show} />
           </div>
           <div className="border-t border-border pt-2">{nav.fromHome.map(sideItem)}</div>

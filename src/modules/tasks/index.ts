@@ -16,6 +16,8 @@ export const tasksModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/TasksPage')),
   dashboardTile: lazy(() => import('./components/TasksTile')),
+  search: () => import('./search').then((m) => m.search),
+  quickAdd: { label: 'quickAdd.task', to: '/aufgaben?ansicht=heute&neu=aufgabe' },
   syncTables: tasksTables,
   importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

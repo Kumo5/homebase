@@ -5,7 +5,14 @@ import { cn } from '@/shared/lib/utils';
 import { accentClasses } from '@/shared/modules/accent';
 import type { ModuleAccent, ModuleManifest } from '@/shared/modules/types';
 
-type Item = { path: string; label: string; icon: LucideIcon; accent: ModuleAccent };
+type Item = {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  accent: ModuleAccent;
+  /** Taste am PC */
+  shortcut?: string;
+};
 
 export function toItem(m: ModuleManifest): Item {
   return { path: m.path, label: t(m.title), icon: m.icon, accent: m.accent };
@@ -118,6 +125,11 @@ export function SideNavItem({ item, compact, active, sheet }: { item: Item; comp
             aria-hidden
           />
           {compact ? null : <span className="truncate">{item.label}</span>}
+          {item.shortcut && !compact ? (
+            <kbd aria-hidden className="ml-auto rounded-md border border-border px-1.5 text-sm [@media(pointer:coarse)]:hidden">
+              {item.shortcut}
+            </kbd>
+          ) : null}
         </>
       )}
     </NavLink>

@@ -125,9 +125,18 @@ export function fullOrder(saved: readonly string[], known: readonly string[]): s
   return [...saved, ...known.filter((id) => !saved.includes(id))];
 }
 
+/** Zeile mit Suchfeld und Plus: auf der Startseite ein Element wie jede Kachel (Wunsch vom 2026-12-25) */
+export const SEARCH_TILE = 'search';
+
+/** Reihenfolge der Startseite. Solange niemand sie verschoben hat, steht die Suche ganz oben, auch über einer schon eigenen Reihenfolge. */
+export function homeOrder(saved: readonly string[], known: readonly string[]): string[] {
+  const search = known.includes(SEARCH_TILE) && !saved.includes(SEARCH_TILE) ? [SEARCH_TILE] : [];
+  return fullOrder([...search, ...saved], known);
+}
+
 /** Sortiert Module nach der gespeicherten Reihenfolge */
 export function sortBySaved<M extends { id: string }>(modules: readonly M[], saved: readonly string[]): M[] {
-  const order = fullOrder(saved, modules.map((m) => m.id));
+  const order = homeOrder(saved, modules.map((m) => m.id));
   return [...modules].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 

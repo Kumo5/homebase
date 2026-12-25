@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { fullOrder, mergeOrder, toggleId } from '@/shared/modules/layout';
+import { homeOrder, mergeOrder, toggleId } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import type { ModuleManifest } from '@/shared/modules/types';
 import { ArrangeList, InactiveRow, isSorting, useKeepFocus } from '@/shared/ui/arrange-list';
@@ -12,19 +12,22 @@ import { Switch } from '@/shared/ui/switch';
 /** Spalten der Kacheln; die Zeilen beim Bearbeiten stehen genauso, damit die Reihenfolge erkennbar bleibt */
 export const TILE_GRID = 'sm:grid-cols-2 lg:grid-cols-3';
 
+/** Element der Startseite: Kachel eines Bereichs oder die Zeile mit der Suche */
+export type HomeItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent'>;
+
 type Props = {
-  /** alle Bereiche mit Kachel in der eigenen Reihenfolge, auch die ausgeblendeten */
-  tiles: ModuleManifest[];
+  /** alles auf der Startseite in der eigenen Reihenfolge, auch die ausgeblendeten */
+  tiles: HomeItem[];
 };
 
-function useTileActions(tiles: ModuleManifest[]) {
+function useTileActions(tiles: HomeItem[]) {
   const { layout, change } = useLayout();
   return {
     shown: tiles.filter((m) => !layout.hiddenTiles.includes(m.id)),
     hidden: tiles.filter((m) => layout.hiddenTiles.includes(m.id)),
     setShown: (id: string, shown: boolean) => change((l) => ({ hiddenTiles: toggleId(l.hiddenTiles, id, !shown) })),
     reorder: (ids: string[]) =>
-      change((l) => ({ tileOrder: mergeOrder(fullOrder(l.tileOrder, tiles.map((m) => m.id)), ids) })),
+      change((l) => ({ tileOrder: mergeOrder(homeOrder(l.tileOrder, tiles.map((m) => m.id)), ids) })),
   };
 }
 
@@ -32,7 +35,7 @@ function useTileActions(tiles: ModuleManifest[]) {
 export function TilesList({ tiles }: Props) {
   const { shown, hidden, setShown, reorder } = useTileActions(tiles);
   const keepFocus = useKeepFocus(shown.length);
-  const eye = (m: ModuleManifest, visible: boolean) => {
+  const eye = (m: HomeItem, visible: boolean) => {
     const label = t(visible ? 'home.edit.hide' : 'home.edit.show', { name: t(m.title) });
     return (
       <Button

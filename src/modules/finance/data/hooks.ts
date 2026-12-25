@@ -11,6 +11,10 @@ export type FinanceData = {
   personal: boolean;
 };
 
+/** Sichtbare Einträge. Fremdes Privates kommt nie vom Server; der Filter hier ist nur die zweite Sicherung. */
+export const visibleEntries = (rows: readonly FinanceRow[], userId: string): FinanceRow[] =>
+  rows.filter((r) => !r.deleted_at && (r.visibility === 'household' || r.created_by === userId));
+
 /** Alles für Seite und Kachel, live und nur aus dem aktiven Haushalt. Gäste bekommen nichts. */
 export function useFinance(): FinanceData | undefined {
   const { db, userId, householdId, canWrite } = useData();
@@ -23,7 +27,7 @@ export function useFinance(): FinanceData | undefined {
     // Beim Haushaltswechsel liefert die Abfrage kurz noch den alten Stand: nichts davon zeigen
     if (!raw || raw.householdId !== householdId) return undefined;
     return {
-      entries: raw.rows.filter((r) => !r.deleted_at && (r.visibility === 'household' || r.created_by === userId)),
+      entries: visibleEntries(raw.rows, userId),
       personal: householdId === personalHouseholdId(userId),
     };
   }, [raw, householdId, userId]);
@@ -34,7 +38,7 @@ const listeners = new Set<() => void>();
 /** gilt, wenn sich nichts speichern lässt (privater Modus, Speicher voll) */
 let unsaved: boolean | null = null;
 
-function amountsHidden(): boolean {
+export function amountsHidden(): boolean {
   if (unsaved !== null) return unsaved;
   try {
     return localStorage.getItem(HIDDEN_KEY) === '1';

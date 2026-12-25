@@ -2,6 +2,7 @@ import type { ComponentType, LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { TextKey } from '@/shared/i18n';
 import type { ImportRules } from '@/shared/import/types';
+import type { SearchProvider } from '@/shared/search/types';
 import type { SyncTableConfig } from '@/shared/sync/types';
 
 /** Name der Akzentfarbe aus dem Designsystem (siehe tokens.css, --mod-…) */
@@ -20,7 +21,6 @@ export type ModuleAccent =
 /**
  * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
  * Die App baut daraus Routen und Navigation (Seitenleiste, Handy-Leiste, Blatt „Alle Bereiche“).
- * Weitere Felder (Suche, Dashboard-Kachel …) kommen dazu, sobald sie gebraucht werden.
  */
 export type ModuleManifest = {
   id: string;
@@ -56,4 +56,11 @@ export type ModuleManifest = {
    * Eigenes Privates („Nur für mich“) darf bei der Person selbst erscheinen, mit Schloss gekennzeichnet.
    */
   dashboardTile?: LazyExoticComponent<ComponentType>;
+  /** Was die globale Suche in diesem Bereich findet (shared/search), wird erst beim Suchen geladen */
+  search?: () => Promise<SearchProvider>;
+  /**
+   * Punkt unter „Schnell hinzufügen“ (Plus auf der Startseite), nur für Mitglieder: entweder eine einmalige Adresse, die das
+   * leere Blatt des Bereichs öffnet, oder ein eigener Inhalt für das Plus-Blatt.
+   */
+  quickAdd?: { label: TextKey } & ({ to: string } | { title: TextKey; content: LazyExoticComponent<ComponentType> });
 };

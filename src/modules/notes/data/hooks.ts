@@ -8,7 +8,7 @@ import { notify } from '@/shared/ui/notify';
 import { EMPTY_NOTE, hasChanges, isBlank, toDraft, type NoteContent } from './content';
 import { createNote, deleteNote, saveContent, type Visibility } from './repository';
 import type { NoteRow } from './tables';
-import { activeNotes } from './views';
+import { visibleNotes } from './views';
 
 export function showError(error: unknown, context: string) {
   reportError(error, context);
@@ -23,13 +23,13 @@ export type NotesData = {
 
 /** Notizen für Seite und Kachel, live und nur aus dem aktiven Haushalt (docs/VISION.md 1a) */
 export function useNotes(): NotesData | undefined {
-  const { db, householdId } = useData();
+  const { db, userId, householdId } = useData();
   const raw = useLiveQuery(async () => {
     const [notes, memberships] = await Promise.all(
       ['notes', 'household_members'].map((table) => db.rows(table).where('household_id').equals(householdId).toArray()),
     );
-    return { householdId, notes: activeNotes(notes as NoteRow[]), memberships: memberships! };
-  }, [db, householdId]);
+    return { householdId, notes: visibleNotes(notes as NoteRow[], userId), memberships: memberships! };
+  }, [db, userId, householdId]);
 
   return useMemo(() => {
     // Beim Haushaltswechsel liefert die Abfrage kurz noch den alten Stand: nichts davon zeigen

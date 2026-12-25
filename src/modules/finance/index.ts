@@ -17,6 +17,7 @@ export const financeModule: ModuleManifest = {
   membersOnly: true,
   page: lazy(() => import('./pages/FinancePage')),
   dashboardTile: lazy(() => import('./components/FinanceTile')),
+  search: () => import('./search').then((m) => m.search),
   syncTables: financeTables,
   importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

@@ -9,6 +9,11 @@ export function activeNotes(rows: readonly NoteRow[]): NoteRow[] {
   return rows.filter((n) => !n.deleted_at).sort(byChange);
 }
 
+/** Sichtbare Notizen. Fremdes Privates kommt nie vom Server; der Filter hier ist nur die zweite Sicherung. */
+export function visibleNotes(rows: readonly NoteRow[], userId: string): NoteRow[] {
+  return activeNotes(rows).filter((n) => n.visibility === 'household' || n.created_by === userId);
+}
+
 /** Alle Stichwörter der sichtbaren Notizen, ohne Doppelte (Groß- und Kleinschreibung egal), nach Alphabet */
 export function allTags(notes: readonly NoteRow[]): string[] {
   const found = new Map<string, string>();

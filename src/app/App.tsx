@@ -6,6 +6,7 @@ import { ModuleErrorBoundary } from '@/shared/errors/ModuleErrorBoundary';
 import { readPendingInvite } from '@/shared/household/invitations';
 import { LayoutProvider } from '@/shared/modules/LayoutProvider';
 import { ModulesProvider, RoleModules } from '@/shared/modules/ModulesContext';
+import { SEARCH_PATH } from '@/shared/search/types';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
 import { DataProvider, useData } from '@/shared/sync/DataProvider';
@@ -15,6 +16,7 @@ import { AppShell } from './layout/AppShell';
 import { modules, syncTables } from './modules';
 
 const MorePage = lazy(() => import('./pages/MorePage'));
+const SearchPage = lazy(() => import('./pages/SearchPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AuthPage = lazy(() => import('./auth/AuthPage'));
 const InviteEntryPage = lazy(() => import('./pages/InviteEntryPage'));
@@ -101,6 +103,14 @@ export function App() {
                       element={
                         <ModuleErrorBoundary key="join" name="join">
                           <JoinHouseholdPage />
+                        </ModuleErrorBoundary>
+                      }
+                    />
+                    <Route
+                      path={SEARCH_PATH}
+                      element={
+                        <ModuleErrorBoundary key="search" name="search">
+                          <SearchPage />
                         </ModuleErrorBoundary>
                       }
                     />

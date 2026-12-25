@@ -18,6 +18,7 @@ export function NoteReader({
   note,
   creatorName,
   shared,
+  fromSearch,
   onBack,
   onEdit,
   onDelete,
@@ -28,6 +29,8 @@ export function NoteReader({
   creatorName: string | null;
   /** zeigt, wer die Notiz sieht (im persönlichen Haushalt überflüssig) */
   shared: boolean;
+  /** aus der globalen Suche geöffnet: Dorthin führt der Pfeil zurück */
+  fromSearch: boolean;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -48,7 +51,7 @@ export function NoteReader({
     <article className="max-w-3xl">
       <Button variant="ghost" className="mb-2 -ml-3 text-muted-foreground" onClick={onBack}>
         <ArrowLeft />
-        {t('notes.back')}
+        {t(fromSearch ? 'notes.back.search' : 'notes.back')}
       </Button>
       <PageHeader
         notFirst

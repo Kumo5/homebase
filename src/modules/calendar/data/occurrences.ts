@@ -215,6 +215,26 @@ export function earlierStart(rows: CalendarRows, from: string): string | null {
   return null;
 }
 
+/**
+ * Der nächste Tag eines Termins ab heute (auch wenn er gerade läuft), sonst sein letzter; null = alle Tage abgesagt.
+ * `fits` überspringt Tage einer Serie.
+ */
+export function nearestOccurrence(rows: CalendarRows, event: EventRow, today: string, fits: (o: Occurrence) => boolean = () => true): Occurrence | null {
+  if (!event.recurrence) return occurrence(event, event.starts_on, plannedDay(event, event.starts_on), false);
+  const single: CalendarRows = { events: [event], changes: rows.changes };
+  for (let span = STEP_DAYS, from = today; from <= MAX_DAY; span *= 2) {
+    const next = occurrencesIn(single, from, addDays(from, span)).find((o) => lastShownDay(o) >= today && fits(o));
+    if (next) return next;
+    from = addDays(from, span + 1);
+  }
+  for (let span = STEP_DAYS, to = addDays(today, -1); to >= MIN_EVENT_DAY; span *= 2) {
+    const last = occurrencesIn(single, addDays(to, -span), to).filter(fits).at(-1);
+    if (last) return last;
+    to = addDays(to, -span - 1);
+  }
+  return null;
+}
+
 export const TILE_MAX = 5;
 
 /** Kachel „Heute und morgen“: höchstens fünf Termine */

@@ -136,6 +136,8 @@ Schreibweise, gedämpfte Farbe.
 - **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite (fest in der Datumszeile, die Begrüßung steht darunter und
   bricht bei langen Namen um, Wunsch 2026-12-25); dort führt „← Startseite“ zurück, in der Leiste leuchtet
   „Start“. Auf iPad und PC stehen sie fest unten in der Seitenleiste, Zahnrad und „← Startseite“ entfallen (Wunsch 2026-12-24).
+- **Suche und Plus:** eine Zeile auf der Startseite, verschiebbar und ausblendbar wie die Kacheln (Wunsch 2026-12-25). Dazu am Handy oben im Blatt „Alle“, auf
+  iPad und PC „Suche“ in der Seitenleiste (Taste „/“). Gefundene Wörter sind in der Farbe des Bereichs hinterlegt (`accentClasses.mark`).
 - **Startseite bearbeiten** (Knopf unter den Kacheln): Handy = Blatt von unten mit Griff und Schalter je Kachel, die Seite
   dahinter ändert sich sofort mit; Tablet/PC = kompakte Liste im selben Raster wie die Kacheln, Auge blendet aus und ein.
 - Anordnung der Kacheln und Belegung der beiden Leisten gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
