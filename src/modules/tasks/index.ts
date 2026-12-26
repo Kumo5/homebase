@@ -16,6 +16,8 @@ export const tasksModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/TasksPage')),
   dashboardTile: lazy(() => import('./components/TasksTile')),
+  homeWidget: lazy(() => import('./components/TasksWidget')),
+  tileSizes: ['small', 'wide', 'large'],
   homeMark: lazy(() => import('./components/TasksMark')),
   todaySource: lazy(() => import('./components/TasksToday')),
   search: () => import('./search').then((m) => m.search),

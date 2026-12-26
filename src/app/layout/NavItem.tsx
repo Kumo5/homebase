@@ -23,62 +23,13 @@ export function isInside(pathname: string, path: string): boolean {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-const bottomItem = (active: boolean, accent: ModuleAccent) =>
-  cn(
-    'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium transition-colors',
-    active ? cn('font-bold', accentClasses[accent].text) : 'text-muted-foreground hover:text-foreground',
-  );
-
-function BottomIcon({ icon: Icon, active, accent }: { icon: LucideIcon; active: boolean; accent: ModuleAccent }) {
-  return (
-    <span
-      className={cn(
-        'flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200',
-        active && accentClasses[accent].soft,
-      )}
-    >
-      <Icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
-    </span>
-  );
-}
-
-/**
- * Punkt in der unteren Leiste (Handy): Symbol über kurzer Beschriftung.
- * `active` überschreibt die Hervorhebung (nur optisch; für Screenreader bleibt die tatsächlich offene Seite „aktuell“).
- * `sheet`: Das Blatt „Leiste anpassen“ ist offen. Der Tipp ersetzt dann dessen Verlaufsschritt; ist man schon genau dort,
- * schließt er nur das Blatt.
- */
-export function BottomNavItem({ item, active, sheet }: { item: Item; active?: boolean; sheet?: { close: () => void } }) {
-  const { pathname, search } = useLocation();
-  return (
-    <NavLink
-      to={item.path}
-      end={item.path === '/'}
-      // Ohne Blatt undefined, nicht false: Dann ersetzt der Router beim erneuten Tippen auf die offene Seite von selbst
-      replace={sheet ? true : undefined}
-      onClick={(event) => {
-        if (!sheet || pathname + search !== item.path) return;
-        event.preventDefault();
-        sheet.close();
-      }}
-      className={({ isActive }) => bottomItem(active ?? isActive, item.accent)}
-    >
-      {({ isActive }) => (
-        <>
-          <BottomIcon icon={item.icon} active={active ?? isActive} accent={item.accent} />
-          {item.label}
-        </>
-      )}
-    </NavLink>
-  );
-}
-
 const sideItem = 'flex min-h-11 items-center gap-3 rounded-lg text-[15px] font-medium transition-colors';
 const sideIdle = 'text-muted-foreground hover:bg-accent hover:text-foreground';
 
 /**
- * Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` und `sheet` wie bei BottomNavItem. `choose`: Die Leiste wird
- * gerade bearbeitet, ein Tipp wählt den Bereich zum Verschieben, statt ihn zu öffnen.
+ * Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` überschreibt die Hervorhebung (nur optisch).
+ * `sheet`: Das Blatt „Alle Bereiche“ ist offen. Der Tipp ersetzt dann dessen Verlaufsschritt; ist man schon genau dort, schließt er nur das Blatt.
+ * `choose`: Die Leiste wird gerade bearbeitet, ein Tipp wählt den Bereich zum Verschieben, statt ihn zu öffnen.
  */
 export function SideNavItem({
   item,

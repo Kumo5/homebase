@@ -13,5 +13,5 @@ export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
 
-/** Handy = untere Leiste statt Seitenleiste (Grenze wie `md` in Tailwind) */
+/** Handy = Startseite mit Symbolen statt Seitenleiste (Grenze wie `md` in Tailwind) */
 export const useIsPhone = () => !useMediaQuery('(min-width: 48rem)');

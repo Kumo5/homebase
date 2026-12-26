@@ -19,6 +19,7 @@ import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { applyImageDraft } from '@/shared/files/store';
 import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
+import { hasListBelow } from '@/shared/lib/homeEntry';
 import { formatDateTime } from '@/shared/i18n/format';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
@@ -266,7 +267,7 @@ export default function PantryPage() {
   }
 
   function back(key: string) {
-    if (window.history.state?.idx > 0) window.history.back();
+    if (hasListBelow()) window.history.back();
     else updateParams({ [key]: null });
   }
 
@@ -278,10 +279,7 @@ export default function PantryPage() {
     return (
       <LocationsView
         locations={locations}
-        onBack={() => {
-          if (window.history.state?.idx > 0) window.history.back();
-          else updateParams({ ansicht: null });
-        }}
+        onBack={() => back('ansicht')}
       />
     );
   }

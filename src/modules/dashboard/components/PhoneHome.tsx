@@ -1,113 +1,138 @@
-import { Suspense, useMemo, useRef } from 'react';
-import { ChevronRight, PanelBottom, Pencil, Plus, Settings, SlidersHorizontal, Sprout } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pencil, Plus, Search, Settings, Sun } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
 import { useExportDue } from '@/shared/db/useExportDue';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { t } from '@/shared/i18n';
-import { formatLongDate } from '@/shared/i18n/format';
+import { formatShortWeekday } from '@/shared/i18n/format';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
-import { fullOrder, mergeOrder, PHONE_COLUMNS, toggleId, type PhoneColumns } from '@/shared/modules/layout';
+import { ADD_ITEM, mergeOrder, PHONE_START, phoneOrderOf, phoneSizeOf, SEARCH_TILE, TODAY_TILE, toggleId, type PhoneSize } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { buildNavigation } from '@/shared/modules/navigation';
 import type { ModuleManifest } from '@/shared/modules/types';
-import { useData } from '@/shared/sync/DataProvider';
-import { AddList, ArrangeSheet, RemoveButton, StepButtons, StepChoice } from '@/shared/ui/arranging';
+import { SEARCH_PATH } from '@/shared/search/types';
+import { AddList, ArrangeSheet, DragChip } from '@/shared/ui/arranging';
 import { Button } from '@/shared/ui/button';
-import { EmptyState } from '@/shared/ui/empty-state';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { ModuleIcon } from '@/shared/ui/module-icon';
-import { PageHeader } from '@/shared/ui/page-header';
-import { Switch } from '@/shared/ui/switch';
-import { useArrange, useEditFocus, useLeave } from '@/shared/ui/useArrange';
-import { SearchRow } from './SearchRow';
-import { TodayCard } from './Today';
+import { useArrange, useEditFocus, useGlide, useLeave } from '@/shared/ui/useArrange';
+import { HomeCell, LOOKS, PlusIcon, type PhoneItem } from './HomeCell';
+import { HomeMenu, type MenuTarget } from './HomeMenu';
+import { PhoneEditPanel } from './PhoneEditPanel';
+import { QuickAddSheet, useOffers } from './SearchRow';
 
-type HomeState = { overlay?: string; edit?: boolean } | null;
+const SEARCH: PhoneItem = { id: SEARCH_TILE, title: 'search.title', icon: Search, accent: 'default', path: SEARCH_PATH, hasWidget: false };
+const TODAY: PhoneItem = { id: TODAY_TILE, title: 'today.title', icon: Sun, accent: 'default', hasWidget: false };
+const ADD: PhoneItem = { id: ADD_ITEM, title: 'quickAdd.title', icon: Plus, accent: 'default', hasWidget: false };
+const itemFor = (m: ModuleManifest): PhoneItem => ({ ...m, hasWidget: Boolean(m.homeWidget) });
 
 /**
- * Startseite am Handy wie ein Homescreen (docs/VISION.md 6.6b): alle Bereiche als Symbole, drei bis fünf je Zeile (6.6c), mit Zahlen und Punkten.
- * Langes Drücken oder „Startseite bearbeiten“ öffnet den Bearbeiten-Modus auf der Seite selbst. Beim Wechsel verrutscht nichts, und die
- * Symbole bleiben dieselben Elemente, sonst verlöre der Finger seines.
+ * Startseite am Handy wie ein Homescreen (docs/VISION.md 6.6d): Bereiche als Symbole oder Widgets, dazu Suche, „Heute“ und „Neu“ als gleichwertige
+ * Elemente. Langes Drücken auf ein Element öffnet ein Menü, zieht man dabei weiter oder drückt daneben, beginnt das Bearbeiten auf der Seite selbst.
+ * Die Elemente bleiben dabei dieselben, sonst verlöre der Finger seines.
  */
-export function PhoneHome({ now, title }: { now: Date; title: string }) {
+export function PhoneHome({ now }: { now: Date }) {
   const modules = useModules();
   const { hidden: off } = useHiddenModules();
   const { layout, change } = useLayout();
-  const navigate = useNavigate();
-  const state = useLocation().state as HomeState;
-  const edit = useHistoryOverlay('home-edit');
+  const overlayNow = (useLocation().state as { overlay?: string } | null)?.overlay;
+  const menu = useHistoryOverlay('home-menu');
+  const edit = useHistoryOverlay('home-edit', 'home-menu');
   const add = useHistoryOverlay('home-add');
-  const options = useHistoryOverlay('home-options');
-  const editing = edit.open || add.open || options.open || Boolean(state?.edit);
+  const quick = useHistoryOverlay('quick-add');
+  const editing = edit.open || add.open;
   const exportDue = useExportDue();
+  const offers = useOffers();
 
-  const areas = useMemo(() => {
-    const all = buildNavigation(modules, off, layout).areas;
-    const order = fullOrder(layout.phoneOrder, all.map((m) => m.id));
-    return [...all].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  }, [modules, off, layout]);
-  const hidden = areas.filter((m) => layout.phoneHidden.includes(m.id));
-  const saved = areas.filter((m) => !hidden.includes(m)).map((m) => m.id);
+  const areas = useMemo(() => buildNavigation(modules, off, layout).areas, [modules, off, layout]);
+  const areaIds = areas.map((m) => m.id);
+  const items = new Map([SEARCH, TODAY, ...areas.map(itemFor), ...(offers.length ? [ADD] : [])].map((item) => [item.id, item]));
+  const order = phoneOrderOf(layout.phoneOrder, areaIds).filter((id) => items.has(id));
+  const isShown = (id: string) => (id === TODAY_TILE ? layout.phoneToday : !layout.phoneHidden.includes(id));
+  const hidden = order.filter((id) => !isShown(id)).map((id) => items.get(id)!);
   const switchedOff = modules.filter((m) => m.hideable && off.has(m.id));
+  const setShown = (id: string, on: boolean) => change((l) => (id === TODAY_TILE ? { phoneToday: on } : { phoneHidden: toggleId(l.phoneHidden, id, !on) }));
+  const setSize = (id: string, size: PhoneSize) => change((l) => ({ phoneSizes: { ...l.phoneSizes, [id]: size } }));
 
+  const [target, setTarget] = useState<MenuTarget | null>(null);
   const arrange = useArrange({
-    saved,
+    saved: order.filter(isShown),
     editing,
     onEdit: edit.show,
-    onSave: (next) => change((l) => ({ phoneOrder: mergeOrder(fullOrder(l.phoneOrder, areas.map((m) => m.id)), next) })),
-    nameOf: (id) => t(areas.find((m) => m.id === id)!.title),
+    onMenu: (id) => {
+      const box = arrange.grid.current?.querySelector(`[data-area="${id}"]`)?.getBoundingClientRect();
+      if (box) setTarget({ id, box });
+      menu.show();
+    },
+    zone: () => document.getElementById('main'),
+    // Ein Blatt ist offen, z. B. „Heute“ oder „Neu“
+    blocked: Boolean(overlayNow),
+    onSave: (next) => change((l) => ({ phoneOrder: mergeOrder(phoneOrderOf(l.phoneOrder, areaIds), next) })),
+    nameOf: (id) => t(items.get(id)!.title),
   });
-  const { grid, ids, dom, dragged, ghost, selected, said } = arrange;
+  // Nach einem Neuladen steht das Menü noch im Verlauf, aber niemand weiß mehr, wozu es gehörte
+  const { open: menuOpen, hide: hideMenu } = menu;
+  useEffect(() => {
+    if (menuOpen && !target) hideMenu();
+  }, [menuOpen, target, hideMenu]);
+  const { grid, ids, dom, dragged, held, ghost, selected, said } = arrange;
   const look = LOOKS[layout.phoneColumns];
+  const sizeOf = (id: string) => phoneSizeOf(items.get(id)!, layout.phoneSizes);
+  useGlide(grid, `${ids.join()} ${ids.map(sizeOf).join()} ${layout.phoneColumns}`);
 
   const doneRef = useRef<HTMLButtonElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const footRef = useRef<HTMLButtonElement>(null);
-  useEditFocus(editing, arrange.held, doneRef, () => footRef.current);
+  const plusRef = useRef<HTMLElement>(null);
+  useEditFocus(editing, held, doneRef, () => footRef.current);
+  useLeave(edit.open, edit.hide, () => document.getElementById('main'));
+  const [resetting, setResetting] = useState(false);
 
-  const onTop = edit.open;
-  useLeave(onTop, edit.hide, () => document.getElementById('main'));
-
-  const dim = cn('transition-opacity duration-150', editing && 'opacity-35');
-  const canAdd = hidden.length > 0 || switchedOff.length > 0;
+  const hide = (id: string) => {
+    arrange.deselect();
+    setShown(id, false);
+    if (editing) doneRef.current?.focus({ preventScroll: true });
+  };
+  const draggedItem = dragged ? items.get(dragged)! : null;
+  const chosen = selected ? items.get(selected)! : null;
 
   return (
-    <>
-      {/* Beide Köpfe liegen im selben Feld: Beim Wechsel ändert sich die Höhe nicht */}
-      <div className="grid *:[grid-area:1/1]">
-        <div className={cn('min-w-0', editing && 'invisible')}>
-          <PageHeader
-            kicker={formatLongDate(now)}
-            title={title}
-            topActions
-            actions={
-              <Button asChild variant="ghost" size="icon" className="relative text-muted-foreground">
-                <Link to="/einstellungen" aria-label={t(exportDue ? 'home.settings.export' : 'module.settings')} title={t('module.settings')}>
-                  <Settings aria-hidden />
-                  {exportDue ? <span aria-hidden className="absolute top-2 right-2 size-[11px] rounded-full bg-prio-orange ring-2 ring-background" /> : null}
-                </Link>
-              </Button>
-            }
-          />
-        </div>
+    <div className="select-none">
+      {/* Beide Köpfe liegen im selben Feld: Beim Wechsel verrutscht nichts. „Fertig“ bleibt beim Scrollen oben stehen. */}
+      <div
+        className={cn(
+          'grid *:[grid-area:1/1] in-data-cloud:pr-10',
+          // Unten durchsichtig, sonst schnitte der Kopf die Minus-Knöpfe der ersten Reihe an
+          editing &&
+            'pointer-events-none sticky top-0 z-10 -mx-4 -mt-[calc(env(safe-area-inset-top)+12px)] bg-[linear-gradient(var(--background)_calc(100%-16px),transparent)] px-4 pt-[calc(env(safe-area-inset-top)+12px)] in-data-cloud:pr-14',
+        )}
+      >
+        <header inert={editing} className={cn('flex min-w-0 items-start gap-2 pb-5', editing && 'opacity-0')}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+            <h1 className="flex min-h-11 items-center text-[17px] font-semibold">
+              <span className="in-data-cloud:hidden">{formatShortWeekday(now, 'long')}</span>
+              <span className="hidden in-data-cloud:inline">{formatShortWeekday(now, 'short')}</span>
+            </h1>
+            <HouseholdSwitcher pill />
+          </div>
+          <Button asChild variant="ghost" size="icon" className="relative -mr-2 text-muted-foreground">
+            <Link to="/einstellungen" aria-label={t(exportDue ? 'home.settings.export' : 'module.settings')} title={t('module.settings')}>
+              <Settings aria-hidden className="size-[22px]" />
+              {exportDue ? <span aria-hidden className="absolute top-2 right-2 size-[11px] rounded-full bg-prio-orange ring-2 ring-background" /> : null}
+            </Link>
+          </Button>
+        </header>
         {editing ? (
-          <div className="flex items-end justify-between gap-3 self-end pb-2.5">
-            <h1 className="min-w-0 pb-2 text-[22px] leading-tight font-bold tracking-[-0.015em]">{t('home.edit')}</h1>
-            <Button ref={doneRef} onClick={edit.hide}>
+          <div className="flex items-center pointer-events-auto justify-between gap-4 self-start">
+            <h1 className="min-w-0 text-[19px] leading-tight font-semibold">{t('home.edit')}</h1>
+            <Button ref={doneRef} className="shrink-0" onClick={edit.hide}>
               {t('common.done')}
             </Button>
           </div>
         ) : null}
-      </div>
-
-      <div inert={editing} className={cn('flex flex-col items-start gap-2.5', dim)}>
-        <HouseholdSwitcher />
-        <div className="w-full">
-          <SearchRow />
-        </div>
-        {layout.phoneToday ? <TodayCard now={now} className="w-full" /> : null}
       </div>
 
       {editing ? <p className="sr-only">{t('home.icons.hint')}</p> : null}
@@ -115,192 +140,111 @@ export function PhoneHome({ now, title }: { now: Date; title: string }) {
         {said}
       </p>
 
-      {areas.length || switchedOff.length ? null : <EmptyState icon={Sprout} title={t('dashboard.empty.title')} text={t('dashboard.empty.text')} />}
-      {ids.length || editing ? null : <p className="px-1 pt-5 text-muted-foreground">{t('home.icons.none')}</p>}
-      <ul ref={grid} aria-label={t('nav.allTitle')} style={{ '--icon': look.icon } as React.CSSProperties} className={cn('mt-3 grid', look.grid)}>
+      {ids.length || editing ? null : <p className="text-muted-foreground">{t('home.icons.none')}</p>}
+      <ul
+        ref={grid}
+        aria-label={t('home.elements')}
+        onDragStart={(event) => event.preventDefault()}
+        style={{ '--icon': look.icon, '--cell': look.cell } as React.CSSProperties}
+        className={cn('relative grid grid-flow-row-dense gap-y-4 [-webkit-touch-callout:none]', look.grid)}
+      >
         {dom.map((id) => (
-          <AreaIcon
+          <HomeCell
             key={id}
-            area={areas.find((m) => m.id === id)!}
+            item={items.get(id)!}
+            size={sizeOf(id)}
             order={ids.indexOf(id)}
             editing={editing}
-            wiggles={onTop}
+            // Solange der Finger noch darauf liegt, bleibt der Inhalt erreichbar, sonst bräche das Ziehen ab
+            still={editing && !held}
             marks={layout.phoneMarks && !editing}
             dragged={dragged === id}
             selected={selected === id}
-            look={look}
+            columns={layout.phoneColumns}
+            now={now}
             onSelect={() => arrange.toggle(id)}
-            onHide={() => {
-              arrange.deselect();
-              change((l) => ({ phoneHidden: toggleId(l.phoneHidden, id, true) }));
-              doneRef.current?.focus({ preventScroll: true });
-            }}
+            onHide={() => hide(id)}
+            onOpen={id === ADD_ITEM ? quick.show : undefined}
+            openRef={id === ADD_ITEM ? plusRef : undefined}
           />
         ))}
-        {editing && canAdd ? (
-          <li style={{ order: ids.length }} className="min-w-0">
-            <button ref={addRef} type="button" aria-haspopup="dialog" aria-label={t('home.icons.add')} onClick={add.show} className={cn(iconBox, 'text-muted-foreground')}>
-              <span aria-hidden className={cn('grid place-items-center border-2 border-dashed border-input', look.box)}>
-                <Plus className="size-7" strokeWidth={1.9} />
-              </span>
-              {layout.phoneColumns === 5 ? null : <span className={cn(iconName, look.name)}>{t('home.icons.add')}</span>}
-            </button>
-          </li>
-        ) : null}
       </ul>
 
-      <div className={cn('mt-2', editing && 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-10')}>
-        {editing ? (
-          <div data-no-drag className="mb-2 flex items-center gap-3 rounded-xl bg-background pl-1">
-            <span aria-hidden className="text-sm font-semibold text-muted-foreground">
-              {t('home.columns')}
-            </span>
-            <StepChoice
-              label={t('home.columns.label')}
-              className="flex-1"
-              options={PHONE_COLUMNS.map((n) => ({ value: n, text: String(n) }))}
-              value={layout.phoneColumns}
-              onChange={(n) => change(() => ({ phoneColumns: n }))}
-            />
-          </div>
-        ) : null}
-        {selected ? (
-          <StepButtons arrange={arrange} />
-        ) : (
-          <Button
-            ref={footRef}
-            variant={editing ? 'outline' : 'ghost'}
-            className={cn('mx-auto flex', !editing && 'text-muted-foreground')}
-            aria-haspopup={editing ? 'dialog' : undefined}
-            onClick={editing ? options.show : edit.show}
-          >
-            {editing ? <SlidersHorizontal aria-hidden /> : <Pencil aria-hidden />}
-            {t(editing ? 'home.options' : 'home.edit')}
-          </Button>
-        )}
-      </div>
+      {editing ? (
+        // So hoch wie das Feld unten, damit sich auch die letzte Reihe darüber schieben lässt
+        <div aria-hidden className="h-60" />
+      ) : (
+        <Button ref={footRef} variant="ghost" className="mx-auto mt-8 flex text-muted-foreground" onClick={edit.show}>
+          <Pencil aria-hidden />
+          {t('home.edit')}
+        </Button>
+      )}
 
-      {dragged ? (
-        <div ref={ghost} aria-hidden className="pointer-events-none fixed z-50 -translate-1/2 scale-110 rounded-xl bg-card shadow-float">
-          <ModuleIcon icon={areas.find((m) => m.id === dragged)!.icon} accent={areas.find((m) => m.id === dragged)!.accent} size="lg" className={look.box} />
-        </div>
+      {editing ? (
+        <PhoneEditPanel
+          away={Boolean(dragged)}
+          arrange={arrange}
+          chosen={chosen}
+          size={chosen ? sizeOf(chosen.id) : null}
+          onSize={(size) => {
+            setSize(chosen!.id, size);
+            arrange.say(t('home.size.changed', { name: t(chosen!.title), size: t(`home.size.${size}`) }));
+          }}
+          columns={layout.phoneColumns}
+          onColumns={(n) => change(() => ({ phoneColumns: n }))}
+          marks={layout.phoneMarks}
+          onMarks={(on) => change(() => ({ phoneMarks: on }))}
+          hiddenCount={hidden.length}
+          canAdd={hidden.length > 0 || switchedOff.length > 0}
+          addRef={addRef}
+          onAdd={add.show}
+          onReset={() => setResetting(true)}
+        />
       ) : null}
 
-      <ArrangeSheet open={add.open} onClose={add.hide} title={t('home.icons.addTitle')} hint={t('home.icons.addHint')} opener={addRef} fallback={doneRef}>
+      {draggedItem && dragged && sizeOf(dragged) === 'icon' ? (
+        <div ref={ghost} aria-hidden className="pointer-events-none fixed z-50 -translate-1/2 scale-110 rounded-2xl bg-card shadow-float">
+          {draggedItem.id === ADD_ITEM ? <PlusIcon className={look.box} /> : <ModuleIcon icon={draggedItem.icon} accent={draggedItem.accent} size="lg" className={look.box} />}
+        </div>
+      ) : draggedItem ? (
+        <DragChip item={draggedItem} ghost={ghost} />
+      ) : null}
+
+      <HomeMenu
+        open={menu.open}
+        target={target}
+        item={target ? (items.get(target.id) ?? null) : null}
+        size={target && items.has(target.id) ? sizeOf(target.id) : null}
+        onClose={menu.hide}
+        onSize={(size) => target && setSize(target.id, size)}
+        onHide={() => target && hide(target.id)}
+        onEdit={edit.show}
+      />
+      <QuickAddSheet offers={offers} open={quick.open && offers.length > 0} onClose={quick.hide} openerRef={plusRef} />
+      <ArrangeSheet open={add.open} onClose={add.hide} title={t('home.addTitle')} hint={t('home.icons.addHint')} opener={addRef} fallback={doneRef}>
         <AddList
           items={hidden}
           switchedOff={switchedOff}
           labelOf={(name) => t('home.edit.show', { name })}
           onAdd={(id) => {
-            // Ans Ende, dort sucht man das Neue zuerst
-            change((l) => ({
-              phoneOrder: [...fullOrder(l.phoneOrder, areas.map((x) => x.id)).filter((x) => x !== id), id],
-              phoneHidden: toggleId(l.phoneHidden, id, false),
-            }));
+            setShown(id, true);
+            // Bereiche ans Ende, dort sucht man das Neue zuerst; Suche und „Heute“ bleiben, wo sie waren
+            if (areaIds.includes(id)) change((l) => ({ phoneOrder: [...phoneOrderOf(l.phoneOrder, areaIds).filter((x) => x !== id), id] }));
             if (hidden.length === 1) add.hide();
           }}
         />
       </ArrangeSheet>
-
-      <ArrangeSheet open={options.open} onClose={options.hide} title={t('home.options.title')} hint={t('home.options.hint')} opener={footRef} fallback={doneRef}>
-        <div className="divide-y divide-border">
-          <label className="flex min-h-14 cursor-pointer items-center gap-3">
-            <span className="flex-1 font-medium">{t('home.options.marks')}</span>
-            <Switch checked={layout.phoneMarks} onCheckedChange={(on) => change(() => ({ phoneMarks: on }))} />
-          </label>
-          <label className="flex min-h-14 cursor-pointer items-center gap-3">
-            <span className="flex-1 font-medium">{t('home.options.today')}</span>
-            <Switch checked={layout.phoneToday} onCheckedChange={(on) => change(() => ({ phoneToday: on }))} />
-          </label>
-          <button
-            type="button"
-            onClick={() => void navigate('/', { state: { overlay: 'areas', edit: true } })}
-            className="flex min-h-14 w-full items-center gap-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <PanelBottom aria-hidden className="size-5 text-muted-foreground" />
-            <span className="flex-1 font-medium">{t('home.options.bar')}</span>
-            <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
-          </button>
-        </div>
-      </ArrangeSheet>
-    </>
-  );
-}
-
-const iconBox =
-  'relative flex w-full flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-center outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 [-webkit-touch-callout:none]';
-const iconName = 'max-w-full truncate leading-[18px] font-medium';
-
-/** Je Anzahl Symbole in einer Reihe: Größe des Symbols und der Schrift */
-const LOOKS: Record<PhoneColumns, { grid: string; icon: string; box: string; name: string }> = {
-  3: { grid: 'grid-cols-3 gap-y-1', icon: '72px', box: 'size-18 rounded-2xl [&>svg]:size-9', name: 'text-[15px]' },
-  4: { grid: 'grid-cols-4', icon: '56px', box: 'size-14 rounded-xl', name: 'text-sm' },
-  5: { grid: 'grid-cols-5', icon: '48px', box: 'size-12 rounded-xl [&>svg]:size-6', name: 'text-[12.5px]' },
-};
-
-function AreaIcon({
-  area,
-  order,
-  editing,
-  wiggles,
-  marks,
-  dragged,
-  selected,
-  look,
-  onSelect,
-  onHide,
-}: {
-  area: ModuleManifest;
-  order: number;
-  editing: boolean;
-  wiggles: boolean;
-  marks: boolean;
-  dragged: boolean;
-  selected: boolean;
-  look: (typeof LOOKS)[PhoneColumns];
-  onSelect: () => void;
-  onHide: () => void;
-}) {
-  const name = t(area.title);
-  const { householdId } = useData();
-  const Mark = area.homeMark;
-  return (
-    <li data-area={area.id} style={{ order }} className="group/icon relative min-w-0">
-      {/* Immer derselbe Link, auch beim Bearbeiten: Ein neues Element nähme dem Finger beim langen Drücken sein Symbol weg */}
-      <Link
-        to={area.path}
-        draggable={false}
-        role={editing ? 'button' : undefined}
-        aria-pressed={editing ? selected : undefined}
-        onClick={(event) => {
-          if (!editing) return;
-          event.preventDefault();
-          onSelect();
+      <ConfirmDialog
+        open={resetting}
+        onOpenChange={setResetting}
+        title={t('home.reset.title')}
+        description={t('home.reset.phone')}
+        confirmLabel={t('home.reset')}
+        onConfirm={() => {
+          arrange.deselect();
+          change(() => PHONE_START);
         }}
-        onKeyDown={(event) => {
-          if (!editing || event.key !== ' ') return;
-          event.preventDefault();
-          onSelect();
-        }}
-        className={cn(iconBox, selected && 'bg-accent', dragged && 'opacity-30')}
-      >
-        <span
-          style={{ animationDelay: `${-(order % 3) * 50}ms` }}
-          className={cn('transition-transform duration-300 group-data-press/icon:scale-[.94]', wiggles && !dragged && 'motion-safe:wiggle')}
-        >
-          <ModuleIcon icon={area.icon} accent={area.accent} size="lg" className={look.box} />
-        </span>
-        <span className={cn(iconName, look.name)}>{name}</span>
-        {Mark ? (
-          <Suspense fallback={null}>
-            {/* Je Haushalt neu: Sonst stünde nach dem Wechsel kurz noch die alte Zahl da */}
-            <Mark key={householdId} show={marks} />
-          </Suspense>
-        ) : null}
-      </Link>
-      {editing && !dragged ? (
-        <RemoveButton label={t('home.edit.hide', { name })} onClick={onHide} className="-top-2 left-[calc(50%-var(--icon)/2-22px)]" />
-      ) : null}
-    </li>
+      />
+    </div>
   );
 }

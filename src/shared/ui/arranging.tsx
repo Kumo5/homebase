@@ -110,7 +110,7 @@ export function ArrangeSheet({
   children: ReactNode;
 }) {
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+    <Sheet ownStep open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side="bottom"
         className="mx-auto max-h-[80dvh] w-full max-w-lg gap-0 outline-none sm:rounded-b-none"

@@ -233,3 +233,14 @@ export function cleaningPlan(
 export function tileTasks(open: readonly TaskView[], today: string): TaskView[] {
   return open.filter((t) => t.due_on && t.due_on <= today && (t.mine || !t.assignee)).sort(compareTasks);
 }
+
+/** Was die größeren Kacheln neben „Heute“ zeigen: wie die kleine nur, was mir oder niemandem zugeteilt ist. Nichts steht doppelt. */
+export function tileAhead(open: readonly TaskView[], today: string, large: boolean) {
+  const rest = open.filter((t) => (t.mine || !t.assignee) && (!t.due_on || t.due_on > today)).sort(compareTasks);
+  return {
+    week: rest.filter((t) => t.due_on && t.due_on <= addDays(today, 7) && !(large && isCleaning(t))),
+    // Groß: der ganze Putzplan nach heute, auch was erst später dran ist
+    plan: large ? rest.filter(isCleaning) : [],
+    undated: large ? rest.filter((t) => !t.due_on && !isCleaning(t)) : [],
+  };
+}

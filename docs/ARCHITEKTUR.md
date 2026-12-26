@@ -83,7 +83,7 @@ einkaufsapp/                     ← lokaler Ordner = Git-Repository „homebase
    ├─ app/
    │  ├─ App.tsx                 Provider, HashRouter, Routen (aus der Modul-Registry erzeugt)
    │  ├─ modules.ts              Modul-Registry: Liste aller Module (siehe Abschnitt 4)
-   │  ├─ layout/                 AppShell (untere Leiste Handy, Seitenleiste Tablet/PC), SideBar (Seitenleiste, wird direkt bearbeitet), AreasSheet („Alle“ auf iPad/PC, „Leiste anpassen“ am Handy), Logo
+   │  ├─ layout/                 AppShell (Haus-Symbol und Wölkchen am Handy, Seitenleiste Tablet/PC), SideBar (Seitenleiste, wird direkt bearbeitet), AreasSheet („Alle“ auf iPad/PC), Logo
    │  ├─ pages/                  404, alte Adresse `/mehr` (leitet zur Startseite), Einladung (`/einladung`, öffentlich), Beitreten (`/haushalt-beitreten`)
    │  ├─ auth/                   Seite Anmelden/Registrieren
    │  └─ dev/                    Designübersicht – nur bei `npm run dev`, nicht im Build
@@ -176,12 +176,14 @@ export const notesModule: ModuleManifest = {
   icon: NotebookPen,             // lucide-react
   accent: 'notes',               // Akzentfarbe aus dem Designsystem (--mod-notes)
   path: '/notizen',
-  nav: 'more',                   // 'primary' = von Anfang an in der Handy-Leiste, 'more' = nicht ('start'/'home' nur für Start und Einstellungen)
+  nav: 'more',                   // 'primary' steht in der Standard-Reihenfolge vor 'more' ('start'/'home' nur für Start und Einstellungen)
   order: 10,                     // Reihenfolge
   hideable: true,                // in den Einstellungen ausblendbar?
   page: lazy(() => import('./pages/NotesPage')),
   syncTables: [notesTable],      // meldet Tabellen bei der Sync-Engine an (ab 1b)
   dashboardTile: lazy(() => import('./components/NotesTile')), // Kachel für die Startseite auf iPad und PC (Baustein HomeTile)
+  tileSizes: ['small', 'wide', 'large'], // Größen der Kachel
+  homeWidget: lazy(() => import('./components/NotesWidget')), // Widget für die Startseite am Handy (Baustein WidgetList)
   // homeMark:                   // Zahl oder Punkt am Symbol am Handy (HomeMark)
   // todaySource:                // Zeilen für die Karte „Heute“ (meldet Punkte, zeigt selbst nichts)
   // kommen dazu, sobald gebraucht:
@@ -190,16 +192,22 @@ export const notesModule: ModuleManifest = {
 };
 ```
 
-**Startseite (seit 2026-12-25 zwei Fassungen, `modules/dashboard/`, Plan in VISION 6.6b und 6.6c):**
+**Startseite (seit 2026-12-25 zwei Fassungen, `modules/dashboard/`, Plan in VISION 6.6b bis 6.6d):**
 - **Anordnen** ist überall derselbe Baustein (`shared/ui/useArrange.ts`, Bedienelemente in `arranging.tsx`): Symbole am Handy, Seitenleiste und Kacheln. Bearbeitet wird immer nur eines davon,
   weil jeder Modus ein Verlaufsschritt ist (`home-edit`, `side-edit`; ihre Blätter `home-add`, `side-add`).
-- **Handy** (`PhoneHome.tsx`): Symbole aller Bereiche, 3, 4 oder 5 je Reihe (`phoneColumns`). Langes Drücken und Ziehen stecken in `useHoldDrag.ts`: 500 ms ruhig halten startet das Bearbeiten, mehr als 10 px
+- **Handy** (`PhoneHome.tsx`, Zellen `HomeCell.tsx`, Menü `HomeMenu.tsx`, Feld unten `PhoneEditPanel.tsx`): Bereiche, `search`, `today` und `add` („Neu“) in einer Reihenfolge (`phoneOrderOf`), 3, 4 oder 5
+  je Reihe (`phoneColumns`). Form je Element in `phoneSizes`, gelesen über `phoneSizeOf`: Bereich Symbol/Widget, Suche Leiste/Symbol, „Heute“ ausführlich/kompakt. Ob „Heute“ zu sehen ist, steht in
+  `phoneToday`. Langes Drücken und Ziehen stecken in `useHoldDrag.ts`: 450 ms ruhig halten öffnet das Menü (`home-menu`), Weiterziehen ersetzt es durch das Bearbeiten, mehr als 10 px
   vorher ist Scrollen; im Bearbeiten-Modus greift ein Finger nach 180 ms, die Maus sofort. Jedes Symbol bleibt derselbe Link, und beim Ziehen ordnet nur CSS (`order`) um, das
   Dokument erst beim Loslassen, sonst verlöre der Finger seines. Der Modus ist ein Verlaufsschritt (`home-edit`), seine Blätter weitere darüber.
 - **iPad/PC** (`TilesHome.tsx`): Kacheln, alle über `HomeTile` oder `TileFrame`. Größen nennt das Manifest (`tileSizes`, Start `tileStart`, sonst klein); die Kachel bekommt `size`. Gespeichert werden nur
   selbst gewählte (`tileSizes` in der Anordnung, gelesen über `tileSizeOf`). Die Stufe beim Ziehen an Kante und Ecke rechnet `data/resize.ts` (mit Tests). Kleine rücken in Lücken nach (`grid-flow-dense`). Datenfunktionen liefern alles, `fit` (`shared/lib/fit.ts`) kürzt.
 - **„Heute“** (`Today.tsx`, `data/today.ts`): sammelt die `todaySource` der Bereiche. Beendetes fällt minütlich weg (`overAt`, ohne Ende eine Stunde nach Beginn), gekürzt werden nur Zeilen
   ohne `keep`. Kachel `today` in `tileOrder`; ob sie zu sehen ist, steht in `tilesToday`, nie in `hiddenTiles`.
+- **Widgets** (`homeWidget`, je Bereich `…Widget.tsx`): `WidgetList` misst, was ganz hineinpasst. Statt des Symbols läuft dann auch `homeMark` nicht; Hintergrundarbeit wie `useStockRepair` muss deshalb
+  auch im Widget stehen.
+- **Zurück am Handy** (`shared/lib/homeEntry.ts`, mit Tests): „Start“ liegt immer unter dem Bereich im Verlauf. Öffnet man die App direkt in einem Bereich, wird er darunter gelegt; das Haus geht im Verlauf
+  dorthin zurück, sodass Zurück danach die App verlässt. Sprünge von einem Bereich in den anderen ersetzen den alten.
 - **Zuletzt angesehene Rezepte** (`recipes/data/recent.ts`): in `_meta` je Haushalt, also nur auf diesem Gerät; Abmelden löscht sie.
 
 **Startseiten-Kachel (ab 3c):** iPad und PC zeigen die `dashboardTile` aller Bereiche, die auf diesem Gerät
@@ -347,16 +355,14 @@ steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
   für alle sichtbar (Hinweis in Vorschau und Rückfrage); nach dem Zurücknehmen gilt der Inhalt als „hier schon
   einmal gelöscht“ und ist beim nächsten Mal nicht angekreuzt.
 
-Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests): Die untere Leiste
-zeigt „Start“ und höchstens vier Bereiche. Solange jemand sie nicht angepasst hat, sind das die `primary`-Module.
+Die Navigation wird automatisch aus der Registry gebaut (`buildNavigation`, mit Tests). Am Handy gibt es keine Leiste, dort ist die Startseite der Verteiler.
 Die Seitenleiste (iPad/PC) zeigt „Start“, die gewählten Bereiche (Standard: alle), „Alle“ und fest unten die Einstellungen.
 Leere Platzhalterseiten gibt es nicht.
 
 **Eigene Anordnung (seit 2026-12-23, `shared/modules/layout.ts`, mit Tests):** liegt im eigenen Profil unter
-`profiles.settings.layout` = `{ tileOrder, hiddenTiles, tilesToday, tileSizes, phoneOrder, phoneHidden, phoneColumns, phoneMarks, phoneToday, bar, side, barKnown, sideKnown, name, at }` (Modul-IDs und der Name für die Begrüßung; `bar: null`/fehlend = Standard, `[]` = nur
-„Start“; `phone…` gilt nur für die Startseite am Handy, `tile…`/`hiddenTiles` nur für iPad und PC; `side` ebenso für die Seitenleiste, `null` = alle Bereiche). Kommt später ein Modul dazu, steht es
-auch in einer schon angepassten Leiste am Ende, am Handy nur auf einem freien Platz (`withNew`; `barKnown`/`sideKnown` = Bereiche, die es beim letzten
-Anpassen gab). Gespeichert wird das erst mit der nächsten eigenen Änderung; einmal herausgenommen, bleibt es weg. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
+`profiles.settings.layout` = `{ tileOrder, hiddenTiles, tilesToday, tileSizes, phoneOrder, phoneHidden, phoneSizes, phoneColumns, phoneMarks, phoneToday, side, sideKnown, at }` (Modul-IDs; `phone…` gilt nur für die Startseite am Handy, `tile…`/`hiddenTiles` nur für iPad und PC; `side` ebenso für die Seitenleiste, `null` = alle Bereiche, `[]` = nur
+„Start“). Frühere Felder `bar`, `barKnown` (Handy-Leiste) und `name` (Begrüßung) bleiben unberührt im Profil, die App liest sie nicht mehr. Kommt später ein Modul dazu, steht es
+auch in einer schon angepassten Seitenleiste am Ende (`sideKnown` = Bereiche, die es beim letzten Anpassen gab). Gespeichert wird das erst mit der nächsten eigenen Änderung; einmal herausgenommen, bleibt es weg. Kein neues Feld in der Datenbank, das Profil wird schon synchronisiert und ist nur für einen selbst
 lesbar; auch Gäste dürfen ihre Anordnung ändern. Geändert wird immer über `useLayout().change(…)`: liest, ändert und
 speichert in einer Transaktion, andere Einstellungen und unbekannte IDs (neuere App-Version) bleiben erhalten. Neue Module
 erscheinen von selbst am Ende der Startseite. Ändern zwei Geräte kurz nacheinander, wird je Feld zusammengeführt
@@ -389,7 +395,9 @@ Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchste
 - Geräte mit der alten App-Fassung zeigen und zählen Budgets und Einmaliges erst nach dem Update.
 
 **Zurück-Taste:** Blätter „Alle Bereiche“ und „Startseite bearbeiten“ sind ein eigener Verlaufsschritt
-(`shared/lib/useHistoryOverlay.ts`), Zurück schließt sie.
+(`shared/lib/useHistoryOverlay.ts`), Zurück schließt sie. Für alle übrigen Blätter und Fenster (`Sheet`, `Dialog`) fängt `shared/lib/backCloses.ts` (mit Tests) den Schritt
+ab, geht wieder vor und schließt nur das oberste; ohne eigenen Verlaufsschritt, damit das Schließen und Weitergehen in den Formularen unberührt bleibt. Wer ein Blatt mit `useHistoryOverlay`
+öffnet, gibt `ownStep` mit. Aufklappmenüs gehören nicht dazu. Unteransichten fragen mit `hasListBelow()`, ob Zurück zur Übersicht führt.
 
 Schritte (Checkliste):
 1. Migration `supabase/migrations/00NN_<modul>.sql` mit Tabellen nach dem Standardmuster
@@ -425,7 +433,7 @@ Schritte (Checkliste):
 - **Taste „/“** (`useSearchKey`): nie beim Schreiben, bei offenem Blatt oder Menü.
 - **Plus:** `quickAdd` im Manifest: eine einmalige Adresse (Aufgabe, Termin, Notiz) oder ein eigener Inhalt (Einkauf, `QuickAddToList`). Eintragen
   läuft mit der Einkaufsseite über dieselbe Warteschlange (`shopping/data/addQueue.ts`). Vorlagen entstehen erst beim Öffnen von „Einkauf“.
-- **Startseite:** Die Zeile ist ein Element mit der ID `search` (`SEARCH_TILE`) in `tileOrder`/`hiddenTiles` (am Handy steht sie fest). Kennt eine gespeicherte Reihenfolge sie noch
+- **Startseite:** Die Zeile ist ein Element mit der ID `search` (`SEARCH_TILE`) in `tileOrder`/`hiddenTiles`, am Handy in `phoneOrder`/`phoneHidden` (dort ohne Plus, das ist das Element `add`). Kennt eine gespeicherte Reihenfolge sie noch
   nicht, steht sie ganz oben (`homeOrder`).
 - **Bekannte Grenze:** Ist in einer Einkaufsliste auf diesem Gerät ein Geschäft gefiltert, kann der gefundene Eintrag dort ausgeblendet sein; die Liste sagt das.
 

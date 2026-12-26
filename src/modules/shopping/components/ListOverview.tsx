@@ -21,8 +21,7 @@ export function ListPickerButton({
   onOpen: () => void;
 }) {
   return (
-    // rechts Platz für das Sync-Symbol oben rechts (AppShell)
-    <div className="mr-10 lg:hidden">
+    <div className="page-top lg:hidden">
       <button
         type="button"
         onClick={onOpen}

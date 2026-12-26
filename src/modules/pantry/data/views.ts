@@ -177,6 +177,10 @@ export function tileLocations(
   return all;
 }
 
+/** Was abgelaufen ist oder bald abläuft, das Früheste zuerst */
+export const soonExpiring = (views: readonly StockView[], today: string): StockView[] =>
+  views.filter((v) => needsAttention(v.expires_on, today)).sort(byExpiryThenName);
+
 // ------------------------------------------------------------------------------------------------ Oft weggeworfen (4d)
 
 /** Zeitraum der Liste „Oft weggeworfen“ (Plan 4d) */

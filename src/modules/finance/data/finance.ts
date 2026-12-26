@@ -65,6 +65,17 @@ export function summary(entries: readonly Entry[], month: string): Summary {
   return { income, fixed, budgets, once, free: income - fixed - budgets + once };
 }
 
+/**
+ * Was Kachel und Widget zeigen: der eigene Topf; ohne eigene Einträge steht der gemeinsame vorn. Vermischt werden sie nie.
+ * `isPrivate` = nur für einen selbst zu sehen (Schloss).
+ */
+export function frontPot<E extends Entry & { visibility: string }>({ personal, entries }: { personal: boolean; entries: readonly E[] }, month: string) {
+  const own = personal ? [...entries] : entries.filter((e) => e.visibility === 'private');
+  const shared = personal ? [] : entries.filter((e) => e.visibility === 'household');
+  const main = own.length ? own : shared;
+  return { own, shared, main, isPrivate: main === own && !personal, isShared: main === shared && main.length > 0, free: summary(main, month).free };
+}
+
 const lastDay = (month: string): number => Number(addDays(addMonths(month, 1), -1).slice(8));
 
 /** Der Tag aus `anchor` in diesem Monat, höchstens der Monatsletzte (31. → 28. Februar) */

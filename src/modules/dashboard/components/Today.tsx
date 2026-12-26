@@ -9,8 +9,8 @@ import { cn } from '@/shared/lib/utils';
 import { accentClasses } from '@/shared/modules/accent';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
-import type { ModuleManifest, TodayPoint, TodaySourceProps } from '@/shared/modules/types';
-import { HomeTile, HomeTileSkeleton, TileLock } from '@/shared/ui/home-tile';
+import type { ModuleManifest, TileProps, TodayPoint, TodaySourceProps } from '@/shared/modules/types';
+import { HomeTile, HomeTileSkeleton, TileFrame, TileList, TileLock, TileNote } from '@/shared/ui/home-tile';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { pointsNow, TODAY_MAX } from '../data/today';
 
@@ -25,7 +25,7 @@ function Source({ area, onChange }: { area: ModuleManifest; onChange: (id: strin
 }
 
 /** Die Punkte aller Bereiche (Manifest `todaySource`). `sources` muss mit gezeichnet werden; points = null, solange noch etwas lädt */
-function useTodayPoints(now: Date): { points: AreaPoint[] | null; sources: ReactNode } {
+function useTodayPoints(now: Date): { points: AreaPoint[] | null; areas: ModuleManifest[]; sources: ReactNode } {
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const [found, setFound] = useState<Record<string, TodayPoint[] | null>>({});
@@ -39,6 +39,7 @@ function useTodayPoints(now: Date): { points: AreaPoint[] | null; sources: React
   }, [areas, found, time]);
   return {
     points,
+    areas,
     sources: (
       <Suspense fallback={null}>
         {areas.map((area) => (
@@ -50,20 +51,33 @@ function useTodayPoints(now: Date): { points: AreaPoint[] | null; sources: React
 }
 
 const row =
-  'flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl px-2 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50';
+  'flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50';
 
-function PointRow({ point, replace, className }: { point: AreaPoint; replace?: boolean; className?: string }) {
+/** `tight`: Kachel auf iPad/PC, eine Zeile von 44 px; am Handy bricht ein langer Titel um */
+function PointRow({ point, replace, tight = false, className, children }: { point: AreaPoint; replace?: boolean; tight?: boolean; className?: string; children?: ReactNode }) {
+  return (
+    <Link to={point.to} replace={replace} className={cn(row, tight ? 'h-11' : 'min-h-11 py-2', className)}>
+      <PointText point={point} tight={tight} />
+      {children}
+    </Link>
+  );
+}
+
+function PointText({ point, tight = false, sub }: { point: AreaPoint; tight?: boolean; sub?: string }) {
   const Icon = point.area.icon;
   return (
-    <Link to={point.to} replace={replace} className={cn(row, className)}>
+    <>
       <span aria-hidden className={cn('grid size-7 shrink-0 place-items-center rounded-[9px]', accentClasses[point.area.accent].soft)}>
         <Icon className={cn('size-[17px]', accentClasses[point.area.accent].text)} strokeWidth={1.9} />
       </span>
-      <span className="min-w-0 flex-1 truncate">
-        <b className="font-semibold tabular-nums">{point.lead}</b> {point.text}
+      <span className="min-w-0 flex-1">
+        <span className={tight ? 'block truncate' : 'line-clamp-3 [overflow-wrap:anywhere]'}>
+          <b className="font-semibold tabular-nums">{point.lead}</b> {point.text}
+        </span>
+        {sub ? <span className="block text-sm text-muted-foreground">{sub}</span> : null}
       </span>
       {point.private ? <TileLock label={t('today.private')} /> : null}
-    </Link>
+    </>
   );
 }
 
@@ -72,7 +86,7 @@ function useTodaySheet(points: AreaPoint[] | null) {
   /** „+N weitere“, dorthin kehrt der Fokus zurück */
   const opener = useRef<HTMLElement | null>(null);
   const sheet = (
-    <Sheet open={overlay.open && Boolean(points)} onOpenChange={(open) => !open && overlay.hide()}>
+    <Sheet ownStep open={overlay.open && Boolean(points)} onOpenChange={(open) => !open && overlay.hide()}>
       <SheetContent
         side="bottom"
         className="mx-auto max-h-[80dvh] w-full max-w-lg gap-0 outline-none"
@@ -111,15 +125,35 @@ function useTodaySheet(points: AreaPoint[] | null) {
 }
 
 /**
- * Karte „Heute“ am Handy: eine kleine Pinnwand mit Platz für drei Zeilen, die bis fünf wächst. Die Spaltenzahl der Symbole
- * darunter ändert sich dadurch nie.
+ * „Heute“ am Handy. Ausführlich: eine kleine Pinnwand mit Platz für drei Zeilen, die bis fünf wächst. Kompakt: nur der nächste Punkt und wie
+ * viele noch folgen; ein Tipp zeigt alle.
  */
-export function TodayCard({ now, className }: { now: Date; className?: string }) {
+export function TodayCard({ now, compact }: { now: Date; compact: boolean }) {
   const { points, sources } = useTodayPoints(now);
   const { show, sheet } = useTodaySheet(points);
   const { shown, more } = fit(points ?? [], TODAY_MAX, (p) => p.keep);
+  const card = 'flex flex-col rounded-2xl border border-border bg-card p-2';
+  if (compact) {
+    const [next] = points ?? [];
+    const rest = (points?.length ?? 0) - 1;
+    return (
+      <section aria-label={t('today.title')} className={cn(card, 'min-h-[calc(2.75rem+18px)] justify-center')}>
+        {sources}
+        {next && rest > 0 ? (
+          <button type="button" aria-haspopup="dialog" onClick={show} className={cn(row, 'min-h-11 py-2')}>
+            <PointText point={next} sub={t('today.more', { count: rest })} />
+          </button>
+        ) : next ? (
+          <PointRow point={next} />
+        ) : points ? (
+          <NothingToday />
+        ) : null}
+        {sheet}
+      </section>
+    );
+  }
   return (
-    <section aria-label={t('today.title')} className={cn('flex min-h-[calc(8.25rem+10px)] flex-col rounded-2xl border border-border bg-card p-1', className)}>
+    <section aria-label={t('today.title')} className={cn(card, 'min-h-[calc(8.25rem+18px)]')}>
       {sources}
       {shown.length ? (
         <ul>
@@ -130,13 +164,10 @@ export function TodayCard({ now, className }: { now: Date; className?: string })
           ))}
         </ul>
       ) : points ? (
-        <p className="m-auto flex items-center gap-2.5 text-[15px] font-medium text-muted-foreground">
-          <Sun aria-hidden className="size-5" />
-          {t('today.none')}
-        </p>
+        <NothingToday />
       ) : null}
       {more ? (
-        <button type="button" aria-haspopup="dialog" onClick={show} className={cn(row, 'pl-[46px] text-sm font-semibold text-muted-foreground')}>
+        <button type="button" aria-haspopup="dialog" onClick={show} className={cn(row, 'min-h-11 pl-[46px] text-sm font-semibold text-muted-foreground')}>
           {t('today.more', { count: more })}
         </button>
       ) : null}
@@ -145,13 +176,41 @@ export function TodayCard({ now, className }: { now: Date; className?: string })
   );
 }
 
+const NothingToday = () => (
+  <p className="m-auto flex items-center gap-2.5 text-[15px] font-medium text-muted-foreground">
+    <Sun aria-hidden className="size-5" />
+    {t('today.none')}
+  </p>
+);
+
 /** Dieselbe Liste auf iPad und PC als Kachel, so groß wie alle anderen */
-export function TodayTile({ now }: { now: Date }) {
-  const { points, sources } = useTodayPoints(now);
+export function TodayTile({ now, size }: { now: Date } & TileProps) {
+  const { points, areas, sources } = useTodayPoints(now);
   const { show, sheet } = useTodaySheet(points);
   return (
     <>
-      {points ? (
+      {points && size === 'wide' && areas.length > 1 ? (
+        // Je Bereich eine Spalte: links Termine, rechts Aufgaben
+        <TileFrame title={t('today.title')} icon={Sun} accent="default" size="wide">
+          <div className="grid h-full grid-cols-2 gap-x-4">
+            {[...areas].sort((a, b) => b.order - a.order).map((area) => {
+              const own = points.filter((p) => p.area.id === area.id);
+              return (
+                <section key={area.id} aria-label={t(area.title)} className="min-w-0">
+                  <p className="flex h-11 items-center px-3 text-sm font-semibold text-muted-foreground">{t(area.title)}</p>
+                  {own.length ? (
+                    <TileList label={t(area.title)} items={own} max={4} keep={(p) => p.keep} itemKey={(p) => p.key} more={show}>
+                      {(point) => <PointRow point={point} tight className="gap-3 rounded-lg px-3" />}
+                    </TileList>
+                  ) : (
+                    <TileNote>{t('today.noneOf')}</TileNote>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </TileFrame>
+      ) : points ? (
         <HomeTile
           title={t('today.title')}
           icon={Sun}
@@ -163,10 +222,10 @@ export function TodayTile({ now }: { now: Date }) {
           empty={t('today.none')}
           more={show}
         >
-          {(point) => <PointRow point={point} className="gap-3 rounded-lg px-3" />}
+          {(point) => <PointRow point={point} tight className="gap-3 rounded-lg px-3" />}
         </HomeTile>
       ) : (
-        <HomeTileSkeleton />
+        <HomeTileSkeleton size={size} />
       )}
       {/* außerhalb des Rasters, sonst zählte es als Feld */}
       <div className="hidden">{sources}</div>

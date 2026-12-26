@@ -511,7 +511,7 @@ Größen), mit eigenem Zeitstempel für den Abgleich (SYNC.md 4g; ändern zwei G
 Regeln in DESIGN.md. Zwei Teile: **Teil 1** Symbolgröße, Seitenleiste, Kacheln bearbeiten und Größen samt Kalender und Finanzen in allen
 drei Größen (die übrigen zunächst nur klein); **Teil 2** Breit und Groß für die anderen Bereiche. Beide erst zusammen oder einzeln hochladen, wie der Nutzer möchte.
 
-### 6.6d Block A: Startseite am Handy überarbeiten, Kachelgrößen Teil 2 (Vorschlag 2026-12-26, noch nicht bestätigt; Vorschau `docs/vorschau-startseite-block-a.html`)
+### 6.6d Block A: Startseite am Handy überarbeiten, Kachelgrößen Teil 2 (Plan bestätigt und umgesetzt 2026-12-26; Vorschau `docs/vorschau-startseite-block-a.html`)
 **Wünsche des Nutzers (2026-12-26):** Startseite harmonisch, logisch, einfach und so persönlich anpassbar wie möglich.
 1. Begrüßungssprüche fallen weg, nur das Datum bleibt; Datum, Haushalt und Zahnrad (mit Export-Punkt) in einer ruhigen Kopfzeile, zwei Varianten zeigen.
 2. Untere Leiste am Handy fällt ganz weg. Jede Bereichsseite hat oben ein Haus-Symbol zum Start, die Zurück-Geste führt ebenfalls dorthin. iPad/PC behalten die Seitenleiste.
@@ -524,8 +524,11 @@ drei Größen (die übrigen zunächst nur klein); **Teil 2** Breit und Groß fü
 
 Dazu Breit und Groß für Einkauf, Aufgaben, Vorrat, Notizen und Rezepte nach der Tabelle in 6.6c. Anordnung für Handy und iPad/PC bleibt getrennt.
 
-**Vorschlag im Einzelnen**
-- **Kopfzeile:** A) eine Zeile „Sa, 26. Dezember [Familie ▾] … Zahnrad“; B) kleines Datum, darunter der Haushalt groß als Titel mit Pfeil. Empfehlung: A. Lange Namen enden mit „…“.
+**Entscheidungen des Nutzers (2026-12-26):** Kopfzeile A. Wölkchen nur bei Problemen. Begrüßung fällt auch auf iPad/PC weg, dort ist das Datum die Überschrift. Es fällt **nur** der Name für die
+Begrüßung weg: Der Anzeigename im Haushalt und seine Einstellung bleiben unverändert. Haus-Symbol oben links. Dazu die Regel „Luft“ (DESIGN.md §3): Ruhe und Lesbarkeit vor möglichst viel ohne Scrollen.
+
+**Im Einzelnen**
+- **Kopfzeile:** A) eine Zeile „Sa, 26. Dezember [Familie ▾] … Zahnrad“; B) kleines Datum, darunter der Haushalt groß als Titel mit Pfeil. Gewählt: A. Lange Namen brechen um (nie „…“).
   Mit nur einem Haushalt gibt es keine Kapsel (A) bzw. steht „Zuhause“ da (B).
 - **Wölkchen (Abgleich) am Handy nur noch, wenn etwas zu sagen ist:** offline, Fehler, Sitzung abgelaufen oder noch nicht übertragen; antippen gleicht wie heute ab. Sonst ist der Platz neben dem
   Zahnrad leer. „Jetzt abgleichen“ und der Stand bleiben in den Einstellungen, der automatische Abgleich läuft wie bisher. Ändert die Regel „Sync-Status immer sichtbar“ in DESIGN.md.
@@ -547,7 +550,7 @@ Dazu Breit und Groß für Einkauf, Aufgaben, Vorrat, Notizen und Rezepte nach de
 
 **Neue Namen:** „Zahlen, Heute und Leiste“ entfällt (übrig bleibt der Schalter „Zahlen an den Symbolen“) · „Pro Reihe“ → „Symbole pro Reihe“ · „Startseite und Leiste“/„Startseite & Leiste“ → „Startseite“ (iPad/PC „Startseite und Seitenleiste“) ·
 „Seitenleiste anpassen“/„Leiste anpassen“/„Leiste bearbeiten“ → „Seitenleiste bearbeiten“ · „Leiste am Handy anpassen“/„Leiste unten anpassen“ entfallen · „Bereiche abschalten“ → „Bereiche auf diesem Gerät“ ·
-„Bereich hinzufügen“/„Kachel hinzufügen“ → „Zur Startseite hinzufügen“ · „Schnell hinzufügen“ → „Neu“ · „Name für die Begrüßung“ entfällt, falls die Begrüßung auch auf iPad/PC wegfällt.
+„Bereich hinzufügen“/„Kachel hinzufügen“ → „Zur Startseite hinzufügen“ · „Schnell hinzufügen“ → „Neu“ · „Name für die Begrüßung“ entfällt.
 
 **Haken:**
 1. Ohne Leiste kostet der Wechsel zwischen zwei Bereichen einen Tipp mehr, und das Haus oben links ist mit einer Hand schwer zu erreichen. Die Zurück-Geste gleicht das auf Android aus.
@@ -562,8 +565,6 @@ mit Schaltern füllen: Alles, was man selten braucht, steht nur im Bearbeiten-Mo
 
 **Umsetzung:** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt. Neues Feld `phoneSizes` in `profiles.settings.layout`; `phoneOrder`/`phoneHidden` nehmen `search`, `today` und `add` auf.
 `bar` und `name` bleiben im Profil unangetastet, werden aber nicht mehr benutzt.
-
-**Offene Fragen:** Kopfzeile A oder B? Wölkchen nur bei Bedarf? Fällt die Begrüßung auch auf iPad/PC weg?
 
 ### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)
 - **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,

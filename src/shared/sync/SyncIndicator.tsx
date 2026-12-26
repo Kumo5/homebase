@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { refreshSession } from '@/shared/auth/auth';
 import { useAuth } from '@/shared/auth/AuthProvider';
@@ -6,7 +6,7 @@ import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useData } from './DataProvider';
-import { indicatorView } from './indicator';
+import { CLOUD_SOON_MS, cloudNeed, indicatorView } from './indicator';
 import { usePendingCounts } from './pending';
 import { useSyncStatusStore } from './status';
 
@@ -60,6 +60,29 @@ export function SyncIndicator({ withLabel = false, className }: { withLabel?: bo
   );
 }
 
+/** Muss das Sync-Symbol am Handy gerade zu sehen sein? */
+export function useCloudNeeded(): boolean {
+  const { status, db } = useData();
+  const { phase } = useSyncStatusStore(status);
+  const need = cloudNeed(phase, usePendingCounts(db).total);
+  const [shown, setShown] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => {
+    if (need === 'keep' || (need === 'soon' && timer.current)) return;
+    window.clearTimeout(timer.current);
+    timer.current = need === 'soon' ? window.setTimeout(() => setShown(true), CLOUD_SOON_MS) : 0;
+    if (need !== 'soon') setShown(need === 'now');
+  }, [need]);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      timer.current = 0;
+    },
+    [],
+  );
+  return shown;
+}
+
 /** Zustände, die Screenreader-Nutzer erfahren müssen. „Alles übertragen“ nach jedem automatischen Lauf
  *  wäre störend, deshalb wird nur angesagt, wenn etwas nicht stimmt. */
 const ANNOUNCED: ReadonlySet<string> = new Set(['offline', 'auth', 'error']);
@@ -105,7 +128,7 @@ export function SessionBanner() {
 
   if (!expired || !online) return null;
   return (
-    <div role="status" className="mb-6 flex flex-col items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 max-md:mr-12">
+    <div role="status" className="mb-6 flex flex-col items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 max-md:mt-2">
       <p className="text-[15px]">{t('session.expired')}</p>
       <Button onClick={() => navigate('/anmelden')}>{t('session.signIn')}</Button>
     </div>

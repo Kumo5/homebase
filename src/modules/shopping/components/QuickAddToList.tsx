@@ -72,7 +72,7 @@ export default function QuickAddToList() {
       const item = [formatQuantity(input.quantity, input.unit), name].filter(Boolean).join(' ');
       setDone((now) => [{ key: (now[0]?.key ?? 0) + 1, text: known ?? t('quickAdd.shopping.added', { item, list: target.name }) }, ...now].slice(0, 5));
     } catch (error) {
-      reportError(error, 'Schnell hinzufügen');
+      reportError(error, 'Neu: Einkauf');
       notify.error(toUserMessage(error));
       throw error;
     }

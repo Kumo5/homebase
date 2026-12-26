@@ -28,6 +28,7 @@ import {
   laterEnd,
   occurrencesIn,
   overAt,
+  nextEvents,
   tileDays,
   todaysEvents,
 } from './occurrences';
@@ -233,6 +234,16 @@ describe('Termine berechnen', () => {
     // Seit gestern Abend: steht unter dem Ganztägigen, nicht darüber
     await createEvent(db, ctx, input({ title: 'Feier', starts_on: '2026-12-23', start_time: '20:00', ends_on: TODAY, end_time: '02:00' }), NOW);
     expect(todaysEvents(await load(db), TODAY).map((i) => i.title)).toEqual(['ganz', 'Feier', '08', '09', '10', '12']);
+  });
+
+  it('Widget: nächste Termine, Mehrtägiges nur einmal, heute schon Vorbeies nicht', async () => {
+    const { db, ctx } = await device();
+    await createEvent(db, ctx, input({ title: 'vorbei', start_time: '08:00', end_time: '09:00' }), NOW);
+    await createEvent(db, ctx, input({ title: 'Reise', start_time: null, end_time: null, starts_on: '2026-12-23', ends_on: '2026-12-27' }), NOW);
+    await createEvent(db, ctx, input({ title: 'Abend', start_time: '19:00', end_time: '21:00' }), NOW);
+    await createEvent(db, ctx, input({ title: 'später', starts_on: '2026-12-26', ends_on: '2026-12-26' }), NOW);
+    const next = nextEvents(await load(db), TODAY, '2027-01-20', '10:00');
+    expect(next.map((n) => [n.day, n.item.title])).toEqual([[TODAY, 'Reise'], [TODAY, 'Abend'], ['2026-12-26', 'später']]);
   });
 
   it('Karte „Heute“: ab wann ein Termin vorbei ist', () => {

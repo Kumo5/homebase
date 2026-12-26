@@ -1,0 +1,90 @@
+import { useEffect, useRef } from 'react';
+
+/**
+ * Zurück-Geste und Zurück-Taste schließen zuerst das offene Blatt oder Fenster, statt die Seite darunter zu verlassen (docs/ARCHITEKTUR.md
+ * „Zurück-Taste“). Eingebaut in `Sheet` und `Dialog`. Beim Öffnen kommt nichts in den Verlauf: Ein Schritt zurück wird abgefangen, wieder
+ * vorgegangen und erst dann das Blatt geschlossen. Der Router merkt davon nichts, und Blätter mit Rückfrage fragen wie beim X.
+ */
+type State = { idx?: number } | null;
+type Win = Pick<Window, 'history' | 'addEventListener' | 'setTimeout' | 'clearTimeout'>;
+
+/** So lange wird höchstens auf den eigenen Schritt gewartet */
+const WAIT_MS = 500;
+
+export function createBackCloses(win: Win) {
+  const open: { idx: number; close: () => void }[] = [];
+  /** Der nächste Schritt kommt von der App selbst (`navigate(-1)`), nicht von der Zurück-Taste */
+  let own = false;
+  let ownTimer = 0;
+  let returning: { idx: number; close: () => void } | null = null;
+  let returnTimer = 0;
+  const index = () => (win.history.state as State)?.idx;
+  const go = win.history.go.bind(win.history);
+
+  const byApp = (steps: number) => {
+    own = true;
+    win.clearTimeout(ownTimer);
+    ownTimer = win.setTimeout(() => (own = false), WAIT_MS);
+    go(steps);
+  };
+  win.history.go = (steps = 0) => byApp(steps);
+  win.history.back = () => byApp(-1);
+
+  const finish = () => {
+    win.clearTimeout(returnTimer);
+    const { close } = returning!;
+    returning = null;
+    close();
+  };
+
+  // Muss vor dem Router laufen, deshalb `capture` und die Anmeldung in main.tsx
+  win.addEventListener(
+    'popstate',
+    (event) => {
+      const now = index();
+      if (returning) {
+        event.stopImmediatePropagation();
+        if (now === returning.idx) finish();
+        else if (now !== undefined) go(returning.idx - now);
+        return;
+      }
+      if (own) {
+        own = false;
+        win.clearTimeout(ownTimer);
+        return;
+      }
+      const top = open.at(-1);
+      // Liegt über dem Blatt noch ein eigener Verlaufsschritt (z. B. ein Foto), gilt Zurück dem
+      if (!top || now === undefined || now >= top.idx) return;
+      event.stopImmediatePropagation();
+      returning = top;
+      returnTimer = win.setTimeout(finish, WAIT_MS);
+      go(top.idx - now);
+    },
+    { capture: true },
+  );
+
+  return {
+    /** Meldet ein offenes Blatt an; die Rückgabe meldet es ab */
+    add(close: () => void): () => void {
+      const entry = { idx: index() ?? 0, close };
+      open.push(entry);
+      return () => void open.splice(open.indexOf(entry), 1);
+    },
+    /** Unter der offenen Seite wurde ein Verlaufsschritt eingefügt (homeEntry.ts) */
+    shift(steps: number): void {
+      for (const entry of open) entry.idx += steps;
+    },
+  };
+}
+
+export const backCloses = typeof window === 'undefined' ? null : createBackCloses(window);
+
+/** `active`: offen und ohne eigenen Verlaufsschritt */
+export function useBackCloses(active: boolean, close: () => void): void {
+  const latest = useRef(close);
+  useEffect(() => {
+    latest.current = close;
+  });
+  useEffect(() => (active ? backCloses?.add(() => latest.current()) : undefined), [active]);
+}

@@ -1,4 +1,6 @@
 import '@/shared/lib/zodSetup';
+// Vor der App: hört vor dem Router auf die Zurück-Taste
+import '@/shared/lib/backCloses';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@/styles/globals.css';

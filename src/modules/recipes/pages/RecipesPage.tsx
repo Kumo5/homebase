@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Check, Plus, Search, UtensilsCrossed, X } from 'lucide-react';
+import { Check, Plus, Search, UtensilsCrossed, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import { reportError } from '@/shared/errors/errors';
@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
+import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
@@ -178,14 +179,9 @@ function RecipesContent() {
   if (id && !wide) {
     return (
       <>
-        <Button
-          variant="ghost"
-          className="mb-2 -ml-3 text-muted-foreground"
-          onClick={() => (from === 'liste' || from === 'suche' ? void navigate(-1) : setParams({}, { replace: true }))}
-        >
-          <ArrowLeft />
+        <BackButton onClick={() => (from === 'liste' || from === 'suche' ? void navigate(-1) : setParams({}, { replace: true }))}>
           {t(from === 'suche' ? 'recipes.back.search' : 'recipes.back')}
-        </Button>
+        </BackButton>
         {detail}
       </>
     );

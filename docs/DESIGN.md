@@ -98,6 +98,14 @@ Schreibweise, gedämpfte Farbe.
 ## 3. Abstände, Radien, Schatten, Bewegung
 
 - **Abstandsraster 4 px**: 4, 8, 12, 16, 20, 24, 32, 48. Seitenrand Handy 16 px, PC 32 px.
+- **Luft (Regel 2026-12-26, gilt überall):** Ruhe und Lesbarkeit haben Vorrang davor, viel ohne Scrollen unterzubringen.
+  - Abstände nur aus dem Raster und gleiche Dinge gleich weit auseinander. Startseite am Handy: 16 px zwischen den Reihen, 12 px zwischen den Spalten (bei 5 Spalten 4 px), 20 px unter der Kopfzeile.
+  - Text wird nicht abgeschnitten, nur weil es knapp wird: umbrechen, weniger Einträge zeigen („+3 weitere“) oder die Seite scrollen lassen. „…“ gibt es nur als Sicherung bei
+    übermäßig langem Text und in den festen Zeilen der Kacheln auf iPad/PC.
+  - Innenabstand: Widgets und Karten 16 px; Inhalt klebt nie am Rand.
+  - Wenige Schriftgrößen: Wichtiges 16 px und kräftiger, Nebensächliches 14 px und gedämpft. Eine Zahl, um die es allein geht, darf 22 px haben.
+  - Lieber ein Element weniger als alles eng nebeneinander. Was man selten braucht, steht im Bearbeiten-Modus oder in den Einstellungen.
+  - Prüfen in 320 und 360 px, mit langen Namen, hell und dunkel.
 - **Radien** nach Hierarchie: Kästchen 7 px · Knöpfe und Eingabefelder 12 px · Listen und Karten 16 px ·
   Dialoge und untere Blätter 24 px · Chips voll rund.
 - **Schatten**: fast keine. Flächen trennen sich über Farbe und feine Rahmen. Nur schwebende Elemente
@@ -122,44 +130,47 @@ Schreibweise, gedämpfte Farbe.
   Blick); dort öffnet auch der Monatsname den Monat mit großen Feldern. Ebenso die zwölf Monatssäulen im Finanz-Jahresdiagramm: am Handy
   schmaler, dafür über die ganze Höhe antippbar.
 - **Mobile first.**
-  - Handy (< 768 px): untere Leiste mit **Start** und bis zu vier **selbst gewählten** Bereichen (seit 2026-12-25 ohne „Alle“). „Start“ ist fest, daneben darf auch
-    nichts stehen. Alle Bereiche stehen als Symbole auf der Startseite; in einem Bereich, der nicht in der Leiste ist, leuchtet „Start“. „Leiste anpassen“ (über
-    „Startseite bearbeiten“ oder die Einstellungen) ist ein Blatt über der Leiste, die bedienbar bleibt.
+  - Handy (< 768 px): **keine Leiste** (seit 2026-12-26). Alle Bereiche stehen auf der Startseite; auf jeder anderen Seite führt das **Haus oben links** (44 px) dorthin, die Zurück-Geste
+    ebenso, nachdem sie ein offenes Blatt oder eine Detailansicht geschlossen hat.
   - iPad/PC (≥ 768 px): **Seitenleiste** links mit **Start**, den **selbst gewählten** Bereichen (anfangs alle, ohne Höchstzahl) und **Alle**; fest
     ganz unten **Einstellungen** (seit 2026-12-24). Diese drei und „Suche“ lassen sich nicht herausnehmen. „Alle“ öffnet ein Blatt mit allen Bereichen neben der Leiste, die bedienbar
-    bleibt. **Bearbeiten in der Leiste selbst** (seit 2026-12-26): Bereich lange drücken, „Alle“ → „Leiste anpassen“ oder Einstellungen; ziehen, „–“, „Hinzufügen“, „Höher“/„Tiefer“, „Fertig“. Die schmale
-    Leiste klappt dabei über der Seite auf, die Seite darunter ist abgedunkelt und verrutscht nicht. Reicht die Höhe nicht, rollen nur die Bereiche. Seitenleiste und Handy-Leiste sind **unabhängig** voneinander.
+    bleibt. **Bearbeiten in der Leiste selbst** (seit 2026-12-26): Bereich lange drücken, „Alle“ → „Seitenleiste bearbeiten“ oder Einstellungen; ziehen, „–“, „Hinzufügen“, „Höher“/„Tiefer“, „Fertig“. Die schmale
+    Leiste klappt dabei über der Seite auf, die Seite darunter ist abgedunkelt und verrutscht nicht. Reicht die Höhe nicht, rollen nur die Bereiche.
   - Tablet/PC (≥ 1024 px): Seitenleiste mit Symbol und Namen, Inhalt mehrspaltig, wo es
     nützt (z. B. Einkauf: Listen links, Einträge rechts; Dashboard: Kacheln im Raster).
   - Dazwischen (768–1023 px): schmale Seitenleiste nur mit Symbolen.
 - **Aufbau der Einstellungen** (Entwurf A, 2026-12-23): eine Seite, sieben Gruppen mit Überschrift und Karte (`SettingsGroup`), darin
   Zeilen (`SettingsRow`). Selten Gebrauchtes öffnet ein Blatt (`SettingsSheetRow`, Zurück-Taste schließt es). Ab 1024 px zwei Spalten.
-- **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite (fest in der Datumszeile, die Begrüßung steht darunter und
-  bricht bei langen Namen um, Wunsch 2026-12-25); dort führt „← Startseite“ zurück, in der Leiste leuchtet
-  „Start“. Auf iPad und PC stehen sie fest unten in der Seitenleiste, Zahnrad und „← Startseite“ entfallen (Wunsch 2026-12-24).
-- **Suche und Plus:** eine Zeile auf der Startseite, am Handy fest, auf iPad und PC verschiebbar und ausblendbar wie die Kacheln (Wunsch 2026-12-25). Dort zusätzlich
+- **Einstellungen:** am Handy nur über das Zahnrad oben auf der Startseite. Auf iPad und PC stehen sie fest unten in der Seitenleiste (Wunsch 2026-12-24).
+- **Kopfzeile der Startseite** (seit 2026-12-26, ohne Begrüßung): am Handy eine Zeile mit Datum, Haushalt als Kapsel (erst ab zwei Haushalten; lange Namen brechen in die nächste Zeile um) und
+  Zahnrad; auf iPad/PC das Datum als Überschrift.
+- **Suche und Plus:** am Handy zwei eigene Elemente: die Suche als Leiste oder Symbol und das Symbol „Neu“; auf iPad und PC eine gemeinsame Zeile. Überall verschiebbar und ausblendbar. Dort zusätzlich
   „Suche“ in der Seitenleiste (Taste „/“). Gefundene Wörter sind in der Farbe des Bereichs hinterlegt (`accentClasses.mark`).
-- **Startseite am Handy** (seit 2026-12-25) wie ein Homescreen: alle Bereiche als Symbole (3, 4 oder 5 je Zeile: 72, 56 oder 48 px, Vorgabe 4), darüber auf Wunsch die Karte „Heute“ (Platz für 3 Zeilen, wächst bis 5).
-  Am Symbol eine Zahl (Einkauf, Aufgaben, Kalender) oder ein oranger Punkt (Vorrat, Finanzen), nie ein Betrag.
+- **Startseite am Handy** wie ein Homescreen: alle Bereiche als Symbole (3, 4 oder 5 je Reihe: 72, 56 oder 48 px, Vorgabe 4), dazu Suche, „Heute“ (ausführlich oder kompakt, anfangs aus) und „Neu“ als
+  gleichwertige Elemente. Am Symbol eine Zahl (Einkauf, Aufgaben, Kalender) oder ein oranger Punkt (Vorrat, Finanzen), nie ein Betrag.
+- **Widgets am Handy** (`shared/ui/home-widget.tsx`): Jeden Bereich gibt es nach eigener Wahl als Widget, zwei Reihen hoch und zwei Spalten breit (bei fünf Spalten drei). Das ganze Widget ist
+  **eine** Tippfläche und öffnet den Bereich, abgehakt wird dort nichts. Gezeigt werden nur Einträge, die ganz hineinpassen. Notizen zeigen nur Titel, Finanzen nur „Frei verfügbar“.
 - **Startseite bearbeiten:** Handy = direkt auf der Seite, durch langes Drücken oder den Knopf unten. Symbole wackeln (nicht bei „Bewegungen reduzieren“), ziehen verschiebt, „–“ blendet aus,
-  „Hinzufügen“ holt zurück, Antippen bietet „Davor“/„Dahinter“. „Fertig“, ein Tipp ins Leere, Zurück und Esc beenden. Dabei darf nichts verrutschen. Tablet/PC (seit 2026-12-26) = genauso
+  Antippen zeigt im Feld unten Größe und „Davor“/„Dahinter“; ohne Auswahl stehen dort Symbole pro Reihe, „Zahlen an den Symbolen“, „Hinzufügen“ und „Zurücksetzen“ (fragt nach).
+  Langes Drücken (450 ms) auf ein Element öffnet zuerst ein kleines Menü (Größe, Ausblenden, Startseite bearbeiten), Weiterziehen verschiebt gleich, langes Drücken ins Leere beginnt das Bearbeiten.
+  „Fertig“, ein Tipp ins Leere, Zurück und Esc beenden. Dabei darf nichts verrutschen. Tablet/PC (seit 2026-12-26) = genauso
   direkt an den Kacheln (ohne Wackeln), dazu die Größe: „Klein | Breit | Groß“ in der Kachel oder Ziehen an Kante und Ecke; ein gestrichelter Rahmen zeigt die Stufe. „Fertig“ bleibt beim Scrollen oben.
 - **Export-Erinnerung:** am Handy nur ein oranger Punkt am Zahnrad, auf iPad und PC ein Hinweis auf der Startseite; in den Einstellungen überall ein Punkt an „Daten exportieren“.
-- Anordnung der Startseite (Handy und iPad/PC getrennt) und Belegung der beiden Leisten gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
-  Einstellungen → Bereiche abschaltet, verschwindet dagegen **auf diesem Gerät ganz** (Startseite, Leiste, „Alle“, Seitenleiste).
+- Anordnung der Startseite (Handy und iPad/PC getrennt) und Belegung der Seitenleiste gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
+  Einstellungen → „Bereiche auf diesem Gerät“ abschaltet, verschwindet dagegen **auf diesem Gerät ganz** (Startseite, Suche, „Alle“, Seitenleiste).
 - Hauptaktion je Seite gut erreichbar: auf dem Handy unten (Eingabezeile „Artikel eingeben“ bzw. runder
   Knopf), auf dem PC oben.
   **Abweichung Einkauf (Phase 3a):** Die Eingabezeile steht auch auf dem Handy **oben** (beim Scrollen fest am
-  oberen Rand). Grund: Vorschläge und Favoriten klappen darunter auf, die Handy-Tastatur verdeckt den unteren Rand,
-  und die Navigation unten ist schon belegt. Im Einkaufsmodus gibt es keine Eingabe, nur Abhaken.
+  oberen Rand). Grund: Vorschläge und Favoriten klappen darunter auf, die Handy-Tastatur verdeckt den unteren Rand.
+  Im Einkaufsmodus gibt es keine Eingabe, nur Abhaken.
 - Angepasste shadcn-Bausteine (Phase 3a): `checkbox` mit 24-px-Kästchen, Radius 7 px und 44 px Tippfläche;
   `dropdown-menu` mit 44 px hohen Einträgen. Einkaufsmodus: ganze Zeile tippbar, mindestens 56 px hoch.
-- **Sync-Status** immer sichtbar, aber dezent: kleiner Punkt + Text unter dem Seitentitel
-  („Synchronisiert vor 1 Min.“, „3 Änderungen warten“, „Offline – alles wird lokal gespeichert“).
-- **Regel (2026-12-22): Nichts darf auf dem Handy das Sync-Symbol überdecken.** Es liegt oben rechts über jeder Seite (44 px,
-  `AppShell`). Seiten benutzen deshalb immer `PageHeader`; er hält rechts Platz frei. `notFirst` nur, wenn darüber schon etwas steht
-  (Zurück-Knopf, Listen-/Lagerort-Auswahl); dieses Element lässt dann selbst rechts Platz (`mr-10`). Eigene Kopfzeilen
-  (Einkaufsmodus, Kalender) halten ihn mit `pr-14` bzw. `pr-10` frei. Neue oder geänderte Köpfe in 360 px prüfen, auch mit langem Titel.
+- **Sync-Status:** auf iPad und PC immer sichtbar, unten in der Seitenleiste. Am Handy erscheint das Wölkchen oben rechts **nur, wenn es etwas zu sagen gibt** (Wunsch 2026-12-26): offline, Fehler
+  oder abgelaufene Anmeldung sofort, noch nicht Übertragenes nach 5 Sekunden. Kein Wölkchen heißt „alles übertragen“. Stand und „Jetzt abgleichen“ stehen in den Einstellungen.
+- **Regel (2026-12-22): Nichts darf auf dem Handy das Sync-Symbol überdecken.** Es liegt oben rechts über der Seite, das Haus oben links (je 44 px,
+  `AppShell`). Seiten benutzen deshalb immer `PageHeader`; er hält links immer und rechts bei Bedarf Platz frei. `notFirst` nur, wenn darüber schon etwas steht
+  (`BackButton`, Listen-/Lagerort-Auswahl); dieses Element trägt dann die Klasse `page-top`. Eigene Köpfe (Kalender) benutzen `page-top` ebenfalls; der Einkaufsmodus bringt sein Haus selbst
+  mit (`data-own-home`). Neue oder geänderte Köpfe in 360 px prüfen, auch mit langem Titel.
 - **Tastatur** (PC): sichtbarer Fokusrahmen (2 px `primary`, 2 px Abstand), sinnvolle Tab-Reihenfolge,
   Enter = hinzufügen, Esc = schließen, `/` = Suche.
 - **iPhone**: `env(safe-area-inset-*)` für Notch und Home-Leiste.
@@ -203,7 +214,7 @@ Jede Kachel zeigt **das Wichtigste direkt antippbar**, **keine Statistik**: also
 Dringendes als kleiner Punkt in der Warnfarbe statt als Zähler. Die Überschrift der Kachel öffnet das Modul.
 Die Regel „keine Zahlen“ gilt für Kacheln, nicht für die Symbole am Handy.
 **Kacheln gibt es in drei festen Größen** (Wunsch 2026-12-26, `shared/ui/home-tile.tsx`): Klein 1×1 (Kopf, genau fünf Zeilen zu 44 px, Fuß), Breit 2×1 und Groß 2×2 (so hoch wie zwei Kacheln mit
-Abstand). Größer heißt mehr Inhalt, nie dasselbe größer. Start ist klein, nur der Kalender breit; Finanzen klein und dort ohne Abbuchungen (erst ab Breit), weil ein iPad herumliegen kann. Bisher bieten Kalender und Finanzen alle drei an. Lange Texte enden mit „…“, bei mehr als fünf
+Abstand). Größer heißt mehr Inhalt, nie dasselbe größer. Start ist klein, nur der Kalender breit; Finanzen klein und dort ohne Abbuchungen (erst ab Breit), weil ein iPad herumliegen kann. Alle Bereiche bieten die drei an, „Heute“ nur Klein und Breit. In Breit und Groß stehen Abschnitte mit eigener Überschrift nebeneinander (`TileSections`) oder Karten (`TileCards`); ist nur einer da, bekommt er die ganze Breite. Lange Texte enden mit „…“, bei mehr als fünf
 Einträgen ist die fünfte Zeile „… 3 weitere“ (öffnet alle). Eine neue Kachel benutzt immer diese Bausteine (`HomeTile`, sonst `TileFrame` mit `TileList`), keine Kachel wächst mit ihrem Inhalt. Kacheln gibt es nur auf iPad und PC.
 Erste Umsetzung: Einkauf-Kachel, Variante B (`shopping/components/ShoppingTile.tsx`): Überschrift-Zeile (öffnet
 seit 2026-12-20 die Übersicht „Alle Listen“, `?listen=alle`), darunter bis zu 5 Listen als eigene Zeilen (Punkt `bg-prio-rot` + Screenreader-Text), Fußzeile mit
@@ -225,7 +236,9 @@ Notizen-Kachel (`notes/components/NotesTile.tsx`, seit 5c): bis zu 5 angeheftete
 Kalender-Kachel (`calendar/components/CalendarTile.tsx`, seit 6a): Termine von heute und morgen (max. 5) mit farbigem Streifen und Uhrzeit, Tipp öffnet
 die Einzelheiten, Schloss = nur für mich, darunter „+ Neuer Termin“. Die Terminfarbe ist nur Schmuck und trägt keine eigene Bedeutung.
 Rezepte-Kachel (`recipes/components/RecipesTile.tsx`, seit 2026-12-25): die drei auf diesem Gerät zuletzt angesehenen Rezepte, sonst die neuesten, darunter „+ Neues Rezept“.
-„Heute“-Kachel (`dashboard/components/Today.tsx`, anfangs aus): dieselben Zeilen wie die Karte am Handy.
+„Heute“-Kachel (`dashboard/components/Today.tsx`, anfangs aus): dieselben Zeilen wie die Karte am Handy, in Breit links Termine und rechts Aufgaben.
+Breit und Groß der übrigen (seit 2026-12-26): **Einkauf** zwei bzw. vier Listen mit ihren offenen Einträgen, ein Tipp öffnet die Liste, abgehakt wird dort. **Aufgaben** heute und die nächsten 7 Tage, in Groß dazu
+Putzplan und Aufgaben ohne Datum, nichts steht doppelt. **Vorrat** Lagerorte und „Läuft bald ab“, in Groß dazu „Nachkaufen“. **Notizen** drei bzw. sechs Zettel mit Textanfang. **Rezepte** drei bzw. sechs Karten mit Foto und Dauer.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

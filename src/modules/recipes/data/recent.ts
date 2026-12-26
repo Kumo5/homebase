@@ -23,10 +23,10 @@ export async function rememberRecipe(db: HomebaseDB, householdId: string, recipe
   });
 }
 
-/** Zuletzt angesehene Rezepte; sind es noch keine drei, kommen die neuesten dahinter */
-export function tileRecipes(recipes: readonly RecipeRow[], recent: readonly string[]): RecipeRow[] {
+/** Zuletzt angesehene Rezepte; sind es zu wenige, kommen die neuesten dahinter */
+export function tileRecipes(recipes: readonly RecipeRow[], recent: readonly string[], max = RECENT_MAX): RecipeRow[] {
   const active = recipes.filter((r) => !r.deleted_at);
   const seen = recent.flatMap((id) => active.find((r) => r.id === id) ?? []);
   const newest = active.filter((r) => !recent.includes(r.id)).sort((a, b) => b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title, 'de'));
-  return [...seen, ...newest].slice(0, RECENT_MAX);
+  return [...seen, ...newest].slice(0, max);
 }

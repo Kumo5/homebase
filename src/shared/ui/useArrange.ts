@@ -8,8 +8,11 @@ type Options = {
   /** gespeicherte Reihenfolge der sichtbaren IDs */
   saved: string[];
   editing: boolean;
-  /** langes Drücken */
+  /** langes Drücken, auch neben die Symbole, wenn es eine `zone` gibt */
   onEdit: () => void;
+  /** Handy: Langes Drücken auf ein Symbol öffnet erst ein Menü, bearbeitet wird, sobald sich der Finger bewegt */
+  onMenu?: (id: string) => void;
+  zone?: () => HTMLElement | null;
   /** Auf der Seite ist gerade etwas anderes offen: langes Drücken tut nichts */
   blocked?: boolean;
   onSave: (ids: string[]) => void;
@@ -21,7 +24,7 @@ type Options = {
  * Anordnen wie auf einem Handy-Homescreen: Symbole am Handy, Seitenleiste und Kacheln auf iPad/PC (docs/DESIGN.md §4). `grid` enthält je ID ein
  * Element mit `data-area` und `style={{ order: ids.indexOf(id) }}`, gezeichnet in der Reihenfolge `dom`.
  */
-export function useArrange({ saved, editing, onEdit, blocked = false, onSave, nameOf, scroller }: Options) {
+export function useArrange({ saved, editing, onEdit, onMenu, zone, blocked = false, onSave, nameOf, scroller }: Options) {
   // Die neue Reihenfolge gilt sofort; sobald die gespeicherte zurückkommt, gilt diese
   const savedKey = saved.join();
   const [moved, setMoved] = useState<{ from: string; ids: string[] } | null>(null);
@@ -50,11 +53,15 @@ export function useArrange({ saved, editing, onEdit, blocked = false, onSave, na
     grid,
     editing,
     scroller,
-    onLongPress: () => {
+    onLongPress: (id) => {
       if (blocked) return false;
-      onEdit();
+      if (onMenu) onMenu(id);
+      else onEdit();
       return true;
     },
+    onLift: onMenu && onEdit,
+    zone,
+    onBlank: () => blocked || onEdit(),
     onMove: (id, over) => {
       setFrozen((f) => f ?? ids);
       live.current = moveKey(live.current, id, over);

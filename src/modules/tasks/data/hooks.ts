@@ -100,7 +100,7 @@ export function useCategorySetup(): void {
 
 const TAB_KEY = 'homebase.tasks.tab';
 
-/** Zuletzt gewählter Reiter, je Gerät gemerkt. Gilt, wenn die Adresse keine Ansicht nennt (untere Leiste). */
+/** Zuletzt gewählter Reiter, je Gerät gemerkt. Gilt, wenn die Adresse keine Ansicht nennt (Startseite, Seitenleiste). */
 export function lastTab(): TaskTab {
   try {
     return localStorage.getItem(TAB_KEY) === 'putzplan' ? 'putzplan' : 'todos';

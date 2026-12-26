@@ -10,9 +10,7 @@ type OverlayState = { overlay?: string } | null;
 export function useHistoryOverlay(name: string, replaces?: string) {
   const location = useLocation();
   const navigate = useNavigate();
-  const current = (location.state as OverlayState)?.overlay;
-  const open = current === name;
-  const replace = Boolean(current) && current === replaces;
+  const open = (location.state as OverlayState)?.overlay === name;
   const closing = useRef(false);
   useEffect(() => {
     closing.current = false;
@@ -20,8 +18,11 @@ export function useHistoryOverlay(name: string, replaces?: string) {
 
   const { pathname, search } = location;
   const show = useCallback(() => {
-    if (!open) void navigate({ pathname, search }, { replace, state: { overlay: name } });
-  }, [open, replace, navigate, pathname, search, name]);
+    // Aus dem Verlauf statt aus dem gezeichneten Stand: Der hinkt nach, wenn eine Handlung gleich auf die nächste folgt
+    const current = (window.history.state as { usr?: OverlayState } | null)?.usr?.overlay;
+    const replace = current !== undefined && current === replaces;
+    if (current !== name) void navigate({ pathname, search }, { replace, state: { overlay: name } });
+  }, [replaces, navigate, pathname, search, name]);
 
   const hide = useCallback(() => {
     // Zweimal schnell getippt darf nicht zwei Schritte zurückgehen

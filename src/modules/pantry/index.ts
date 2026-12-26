@@ -19,6 +19,8 @@ export const pantryModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/PantryPage')),
   dashboardTile: lazy(() => import('./components/PantryTile')),
+  homeWidget: lazy(() => import('./components/PantryWidget')),
+  tileSizes: ['small', 'wide', 'large'],
   homeMark: lazy(() => import('./components/PantryMark')),
   search: () => import('./search').then((m) => m.search),
   syncTables: pantryTables,

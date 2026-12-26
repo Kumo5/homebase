@@ -4,13 +4,17 @@ import * as React from "react"
 import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
+import { useBackCloses } from "@/shared/lib/backCloses"
 import { Button } from "@/shared/ui/button"
 import { XIcon } from "lucide-react"
 import { t } from "@/shared/i18n"
 
+/** Zurück schließt es. `ownStep`: Es hat schon einen eigenen Verlaufsschritt (useHistoryOverlay) */
 function Dialog({
+  ownStep = false,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+}: React.ComponentProps<typeof DialogPrimitive.Root> & { ownStep?: boolean }) {
+  useBackCloses(Boolean(props.open) && !ownStep, () => props.onOpenChange?.(false))
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 

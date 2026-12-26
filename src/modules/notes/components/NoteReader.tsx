@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback } from 'react';
-import { ArrowLeft, Lock, Pencil, Pin, PinOff, Trash2, Users } from 'lucide-react';
+import { Lock, Pencil, Pin, PinOff, Trash2, Users } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { dayLabel, localToday } from '@/shared/lib/days';
 import { useToday } from '@/shared/lib/useToday';
 import { useData } from '@/shared/sync/DataProvider';
+import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
 import { showError } from '../data/hooks';
@@ -49,10 +50,7 @@ export function NoteReader({
 
   return (
     <article className="max-w-3xl">
-      <Button variant="ghost" className="mb-2 -ml-3 text-muted-foreground" onClick={onBack}>
-        <ArrowLeft />
-        {t(fromSearch ? 'notes.back.search' : 'notes.back')}
-      </Button>
+      <BackButton onClick={onBack}>{t(fromSearch ? 'notes.back.search' : 'notes.back')}</BackButton>
       <PageHeader
         notFirst
         title={note.title}

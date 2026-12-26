@@ -1,18 +1,19 @@
 import { Suspense, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { EyeOff, Pencil, Plus, Search, Sprout, Sun } from 'lucide-react';
+import { EyeOff, Pencil, Plus, RotateCcw, Search, Sprout, Sun } from 'lucide-react';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { t } from '@/shared/i18n';
 import { formatLongDate } from '@/shared/i18n/format';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
-import { homeOrder, mergeOrder, SEARCH_TILE, sortBySaved, tileSizeOf, TODAY_TILE, toggleId } from '@/shared/modules/layout';
+import { homeOrder, mergeOrder, SEARCH_TILE, sortBySaved, tileSizeOf, TILES_START, TODAY_TILE, toggleId } from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest, TileSize } from '@/shared/modules/types';
 import { useData } from '@/shared/sync/DataProvider';
 import { AddList, ArrangeSheet, DragChip, RemoveButton, StepButtons, StepChoice } from '@/shared/ui/arranging';
 import { Button } from '@/shared/ui/button';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { HomeTileSkeleton } from '@/shared/ui/home-tile';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -28,7 +29,7 @@ type HomeItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent' | 'dashb
 const SEARCH_ITEM: HomeItem = { id: SEARCH_TILE, title: 'quickAdd.tile', icon: Search, accent: 'default' };
 /** Gäste haben kein Plus */
 const SEARCH_ITEM_GUEST: HomeItem = { ...SEARCH_ITEM, title: 'search.title' };
-const TODAY_ITEM: HomeItem = { id: TODAY_TILE, title: 'today.title', icon: Sun, accent: 'default' };
+const TODAY_ITEM: HomeItem = { id: TODAY_TILE, title: 'today.title', icon: Sun, accent: 'default', tileSizes: ['small', 'wide'] };
 
 /**
  * So viele Spalten, wie nebeneinander passen, alle gleich breit: mit Seitenleiste immer zwei, ab rund 1176 px Fensterbreite drei. Kleine Kacheln
@@ -39,10 +40,10 @@ const GAP = 16;
 const SPAN: Record<TileSize, string> = { small: '', wide: 'col-span-2', large: 'col-span-2 row-span-2' };
 
 /**
- * Startseite auf iPad und PC: Begrüßung und die Kacheln der Bereiche (Manifest `dashboardTile`) in eigener Reihenfolge und Größe
+ * Startseite auf iPad und PC: Datum und die Kacheln der Bereiche (Manifest `dashboardTile`) in eigener Reihenfolge und Größe
  * (docs/VISION.md 6.6c). Langes Drücken oder „Startseite bearbeiten“ öffnet den Bearbeiten-Modus auf der Seite selbst.
  */
-export function TilesHome({ now, title }: { now: Date; title: string }) {
+export function TilesHome({ now }: { now: Date }) {
   const { canWrite } = useData();
   const modules = useModules();
   const { hidden: off } = useHiddenModules();
@@ -77,6 +78,7 @@ export function TilesHome({ now, title }: { now: Date; title: string }) {
   const doneRef = useRef<HTMLButtonElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const footRef = useRef<HTMLButtonElement>(null);
+  const [resetting, setResetting] = useState(false);
   useEditFocus(editing, held, doneRef, () => footRef.current);
 
   const dim = cn('transition-opacity duration-150', editing && 'opacity-35');
@@ -88,7 +90,7 @@ export function TilesHome({ now, title }: { now: Date; title: string }) {
       {/* Etwas breiter als die Kacheln, damit „–“ und Griffe beim Scrollen ganz darunter verschwinden */}
       <div className={cn('grid *:[grid-area:1/1]', editing && 'sticky top-0 z-10 -mx-4 bg-background px-4')}>
         <div className={cn('min-w-0', editing && 'invisible')}>
-          <PageHeader kicker={formatLongDate(now)} title={title} />
+          <PageHeader title={formatLongDate(now)} />
         </div>
         {editing ? (
           <div className="flex items-center justify-between gap-4 self-center">
@@ -166,18 +168,21 @@ export function TilesHome({ now, title }: { now: Date; title: string }) {
         <Button
           ref={footRef}
           variant="ghost"
-          className="mx-auto mt-5 flex text-muted-foreground"
+          className="mx-auto mt-6 flex text-muted-foreground"
           onClick={edit.show}
         >
           <Pencil aria-hidden />
           {t('home.edit')}
         </Button>
-      ) : (
-        <div className="h-16" />
-      )}
+      ) : editing ? (
+        <Button variant="ghost" className="mx-auto mt-6 flex text-muted-foreground" onClick={() => setResetting(true)}>
+          <RotateCcw aria-hidden />
+          {t('home.reset.tiles')}
+        </Button>
+      ) : null}
 
       {dragged ? <DragChip item={itemOf(dragged)} ghost={ghost} /> : null}
-      <ArrangeSheet open={add.open} onClose={add.hide} title={t('home.tile.addTitle')} hint={t('home.icons.addHint')} opener={addRef} fallback={doneRef}>
+      <ArrangeSheet open={add.open} onClose={add.hide} title={t('home.addTitle')} hint={t('home.icons.addHint')} opener={addRef} fallback={doneRef}>
         <AddList
           items={hidden}
           switchedOff={switchedOff}
@@ -192,6 +197,17 @@ export function TilesHome({ now, title }: { now: Date; title: string }) {
           }}
         />
       </ArrangeSheet>
+      <ConfirmDialog
+        open={resetting}
+        onOpenChange={setResetting}
+        title={t('home.reset.title')}
+        description={t('home.reset.wide')}
+        confirmLabel={t('home.reset')}
+        onConfirm={() => {
+          arrange.deselect();
+          change(() => TILES_START);
+        }}
+      />
     </div>
   );
 }
@@ -236,7 +252,7 @@ function TileCell({
               <Tile size={size} />
             </Suspense>
           ) : (
-            <TodayTile now={now} />
+            <TodayTile now={now} size={size} />
           )}
         </div>
         {still ? (

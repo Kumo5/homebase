@@ -1,5 +1,5 @@
-import { ArrowLeft, Info, LayoutDashboard, PanelBottom, PanelLeft, Shapes } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { Info, LayoutDashboard, PanelLeft, Shapes } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
 import { useIsPhone } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
@@ -9,7 +9,6 @@ import { useModules } from '@/shared/modules/ModulesContext';
 import { buildNavigation } from '@/shared/modules/navigation';
 import { useTheme } from '@/shared/theme/ThemeProvider';
 import type { ThemePreference } from '@/shared/theme/theme';
-import { Button } from '@/shared/ui/button';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { type NoticeLevel, useNoticeLevel } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -96,29 +95,30 @@ function AreasRow() {
   );
 }
 
-/** Startseite und die Leiste dieses Geräts: führt zu den Stellen, an denen man sie anpasst */
+/** Startseite und auf iPad/PC die Seitenleiste: führt zu den Stellen, an denen man sie bearbeitet */
 function StartGroup() {
   const navigate = useNavigate();
   const isPhone = useIsPhone();
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const { layout } = useLayout();
-  const { bar, side } = buildNavigation(modules, hidden, layout);
-  const shown = isPhone ? bar : side;
+  const { side } = buildNavigation(modules, hidden, layout);
   return (
-    <SettingsGroup title={t('settings.group.start')}>
+    <SettingsGroup title={t(isPhone ? 'settings.group.start' : 'settings.group.startSide')}>
       <SettingsRow
         icon={LayoutDashboard}
         title={t('home.edit')}
         text={t(isPhone ? 'settings.start.edit.phone' : 'settings.start.edit.hint')}
         onClick={() => void navigate('/', { state: { overlay: 'home-edit' } })}
       />
-      <SettingsRow
-        icon={isPhone ? PanelBottom : PanelLeft}
-        title={t(isPhone ? 'settings.start.bar' : 'settings.start.side')}
-        text={shown.length ? shown.map((m) => t(m.title)).join(', ') : t(isPhone ? 'settings.start.bar.empty' : 'settings.start.side.empty')}
-        onClick={() => void navigate('/einstellungen', { state: { overlay: isPhone ? 'areas' : 'side-edit' } })}
-      />
+      {isPhone ? null : (
+        <SettingsRow
+          icon={PanelLeft}
+          title={t('settings.start.side')}
+          text={side.length ? side.map((m) => t(m.title)).join(', ') : t('settings.start.side.empty')}
+          onClick={() => void navigate('/einstellungen', { state: { overlay: 'side-edit' } })}
+        />
+      )}
       <AreasRow />
     </SettingsGroup>
   );
@@ -130,14 +130,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      {/* Nur am Handy: Dort kommt man über die Startseite hierher */}
-      <Button asChild variant="ghost" className="-ml-3 mb-2 text-muted-foreground md:hidden">
-        <Link to="/">
-          <ArrowLeft aria-hidden />
-          {t('settings.back')}
-        </Link>
-      </Button>
-      <PageHeader notFirst title={t('module.settings')} />
+      <PageHeader title={t('module.settings')} />
       <div className="max-w-2xl gap-8 lg:max-w-none lg:columns-2">
         <SettingsGroup title={t('settings.account')}>
           <AccountSection />

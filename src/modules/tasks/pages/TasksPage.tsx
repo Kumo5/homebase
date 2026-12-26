@@ -4,6 +4,7 @@ import { ListTodo, Plus, Search, SlidersHorizontal, Tags, X } from 'lucide-react
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { hasListBelow } from '@/shared/lib/homeEntry';
 import { addDays, dayLabel } from '@/shared/lib/days';
 import { useFadeOnChange } from '@/shared/lib/motion';
 import { useToday } from '@/shared/lib/useToday';
@@ -90,7 +91,7 @@ function TasksContent() {
   const wanted = params.get('ansicht');
   const managing = wanted === 'kategorien' || wanted === 'bereiche';
   const named = TASK_VIEWS.some((name) => name === wanted) || wanted === 'kategorien';
-  // Nennt die Adresse keine Ansicht (untere Leiste), gilt der zuletzt gewählte Reiter. Gespeichertes nur beim Öffnen
+  // Nennt die Adresse keine Ansicht (Startseite, Seitenleiste), gilt der zuletzt gewählte Reiter. Gespeichertes nur beim Öffnen
   // lesen: Ein zweites Fenster soll diese Seite nicht umschalten.
   const [remembered, setRemembered] = useState(lastTab);
   const tab: TaskTab = named ? 'todos' : wanted === 'putzplan' || wanted === 'bereiche' ? 'putzplan' : remembered;
@@ -162,7 +163,7 @@ function TasksContent() {
         tasks={data.views}
         shared={others}
         // Zurück zu Ansicht und Filter von vorher; bei direkt geöffneter Adresse gibt es kein Vorher
-        onBack={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : show(plan ? 'putzplan' : 'heute', null))}
+        onBack={() => (hasListBelow() ? navigate(-1) : show(plan ? 'putzplan' : 'heute', null))}
       />
     );
   }

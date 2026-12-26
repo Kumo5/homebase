@@ -13,14 +13,8 @@ import { useCalendar } from '../data/hooks';
 import { lastShownDay, tileDays, type CalendarRows, type Occurrence } from '../data/occurrences';
 import { monthGrid } from '../data/periods';
 import { NO_MONEY, NO_TASKS } from './DayExtras';
-import { fullDay, shortWhen } from './describe';
+import { fullDay, shortWhen, when } from './describe';
 import { DayDots, DayNumber, dayText, useDays, WeekdayRow } from './PeriodViews';
-
-/** „Heute, 18:00 Uhr“, „Morgen, ganztägig“ */
-function when(day: string, item: Parameters<typeof shortWhen>[0], today: string): string {
-  const text = shortWhen(item, day, today);
-  return `${dayLabel(day, today)}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
-}
 
 /**
  * Kachel „Kalender“ (Regel in docs/DESIGN.md). Klein: Termine von heute und morgen. Breit: die nächsten vier Tage nebeneinander.

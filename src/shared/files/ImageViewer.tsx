@@ -14,7 +14,7 @@ import { CLOSE_UP, distance, follow, keepInside, MAX_SCALE, STEP, WHOLE, zoomTo,
 export function ImageViewer({ open, path, name, missing, onClose }: { open: boolean; path: string; name: string; missing?: string; onClose: () => void }) {
   const opener = useRef<HTMLElement | null>(null);
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog ownStep open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
         className="flex h-dvh max-w-none flex-col gap-0 rounded-none p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] sm:max-w-none [&>[data-slot=dialog-close]]:right-[calc(env(safe-area-inset-right)+0.5rem)] [&>[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+0.25rem)]"
         onOpenAutoFocus={(event) => {

@@ -259,3 +259,16 @@ export function overAt(item: Pick<DayContent, 'starts_on' | 'start_time' | 'ends
   const hour = Number(item.start_time.slice(0, 2)) + 1;
   return hour > 23 ? null : `${String(hour).padStart(2, '0')}${item.start_time.slice(2)}`;
 }
+
+/** Widget: die nächsten Termine bis `to`, ohne heute schon Beendetes (`time` = „14:30“); jeder nur an seinem ersten Tag */
+export function nextEvents(rows: CalendarRows, today: string, to: string, time: string): { day: string; item: Occurrence }[] {
+  const seen = new Set<string>();
+  return agenda(rows, today, to)
+    .flatMap(({ day, items }) => items.map((item) => ({ day, item })))
+    .filter(({ item }) => {
+      const over = overAt(item, today);
+      if (seen.has(item.key) || (over && item.starts_on <= today && over <= time)) return false;
+      seen.add(item.key);
+      return true;
+    });
+}

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { calm } from '@/shared/lib/motion';
 
-/** So lange ruhig halten, bis das Bearbeiten beginnt; danach zieht derselbe Finger weiter */
-const LONG_PRESS_MS = 500;
+/** So lange ruhig halten, bis Bearbeiten oder Menü beginnen; danach zieht derselbe Finger weiter */
+const LONG_PRESS_MS = 450;
 /** Im Bearbeiten-Modus: kurz halten, damit Wischen weiter scrollt. Mit der Maus sofort. */
 const PICK_UP_MS = 180;
 /** Bewegt sich der Finger vorher weiter, ist es Scrollen */
@@ -20,12 +21,20 @@ type Options = {
   /** rollt beim Ziehen mit; sonst die Seite */
   scroller?: RefObject<HTMLElement | null>;
   /** false = geht gerade nicht, dann wird auch nicht gezogen */
-  onLongPress: () => boolean;
+  onLongPress: (id: string) => boolean;
+  /** Der Finger bewegt sich nach dem langen Drücken: Jetzt wird verschoben */
+  onLift?: () => void;
+  /** Langes Drücken neben die Symbole, irgendwo in `zone` */
+  onBlank?: () => void;
+  zone?: () => HTMLElement | null;
   onMove: (id: string, over: string) => void;
   onDrop: () => void;
   /** vom System unterbrochen (Anruf, Systemgeste): nichts speichern */
   onCancel: () => void;
 };
+
+/** Kurz spürbar, wo das Gerät es kann (iPhone und iPad können es nicht) */
+const buzz = () => void (calm() || navigator.vibrate?.(10));
 
 /**
  * Symbole wie auf einem Handy-Homescreen: lange drücken startet das Bearbeiten, ziehen verschiebt. Kurzes Antippen und Scrollen bleiben,
@@ -108,13 +117,13 @@ export function useHoldDrag({ grid, ...options }: Options): {
           p.ready = true;
           delete cell.dataset.press;
           if (editing) return;
-          if (!latest.current.onLongPress()) {
+          if (!latest.current.onLongPress(p.id)) {
             press = null;
             return;
           }
           p.long = true;
           setHeld(true);
-          navigator.vibrate?.(10);
+          buzz();
         },
         editing ? (event.pointerType === 'mouse' ? 0 : PICK_UP_MS) : LONG_PRESS_MS,
       );
@@ -154,6 +163,7 @@ export function useHoldDrag({ grid, ...options }: Options): {
       if (!p.lifted) {
         if (distance < LIFT_PX) return;
         p.lifted = true;
+        if (p.long) latest.current.onLift?.();
         const box = root.getBoundingClientRect();
         p.last = { x: p.x - box.left, y: p.y - box.top };
         setDragged(p.id);
@@ -188,6 +198,40 @@ export function useHoldDrag({ grid, ...options }: Options): {
       event.stopPropagation();
     };
 
+    /** Finger neben den Symbolen; `done` = lange genug gelegen, das Loslassen darf nichts auslösen */
+    let blank: { pointer: number; x: number; y: number; timer: number; done: boolean } | null = null;
+    const zone = latest.current.zone?.();
+    const endBlank = () => {
+      if (!blank) return;
+      window.clearTimeout(blank.timer);
+      if (blank.done) swallow = performance.now() + 300;
+      blank = null;
+    };
+    const blankDown = (event: PointerEvent) => {
+      endBlank();
+      const taken = (event.target as Element).closest('[data-area], a, button, input, label, [role=dialog], [data-no-drag]');
+      if (taken || latest.current.editing || event.button || !event.isPrimary) return;
+      const b = { pointer: event.pointerId, x: event.clientX, y: event.clientY, done: false, timer: 0 };
+      blank = b;
+      b.timer = window.setTimeout(() => {
+        b.done = true;
+        latest.current.onBlank?.();
+        buzz();
+      }, LONG_PRESS_MS);
+    };
+    const blankMove = (event: PointerEvent) => {
+      if (blank && !blank.done && event.pointerId === blank.pointer && Math.hypot(event.clientX - blank.x, event.clientY - blank.y) > SCROLL_PX) endBlank();
+    };
+    const blankUp = (event: PointerEvent) => event.pointerId === blank?.pointer && endBlank();
+    /** Weder das Menü des Browsers noch markierter Text kommen beim langen Drücken dazwischen */
+    const blankQuiet = (event: Event) => blank && event.preventDefault();
+    zone?.addEventListener('pointerdown', blankDown);
+    zone?.addEventListener('contextmenu', blankQuiet);
+    document.addEventListener('selectstart', blankQuiet);
+    document.addEventListener('pointermove', blankMove);
+    document.addEventListener('pointerup', blankUp);
+    document.addEventListener('pointercancel', blankUp);
+
     root.addEventListener('pointerdown', down);
     root.addEventListener('contextmenu', menu);
     root.addEventListener('touchmove', touchMove, { passive: false });
@@ -200,6 +244,13 @@ export function useHoldDrag({ grid, ...options }: Options): {
     return () => {
       if (press) window.clearTimeout(press.timer);
       press = null;
+      endBlank();
+      zone?.removeEventListener('pointerdown', blankDown);
+      zone?.removeEventListener('contextmenu', blankQuiet);
+      document.removeEventListener('selectstart', blankQuiet);
+      document.removeEventListener('pointermove', blankMove);
+      document.removeEventListener('pointerup', blankUp);
+      document.removeEventListener('pointercancel', blankUp);
       window.cancelAnimationFrame(rolling);
       root.removeEventListener('pointerdown', down);
       root.removeEventListener('contextmenu', menu);

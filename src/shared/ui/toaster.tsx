@@ -8,8 +8,8 @@ export function Toaster() {
     <Sonner
       theme={resolved}
       position="bottom-center"
-      offset={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
-      mobileOffset={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
+      offset={{ bottom: 'calc(24px + env(safe-area-inset-bottom))' }}
+      mobileOffset={{ bottom: 'calc(24px + env(safe-area-inset-bottom))' }}
       toastOptions={{
         duration: 4000,
         classNames: {

@@ -45,7 +45,7 @@ export type TodaySourceProps = { onPoints: (points: TodayPoint[] | null) => void
 
 /**
  * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
- * Die App baut daraus Routen und Navigation (Seitenleiste, Handy-Leiste, Symbole der Startseite, Blatt „Alle Bereiche“).
+ * Die App baut daraus Routen und Navigation (Seitenleiste, Symbole und Widgets der Startseite, Blatt „Alle Bereiche“).
  */
 export type ModuleManifest = {
   id: string;
@@ -57,8 +57,8 @@ export type ModuleManifest = {
   path: string;
   /**
    * 'start' = die Startseite (überall fest an erster Stelle),
-   * 'primary' = steht auf dem Handy von Anfang an in der unteren Leiste (selbst änderbar, siehe layout.ts),
-   * 'more' = von Anfang an nur in der Seitenleiste und Blatt „Alle Bereiche“,
+   * 'primary' = steht von Anfang an vorn (selbst änderbar, siehe layout.ts),
+   * 'more' = steht von Anfang an dahinter,
    * 'home' = Einstellungen: am Handy Zahnrad auf der Startseite, auf iPad/PC fest unten in der Seitenleiste.
    */
   nav: 'start' | 'primary' | 'more' | 'home';
@@ -87,13 +87,15 @@ export type ModuleManifest = {
   tileStart?: TileSize;
   /** Zahl oder Punkt am Symbol auf der Startseite am Handy; für den Inhalt gilt dieselbe Regel wie für die Kachel */
   homeMark?: LazyExoticComponent<ComponentType<HomeMarkProps>>;
+  /** Widget für die Startseite am Handy (Baustein shared/ui/home-widget.tsx); für den Inhalt gilt dieselbe Regel wie für die Kachel */
+  homeWidget?: LazyExoticComponent<ComponentType>;
   /** Was dieser Bereich zur Karte „Heute“ beiträgt */
   todaySource?: LazyExoticComponent<ComponentType<TodaySourceProps>>;
   /** Was die globale Suche in diesem Bereich findet (shared/search), wird erst beim Suchen geladen */
   search?: () => Promise<SearchProvider>;
   /**
-   * Punkt unter „Schnell hinzufügen“ (Plus auf der Startseite), nur für Mitglieder: entweder eine einmalige Adresse, die das
-   * leere Blatt des Bereichs öffnet, oder ein eigener Inhalt für das Plus-Blatt.
+   * Punkt unter „Neu“ auf der Startseite, nur für Mitglieder: entweder eine einmalige Adresse, die das
+   * leere Blatt des Bereichs öffnet, oder ein eigener Inhalt für das Blatt.
    */
   quickAdd?: { label: TextKey } & ({ to: string } | { title: TextKey; content: LazyExoticComponent<ComponentType> });
 };

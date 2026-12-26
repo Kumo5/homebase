@@ -25,7 +25,7 @@ import {
   takeOne,
 } from './repository';
 import { pantryTables, type LocationRow, type StockRow } from './tables';
-import { thrownAwayStats, tileLocations, toStockViews } from './views';
+import { soonExpiring, thrownAwayStats, tileLocations, toStockViews } from './views';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const HOUSEHOLD = '22222222-2222-4222-8222-222222222222';
@@ -247,6 +247,7 @@ describe('4d: Startseiten-Kachel', () => {
     const locs = ((await db.rows('storage_locations').toArray()) as LocationRow[]).sort((x, y) => x.sort_order - y.sort_order);
     const views = toStockViews(stock, (await db.rows('items').toArray()) as ItemRow[], TODAY);
 
+    expect(soonExpiring(views, TODAY).map((v) => v.name)).toEqual(['Sahne']);
     const all = tileLocations(views, locs, TODAY, 'Ohne Lagerort');
     expect(all.map((l) => [l.name, l.attention])).toEqual([
       ['Kühlschrank', true],

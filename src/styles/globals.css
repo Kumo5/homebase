@@ -120,6 +120,20 @@
   animation: wiggle 0.17s ease-in-out infinite alternate;
 }
 
+/*
+ * Erste Zeile einer Seite am Handy: links liegt das Haus-Symbol darüber, rechts bei Bedarf das Wölkchen (AppShell). Beide sind 44 px groß.
+ * Jede Seite beginnt mit genau einem Element, das diesen Platz frei hält (PageHeader, BackButton oder die Auswahl oben).
+ */
+@utility page-top {
+  @media (width < 48rem) {
+    min-height: --spacing(11);
+    padding-left: --spacing(10);
+    [data-cloud] & {
+      padding-right: --spacing(10);
+    }
+  }
+}
+
 /* Waagerecht wischbare Chip-Reihen (Filter): ohne sichtbare Bildlaufleiste, Wischen/Scrollen bleibt */
 @utility scrollbar-none {
   scrollbar-width: none;

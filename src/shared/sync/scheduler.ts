@@ -8,7 +8,7 @@ export const INTERVAL_MS = 60_000;
 
 /**
  * Startet die automatischen Auslöser:
- * beim Start, wenn die Verbindung zurückkommt, wenn die App wieder sichtbar wird,
+ * beim Start, wenn die Verbindung abreißt oder zurückkommt, wenn die App wieder sichtbar wird,
  * ca. 2 s nach einer lokalen Änderung (gebündelt) und alle 60 s, solange die App sichtbar ist.
  * Rückgabe: Funktion zum Beenden.
  */
@@ -20,11 +20,13 @@ export function startSyncScheduler(
   const run = () => onRun(engine.sync());
   const visible = () => document.visibilityState === 'visible';
 
-  const onOnline = () => run();
+  // Auch wenn sie abreißt: Der Lauf bricht gleich ab und meldet „offline“, sonst bliebe das Wölkchen am Handy verborgen
+  const onConnection = () => run();
   const onVisibility = () => {
     if (visible()) run();
   };
-  window.addEventListener('online', onOnline);
+  window.addEventListener('online', onConnection);
+  window.addEventListener('offline', onConnection);
   document.addEventListener('visibilitychange', onVisibility);
 
   const interval = setInterval(() => {
@@ -39,7 +41,8 @@ export function startSyncScheduler(
   run();
 
   return () => {
-    window.removeEventListener('online', onOnline);
+    window.removeEventListener('online', onConnection);
+    window.removeEventListener('offline', onConnection);
     document.removeEventListener('visibilitychange', onVisibility);
     clearInterval(interval);
     clearTimeout(debounce);

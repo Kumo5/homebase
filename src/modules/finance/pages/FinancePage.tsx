@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Info, Plus, Users, Wallet } from 'lucide-react';
+import { Info, Plus, Users, Wallet } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { hasListBelow } from '@/shared/lib/homeEntry';
 import { useFadeOnChange } from '@/shared/lib/motion';
 import { useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
+import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
@@ -121,7 +123,7 @@ function FinanceContent() {
   }
 
   const back = () =>
-    (window.history.state as { idx?: number } | null)?.idx ? void navigate(-1) : setParams(search(pot, null), { replace: true });
+    hasListBelow() ? void navigate(-1) : setParams(search(pot, null), { replace: true });
   const listOnly = view !== null && !wide;
   const listed: View = view ?? 'expense';
   const sums = summary(entries, monthOf(today));
@@ -154,10 +156,7 @@ function FinanceContent() {
   return (
     <>
       {listOnly ? (
-        <Button variant="ghost" className="mb-1 -ml-3 text-muted-foreground" onClick={back}>
-          <ArrowLeft />
-          {t('finance.back')}
-        </Button>
+        <BackButton onClick={back}>{t('finance.back')}</BackButton>
       ) : null}
       <PageHeader
         title={t(listOnly ? `finance.${listed}` : 'module.finance')}
@@ -192,8 +191,8 @@ function FinanceContent() {
         ) : null}
       </div>
 
-      {/* Handy: schwebend über der unteren Leiste, wie in der bestätigten Vorschau */}
-      {addButton('fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 h-13 rounded-2xl px-5 shadow-float md:hidden')}
+      {/* Handy: schwebend unten rechts */}
+      {addButton('fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+20px)] z-30 h-13 rounded-2xl px-5 shadow-float md:hidden')}
 
       <FinanceSheet
         target={sheet}

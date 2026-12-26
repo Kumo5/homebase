@@ -6,6 +6,7 @@ import { t } from '@/shared/i18n';
 import { sameFields } from '@/shared/lib/stable';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
+import { HomeButton } from '@/shared/ui/home-button';
 import { ListMotion } from '@/shared/ui/list-motion';
 import type { EntryGroup, EntryView } from '../data/grouping';
 import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
@@ -53,9 +54,14 @@ export function ShoppingMode({
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-border bg-background/95 pt-[calc(env(safe-area-inset-top)+8px)] pr-14 pb-3 pl-4 backdrop-blur md:static md:pr-0 md:pl-0 md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0">
-        <div className="min-w-0">
-          <h1 className="truncate text-[22px] leading-tight font-bold">{listName}</h1>
+      {/* Bleibt oben stehen und hat deshalb sein eigenes Haus-Symbol (AppShell blendet das andere aus) */}
+      <header
+        data-own-home
+        className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b border-border bg-background/95 pt-[calc(env(safe-area-inset-top)+12px)] pr-4 pb-3 pl-2 backdrop-blur max-md:-mt-[calc(env(safe-area-inset-top)+12px)] max-md:in-data-cloud:pr-14 sm:-mx-6 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0"
+      >
+        <HomeButton className="shrink-0 max-md:-mr-2" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[22px] [overflow-wrap:anywhere] leading-tight font-bold">{listName}</h1>
           <p className="text-sm font-medium text-muted-foreground tabular-nums" aria-live="polite">
             {t('shopping.mode.progress', { done: checked.length, total })}
           </p>

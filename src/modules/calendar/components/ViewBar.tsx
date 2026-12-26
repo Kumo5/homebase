@@ -63,7 +63,7 @@ export function CalendarHeader({
   const only = person ? (person.isMe ? t('calendar.person.onlyMe') : t('calendar.person.only', { name: nameOf(person) })) : '';
   return (
     <header className="flex flex-col gap-1">
-      <div className="flex min-h-11 items-center gap-1 max-md:pr-10">
+      <div className="flex page-top min-h-11 items-center gap-1">
         <CalendarMenu {...filters} view={view} onView={onView} zoom={zoom} />
         <h1 aria-live="polite" className="min-w-0">
           <button

@@ -17,6 +17,7 @@ export const financeModule: ModuleManifest = {
   membersOnly: true,
   page: lazy(() => import('./pages/FinancePage')),
   dashboardTile: lazy(() => import('./components/FinanceTile')),
+  homeWidget: lazy(() => import('./components/FinanceWidget')),
   // Startet klein (Wunsch vom 2026-12-26): Auf einem herumliegenden iPad sollen keine Abbuchungen zu sehen sein, die gibt es erst ab Breit
   tileSizes: ['small', 'wide', 'large'],
   homeMark: lazy(() => import('./components/FinanceMark')),

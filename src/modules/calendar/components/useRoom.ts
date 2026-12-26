@@ -7,7 +7,7 @@ function topOf(element: HTMLElement): number {
   return top;
 }
 
-/** Platz in Pixeln von der Oberkante des Elements bis zum unteren Rand (am Handy bis zur Leiste), damit die Seite selbst nicht rollt */
+/** Platz in Pixeln von der Oberkante des Elements bis zum unteren Rand, damit die Seite selbst nicht rollt */
 export function useRoom(ref: RefObject<HTMLElement | null>): number {
   const [room, setRoom] = useState(0);
   useLayoutEffect(() => {

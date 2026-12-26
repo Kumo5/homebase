@@ -38,3 +38,16 @@ export function indicatorView(phase: SyncPhase, pending: number): IndicatorView 
         : { icon: CloudCheck, label: 'sync.status.ok', tone: 'primary' };
   }
 }
+
+/**
+ * Am Handy steht das Symbol nur, wenn es etwas zu sagen gibt (docs/DESIGN.md §4): offline, abgemeldet oder Fehler sofort; noch nicht
+ * Übertragenes und still wiederholte Versuche erst nach einer Weile, sonst blinkte es bei jedem Häkchen. Während eines Abgleichs bleibt es, wie es war.
+ */
+export type CloudNeed = 'now' | 'soon' | 'keep' | 'no';
+export const CLOUD_SOON_MS = 5000;
+
+export function cloudNeed(phase: SyncPhase, pending: number): CloudNeed {
+  if (phase === 'offline' || phase === 'auth' || phase === 'error') return 'now';
+  if (phase === 'syncing') return 'keep';
+  return phase === 'waiting' || pending > 0 ? 'soon' : 'no';
+}

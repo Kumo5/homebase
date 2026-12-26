@@ -2,11 +2,17 @@ import * as React from "react"
 import { cn } from "cn"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
+import { useBackCloses } from "@/shared/lib/backCloses"
 import { Button } from "@/shared/ui/button"
 import { XIcon } from "lucide-react"
 import { t } from "@/shared/i18n"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+/** Zurück schließt es. `ownStep`: Es hat schon einen eigenen Verlaufsschritt (useHistoryOverlay) */
+function Sheet({
+  ownStep = false,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root> & { ownStep?: boolean }) {
+  useBackCloses(Boolean(props.open) && !ownStep, () => props.onOpenChange?.(false))
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }
 

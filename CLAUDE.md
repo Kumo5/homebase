@@ -198,8 +198,11 @@ du eine neue Phase beginnst.
   Handy 3/4/5 Symbole je Reihe, Seitenleiste und Kacheln wie der Handy-Homescreen bearbeiten, Kalender und Finanzen in Klein/Breit/Groß. **Finanzen starten klein und zeigen dort keine Abbuchungen (erst ab Breit), nur der Kalender startet breit.** Verhalten in
   ARCHITEKTUR.md „Startseite“, Regeln in DESIGN.md §4. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1050 Tests, Browser-Test (360, 820, 1100, 1280 px, auch Gast und offline) mit
   erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. Danach Teil 2 davon: Breit/Groß für die übrigen Bereiche.
-  **Block A (Startseite am Handy überarbeiten + Breit/Groß für Einkauf, Aufgaben, Vorrat, Notizen, Rezepte): Plan und Vorschau vorgeschlagen** (2026-12-26, VISION 6.6d,
-  `docs/vorschau-startseite-block-a.html`). **Noch nichts gebaut, wartet auf Freigabe und Antworten.**
+  **Block A (Startseite am Handy neu, Breit/Groß für Einkauf, Aufgaben, Vorrat, Notizen, Rezepte): umgesetzt, wartet auf Freigabe zum Hochladen** (2026-12-26). Plan und Entscheidungen in VISION 6.6d,
+  Verhalten in ARCHITEKTUR.md „Startseite“, Regeln in DESIGN.md §3 „Luft“ und §4. Keine Handy-Leiste mehr, dafür Haus-Symbol oben links; Widgets; Wölkchen am Handy nur bei Problemen; Begrüßung überall weg.
+  Weggefallen ist nur der **Name für die Begrüßung**, der Anzeigename im Haushalt (`display_name`) bleibt samt Einstellung unverändert. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1056 Tests,
+  Browser-Test (320, 360, 375, 820, 1024, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben, nachgeprüft). Zurück schließt jetzt überall
+  zuerst das oberste Blatt (`shared/lib/backCloses.ts`; neue Blätter mit `useHistoryOverlay` brauchen `ownStep`). Echte Fingergesten testet der Nutzer.
   **Danach (Block B):** Teil 2 der Rezepte (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
@@ -402,6 +405,8 @@ du eine neue Phase beginnst.
   umwandeln: Öffnen oder Ansehen speichert nie etwas, gespeichert wird nur, was der Nutzer selbst ändert.
 - **Feste Regel (2026-12-23): Keine echten Namen ins Repo** (es ist öffentlich): keine Haushalts- oder Personennamen, E-Mail-Adressen o. Ä. in
   Code, Tests, Doku, Entwürfen und Commit-Nachrichten. Beispiele heißen Alex, Kim, Robin, „Familie“, `…@example.com`.
+- **Feste Regel (2026-12-26): Luft vor Fülle.** Alles braucht genug Abstand und wirkt nie gequetscht: Abstände nur aus dem Raster, Text nicht abschneiden, weil es eng wird (lieber weniger zeigen oder scrollen),
+  Innenabstand, wenige Schriftgrößen, lieber ein Element weniger. Gilt überall, Einzelheiten in `DESIGN.md` §3.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 
 ## Festgelegte Entscheidungen (Phase 0)

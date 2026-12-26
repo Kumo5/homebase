@@ -70,7 +70,7 @@ export function SettingsSheetRow({ name, hint, children, ...row }: Omit<RowProps
   return (
     <>
       <SettingsRow {...row} onClick={overlay.show} />
-      <Sheet open={overlay.open} onOpenChange={(open) => !open && overlay.hide()}>
+      <Sheet ownStep open={overlay.open} onOpenChange={(open) => !open && overlay.hide()}>
         <SheetContent
           side={isPhone ? 'bottom' : 'right'}
           className="max-h-[88dvh] gap-0 data-[side=right]:max-h-none data-[side=right]:sm:max-w-md"

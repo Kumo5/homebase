@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { ArrowLeft, ListChecks, Search, Star, Store, Trash2 } from 'lucide-react';
+import { ListChecks, Search, Star, Store, Trash2 } from 'lucide-react';
 import { knownItems } from '@/shared/catalog/manage';
 import { searchKey } from '@/shared/catalog/names';
 import type { CategoryRow, ItemRow, StoreRow } from '@/shared/catalog/tables';
@@ -8,6 +8,7 @@ import { ImageZoomButton } from '@/shared/files/ImageZoomButton';
 import { Thumbnail } from '@/shared/files/Thumbnail';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
+import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
@@ -81,10 +82,7 @@ export function ItemManager({
 
   return (
     <div className="max-w-2xl">
-      <Button variant="ghost" className="-ml-3 mb-2 text-muted-foreground" onClick={onBack}>
-        <ArrowLeft />
-        {t('shopping.categories.back')}
-      </Button>
+      <BackButton onClick={onBack}>{t('shopping.categories.back')}</BackButton>
       <PageHeader
         notFirst
         title={t('shopping.items.title')}

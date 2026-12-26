@@ -16,6 +16,8 @@ export const recipesModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/RecipesPage')),
   dashboardTile: lazy(() => import('./components/RecipesTile')),
+  homeWidget: lazy(() => import('./components/RecipesWidget')),
+  tileSizes: ['small', 'wide', 'large'],
   search: () => import('./search').then((m) => m.search),
   quickAdd: { label: 'quickAdd.recipe', to: '/rezepte?neu=rezept' },
   syncTables: recipeTables,

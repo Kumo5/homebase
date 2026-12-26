@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Lock, Search, X } from 'lucide-react';
+import { ChevronRight, Lock, Search, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -101,18 +101,8 @@ function SearchContent() {
   return (
     <div className="max-w-4xl">
       <h1 className="sr-only">{t('search.title')}</h1>
-      {/* Handy: rechts bleibt Platz für das Sync-Symbol */}
-      <div role="search" className="flex items-center gap-1 pb-5 max-md:-mt-4 max-md:-ml-2 max-md:pr-9 md:max-w-xl">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0 text-muted-foreground md:hidden"
-          aria-label={t('search.back')}
-          onClick={() => ((window.history.state as { idx?: number } | null)?.idx ? void navigate(-1) : void navigate('/', { replace: true }))}
-        >
-          <ArrowLeft aria-hidden />
-        </Button>
-        <div className="relative min-w-0 flex-1">
+      <div role="search" className="page-top pb-6 md:max-w-xl">
+        <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={input}
@@ -129,13 +119,13 @@ function SearchContent() {
             autoComplete="off"
             enterKeyHint="search"
             maxLength={100}
-            className="h-12 rounded-xl pr-12 pl-11 text-base"
+            className="h-11 rounded-xl pr-12 md:h-12 pl-11 text-base"
           />
           {query ? (
             <Button
               variant="ghost"
               size="icon"
-              className="absolute top-0.5 right-0.5 text-muted-foreground"
+              className="absolute inset-y-0 right-0.5 my-auto text-muted-foreground"
               aria-label={t('search.clear')}
               onClick={() => {
                 type('');

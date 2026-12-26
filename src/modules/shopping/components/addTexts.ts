@@ -1,6 +1,6 @@
 import type { AddItemTexts } from '@/shared/catalog/AddItemBar';
 
-/** Texte der Eingabezeile, auf der Einkaufsseite und unter „Schnell hinzufügen“ */
+/** Texte der Eingabezeile, auf der Einkaufsseite und unter „Neu“ */
 export const ADD_TEXTS: AddItemTexts = {
   label: 'shopping.add.label',
   placeholder: 'shopping.add.placeholder',

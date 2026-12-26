@@ -23,7 +23,7 @@ const searchItem = { path: SEARCH_PATH, label: t('search.title'), icon: Search, 
 
 /**
  * Seitenleiste (iPad/PC): „Start“, „Suche“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen. Einen Bereich lange drücken
- * oder „Alle“ → „Leiste anpassen“ bearbeitet sie an Ort und Stelle (docs/VISION.md 6.6c). Die schmale Leiste klappt dabei über der Seite auf.
+ * oder „Alle“ → „Seitenleiste bearbeiten“ bearbeitet sie an Ort und Stelle (docs/VISION.md 6.6c). Die schmale Leiste klappt dabei über der Seite auf.
  */
 export function SideBar({
   nav,
@@ -121,7 +121,7 @@ export function SideBar({
               {row(searchItem)}
               <ul
                 ref={grid}
-                aria-label={t('bar.inBar')}
+                aria-label={t('side.areas')}
                 onDragStart={(event) => event.preventDefault()}
                 className={cn('flex shrink-0 flex-col gap-1 select-none [-webkit-touch-callout:none]', !ids.length && 'hidden')}
               >
@@ -141,7 +141,7 @@ export function SideBar({
                       </div>
                       {editing && !dragged ? (
                         <RemoveButton
-                          label={t('bar.remove', { name: t(area.title) })}
+                          label={t('side.remove', { name: t(area.title) })}
                           onClick={() => {
                             arrange.deselect();
                             update((now) => now.filter((x) => x !== id));
@@ -185,7 +185,7 @@ export function SideBar({
         <AddList
           items={free}
           switchedOff={[]}
-          labelOf={(name) => t('bar.add', { name })}
+          labelOf={(name) => t('side.add', { name })}
           onAdd={(id) => {
             update((now) => (now.includes(id) ? now : [...now, id]));
             if (free.length === 1) add.hide();

@@ -90,15 +90,15 @@ export function TileFrame({
 }
 
 /** Liste mit höchstens `max` Zeilen; passt nicht alles, ist die letzte „… 3 weitere“ */
-export function TileList<T>({ label, items, max, keep, itemKey, more, compact = false, children }: Pick<HomeTileProps<T>, 'label' | 'items' | 'keep' | 'itemKey' | 'more' | 'children'> & { max: number; /** in schmalen Spalten */ compact?: boolean }) {
+export function TileList<T>({ label, items, max, keep, itemKey, more, compact = false, columns = 1, children }: Pick<HomeTileProps<T>, 'label' | 'items' | 'keep' | 'itemKey' | 'more' | 'children'> & { max: number; /** in schmalen Spalten */ compact?: boolean; columns?: 1 | 2 }) {
   const { shown, more: rest } = fit(items, max, keep);
   const moreClass = cn(tileRow, 'w-full text-sm font-semibold text-muted-foreground', compact && 'px-2');
   const moreText = t('tile.more', { count: rest });
   return (
     <>
-      <ul aria-label={label}>
+      <ul aria-label={label} className={columns === 2 ? 'grid grid-cols-2 gap-x-4' : undefined}>
         {shown.map((item) => (
-          <li key={itemKey(item)}>{children(item)}</li>
+          <li key={itemKey(item)} className="min-w-0">{children(item)}</li>
         ))}
       </ul>
       {rest ? (
@@ -114,6 +114,84 @@ export function TileList<T>({ label, items, max, keep, itemKey, more, compact = 
       ) : null}
     </>
   );
+}
+
+/**
+ * Abschnitte der Kacheln in Breit und Groß, jeder mit eigener Überschrift: zwei nebeneinander, in Groß bis zu vier. Ein einzelner bekommt die
+ * ganze Breite, ein dritter die ganze untere Hälfte; ihre Liste steht dann in zwei Spalten.
+ */
+export function TileSections({ size, children }: { size: TileSize; children: readonly ((room: TileRoom) => ReactNode)[] }) {
+  const shown = children.slice(0, size === 'large' ? 4 : 2);
+  const halves = shown.length > 2;
+  const rows = size !== 'large' ? TILE_ROWS : halves ? 6 : 12;
+  const last = shown.length - 1;
+  return (
+    <div className={cn('grid h-full', shown.length > 1 && 'grid-cols-2 gap-x-4', halves && 'grid-rows-2 gap-y-2')}>
+      {shown.map((section, i) => {
+        const alone = i === last && last % 2 === 0;
+        return (
+          <div key={i} className={cn('min-w-0', alone && last > 0 && 'col-span-2')}>
+            {section({ rows: rows - 1, columns: alone ? 2 : 1 })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Platz für die Liste eines Abschnitts */
+export type TileRoom = { rows: number; columns: 1 | 2 };
+
+export function TileSection<T>({
+  title,
+  dot,
+  to,
+  room: { rows, columns },
+  items,
+  itemKey,
+  more,
+  empty,
+  children,
+}: Pick<HomeTileProps<T>, 'items' | 'itemKey' | 'children' | 'empty'> & { title: string; dot?: ReactNode; to: string; room: TileRoom; more: string }) {
+  const fits = rows * columns;
+  return (
+    <section aria-label={title}>
+      <TileLink to={to} className="text-sm font-semibold text-muted-foreground">
+        <span className="min-w-0 truncate">{title}</span>
+        {dot}
+      </TileLink>
+      {items.length ? (
+        <TileList label={title} items={items} max={items.length <= fits ? fits : (rows - 1) * columns + 1} columns={columns} itemKey={itemKey} more={more}>
+          {children}
+        </TileList>
+      ) : (
+        <TileNote>{empty}</TileNote>
+      )}
+    </section>
+  );
+}
+
+/** Karten nebeneinander: Breit bis zu drei, Groß bis zu sechs. Wenige werden breiter, statt Lücken zu lassen. */
+export function TileCards<T>({ size, label, items, itemKey, children }: { size: TileSize; label: string; items: readonly T[]; itemKey: (item: T) => string; children: (item: T) => ReactNode }) {
+  const shown = items.slice(0, size === 'large' ? 6 : 3);
+  const columns = shown.length === 4 ? 2 : Math.min(3, shown.length);
+  return (
+    <ul
+      aria-label={label}
+      className={cn('grid h-full gap-3 p-2', ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'][columns], shown.length > columns && 'grid-rows-2')}
+    >
+      {shown.map((item) => (
+        <li key={itemKey(item)} className="min-h-0 min-w-0">
+          {children(item)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Eine Karte darin; ist als Ganzes antippbar */
+export function TileCard({ className, ...props }: ComponentProps<typeof Link>) {
+  return <Link {...props} className={cn('flex h-full flex-col overflow-hidden rounded-xl bg-muted/60 transition-colors hover:bg-muted', focus, className)} />;
 }
 
 /** Hinweis statt einer Liste */

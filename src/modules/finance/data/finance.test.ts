@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMonths, byCategory, changeFrom, correct, euroInput, monthlySum, nextDue, nextStep, noticeOf, parseEuro, stepAt, summary, withNewDay,
+  addMonths, byCategory, changeFrom, correct, euroInput, frontPot, monthlySum, nextDue, nextStep, noticeOf, parseEuro, stepAt, summary, withNewDay,
 } from './finance';
 import { containsIban } from './iban';
 import { stepsSchema, type FinanceRow, type Step } from './tables';
@@ -33,6 +33,15 @@ describe('Rechnen im Monat', () => {
   it('frei = Einnahmen − Fixkosten − Budgets, auch negativ', () => {
     const list = [entry('income', [step(DEC, 100_00)]), entry('expense', [step(DEC, 150_00)]), entry('budget', [step(DEC, 20_00)])];
     expect(summary(list, DEC)).toEqual({ income: 100_00, fixed: 150_00, budgets: 20_00, once: 0, free: -70_00 });
+  });
+
+  it('Kachel und Widget: der eigene Topf vorn, ohne eigene Einträge der gemeinsame; vermischt wird nie', () => {
+    const mine = entry('income', [step(DEC, 100_00)], { visibility: 'private' });
+    const ours = entry('income', [step(DEC, 900_00)], { visibility: 'household' });
+    expect(frontPot({ personal: false, entries: [mine, ours] }, DEC)).toMatchObject({ free: 100_00, isPrivate: true, isShared: false });
+    expect(frontPot({ personal: false, entries: [ours] }, DEC)).toMatchObject({ free: 900_00, isPrivate: false, isShared: true });
+    expect(frontPot({ personal: true, entries: [ours] }, DEC)).toMatchObject({ free: 900_00, isPrivate: false, isShared: false });
+    expect(frontPot({ personal: false, entries: [] }, DEC)).toMatchObject({ main: [], isPrivate: false, isShared: false });
   });
 
   it('der Endmonat zählt noch ganz, danach nichts mehr', () => {

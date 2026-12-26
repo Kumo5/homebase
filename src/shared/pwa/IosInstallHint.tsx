@@ -35,7 +35,7 @@ export function IosInstallHint() {
   return (
     <div
       role="note"
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-50 mx-auto flex max-w-md flex-col gap-3 rounded-xl border border-border bg-popover p-4 shadow-float md:bottom-6"
+      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+20px)] z-50 mx-auto flex max-w-md flex-col gap-3 rounded-xl border border-border bg-popover p-4 shadow-float md:bottom-6"
     >
       <div className="flex gap-3">
         <Share className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />

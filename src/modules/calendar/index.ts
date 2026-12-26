@@ -16,6 +16,7 @@ export const calendarModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/CalendarPage')),
   dashboardTile: lazy(() => import('./components/CalendarTile')),
+  homeWidget: lazy(() => import('./components/CalendarWidget')),
   tileSizes: ['small', 'wide', 'large'],
   tileStart: 'wide',
   homeMark: lazy(() => import('./components/CalendarMark')),

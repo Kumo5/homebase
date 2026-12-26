@@ -20,6 +20,12 @@ export function formatLongDate(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
 }
 
+/** „Fr, 11. Dezember“, bei wenig Platz „Fr, 11. Dez.“ */
+export function formatShortWeekday(date: Date, month: 'long' | 'short'): string {
+  // Browser schreiben „Fr., 11. …“; zwei Punkte so dicht hintereinander lesen sich unruhig
+  return new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month }).format(date).replace('.,', ',');
+}
+
 /** „11.12.2026“ */
 export function formatShortDate(date: Date): string {
   return new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);

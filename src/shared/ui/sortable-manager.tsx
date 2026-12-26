@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { ArrowLeft, Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { cn } from '@/shared/lib/utils';
+import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
 import { DragHandle, moveKey, SortableRoot, useSortableRow } from '@/shared/ui/sortable';
@@ -63,10 +64,7 @@ export function SortableManager({
 
   return (
     <div className="max-w-2xl">
-      <Button variant="ghost" className="-ml-3 mb-2 text-muted-foreground" onClick={onBack}>
-        <ArrowLeft />
-        {backLabel}
-      </Button>
+      <BackButton onClick={onBack}>{backLabel}</BackButton>
       <PageHeader
         notFirst
         title={title}

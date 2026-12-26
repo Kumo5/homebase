@@ -17,6 +17,7 @@ import type { QuickInput } from '@/shared/catalog/quickInput';
 import { reorderCategories, reorderItems } from '@/shared/catalog/repository';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { hasListBelow } from '@/shared/lib/homeEntry';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useStable } from '@/shared/lib/stable';
 import { useData } from '@/shared/sync/DataProvider';
@@ -225,7 +226,7 @@ export default function ShoppingPage() {
 
   /** Zurück aus Einkaufsmodus/Sortieren/Verwaltung: Verlauf nutzen, sonst Adresse direkt ändern */
   function leave(key: 'modus' | 'ansicht') {
-    if (window.history.state?.idx > 0) window.history.back();
+    if (hasListBelow()) window.history.back();
     else updateParams({ [key]: null });
   }
 

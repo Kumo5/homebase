@@ -64,7 +64,7 @@ export default function DesignPage() {
 
   return (
     <>
-      <PageHeader kicker="Nur lokal sichtbar" title="Designübersicht" />
+      <PageHeader title="Designübersicht (nur lokal)" />
       <div className="flex flex-col gap-10 pb-10">
         <Block title="Farben">
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">

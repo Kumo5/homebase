@@ -19,6 +19,8 @@ export const shoppingModule: ModuleManifest = {
   hideable: true,
   page: lazy(() => import('./pages/ShoppingPage')),
   dashboardTile: lazy(() => import('./components/ShoppingTile')),
+  homeWidget: lazy(() => import('./components/ShoppingWidget')),
+  tileSizes: ['small', 'wide', 'large'],
   homeMark: lazy(() => import('./components/ShoppingMark')),
   search: () => import('./search').then((m) => m.search),
   quickAdd: { label: 'quickAdd.shopping', title: 'quickAdd.shopping.title', content: lazy(() => import('./components/QuickAddToList')) },

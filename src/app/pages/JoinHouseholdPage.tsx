@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { notify } from '@/shared/ui/notify';
 import {
   MEMBER_NAME_MAX,
@@ -13,6 +13,7 @@ import {
 } from '@/shared/household/invitations';
 import { resetFoundationCursors } from '@/shared/household/purge';
 import { t } from '@/shared/i18n';
+import { useGoHome } from '@/shared/lib/homeEntry';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
@@ -24,7 +25,7 @@ import { PageHeader } from '@/shared/ui/page-header';
  */
 export default function JoinHouseholdPage() {
   const id = useId();
-  const navigate = useNavigate();
+  const goHome = useGoHome();
   const [params, setParams] = useSearchParams();
   const { db, userId, syncNow, switchHousehold } = useData();
   const [code, setCode] = useState(() => formatInviteCode(params.get('code') ?? readPendingInvite() ?? ''));
@@ -51,7 +52,7 @@ export default function JoinHouseholdPage() {
           : 'join.later';
       if (arrived && !arrived.deleted_at) switchHousehold(result.householdId);
       notify.info(t(message, { name: result.householdName }));
-      navigate('/', { replace: true });
+      goHome();
     } catch (error) {
       setErrors({ form: inviteErrorMessage(error) });
     } finally {
@@ -139,7 +140,7 @@ export default function JoinHouseholdPage() {
             variant="outline"
             onClick={() => {
               clearPendingInvite();
-              navigate('/', { replace: true });
+              goHome();
             }}
           >
             {t('join.cancel')}

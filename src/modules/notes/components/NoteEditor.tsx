@@ -112,8 +112,8 @@ export function NoteEditor({
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <div className="flex items-center gap-2 max-md:pr-10">
-        <Button variant="ghost" className="-ml-3 text-muted-foreground" onClick={() => void finish()}>
+      <div className="page-top flex items-center gap-2">
+        <Button variant="ghost" className="text-muted-foreground max-md:px-2 md:-ml-3" onClick={() => void finish()}>
           <ArrowLeft />
           {t('notes.done')}
         </Button>

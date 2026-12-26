@@ -170,20 +170,20 @@ function CalendarContent() {
       holiday,
       ...money,
       showPot: !finance?.personal,
-      onOpenMoney: ({ row }) => void navigate(financeAddress(row.id)),
+      onOpenMoney: ({ row }) => void navigate(financeAddress(row.id), { replace: phone }),
       ...(canWrite
         ? {
             onComplete: ({ task }: TaskEntry) => {
               completeTask(db, { userId, householdId }, task.id, task.due_on).catch((e: unknown) => showError(e, 'Aufgabe abhaken'));
             },
-            onOpenTask: ({ task }: TaskEntry) => void navigate(taskAddress(task)),
+            onOpenTask: ({ task }: TaskEntry) => void navigate(taskAddress(task), { replace: phone }),
           }
         : {}),
     }),
-    [tasksIn, holiday, money, finance?.personal, canWrite, db, userId, householdId, navigate],
+    [tasksIn, holiday, money, finance?.personal, canWrite, db, userId, householdId, navigate, phone],
   );
 
-  // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (untere Leiste) beginnt der Kalender immer mit dem Monat, ohne Tag heute.
+  // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (Startseite, Seitenleiste) beginnt der Kalender immer mit dem Monat, ohne Tag heute.
   const named = params.get('ansicht');
   const view: CalendarView = isView(named) ? named : 'monat';
   const wantedDay = params.get('datum');

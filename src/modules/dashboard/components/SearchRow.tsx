@@ -12,12 +12,17 @@ import { Button } from '@/shared/ui/button';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 
-/** Zeile auf der Startseite: führt zur Suche, daneben das Plus. Gäste haben nur die Suche, sie können nichts eintragen. */
-export function SearchRow() {
+/** Was man über „Neu“ eintragen kann; bei Gästen nichts */
+export function useOffers(): ModuleManifest[] {
   const { canWrite } = useData();
   const modules = useModules();
   const { hidden } = useHiddenModules();
-  const offers = canWrite ? modules.filter((m) => m.quickAdd && !hidden.has(m.id)).sort((a, b) => a.order - b.order) : [];
+  return canWrite ? modules.filter((m) => m.quickAdd && !hidden.has(m.id)).sort((a, b) => a.order - b.order) : [];
+}
+
+/** Zeile auf iPad und PC: führt zur Suche, daneben das Plus. Gäste haben nur die Suche, sie können nichts eintragen. */
+export function SearchRow() {
+  const offers = useOffers();
   const sheet = useHistoryOverlay('quick-add');
   const opener = useRef<HTMLButtonElement>(null);
   return (
@@ -39,7 +44,7 @@ export function SearchRow() {
   );
 }
 
-function QuickAddSheet({
+export function QuickAddSheet({
   offers,
   open,
   onClose,
@@ -48,7 +53,7 @@ function QuickAddSheet({
   offers: ModuleManifest[];
   open: boolean;
   onClose: () => void;
-  openerRef: React.RefObject<HTMLButtonElement | null>;
+  openerRef: React.RefObject<HTMLElement | null>;
 }) {
   const navigate = useNavigate();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -57,7 +62,7 @@ function QuickAddSheet({
   const offer = offers.find((m) => m.id === chosen)?.quickAdd;
   const direct = offer && 'content' in offer ? offer : null;
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
+    <Sheet ownStep open={open} onOpenChange={(next) => !next && onClose()}>
       <SheetContent
         side="bottom"
         className="mx-auto max-h-[92dvh] w-full max-w-lg gap-0 overflow-y-auto overscroll-contain outline-none sm:rounded-b-none"

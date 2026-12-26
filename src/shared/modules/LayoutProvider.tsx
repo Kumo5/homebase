@@ -14,7 +14,7 @@ type LayoutContextValue = {
 const LayoutContext = createContext<LayoutContextValue | null>(null);
 
 /**
- * Anordnung von Startseite, Handy-Leiste und Seitenleiste. Die Kinder erscheinen erst, wenn sie gelesen ist (wenige Millisekunden),
+ * Anordnung von Startseite und Seitenleiste. Die Kinder erscheinen erst, wenn sie gelesen ist (wenige Millisekunden),
  * sonst wäre beim Start kurz die Standard-Reihenfolge zu sehen.
  */
 export function LayoutProvider({ children }: { children: ReactNode }) {

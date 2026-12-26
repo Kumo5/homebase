@@ -7,9 +7,10 @@ import type { SyncRow } from '@/shared/sync/types';
 import type { ModuleManifest, TileSize } from './types';
 
 /**
- * Eigene Anordnung von Startseite, Handy-Leiste und Seitenleiste (Wünsche vom 2026-12-23 und 2026-12-24). Gespeichert im eigenen Profil unter
+ * Eigene Anordnung von Startseite und Seitenleiste (Wünsche vom 2026-12-23, 2026-12-24 und 2026-12-26). Gespeichert im eigenen Profil unter
  * `settings.layout`: gilt auf allen Geräten des Kontos, andere Mitglieder können es nicht lesen (RLS auf profiles).
- * Seit dem kleinen Schritt danach gehört auch der Name für die Begrüßung dazu. Sonst stehen nur Modul-IDs darin. Unbekannte IDs (neuere App-Version auf einem anderen Gerät) bleiben erhalten.
+ * Es stehen nur Modul-IDs und Stufen darin. Unbekanntes (neuere App-Version auf einem anderen Gerät) bleibt erhalten, ebenso die Felder
+ * `bar`, `barKnown` (frühere untere Leiste am Handy) und `name` (frühere Begrüßung): Sie werden nicht mehr gelesen und nie geändert.
  */
 export type Layout = {
   /** Reihenfolge der Kacheln; was fehlt, kommt in der Standard-Reihenfolge dahinter */
@@ -20,24 +21,21 @@ export type Layout = {
   tilesToday: boolean;
   /** selbst gewählte Größen der Kacheln, je Bereich; was fehlt, hat seine Startgröße (`tileSizeOf`) */
   tileSizes: Record<string, string>;
-  /** Symbole auf der Startseite am Handy, unabhängig von den Kacheln auf iPad und PC (docs/VISION.md 6.6b) */
+  /** Elemente der Startseite am Handy (Bereiche, Suche, „Heute“, „Neu“), unabhängig von den Kacheln auf iPad und PC (docs/VISION.md 6.6b) */
   phoneOrder: string[];
   phoneHidden: string[];
+  /** selbst gewählte Formen am Handy, je Element: Symbol oder Widget, Leiste, kompakt … (`phoneSizeOf`) */
+  phoneSizes: Record<string, string>;
   /** Symbole je Reihe am Handy */
   phoneColumns: PhoneColumns;
   /** Zahlen und Punkte an den Symbolen */
   phoneMarks: boolean;
-  /** Karte „Heute“ über den Symbolen; anfangs aus */
+  /** Karte „Heute“ am Handy; anfangs aus. Wo sie steht, sagt `phoneOrder` */
   phoneToday: boolean;
-  /** Bereiche in der unteren Leiste (Handy); null = noch nie angepasst, dann gilt der Standard */
-  bar: string[] | null;
   /** Bereiche in der Seitenleiste (iPad/PC), unabhängig vom Handy; null = noch nie angepasst, dann stehen alle da */
   side: string[] | null;
-  /** Welche Bereiche gab es, als die Leiste zuletzt angepasst wurde? Später dazugekommene erscheinen einmalig (withNew) */
-  barKnown: string[] | null;
+  /** Welche Bereiche gab es, als die Leiste zuletzt angepasst wurde? Später dazugekommene erscheinen einmalig (sideOf) */
   sideKnown: string[] | null;
-  /** eigener Name für die Begrüßung; null = Anzeigename aus dem Haushalt */
-  name: string | null;
   /** ab wann die Startseite wieder an den Export erinnert (shared/db/exportReminder.ts) */
   exportDue?: string;
 };
@@ -45,9 +43,6 @@ export type Layout = {
 /** So viele Symbole passen am Handy nebeneinander, ohne dass Namen und Tippflächen zu klein werden */
 export const PHONE_COLUMNS = [3, 4, 5] as const;
 export type PhoneColumns = (typeof PHONE_COLUMNS)[number];
-
-/** Neben „Start“ passen auf dem Handy höchstens vier Bereiche */
-export const MAX_BAR_ITEMS = 4;
 
 const ids = z.array(z.string()).transform((list) => [...new Set(list)]);
 const layoutSchema = z.object({
@@ -57,14 +52,12 @@ const layoutSchema = z.object({
   tileSizes: z.record(z.string(), z.string()).catch({}),
   phoneOrder: ids.catch([]),
   phoneHidden: ids.catch([]),
+  phoneSizes: z.record(z.string(), z.string()).catch({}),
   phoneColumns: z.literal(PHONE_COLUMNS).catch(4),
   phoneMarks: z.boolean().catch(true),
   phoneToday: z.boolean().catch(false),
-  bar: ids.nullable().catch(null),
   side: ids.nullable().catch(null),
-  barKnown: ids.nullable().catch(null),
   sideKnown: ids.nullable().catch(null),
-  name: z.string().trim().min(1).max(50).nullable().catch(null),
   exportDue: z.string().max(20).optional().catch(undefined),
 });
 
@@ -104,16 +97,18 @@ const FIELDS = [
   'tileSizes',
   'phoneOrder',
   'phoneHidden',
+  'phoneSizes',
   'phoneColumns',
   'phoneMarks',
   'phoneToday',
-  'bar',
   'side',
-  'barKnown',
   'sideKnown',
-  'name',
   'exportDue',
-] as const satisfies readonly (keyof Layout)[];
+  // Nicht mehr benutzt. Hat ein Gerät sie vor dem Update offline geändert, kommt das trotzdem noch an
+  'bar',
+  'barKnown',
+  'name',
+] as const satisfies readonly (keyof Layout | 'bar' | 'barKnown' | 'name')[];
 
 /** Wann wurde dieses Feld zuletzt geändert? (`layout.at.<feld>`) */
 function changedAt(layout: Record<string, unknown>, field: string): string | undefined {
@@ -182,6 +177,31 @@ export function homeOrder(saved: readonly string[], known: readonly string[]): s
   return fullOrder(order, known);
 }
 
+/** „Neu“ (Schnell hinzufügen) auf der Startseite am Handy */
+export const ADD_ITEM = 'add';
+
+/** Reihenfolge am Handy: wie auf iPad und PC, dazu „Neu“ am Ende, solange es niemand verschoben hat */
+export function phoneOrderOf(saved: readonly string[], areas: readonly string[]): string[] {
+  const order = homeOrder(saved, [SEARCH_TILE, TODAY_TILE, ...areas]);
+  return order.includes(ADD_ITEM) ? order : [...order, ADD_ITEM];
+}
+
+/** Formen der Elemente am Handy; die erste ist die Startform. „Neu“ und Bereiche ohne Widget gibt es nur als Symbol. */
+export type PhoneSize = 'icon' | 'widget' | 'bar' | 'full' | 'compact';
+export function phoneSizes(item: { id: string; hasWidget: boolean }): readonly PhoneSize[] {
+  if (item.id === SEARCH_TILE) return ['bar', 'icon'];
+  if (item.id === TODAY_TILE) return ['full', 'compact'];
+  return item.hasWidget ? ['icon', 'widget'] : ['icon'];
+}
+export function phoneSizeOf(item: { id: string; hasWidget: boolean }, chosen: Readonly<Record<string, string>>): PhoneSize {
+  const sizes = phoneSizes(item);
+  return sizes.find((size) => size === chosen[item.id]) ?? sizes[0]!;
+}
+
+/** „Zurücksetzen“ am Handy und auf iPad/PC: nur die eigene Hälfte, Daten bleiben unberührt */
+export const PHONE_START = { phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false } satisfies Partial<Layout>;
+export const TILES_START = { tileOrder: [], hiddenTiles: [], tileSizes: {}, tilesToday: false } satisfies Partial<Layout>;
+
 /** Größe einer Kachel: die selbst gewählte, sonst die Startgröße. Was der Bereich (noch) nicht anbietet, zählt nicht. */
 export function tileSizeOf(tile: Pick<ModuleManifest, 'id' | 'tileSizes' | 'tileStart'>, chosen: Readonly<Record<string, string>>): TileSize {
   return tile.tileSizes?.find((size) => size === chosen[tile.id]) ?? tile.tileStart ?? 'small';
@@ -207,76 +227,39 @@ export function toggleId(list: readonly string[], id: string, on: boolean): stri
   return on ? [...rest, id] : rest;
 }
 
-type BarModule = Pick<ModuleManifest, 'id' | 'nav'>;
-
-/** Standard der Leiste aus ALLEN Modulen, auch den auf diesem Gerät abgeschalteten */
-export function defaultBar(modules: readonly Pick<ModuleManifest, 'id' | 'nav' | 'order'>[]): string[] {
-  return modules
-    .filter((m) => m.nav === 'primary')
-    .sort((a, b) => a.order - b.order)
-    .map((m) => m.id);
-}
-
-/** Was in der Leiste steht (ohne „Start“). `areas` = alle Bereiche, die dieses Gerät anzeigt, sortiert */
-export function barAreas<M extends BarModule>(areas: readonly M[], bar: readonly string[]): M[] {
-  return sideAreas(areas, bar).slice(0, MAX_BAR_ITEMS);
-}
-
-/**
- * Neue Belegung der Leiste speichern. Auf diesem Gerät nicht angezeigte Bereiche (in den Einstellungen ausgeblendet
- * oder unbekannt) bleiben dahinter gemerkt, solange Platz ist.
- */
-export function nextBar(
-  areas: readonly BarModule[],
-  /** bisherige Belegung; noch nie angepasst: `defaultBar` */
-  bar: readonly string[],
-  shown: readonly string[],
-): string[] {
-  const elsewhere = bar.filter((id) => !areas.some((m) => m.id === id));
-  return [...new Set([...shown, ...elsewhere])].slice(0, MAX_BAR_ITEMS);
-}
+type AreaModules = readonly Pick<ModuleManifest, 'id' | 'nav' | 'order'>[];
 
 /** Standard der Seitenleiste: alle Bereiche, auch die auf diesem Gerät abgeschalteten */
-export function defaultSide(modules: readonly Pick<ModuleManifest, 'id' | 'nav' | 'order'>[]): string[] {
-  const more = modules.filter((m) => m.nav === 'more').sort((a, b) => a.order - b.order);
-  return [...defaultBar(modules), ...more.map((m) => m.id)];
+export function defaultSide(modules: AreaModules): string[] {
+  const of = (nav: ModuleManifest['nav']) => modules.filter((m) => m.nav === nav).sort((a, b) => a.order - b.order);
+  return [...of('primary'), ...of('more')].map((m) => m.id);
 }
 
 /** Was in der Seitenleiste steht (ohne „Start“, „Alle“ und „Einstellungen“) */
-export function sideAreas<M extends BarModule>(areas: readonly M[], side: readonly string[]): M[] {
+export function sideAreas<M extends { id: string }>(areas: readonly M[], side: readonly string[]): M[] {
   return side.flatMap((id) => areas.find((m) => m.id === id) ?? []);
 }
 
 /** Neue Belegung der Seitenleiste speichern. Auf diesem Gerät nicht angezeigte Bereiche behalten ihren Platz. */
-export function nextSide(areas: readonly BarModule[], side: readonly string[], shown: readonly string[]): string[] {
+export function nextSide(areas: readonly { id: string }[], side: readonly string[], shown: readonly string[]): string[] {
   const kept = side.filter((id) => shown.includes(id) || !areas.some((m) => m.id === id));
   return mergeOrder([...kept, ...shown.filter((id) => !side.includes(id))], shown);
 }
 
-type AreaModules = readonly Pick<ModuleManifest, 'id' | 'nav' | 'order'>[];
-
 /** Diese Bereiche gab es schon, bevor die App sich merkte, welche beim Anpassen bekannt waren */
 const FIRST_AREAS = ['shopping', 'tasks', 'calendar', 'pantry', 'notes'];
 
+export type Side = Pick<Layout, 'side' | 'sideKnown'>;
+
 /**
- * Kommt mit einem Update ein Bereich dazu, steht er auch in einer schon angepassten Leiste, und zwar am Ende und nur, wenn
- * Platz ist (Wunsch vom 2026-12-24). Gespeichert wird dabei nichts. Erst wer die Leiste ändert, macht ihn „bekannt“:
- * Herausgenommen bleibt er dann weg.
+ * Belegung der Seitenleiste. Kommt mit einem Update ein Bereich dazu, steht er auch in einer schon angepassten Leiste, und zwar am Ende
+ * (Wunsch vom 2026-12-24). Gespeichert wird dabei nichts. Erst wer die Leiste ändert, macht ihn „bekannt“: Herausgenommen bleibt er dann weg.
+ * `modules` = alle, auch hier abgeschaltete.
  */
-function withNew(saved: readonly string[], known: readonly string[] | null, modules: AreaModules, max: number): string[] {
-  const fresh = defaultSide(modules).filter((id) => !saved.includes(id) && !(known ?? FIRST_AREAS).includes(id));
-  return [...saved, ...fresh.slice(0, Math.max(0, max - saved.length))];
+export function currentSide({ side, sideKnown }: Side, modules: AreaModules): string[] {
+  if (side === null) return defaultSide(modules);
+  return [...side, ...defaultSide(modules).filter((id) => !side.includes(id) && !(sideKnown ?? FIRST_AREAS).includes(id))];
 }
-
-export type Bars = Pick<Layout, 'bar' | 'side' | 'barKnown' | 'sideKnown'>;
-
-/** Belegung der Handy-Leiste mit allem, was dazugekommen ist. `modules` = alle, auch hier abgeschaltete */
-export const currentBar = (layout: Bars, modules: AreaModules): string[] =>
-  layout.bar === null ? defaultBar(modules) : withNew(layout.bar, layout.barKnown, modules, MAX_BAR_ITEMS);
-
-/** Dasselbe für die Seitenleiste */
-export const currentSide = (layout: Bars, modules: AreaModules): string[] =>
-  layout.side === null ? defaultSide(modules) : withNew(layout.side, layout.sideKnown, modules, Infinity);
 
 /** Beim Anpassen mitspeichern. Was nur eine neuere App-Version kennt, bleibt erhalten. */
 export const nowKnown = (known: readonly string[] | null, modules: AreaModules): string[] => [

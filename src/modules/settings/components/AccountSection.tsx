@@ -6,7 +6,6 @@ import { t } from '@/shared/i18n';
 import { useData } from '@/shared/sync/DataProvider';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
-import { GreetingName } from './GreetingName';
 import { OtherDevicesDialog } from './OtherDevicesDialog';
 import { PasswordDialog } from './PasswordDialog';
 import { SettingsRow } from './SettingsGroup';
@@ -44,7 +43,6 @@ export function AccountSection() {
 
   return (
     <>
-      <GreetingName />
       <SettingsRow icon={Mail} title={t('settings.account.email')} text={email ?? ''} />
       <SettingsRow icon={KeyRound} title={t('password.open')} text={t('password.hint')} onClick={() => setPasswordOpen(true)} disabled={busy} />
       <SettingsRow

@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import type { ItemRow } from '@/shared/catalog/tables';
 import { t } from '@/shared/i18n';
 import { formatShortDate } from '@/shared/i18n/format';
-import { Button } from '@/shared/ui/button';
+import { BackButton } from '@/shared/ui/back-button';
 import { PageHeader } from '@/shared/ui/page-header';
 import { useThrownAway, useToday } from '../data/hooks';
 import { thrownAwayStats, type ThrownAwayView } from '../data/views';
@@ -25,10 +25,7 @@ export function WasteView({ items, onBack }: { items: readonly ItemRow[]; onBack
 
   return (
     <div className="max-w-2xl">
-      <Button variant="ghost" className="-ml-3 mb-2 text-muted-foreground" onClick={onBack}>
-        <ArrowLeft />
-        {t('pantry.waste.back')}
-      </Button>
+      <BackButton onClick={onBack}>{t('pantry.waste.back')}</BackButton>
       <PageHeader notFirst title={t('pantry.waste.title')} />
       <p className="mb-4 text-muted-foreground">{t('pantry.waste.hint')}</p>
       {rows === undefined ? null : stats.length ? (

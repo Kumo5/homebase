@@ -23,6 +23,12 @@ export function shortWhen(item: When, day: string, today: string): string {
     : t('calendar.time', { time: item.start_time });
 }
 
+/** „Heute, 18:00 Uhr“, „Morgen, ganztägig“ */
+export function when(day: string, item: When, today: string): string {
+  const text = shortWhen(item, day, today);
+  return `${dayLabel(day, today)}, ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
 const fullDayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /** „Donnerstag, 24. Dezember 2026“ */
