@@ -399,6 +399,12 @@ Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchste
 ab, geht wieder vor und schließt nur das oberste; ohne eigenen Verlaufsschritt, damit das Schließen und Weitergehen in den Formularen unberührt bleibt. Wer ein Blatt mit `useHistoryOverlay`
 öffnet, gibt `ownStep` mit. Aufklappmenüs gehören nicht dazu. Unteransichten fragen mit `hasListBelow()`, ob Zurück zur Übersicht führt.
 
+**Ungespeichertes (seit 2026-12-26):** Zurück, X, „Abbrechen“, Esc und Tippen daneben gehen bei `Sheet` und `Dialog` alle durch `shared/ui/unsaved-guard.tsx`. Hat ein Formular darin etwas Geändertes
+gemeldet, fragt die App „Änderungen verwerfen?“ (Verwerfen / Weiter bearbeiten). Formulare melden sich mit `useUnsaved({ alle Felder })` aus `shared/lib/unsaved.ts` (mit Tests): verglichen wird mit dem Stand beim
+Öffnen, Zurückgenommenes zählt also nicht. `null` heißt „nichts zu verlieren“ (lädt noch, schon fertig). Schließt der Code das Blatt selbst, z. B. nach dem Speichern, kommt keine Frage. Knöpfe, die im Blatt den Inhalt
+wechseln oder es schließen, ohne zu speichern (z. B. „Aufgebraucht“), nehmen `useLeaveUnsaved()`. `locked` am Blatt sperrt das Schließen während einer Anfrage, ohne zu fragen. Ein neues Rezept fragt, bevor
+es einen angefangenen Entwurf ersetzt. Ohne Frage behalten Rezepte (Entwurf) und Notizen (speichern von selbst) ihren Text.
+
 Schritte (Checkliste):
 1. Migration `supabase/migrations/00NN_<modul>.sql` mit Tabellen nach dem Standardmuster
    (Pflichtspalten, Trigger, RLS-Vorlage aus `docs/DATENBANK.md`). Vorher fragen!

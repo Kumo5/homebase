@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { formatQuantity } from '@/shared/catalog/units';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -47,6 +48,8 @@ function RestockForm({ entries, onDone }: { entries: readonly BoughtEntry[]; onD
   const id = useId();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const leave = useLeaveUnsaved();
+  useUnsaved(rows);
 
   useEffect(() => {
     if (!ready) return;
@@ -107,7 +110,7 @@ function RestockForm({ entries, onDone }: { entries: readonly BoughtEntry[]; onD
         </ul>
       )}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" onClick={() => leave(onDone)}>
           {t('pantry.restock.skip')}
         </Button>
         <Button type="button" disabled={busy || !chosen.length} onClick={() => void book()}>

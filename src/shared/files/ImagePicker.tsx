@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Camera, ImageIcon, ImageOff, Trash2 } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { prepareImage } from './resizeImage';
 import type { ImageDraft } from './types';
@@ -30,6 +31,8 @@ export function ImagePicker({
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  // Das gewählte Foto ist noch in Arbeit
+  useUnsaved(false, busy);
   const [error, setError] = useState<string | null>(null);
   const currentUrl = useImage(draft.kind === 'keep' ? currentPath : null);
   const draftUrl = useDraftPreview(

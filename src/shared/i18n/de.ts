@@ -953,6 +953,12 @@ export const de = {
   'common.close': 'Schließen',
   'common.done': 'Fertig',
 
+  // Blatt mit Ungespeichertem schließen
+  'unsaved.title': 'Änderungen verwerfen?',
+  'unsaved.text': 'Was du hier geändert hast, ist noch nicht gespeichert.',
+  'unsaved.keep': 'Weiter bearbeiten',
+  'unsaved.discard': 'Verwerfen',
+
   // Bilder (Phase 3d)
   'files.image': 'Bild',
   'files.take': 'Foto aufnehmen',
@@ -1816,6 +1822,8 @@ export const de = {
   'recipes.tile.none': 'Noch kein Rezept.',
   'recipes.new': 'Neues Rezept',
   'recipes.new.hint': 'Wie möchtest du anfangen?',
+  'recipes.new.replace.title': 'Angefangenes Rezept verwerfen?',
+  'recipes.new.replace.text': '„{title}“ ist noch nicht gespeichert. Ein neues Rezept ersetzt es.',
   'recipes.new.paste': 'Aus Text einfügen',
   'recipes.new.pasteHint': 'Kopiertes Rezept, Zutaten werden erkannt',
   'recipes.new.write': 'Selbst schreiben',

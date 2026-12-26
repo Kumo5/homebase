@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import type { ShoppingListRow } from '@/modules/shopping/api';
@@ -60,6 +61,7 @@ function MinimumForm({
   const [draft, setDraft] = useState(() => initialMinimumDraft(target.minimum, lists, null));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved(draft);
   const missingList = targetListMissing(target.minimum, lists) ? (effectiveList(lists, null)?.name ?? null) : null;
 
   async function submit(event: FormEvent) {

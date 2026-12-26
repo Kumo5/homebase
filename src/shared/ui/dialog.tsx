@@ -4,18 +4,24 @@ import * as React from "react"
 import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
-import { useBackCloses } from "@/shared/lib/backCloses"
 import { Button } from "@/shared/ui/button"
+import { useUnsavedGuard } from "@/shared/ui/unsaved-guard"
 import { XIcon } from "lucide-react"
 import { t } from "@/shared/i18n"
 
-/** Zurück schließt es. `ownStep`: Es hat schon einen eigenen Verlaufsschritt (useHistoryOverlay) */
+/** Zurück schließt es, bei Ungespeichertem erst nach Rückfrage (useUnsaved). `ownStep`: Es hat schon einen eigenen Verlaufsschritt (useHistoryOverlay). `locked`: gerade nicht schließbar, z. B. während einer Anfrage */
 function Dialog({
   ownStep = false,
+  locked = false,
+  children,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root> & { ownStep?: boolean }) {
-  useBackCloses(Boolean(props.open) && !ownStep, () => props.onOpenChange?.(false))
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & { ownStep?: boolean; locked?: boolean }) {
+  const { change, wrap } = useUnsavedGuard({ open: props.open, ownStep, locked, onOpenChange: props.onOpenChange })
+  return (
+    <DialogPrimitive.Root data-slot="dialog" {...props} onOpenChange={change}>
+      {wrap(children)}
+    </DialogPrimitive.Root>
+  )
 }
 
 function DialogTrigger({

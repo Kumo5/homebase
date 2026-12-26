@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { UNITS } from '@/shared/catalog/units';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
@@ -71,6 +72,7 @@ function BuyAgainForm({
   const [unit, setUnit] = useState((request.amount ? request.amount.unit : request.unit) ?? '');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved({ listId, quantity, unit });
 
   const unitOptions = UNITS.map((u) => u.value as string).filter((u) => u !== 'Stück');
   if (unit && !unitOptions.includes(unit)) unitOptions.push(unit);

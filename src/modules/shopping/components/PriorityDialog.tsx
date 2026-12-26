@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { ColorPicker } from '@/shared/ui/color-picker';
@@ -71,6 +72,7 @@ function PriorityForm({
   const [icon, setIcon] = useState<string | null>(priority?.icon ?? 'clock');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved({ name, color, icon });
   const tone = colorClasses(color);
 
   async function submit(event: FormEvent) {

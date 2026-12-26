@@ -9,6 +9,7 @@ import type { ImageDraft } from '@/shared/files/types';
 import type { ShoppingListRow } from '@/modules/shopping/api';
 import { effectiveList } from '@/modules/shopping/api';
 import { t } from '@/shared/i18n';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
@@ -215,6 +216,8 @@ function EditForm({
   // Passt die gewählte Einheit nicht mehr (Einheit oben geändert), die erste passende nehmen
   const takeUnit = takeUnits.includes(takeUnitChoice || null) ? takeUnitChoice : (takeUnits[0] ?? '');
   const [takeError, setTakeError] = useState<string | undefined>();
+  const leave = useLeaveUnsaved();
+  useUnsaved({ name, image, categoryId, shelfLife, draft, quantity, unit, note, locationId, expiresOn, storedOn, takeQuantity });
   const freezer = isFreezer(locations.find((l) => l.id === locationId));
 
   // „Abziehen“ zieht sofort ab und speichert dabei alles andere im Blatt mit (nichts geht verloren)
@@ -607,11 +610,11 @@ function EditForm({
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-between">
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Button type="button" variant="ghost" onClick={() => onUseUp(view)}>
+          <Button type="button" variant="ghost" onClick={() => leave(() => onUseUp(view))}>
             <PackageCheck />
             {t('pantry.stock.useUp')}
           </Button>
-          <Button type="button" variant="ghost" className="text-destructive" onClick={() => onThrowAway(view)}>
+          <Button type="button" variant="ghost" className="text-destructive" onClick={() => leave(() => onThrowAway(view))}>
             <Trash2 />
             {t('pantry.stock.throwAway')}
           </Button>

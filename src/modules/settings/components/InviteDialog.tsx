@@ -16,6 +16,7 @@ import {
   type InviteDays,
 } from '@/shared/household/invitations';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { formatDateTime } from '@/shared/i18n/format';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -40,10 +41,12 @@ export function InviteDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
 }) {
+  // Solange die Einladung entsteht, bleibt das Fenster offen: Sonst sähe niemand ihren Code
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} locked={busy} onOpenChange={onOpenChange}>
       <DialogContent>
-        {open ? <InviteFlow householdId={householdId} householdName={householdName} onCreated={onCreated} /> : null}
+        {open ? <InviteFlow householdId={householdId} householdName={householdName} busy={busy} setBusy={setBusy} onCreated={onCreated} /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -52,18 +55,22 @@ export function InviteDialog({
 function InviteFlow({
   householdId,
   householdName,
+  busy,
+  setBusy,
   onCreated,
 }: {
   householdId: string;
   householdName: string;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
   onCreated: () => void;
 }) {
   const id = useId();
   const [role, setRole] = useState<(typeof INVITE_ROLES)[number]>('member');
   const [days, setDays] = useState<InviteDays>(DEFAULT_INVITE_DAYS);
   const [label, setLabel] = useState('');
-  const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<CreatedInvitation | null>(null);
+  useUnsaved(created ? null : { role, days, label });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

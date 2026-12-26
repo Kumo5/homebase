@@ -7,6 +7,7 @@ import { UNITS } from '@/shared/catalog/units';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -76,6 +77,7 @@ function ItemForm({
   const [favorite, setFavorite] = useState(item.is_favorite);
   const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
   const [busy, setBusy] = useState(false);
+  useUnsaved({ name, category, store, quantity, unit, favorite, image });
 
   const unitOptions = UNITS.map((u) => u.value as string);
   if (unit && !unitOptions.includes(unit)) unitOptions.push(unit);

@@ -6,6 +6,7 @@ import type { CategoryRow } from '@/shared/catalog/tables';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -70,6 +71,7 @@ function CategoryForm({
   const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved({ name, icon, image });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

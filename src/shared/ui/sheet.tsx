@@ -2,18 +2,24 @@ import * as React from "react"
 import { cn } from "cn"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-import { useBackCloses } from "@/shared/lib/backCloses"
 import { Button } from "@/shared/ui/button"
+import { useUnsavedGuard } from "@/shared/ui/unsaved-guard"
 import { XIcon } from "lucide-react"
 import { t } from "@/shared/i18n"
 
-/** Zurück schließt es. `ownStep`: Es hat schon einen eigenen Verlaufsschritt (useHistoryOverlay) */
+/** Zurück schließt es, bei Ungespeichertem erst nach Rückfrage (useUnsaved). `ownStep`: Es hat schon einen eigenen Verlaufsschritt (useHistoryOverlay). `locked`: gerade nicht schließbar, z. B. während einer Anfrage */
 function Sheet({
   ownStep = false,
+  locked = false,
+  children,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Root> & { ownStep?: boolean }) {
-  useBackCloses(Boolean(props.open) && !ownStep, () => props.onOpenChange?.(false))
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+}: React.ComponentProps<typeof SheetPrimitive.Root> & { ownStep?: boolean; locked?: boolean }) {
+  const { change, wrap } = useUnsavedGuard({ open: props.open, ownStep, locked, onOpenChange: props.onOpenChange })
+  return (
+    <SheetPrimitive.Root data-slot="sheet" {...props} onOpenChange={change}>
+      {wrap(children)}
+    </SheetPrimitive.Root>
+  )
 }
 
 function SheetTrigger({

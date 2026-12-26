@@ -15,6 +15,7 @@ import {
   type DeletionOverview,
 } from '@/shared/household/deleteAccount';
 import { t, type TextKey } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import {
@@ -43,7 +44,7 @@ const startedFor = new Set<string>();
 export function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
+    <Dialog open={open} locked={busy} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {open ? <DeleteFlow busy={busy} setBusy={setBusy} /> : null}
       </DialogContent>
@@ -64,6 +65,7 @@ function DeleteFlow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean)
   const [failure, setFailure] = useState<{ kind: DeleteFailure; text: string } | null>(null);
   /** Anzahl nicht übertragener Änderungen, vor denen gewarnt wird (null = noch nicht geprüft) */
   const [pending, setPending] = useState<number | null>(null);
+  useUnsaved(step === 'password' ? { password, code } : null);
 
   const [syncing, setSyncing] = useState(false);
   const mounted = useRef(true);

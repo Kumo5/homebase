@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import type { ImageDraft } from '@/shared/files/types';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { formatDateTime } from '@/shared/i18n/format';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -60,6 +61,7 @@ function LocationForm({
   const [name, setName] = useState(location?.name ?? '');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved({ name, image });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

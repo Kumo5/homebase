@@ -3,6 +3,7 @@ import { authErrorMessage } from '@/shared/auth/auth';
 import { changePassword } from '@/shared/auth/password';
 import { PASSWORD_MIN_LENGTH, changePasswordSchema, fieldErrors } from '@/shared/auth/schemas';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -12,7 +13,7 @@ import { FormField } from '@/shared/ui/form-field';
 export function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
+    <Dialog open={open} locked={busy} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {open ? <PasswordForm busy={busy} setBusy={setBusy} /> : null}
       </DialogContent>
@@ -26,6 +27,8 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolea
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [done, setDone] = useState<{ othersSignedOut: boolean } | null>(null);
+  const [typed, setTyped] = useState(false);
+  useUnsaved(done ? null : typed);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +65,13 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolea
   }
 
   return (
-    <form noValidate onSubmit={(e) => void onSubmit(e)} className="flex min-w-0 flex-col gap-5" aria-busy={busy}>
+    <form
+      noValidate
+      onSubmit={(e) => void onSubmit(e)}
+      onChange={(e) => setTyped(['current', 'password', 'passwordRepeat'].some((field) => new FormData(e.currentTarget).get(field)))}
+      className="flex min-w-0 flex-col gap-5"
+      aria-busy={busy}
+    >
       <DialogHeader>
         <DialogTitle>{t('password.open')}</DialogTitle>
         <DialogDescription>{t('password.hint')}</DialogDescription>

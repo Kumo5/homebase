@@ -20,6 +20,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = t('common.cancel'),
   destructive = false,
   onConfirm,
 }: {
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
 }) {
@@ -40,7 +42,7 @@ export function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">{t('common.cancel')}</Button>
+            <Button variant="outline">{cancelLabel}</Button>
           </DialogClose>
           <Button
             variant={destructive ? 'destructive' : 'default'}

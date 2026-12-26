@@ -6,6 +6,7 @@ import { AppError, reportError, toUserMessage } from '@/shared/errors/errors';
 import { householdMembers, type MyHousehold } from '@/shared/household/households';
 import { personalHouseholdId } from '@/shared/household/ids';
 import { t } from '@/shared/i18n';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { formatDateTime } from '@/shared/i18n/format';
 import { applyImport, lastImport, previewImport, undoImport, type ImportReceipt } from '@/shared/import/apply';
 import { MAX_FILE_BYTES, parseExport, type ImportFile } from '@/shared/import/file';
@@ -44,6 +45,10 @@ function ImportFlow() {
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [added, setAdded] = useState<ImportReceipt | null>(null);
+  // Nur wer in der Vorschau etwas an- oder abgewählt hat, hat etwas zu verlieren. `preset` = Auswahl ohne eigene Änderungen
+  const [preset, setPreset] = useState<ReadonlySet<string>>(new Set());
+  const leave = useLeaveUnsaved();
+  useUnsaved(false, checked !== null && (selection.size !== preset.size || [...selection].some((key) => !preset.has(key))));
   const target = targets.find((h) => h.id === wanted) ?? targets[0];
 
   /** Alles, was schiefgeht, steht im Blatt; gespeichert ist dann nichts */
@@ -81,6 +86,7 @@ function ImportFlow() {
     const plan = await previewImport({ db, tables, rules, target: { userId, householdId: household.id } }, file.content);
     const members = await householdMembers(db, household.id, userId);
     setSelection(before ? keepSelection(before.plan, selection, plan) : defaultSelection(plan));
+    setPreset(before ? keepSelection(before.plan, preset, plan) : defaultSelection(plan));
     setChecked({ plan, rules, household, others: members.filter((m) => !m.isMe && !m.former).length });
   }
 
@@ -132,7 +138,7 @@ function ImportFlow() {
         <div className="sticky -bottom-5 -mx-4 -mb-5 flex flex-col gap-2 border-t border-border bg-popover px-4 pt-3 pb-5">
           {problem}
           <div className="flex gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setChecked(null)}>
+            <Button variant="outline" disabled={busy} onClick={() => leave(() => setChecked(null))}>
               {t('import.back')}
             </Button>
             <Button className="flex-1" disabled={busy || !rows.count} onClick={() => (household.personal ? void run(save) : setAsking(true))}>

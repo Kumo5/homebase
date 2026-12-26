@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
@@ -58,6 +59,7 @@ function HouseholdForm({
   const [name, setName] = useState(household?.name ?? '');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved(name);
   const canDelete = household && !household.personal && household.role === 'owner';
 
   async function submit(event: FormEvent) {

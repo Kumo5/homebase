@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { STORE_NAME_MAX } from '@/shared/catalog/manage';
 import type { StoreRow } from '@/shared/catalog/tables';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
@@ -51,6 +52,7 @@ function StoreForm({
   const [name, setName] = useState(store?.name ?? '');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved(name);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

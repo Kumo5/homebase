@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
 import { ClipboardPaste, History, PencilLine, type LucideIcon } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Label } from '@/shared/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { draftFromText, type RecipeDraft } from '../data/draft';
@@ -38,6 +40,21 @@ function Body({ unfinished, onContinue, onStart }: Props) {
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState('');
   const [nothing, setNothing] = useState(false);
+  useUnsaved(text);
+  /** Wartet auf die Rückfrage: Ein neues Rezept würde das angefangene ersetzen */
+  const [replacing, setReplacing] = useState<{ draft: RecipeDraft | null } | null>(null);
+  const start = (draft: RecipeDraft | null) => (unfinished === null ? onStart(draft) : setReplacing({ draft }));
+  const question = (
+    <ConfirmDialog
+      open={replacing !== null}
+      onOpenChange={(open) => !open && setReplacing(null)}
+      title={t('recipes.new.replace.title')}
+      description={t('recipes.new.replace.text', { title: unfinished || t('recipes.new.untitled') })}
+      confirmLabel={t('unsaved.discard')}
+      destructive
+      onConfirm={() => replacing && onStart(replacing.draft)}
+    />
+  );
 
   if (!pasting) {
     return (
@@ -51,8 +68,9 @@ function Body({ unfinished, onContinue, onStart }: Props) {
             <Choice icon={History} label={`${t('recipes.new.continue')}: ${unfinished || t('recipes.new.untitled')}`} hint={t('recipes.new.continueHint')} onClick={onContinue} />
           ) : null}
           <Choice icon={ClipboardPaste} label={t('recipes.new.paste')} hint={t('recipes.new.pasteHint')} onClick={() => setPasting(true)} />
-          <Choice icon={PencilLine} label={t('recipes.new.write')} hint={t('recipes.new.writeHint')} onClick={() => onStart(null)} />
+          <Choice icon={PencilLine} label={t('recipes.new.write')} hint={t('recipes.new.writeHint')} onClick={() => start(null)} />
         </div>
+        {question}
       </>
     );
   }
@@ -60,7 +78,7 @@ function Body({ unfinished, onContinue, onStart }: Props) {
   function read() {
     const parsed = parseRecipe(text);
     if (!parsed.title && !parsed.ingredients.length) setNothing(true);
-    else onStart(draftFromText(parsed));
+    else start(draftFromText(parsed));
   }
 
   return (
@@ -96,6 +114,7 @@ function Body({ unfinished, onContinue, onStart }: Props) {
           {t('recipes.paste.read')}
         </Button>
       </div>
+      {question}
     </>
   );
 }

@@ -6,6 +6,7 @@ import type { CategoryRow, StoreRow } from '@/shared/catalog/tables';
 import { ITEM_NAME_MAX } from '@/shared/catalog/names';
 import { CategoryField, QuantityUnitFields, selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { FormField } from '@/shared/ui/form-field';
@@ -104,6 +105,8 @@ function EditForm({
   const [image, setImage] = useState<ImageDraft>({ kind: 'keep' });
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const leave = useLeaveUnsaved();
+  useUnsaved({ name, quantity, unit, note, categoryId, storeId, priorityId, favorite, image });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -257,7 +260,7 @@ function EditForm({
       </label>
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-between">
-        <Button type="button" variant="ghost" className="text-destructive" onClick={() => onRemove(entry)}>
+        <Button type="button" variant="ghost" className="text-destructive" onClick={() => leave(() => onRemove(entry))}>
           <Trash2 />
           {t('shopping.entry.remove')}
         </Button>

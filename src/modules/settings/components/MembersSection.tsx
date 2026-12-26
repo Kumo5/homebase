@@ -18,6 +18,7 @@ import {
 } from '@/shared/household/invitations';
 import type { HouseholdRole } from '@/shared/household/tables';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { formatDateTime } from '@/shared/i18n/format';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
@@ -302,6 +303,7 @@ function NameForm({
 }) {
   const id = useId();
   const [name, setName] = useState(initial);
+  useUnsaved(name);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 

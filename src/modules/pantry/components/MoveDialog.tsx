@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { Label } from '@/shared/ui/label';
@@ -42,6 +43,7 @@ function MoveForm({
 }) {
   const id = useId();
   const [locationId, setLocationId] = useState(initial);
+  useUnsaved(locationId);
   function submit(event: FormEvent) {
     event.preventDefault();
     onConfirm(locationId || null);

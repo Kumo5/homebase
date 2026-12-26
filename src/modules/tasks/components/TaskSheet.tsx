@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { addDays, dayLabel, isDay, MAX_DAY, MIN_DAY } from '@/shared/lib/days';
 import { cn } from '@/shared/lib/utils';
 import { FREQUENCIES, WEEKDAYS, type Frequency, type Weekday } from '@/shared/recurrence/recurrence';
@@ -144,6 +145,8 @@ function TaskFormFields({
   const [dateOpen, setDateOpen] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
+  // Verglichen wird, was gespeichert würde, dazu das noch Unfertige der Wiederholung
+  useUnsaved({ ...inputFromForm(form), freq: form.freq, interval: form.interval, until: form.until }, !task && Boolean(start.title.trim()));
   const wasPrivate = start.visibility === 'private';
   const rule = ruleFromForm(form);
   const rotating = isRotating(form);

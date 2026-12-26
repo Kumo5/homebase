@@ -11,6 +11,7 @@ import {
   type Enrollment,
 } from '@/shared/auth/secondFactor';
 import { t } from '@/shared/i18n';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -32,7 +33,7 @@ type Step =
 export function TwoFactorDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
+    <Dialog open={open} locked={busy} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {open ? <Flow busy={busy} setBusy={setBusy} /> : null}
       </DialogContent>
@@ -47,6 +48,12 @@ function Flow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean) => vo
   const [step, setStep] = useState<Step>({ kind: 'list' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
+  const [typed, setTyped] = useState(false);
+  const leave = useLeaveUnsaved();
+  // Beim Bestätigen ist die App im Handy schon eingerichtet: Auch ohne Getipptes ginge etwas verloren
+  useUnsaved(step.kind === 'list' || step.kind === 'done' ? null : false, typed || step.kind === 'scan');
+  const noteTyped = (event: FormEvent<HTMLFormElement>) =>
+    setTyped([...event.currentTarget.querySelectorAll('input')].some((field) => field.value !== field.defaultValue));
 
   const load = useCallback(async () => {
     setProblem(null);
@@ -65,6 +72,7 @@ function Flow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean) => vo
   function go(next: Step) {
     setErrors({});
     setProblem(null);
+    setTyped(false);
     setStep(next);
   }
 
@@ -135,14 +143,14 @@ function Flow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean) => vo
     </p>
   ) : null;
   const back = (
-    <Button type="button" variant="outline" disabled={busy} onClick={() => go({ kind: 'list' })}>
+    <Button type="button" variant="outline" disabled={busy} onClick={() => leave(() => go({ kind: 'list' }))}>
       {t('common.cancel')}
     </Button>
   );
 
   if (step.kind === 'add') {
     return (
-      <form key="add" noValidate onSubmit={onAdd} className="flex min-w-0 flex-col gap-5" aria-busy={busy}>
+      <form key="add" noValidate onSubmit={onAdd} onChange={noteTyped} className="flex min-w-0 flex-col gap-5" aria-busy={busy}>
         <Head title={t('twoFactor.add.title')}>{t('twoFactor.add.text')}</Head>
         {passwordField}
         <FormField
@@ -198,7 +206,7 @@ function Flow({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolean) => vo
   if (step.kind === 'remove') {
     const last = items?.length === 1;
     return (
-      <form key="remove" noValidate onSubmit={(e) => onRemove(e, step.item)} className="flex min-w-0 flex-col gap-5" aria-busy={busy}>
+      <form key="remove" noValidate onSubmit={(e) => onRemove(e, step.item)} onChange={noteTyped} className="flex min-w-0 flex-col gap-5" aria-busy={busy}>
         <Head title={t('twoFactor.remove.title', { name: step.item.name })}>{t(last ? 'twoFactor.remove.last' : 'twoFactor.remove.text')}</Head>
         {passwordField}
         {alert}

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -69,6 +70,7 @@ function CategoryForm({
   const [cleaning, setCleaning] = useState(category?.cleaning_area ?? newIsArea);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved({ name, color, icon, cleaning });
   const tone = colorClasses(color);
 
   async function submit(event: FormEvent) {

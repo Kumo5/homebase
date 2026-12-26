@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import type { HouseholdMember } from '@/shared/household/households';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { MAX_DAY } from '@/shared/lib/days';
 import { cn } from '@/shared/lib/utils';
 import { describeRecurrence, FREQUENCIES, WEEKDAYS, type Frequency } from '@/shared/recurrence/recurrence';
@@ -68,6 +69,8 @@ export function EventForm({
   const [form, setForm] = useState(() => formFromInput(start));
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
+  // Verglichen wird, was gespeichert würde, dazu das noch Unfertige der Wiederholung
+  useUnsaved({ ...inputFromForm(form), participants: [...form.participants].sort(), freq: form.freq, interval: form.interval, until: form.until });
   const [confirming, setConfirming] = useState<'reset' | 'single' | null>(null);
   const wasPrivate = start.visibility === 'private';
   const onlyDay = mode === 'one';

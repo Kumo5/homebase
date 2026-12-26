@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { ChevronDown, Eye, Info, Trash2, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
@@ -79,6 +80,7 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
   const [form, setForm] = useState<FinanceForm>(() => (start ? formFrom(start, month) : emptyForm(target.kind, month, target.once ? today : null)));
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
+  useUnsaved(form);
   const [amountsHidden] = useHiddenAmounts();
   const [revealed, setRevealed] = useState(!start);
   const masked = amountsHidden && !revealed;

@@ -6,6 +6,7 @@ import { favoriteItems, suggestItems } from '@/shared/catalog/suggest';
 import type { ItemRow } from '@/shared/catalog/tables';
 import { formatQuantity } from '@/shared/catalog/units';
 import { t, type TextKey } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 
@@ -44,6 +45,8 @@ export function AddItemBar({
   onAdd: (input: QuickInput) => Promise<void>;
 }) {
   const [text, setText] = useState('');
+  // Nur in einem Blatt („Neu“ auf der Startseite), auf einer Seite ohne Wirkung
+  useUnsaved(text.trim());
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const suggestionsId = useId();

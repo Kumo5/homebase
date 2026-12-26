@@ -132,6 +132,8 @@ Schreibweise, gedämpfte Farbe.
 - **Mobile first.**
   - Handy (< 768 px): **keine Leiste** (seit 2026-12-26). Alle Bereiche stehen auf der Startseite; auf jeder anderen Seite führt das **Haus oben links** (44 px) dorthin, die Zurück-Geste
     ebenso, nachdem sie ein offenes Blatt oder eine Detailansicht geschlossen hat.
+  - **Nichts geht still verloren** (Wunsch 2026-12-26): Steht in einem Blatt oder Fenster etwas Ungespeichertes, fragt jedes Schließen „Änderungen verwerfen?“ (Verwerfen / Weiter bearbeiten). Leeres und
+    Unverändertes schließt ohne Frage. Jedes neue Formular in einem Blatt ruft `useUnsaved` mit allen Feldern auf (ARCHITEKTUR.md „Ungespeichertes“).
   - iPad/PC (≥ 768 px): **Seitenleiste** links mit **Start**, den **selbst gewählten** Bereichen (anfangs alle, ohne Höchstzahl) und **Alle**; fest
     ganz unten **Einstellungen** (seit 2026-12-24). Diese drei und „Suche“ lassen sich nicht herausnehmen. „Alle“ öffnet ein Blatt mit allen Bereichen neben der Leiste, die bedienbar
     bleibt. **Bearbeiten in der Leiste selbst** (seit 2026-12-26): Bereich lange drücken, „Alle“ → „Seitenleiste bearbeiten“ oder Einstellungen; ziehen, „–“, „Hinzufügen“, „Höher“/„Tiefer“, „Fertig“. Die schmale

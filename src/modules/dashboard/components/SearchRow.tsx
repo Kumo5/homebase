@@ -2,6 +2,7 @@ import { Suspense, useRef, useState } from 'react';
 import { ArrowLeft, Plus, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
+import { useLeaveUnsaved } from '@/shared/lib/unsaved';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
@@ -44,6 +45,15 @@ export function SearchRow() {
   );
 }
 
+function BackToOffers({ onClick }: { onClick: () => void }) {
+  const leave = useLeaveUnsaved();
+  return (
+    <Button variant="ghost" size="icon" className="-ml-2 text-muted-foreground" aria-label={t('quickAdd.back')} title={t('quickAdd.back')} onClick={() => leave(onClick)}>
+      <ArrowLeft aria-hidden />
+    </Button>
+  );
+}
+
 export function QuickAddSheet({
   offers,
   open,
@@ -77,9 +87,7 @@ export function QuickAddSheet({
       >
         <SheetHeader className="min-h-[68px] flex-row items-center gap-1 py-3 pr-14">
           {direct ? (
-            <Button variant="ghost" size="icon" className="-ml-2 text-muted-foreground" aria-label={t('quickAdd.back')} title={t('quickAdd.back')} onClick={() => setChosen(null)}>
-              <ArrowLeft aria-hidden />
-            </Button>
+            <BackToOffers onClick={() => setChosen(null)} />
           ) : null}
           <SheetTitle>{t(direct ? direct.title : 'quickAdd.title')}</SheetTitle>
         </SheetHeader>

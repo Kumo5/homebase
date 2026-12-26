@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { t } from '@/shared/i18n';
+import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { FormField } from '@/shared/ui/form-field';
@@ -41,6 +42,7 @@ function NameForm({
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  useUnsaved(name);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
