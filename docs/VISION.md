@@ -511,6 +511,60 @@ Größen), mit eigenem Zeitstempel für den Abgleich (SYNC.md 4g; ändern zwei G
 Regeln in DESIGN.md. Zwei Teile: **Teil 1** Symbolgröße, Seitenleiste, Kacheln bearbeiten und Größen samt Kalender und Finanzen in allen
 drei Größen (die übrigen zunächst nur klein); **Teil 2** Breit und Groß für die anderen Bereiche. Beide erst zusammen oder einzeln hochladen, wie der Nutzer möchte.
 
+### 6.6d Block A: Startseite am Handy überarbeiten, Kachelgrößen Teil 2 (Vorschlag 2026-12-26, noch nicht bestätigt; Vorschau `docs/vorschau-startseite-block-a.html`)
+**Wünsche des Nutzers (2026-12-26):** Startseite harmonisch, logisch, einfach und so persönlich anpassbar wie möglich.
+1. Begrüßungssprüche fallen weg, nur das Datum bleibt; Datum, Haushalt und Zahnrad (mit Export-Punkt) in einer ruhigen Kopfzeile, zwei Varianten zeigen.
+2. Untere Leiste am Handy fällt ganz weg. Jede Bereichsseite hat oben ein Haus-Symbol zum Start, die Zurück-Geste führt ebenfalls dorthin. iPad/PC behalten die Seitenleiste.
+3. „Heute“, Suchleiste und „Schnell hinzufügen“ sind normale Elemente: verschieben, ausblenden; „Heute“ kompakt oder ausführlich.
+4. Lange ins Leere drücken startet das Bearbeiten. Symbol lange drücken öffnet ein kleines Menü (Größe, Ausblenden, Startseite bearbeiten); bewegt sich der Finger dabei, beginnt gleich
+   das Verschieben. Kurz vibrieren, wo es geht; „Bewegungen reduzieren“ gilt.
+5. Jedes Symbol als „Symbol“ oder „Widget“ mit sinnvollem Inhalt; mit Widgets darf die Seite scrollen.
+6. Im Bearbeiten-Modus „Auf Standard zurücksetzen“.
+7. Kurze, verständliche Namen in allen Menüs und Einstellungen.
+
+Dazu Breit und Groß für Einkauf, Aufgaben, Vorrat, Notizen und Rezepte nach der Tabelle in 6.6c. Anordnung für Handy und iPad/PC bleibt getrennt.
+
+**Vorschlag im Einzelnen**
+- **Kopfzeile:** A) eine Zeile „Sa, 26. Dezember [Familie ▾] … Zahnrad“; B) kleines Datum, darunter der Haushalt groß als Titel mit Pfeil. Empfehlung: A. Lange Namen enden mit „…“.
+  Mit nur einem Haushalt gibt es keine Kapsel (A) bzw. steht „Zuhause“ da (B).
+- **Wölkchen (Abgleich) am Handy nur noch, wenn etwas zu sagen ist:** offline, Fehler, Sitzung abgelaufen oder noch nicht übertragen; antippen gleicht wie heute ab. Sonst ist der Platz neben dem
+  Zahnrad leer. „Jetzt abgleichen“ und der Stand bleiben in den Einstellungen, der automatische Abgleich läuft wie bisher. Ändert die Regel „Sync-Status immer sichtbar“ in DESIGN.md.
+- **„Heute“:** nur Termine und Aufgaben wie bisher, nie Abbuchungen. Kompakt = eine Zeile mit dem nächsten Punkt und der Zahl der weiteren. Ausführlich = heutige Karte mit drei bis fünf Zeilen, das ist die
+  Vorgabe: Wer die Karte schon eingeschaltet hat, sieht sie unverändert. Ob sie zu sehen ist, steht weiter in `phoneToday`; sie ist anfangs aus.
+- **Gäste** sehen „Neu“ nicht (sie können nichts eintragen) und keine Finanzen, wie heute.
+- **Raster:** Symbole wie bisher in 3, 4 oder 5 Spalten. Ein Widget ist zwei Reihen hoch und zwei Spalten breit (bei 5 Spalten drei). Suchleiste und „Heute“ gehen über die ganze Breite, die Suche gibt es
+  auch als Symbol. „Schnell hinzufügen“ wird das Symbol „Neu“. Lücken füllt das nächste passende Symbol.
+- **Widgets:** Einkauf: offene Einträge der zuletzt benutzten Liste. Aufgaben: heute fällig. Kalender: nächste Termine. Vorrat: läuft bald ab. Notizen: angeheftete, nur Titel. Finanzen: nur
+  „Frei verfügbar“, „Beträge verbergen“ gilt, Gäste sehen nichts. Rezepte: zuletzt angesehen (merkt sich nur dieses Gerät, Ansehen speichert nichts am Rezept). Ein Widget ist als Ganzes eine
+  Tippfläche und öffnet den Bereich, abgehakt wird dort nichts. Alles startet als Symbol, Widgets gibt es nur nach eigener Wahl.
+- **Zurück:** schließt zuerst ein offenes Blatt oder eine Detailansicht, dann führt es zum Start. Aus einem Suchtreffer führt es zur Suche zurück, das Haus immer zum Start. Technisch: „Start“ liegt am
+  Handy immer unter dem Bereich im Verlauf. Springt man von einem Bereich in den anderen, ersetzt der neue den alten; öffnet man die App direkt in einem Bereich (Link, Neuladen), legt sie den Start
+  darunter. Nach dem Haus führt Zurück nicht wieder in den Bereich, sondern aus der App.
+- **Ohne Gesten erreichbar:** „Startseite bearbeiten“ bleibt als Zeile unter den Symbolen und in den Einstellungen. Im Bearbeiten-Modus antippen: Größe, „Davor“, „Dahinter“.
+- **Zurücksetzen** fragt einmal nach und betrifft nur die Anordnung am Handy (auch Symbole pro Reihe und Zahlen) bzw. auf iPad/PC, nie Daten.
+- **Abstände:** Meldungen, Installationshinweis, Knopf in den Finanzen und Seitenende rechnen heute mit der Leiste und rücken nach unten.
+- **Bestehende Anordnungen** bleiben: Suche oben, „Heute“ wie eingestellt darunter, „Neu“ am Ende. Beim Ansehen wird nichts gespeichert.
+
+**Neue Namen:** „Zahlen, Heute und Leiste“ entfällt (übrig bleibt der Schalter „Zahlen an den Symbolen“) · „Pro Reihe“ → „Symbole pro Reihe“ · „Startseite und Leiste“/„Startseite & Leiste“ → „Startseite“ (iPad/PC „Startseite und Seitenleiste“) ·
+„Seitenleiste anpassen“/„Leiste anpassen“/„Leiste bearbeiten“ → „Seitenleiste bearbeiten“ · „Leiste am Handy anpassen“/„Leiste unten anpassen“ entfallen · „Bereiche abschalten“ → „Bereiche auf diesem Gerät“ ·
+„Bereich hinzufügen“/„Kachel hinzufügen“ → „Zur Startseite hinzufügen“ · „Schnell hinzufügen“ → „Neu“ · „Name für die Begrüßung“ entfällt, falls die Begrüßung auch auf iPad/PC wegfällt.
+
+**Haken:**
+1. Ohne Leiste kostet der Wechsel zwischen zwei Bereichen einen Tipp mehr, und das Haus oben links ist mit einer Hand schwer zu erreichen. Die Zurück-Geste gleicht das auf Android aus.
+2. Vibrieren können nur Android-Browser, iPhone und iPad nicht.
+3. Widgets zeigen Inhalte, die andere beim Draufschauen lesen können.
+4. Bei 3 und 5 pro Reihe passen zwei Widgets nicht nebeneinander, nur bei 4.
+5. Sind auf großen iPads quer alle Kacheln breit oder groß, bleibt die dritte Spalte leer (6.6c, Haken 1).
+6. Das iPad mini hochkant (744 px) zählt wie bisher als Handy: Es bekommt die Handy-Startseite mit Haus-Symbol und keine Seitenleiste.
+
+**Ehrliche Einschätzung, was anders wäre:** Widgets sparsam einsetzen (zwei bis drei), sonst wird aus der ruhigen Startseite wieder eine lange Seite. Nicht das ganze Startbild
+mit Schaltern füllen: Alles, was man selten braucht, steht nur im Bearbeiten-Modus. Stört der Weg nach oben links im Alltag, wäre ein kleines Haus unten links die Alternative, erst nach dem Praxistest.
+
+**Umsetzung:** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt. Neues Feld `phoneSizes` in `profiles.settings.layout`; `phoneOrder`/`phoneHidden` nehmen `search`, `today` und `add` auf.
+`bar` und `name` bleiben im Profil unangetastet, werden aber nicht mehr benutzt.
+
+**Offene Fragen:** Kopfzeile A oder B? Wölkchen nur bei Bedarf? Fällt die Begrüßung auch auf iPad/PC weg?
+
 ### 6.7 Kleiner Schritt vor dem Kalender (5d, umgesetzt 2026-12-23)
 - **Einstellungen aufräumen:** getrennte Gruppen mit Überschrift und eigener Karte: Konto, Haushalte & Mitglieder, Darstellung,
   Startseite & Leiste, Benachrichtigungen, Daten & Export, Über die App. Gewählt: Entwurf A in `docs/vorschau-einstellungen.html`.

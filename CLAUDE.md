@@ -198,7 +198,9 @@ du eine neue Phase beginnst.
   Handy 3/4/5 Symbole je Reihe, Seitenleiste und Kacheln wie der Handy-Homescreen bearbeiten, Kalender und Finanzen in Klein/Breit/Groß. **Finanzen starten klein und zeigen dort keine Abbuchungen (erst ab Breit), nur der Kalender startet breit.** Verhalten in
   ARCHITEKTUR.md „Startseite“, Regeln in DESIGN.md §4. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1050 Tests, Browser-Test (360, 820, 1100, 1280 px, auch Gast und offline) mit
   erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. Danach Teil 2 davon: Breit/Groß für die übrigen Bereiche.
-  **Danach:** Teil 2 der Rezepte (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
+  **Block A (Startseite am Handy überarbeiten + Breit/Groß für Einkauf, Aufgaben, Vorrat, Notizen, Rezepte): Plan und Vorschau vorgeschlagen** (2026-12-26, VISION 6.6d,
+  `docs/vorschau-startseite-block-a.html`). **Noch nichts gebaut, wartet auf Freigabe und Antworten.**
+  **Danach (Block B):** Teil 2 der Rezepte (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
@@ -375,6 +377,10 @@ du eine neue Phase beginnst.
 - Nutzer ist Programmier-Anfänger → Entscheidungen kurz und verständlich **auf Deutsch** erklären.
 - Phasenweise arbeiten. Vor jeder Phase einen Plan zeigen (Dateien, Pakete, DB-Änderungen, Auswirkungen).
   Nach jeder Phase: selbst testen, Doku aktualisieren, Git-Commit, Testanleitung geben, **auf OK warten**.
+- **Feste Arbeitsweise (2026-12-26): größere Blöcke.** (1) Einmal Plan und Vorschau für den ganzen Block, alle offenen Fragen auf einmal. (2) Nach der Freigabe den Block komplett bauen;
+  kleine Entscheidungen zu Design und Bedienung selbst nach `DESIGN.md` treffen und berichten, nur fragen, wenn etwas schwer rückgängig zu machen ist oder Wünsche verändert. (3) Ein Bericht mit
+  Prüfagent-Ergebnis und einer gemeinsamen Checkliste, dann einmal nach dem Hochladen fragen. Alle festen Regeln unten gelten weiter. Blöcke: **A** Startseite am Handy + Kachelgrößen Teil 2 (ohne DB),
+  **B** Rezepte Teil 2 und 3, **C** Push (später, einzeln).
 - **Vorher fragen** bei: Pakete installieren, DB-Tabellen anlegen/ändern, zu GitHub hochladen, Dateien löschen.
 - **Feste Regel (2026-12-15):** Keine Pakete oder Werkzeuge installieren oder herunterladen, ohne vorher zu fragen –
   auch nicht vorübergehend per `npx`, `npm exec`, `pnpm dlx` o. Ä. Nur Werkzeuge aus `node_modules` des Projekts nutzen
