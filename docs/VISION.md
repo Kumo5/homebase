@@ -370,6 +370,68 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
 - Bestehendes ändert sich nur an drei Stellen (leere Spalte an `items`, Fotoordner, „Konto löschen“). Keine Pakete. `LOCAL_DB_VERSION` wird 13.
 
+#### 6.4a Block B: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, noch nicht bestätigt; Vorschau `docs/vorschau-block-b.html`)
+Gilt zusätzlich zu 6.4. Die Mengenregel oben bleibt Zeile für Zeile gleich. **Ersetzt** aus 6.4 „Kein Abruf von Webseiten“ (Wunsch 2026-12-28).
+Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. Neu: `0024_rezept_import` (nur Funktionen: Zählen und
+Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktion `homebase-import-recipe`.
+
+**Teil 1: Rezept-Import**
+- „Neues Rezept“ bekommt „Von einem Link“. Danach dasselbe Formular wie bei „Aus Text einfügen“: prüfen, anpassen, speichern. Vorher entsteht nichts. Der Link wird Quelle.
+- **Webseite:** nur strukturierte Rezeptdaten (JSON-LD, schema.org `Recipe`), kein Raten aus dem Seitentext, keine KI. Die Serverfunktion gibt nur Titel, Portionen,
+  Zeit, Zutatenzeilen und Schritte zurück, nie die Seite. Jede Zutatenzeile läuft durch die vorhandene Erkennung in der App. Das Foto kommt nicht mit (Urheberrecht).
+- **YouTube:** erkannt an der Adresse (youtube.com, youtu.be, Shorts). `videos.list` mit `part=snippet` holt Titel und Beschreibung, die Texterkennung macht den Rest. Findet sie
+  kein Rezept: „In der Beschreibung steht kein Rezept“ mit „Aus Text einfügen“. Zeitmarken („0:00 Intro“) fallen vorher weg; als Rezept gilt eine Überschrift „Zutaten“ oder mindestens
+  drei Zeilen mit Menge und Einheit. Quelle ist immer der Videolink, nie ein Link aus der Beschreibung. Schlüssel nur als Secret `YOUTUBE_API_KEY` in Supabase, beim Abruf im Header, nie in
+  der Adresse. Fehlt er, geht nur YouTube nicht. Anleitung zum Anlegen kommt in EINRICHTUNG.md.
+- **Geht es nicht** (keine Rezeptdaten, Seite sperrt Abrufe, offline, Grenze erreicht): klarer Grund, der Link bleibt stehen, „Aus Text einfügen“ übernimmt ihn als Quelle.
+- **Teilen-Menü (Android, installierte App):** `share_target` mit GET. Die App nimmt den Link aus allen drei Feldern (Android legt ihn in „text“), entfernt ihn aus der Adresse und öffnet
+  den Import ausgefüllt. **Geholt wird erst nach einem Tipp**, damit keine fremde Adresse einen Abruf auslöst. Ohne Link geht der Text an „Aus Text einfügen“. Nicht angemeldet: bleibt
+  bis nach dem Anmelden erhalten. Gäste bekommen den Hinweis „nur lesen“. iPhone und iPad können das nicht, dort Link einfügen.
+- **Schutz:** Anmeldung beim Auth-Server geprüft, Zwei-Faktor-Regel wie bei `homebase-clean-household`, Schreibrecht im gewählten Haushalt (Gäste nicht). Das prüft eine
+  eigene Datenbankfunktion mit übergebener Person (nur für den Server aufrufbar; `can_write` kennt dort niemanden). Höchstens 20 Abrufe je
+  Stunde und 60 je Tag und Person. Gezählt wird in der Datenbank **vor** dem Abruf, gleichzeitige Aufrufe nacheinander, in der vorhandenen Tabelle der Einladungsversuche mit eigenem
+  Schlüssel `import:<person>` und eigenen Grenzen. Einträge älter als ein Tag löscht der nächste Aufruf, „Konto löschen“ entfernt sie sofort. Nur http/https auf den Standardports, ohne Zugangsdaten in der Adresse. Keine IP-Adressen, kein localhost, keine internen Namen;
+  alle aufgelösten Adressen (IPv4 und IPv6, auch IPv4 in IPv6, Link-Local, 100.64/10) müssen öffentlich sein. Höchstens 3 Weiterleitungen, jede neu geprüft. 10 Sekunden für alles, 3 MB entpackt, nur HTML. Keine Cookies und keine Daten der Person.
+  Zurückgegebene Felder haben Längengrenzen. In den Protokollen stehen nur feste Fehlercodes, nie Adressen oder Inhalte.
+  Restlücke: Zwischen Prüfung und Abruf könnte eine Adresse umziehen; weil nur erkannte Rezeptfelder zurückkommen, ist der Nutzen für Angreifer gering.
+- Vor dem Veröffentlichen klären: ob `Deno.resolveDns` bei Supabase läuft (nicht dokumentiert). Sonst Auflösung über einen öffentlichen DNS-Dienst per HTTPS. Der erführe dann den Namen der Webseite, mehr nicht. Ohne Auflösung kein Abruf.
+
+**Teil 2: Wochenplan**
+- Rezepte bekommen zwei Reiter: „Rezepte | Wochenplan“. Die Woche beginnt am Montag, vor und zurück blättern. Je Tag die geplanten Gerichte in der Reihenfolge Frühstück, Mittagessen,
+  Abendessen, Snack und ein Plus. Vorbelegt ist Abendessen. Mehrere Gerichte je Mahlzeit sind erlaubt. Statt eines Rezepts geht freier Text („Reste“, „Essen gehen“).
+- Oben „Noch ohne Tag“: das Vorgemerkte. Antippen und Tag wählen verschiebt es, es entsteht kein zweites. Gericht antippen: Rezept öffnen, Tag, Mahlzeit, Portionen, Gekocht, Entfernen.
+- **Dasselbe Rezept darf mehrmals geplant sein.** Jede Planung zählt einzeln. Auf der Rezeptseite ist die nächste offene Planung „dieses Gericht“, weitere Planungen desselben Rezepts
+  zählen als andere Gerichte. „Gekocht“, „Entfernen“ und Verschieben gelten nur für diese Planung. Doppelt offline Vorgemerktes ohne Tag zählt weiter einmal und wird immer zusammen
+  beendet oder verschoben.
+- **Wer Anspruch auf Vorrat und Liste hat (Ergänzung zur Rechnung in 6.4):** Als andere Gerichte zählen nur solche, deren Einkauf schon erledigt ist (Knopf am Rezept oder Einkauf für die
+  Woche, auch wenn nichts fehlte). Nur geplante beanspruchen noch nichts. Sonst fehlten nach dem Eintragen dieselben 500 g gleich noch einmal, und ein zweiter Tipp trüge sie doppelt ein.
+  Bisher Vorgemerktes hat den Anspruch immer schon, für Teil 1 ändert sich also nichts. Technisch: `listed_at` heißt „Einkauf erledigt“ und wird auch gesetzt, wenn nichts fehlte;
+  Vorgemerktes ohne Tag gilt immer als erledigt und behält das beim Verschieben. Mehr Portionen heben die Erledigung auf, bis der Rest eingetragen ist.
+  Grenze: Lässt man eine Zutat bewusst weg, fehlt sie bei einem anderen Gericht weiter in der Anzeige. Zusammen wird nie mehr eingetragen, als alle Gerichte brauchen.
+- **Einkauf für die Woche:** alle offenen Gerichte der gezeigten Woche ab heute. Bedarf je Artikel zusammen, Gerichte außerhalb der Woche zählen als andere, gerundet wird
+  einmal am Ende. „Bitte prüfen“ ist nicht ausgewählt. Vor dem Eintragen steht die ganze Liste da, abwählbar. Ein „Rückgängig“ für alles. Zweimal tippen trägt nichts doppelt ein, auch nicht Rezeptseite und Woche
+  nacheinander in beiden Richtungen (Tests, auch mit demselben Rezept zweimal). Notizen schreibt die Woche je Gericht wie die Rezeptseite, damit sie sich ersetzen statt doppeln.
+- **„Heute gibt es …“:** eine Zeile in der Karte „Heute“ (Handy, iPad, PC), mehrere Gerichte darin zusammen. Weg, sobald alles gekocht ist. Ist der Bereich ausgeblendet, fehlt sie.
+- **Kalender:** Gerichte an ihrem Tag, ganztägig, nie als Kopie. Schalter „Gerichte“ im Kalender-Menü, je Gerät, anfangs an. Der Personenfilter blendet sie nicht aus.
+  Antippen öffnet das Rezept, freier Text den Wochenplan. Verschoben wird nur im Wochenplan.
+
+**Teil 3: Kochen**
+- **Kochmodus** (`&modus=kochen`): ein Schritt groß, Weiter, Zurück, Schritt abhaken, Zutaten für die gewählten Portionen jederzeit aufklappbar. Der Bildschirm bleibt an, solange die
+  Seite sichtbar ist (iPhone und iPad ab 18.4, sonst Hinweis). Der Stand bleibt auf dem Gerät, bis „Fertig“ oder nach einem Tag. Gäste dürfen ihn nutzen, ohne „Gekocht“.
+- **Vom Vorrat abziehen:** nach „Gekocht“ oder „Fertig“ ein Blatt mit Vorher und Nachher je Artikel, abwählbar, „Abziehen“ oder „Nichts abziehen“. Das Gericht gilt schon mit dem Tipp auf „Gekocht“ als
+  gekocht; Schließen heißt „Nichts abziehen“. Kochmodus und Blatt gehören fest zu einer Planung. Ist sie inzwischen gekocht (zweites Gerät, zweiter Tipp), wird nicht noch einmal
+  abgezogen, sondern gefragt; ebenso, wenn die nächste Planung erst an einem anderen Tag ist oder das Rezept heute schon gekocht wurde.
+  Gerechnet wird nur innerhalb derselben Art; zuerst der Posten, der am frühesten abläuft, dann der älteste; Abgelaufenes nie. Reicht der Vorrat nicht, wird genommen, was da ist.
+  „Haben wir immer da“ mit messbarer Menge wird abgezogen, wenn es im Vorrat steht. Küchenmaße, „etwas“ und nicht Vergleichbares stehen unter „Bitte selbst anpassen“. Fällt etwas unter den Mindestbestand, kommt es wie sonst auf die Liste.
+  Gerechnet wird beim Tipp mit dem Stand in diesem Moment. Ein „Rückgängig“ stellt Vorrat, Liste und Gericht zurück. Nicht geplante Gerichte gehen genauso.
+- **„Was kann ich kochen?“:** Knopf über der Rezeptliste. Gerechnet für die Portionen des Rezepts mit dem, was zu Hause ist, ohne Abgelaufenes. Die Einkaufsliste zählt nicht als
+  vorhanden. Was andere Gerichte beanspruchen (Regel oben), geht vom Vorrat ab, soweit es nicht schon auf der Liste steht; dann steht dabei, für welches Gericht. „Haben wir immer da“ gilt als vorhanden. Reihenfolge: alles da, dann nur zu prüfen, dann nach Zahl der fehlenden Zutaten. Innerhalb davon zuerst,
+  was bald Ablaufendes verbraucht (3 Tage, wie im Vorrat). Rezepte ohne Zutaten stehen am Ende.
+
+**Offene Fragen:** 1. YouTube-Regel (Daten aus der Schnittstelle höchstens 30 Tage speichern). 2. Anspruch erst nach dem Einkauf (Teil 2). 3. Fotos von Webseiten.
+**Weggelassen, weil nicht gewünscht:** Küchenwecker, Ziehen im Wochenplan, Wochenvorlagen, Rezeptdaten im älteren Microdata-Format.
+**Reihenfolge:** alles bauen und testen → SQL mit Probelauf und Serverfunktion zeigen → nach OK: Migration, Serverfunktion, App. Prüfagent voll bei Datenbank, Rechten, Rechenregeln und Serverfunktion.
+
 ### 6.5 Push-Benachrichtigungen (Phase 11)
 **Ziel:** ganz abschaltbar und einzeln je Art (Aufgaben, Putzplan, Kalender, Vorrat, Fixkosten/Kündigungsfristen, Essensplan, Haushalt) ·
 täglicher Überblick zu einstellbarer Uhrzeit statt vieler Einzelmeldungen · Ruhezeiten · Termin-Erinnerungen mit Vorlauf ·

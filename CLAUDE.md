@@ -205,11 +205,11 @@ du eine neue Phase beginnst.
   zuerst das oberste Blatt (`shared/lib/backCloses.ts`; neue Blätter mit `useHistoryOverlay` brauchen `ownStep`). Echte Fingergesten testet der Nutzer.
   **Nichts geht still verloren (Wunsch 2026-12-26):** Blätter und Fenster mit Ungespeichertem fragen „Änderungen verwerfen?“. **Jedes neue Formular in einem Blatt braucht `useUnsaved` mit allen Feldern**
   (`shared/lib/unsaved.ts`, ARCHITEKTUR.md „Ungespeichertes“); Rezepte behalten den Entwurf, Notizen speichern von selbst.
-  **iPad wie Handy, Handy nur hochkant (VISION 6.6e): umgesetzt, noch nicht hochgeladen** (2026-12-28). **Regel: Das iPad sieht 1:1 aus wie das Handy, keine Seitenleiste und in keinem Bereich zwei Spalten, auch quer
+  **iPad wie Handy, Handy nur hochkant (VISION 6.6e): umgesetzt und hochgeladen** (2026-12-28, `bc4bfe7`, Checkliste iPad, Handy und PC beim Nutzer offen). **Regel: Das iPad sieht 1:1 aus wie das Handy, keine Seitenleiste und in keinem Bereich zwei Spalten, auch quer
   nicht.** Das Gerät entscheidet (`shared/lib/device.ts`, CSS `app:`/`pc:`/`pc-wide:`, `useIsApp`), nicht die Breite; neue Bereiche nie mit `md:`/`lg:` für Aufbau. iPad mit eigener Anordnung (`pad…` in
   `settings.layout`, folgt anfangs dem Handy), Widgets dort auch Breit und Groß. Verhalten in ARCHITEKTUR.md „Startseite“, DESIGN.md §4. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1074 Tests, Prüfagent (Befunde behoben), Browser-Test
   (375, 507, 640, 744, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Geräten. Echtes iPad, Drehen und Sperre testet der Nutzer.
-  **Danach (Block B):** Teil 2 der Rezepte (Wochenplan, Kachel, Kalender), Teil 3 (Kochmodus, Abziehen, „Was kann ich kochen?“), VISION 6.4.
+  **Block B (Rezept-Import, Wochenplan, Kochen): Plan und Vorschau vorgelegt, noch nicht bestätigt** (2026-12-28, VISION 6.4a, `docs/vorschau-block-b.html`). Erst nach dem OK bauen.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
