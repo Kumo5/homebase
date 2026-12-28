@@ -5,10 +5,29 @@ import { useExportDue } from '@/shared/db/useExportDue';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { t } from '@/shared/i18n';
 import { formatShortWeekday } from '@/shared/i18n/format';
+import { device } from '@/shared/lib/device';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
+import { useMediaQuery } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
-import { ADD_ITEM, mergeOrder, PHONE_START, phoneOrderOf, phoneSizeOf, SEARCH_TILE, TODAY_TILE, toggleId, type PhoneSize } from '@/shared/modules/layout';
+import {
+  ADD_ITEM,
+  changeHome,
+  homeLayout,
+  mergeOrder,
+  PAD_COLUMNS,
+  PAD_EXTRA,
+  PAD_RESET,
+  PHONE_COLUMNS,
+  PHONE_START,
+  phoneOrderOf,
+  phoneSizeOf,
+  SEARCH_TILE,
+  TODAY_TILE,
+  toggleId,
+  type HomeLayout,
+  type PhoneSize,
+} from '@/shared/modules/layout';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import { buildNavigation } from '@/shared/modules/navigation';
@@ -19,7 +38,7 @@ import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { useArrange, useEditFocus, useGlide, useLeave } from '@/shared/ui/useArrange';
-import { HomeCell, LOOKS, PlusIcon, type PhoneItem } from './HomeCell';
+import { HomeCell, lookOf, PlusIcon, type PhoneItem } from './HomeCell';
 import { HomeMenu, type MenuTarget } from './HomeMenu';
 import { PhoneEditPanel } from './PhoneEditPanel';
 import { QuickAddSheet, useOffers } from './SearchRow';
@@ -29,15 +48,26 @@ const TODAY: PhoneItem = { id: TODAY_TILE, title: 'today.title', icon: Sun, acce
 const ADD: PhoneItem = { id: ADD_ITEM, title: 'quickAdd.title', icon: Plus, accent: 'default', hasWidget: false };
 const itemFor = (m: ModuleManifest): PhoneItem => ({ ...m, hasWidget: Boolean(m.homeWidget) });
 
+/** iPad und Tablets haben ihre eigene Anordnung */
+const kind = device() === 'pad' ? 'pad' : 'phone';
+
 /**
- * Startseite am Handy wie ein Homescreen (docs/VISION.md 6.6d): Bereiche als Symbole oder Widgets, dazu Suche, „Heute“ und „Neu“ als gleichwertige
+ * Startseite auf Handy und iPad wie ein Homescreen (docs/VISION.md 6.6d und 6.6e): Bereiche als Symbole oder Widgets, dazu Suche, „Heute“ und „Neu“ als gleichwertige
  * Elemente. Langes Drücken auf ein Element öffnet ein Menü, zieht man dabei weiter oder drückt daneben, beginnt das Bearbeiten auf der Seite selbst.
  * Die Elemente bleiben dabei dieselben, sonst verlöre der Finger seines.
+ *
+ * Das iPad hat seine eigene Anordnung, mehr Spalten (quer zwei mehr) und die Formen Breit und Groß. Ist die App dort im geteilten Bildschirm schmal,
+ * stehen vier Spalten wie am Handy da; gespeichert bleibt, was gewählt war.
  */
 export function PhoneHome({ now }: { now: Date }) {
   const modules = useModules();
   const { hidden: off } = useHiddenModules();
   const { layout, change } = useLayout();
+  const home = homeLayout(layout, kind);
+  const changeOwn = (next: (current: HomeLayout) => Partial<HomeLayout>) => change((l) => changeHome(l, kind, next(homeLayout(l, kind))));
+  const fits = useMediaQuery('(min-width: 40rem)');
+  const across = useMediaQuery('(min-width: 60rem) and (orientation: landscape)');
+  const roomy = kind === 'pad' && fits;
   const overlayNow = (useLocation().state as { overlay?: string } | null)?.overlay;
   const menu = useHistoryOverlay('home-menu');
   const edit = useHistoryOverlay('home-edit', 'home-menu');
@@ -50,12 +80,12 @@ export function PhoneHome({ now }: { now: Date }) {
   const areas = useMemo(() => buildNavigation(modules, off, layout).areas, [modules, off, layout]);
   const areaIds = areas.map((m) => m.id);
   const items = new Map([SEARCH, TODAY, ...areas.map(itemFor), ...(offers.length ? [ADD] : [])].map((item) => [item.id, item]));
-  const order = phoneOrderOf(layout.phoneOrder, areaIds).filter((id) => items.has(id));
-  const isShown = (id: string) => (id === TODAY_TILE ? layout.phoneToday : !layout.phoneHidden.includes(id));
+  const order = phoneOrderOf(home.order, areaIds).filter((id) => items.has(id));
+  const isShown = (id: string) => (id === TODAY_TILE ? home.today : !home.hidden.includes(id));
   const hidden = order.filter((id) => !isShown(id)).map((id) => items.get(id)!);
   const switchedOff = modules.filter((m) => m.hideable && off.has(m.id));
-  const setShown = (id: string, on: boolean) => change((l) => (id === TODAY_TILE ? { phoneToday: on } : { phoneHidden: toggleId(l.phoneHidden, id, !on) }));
-  const setSize = (id: string, size: PhoneSize) => change((l) => ({ phoneSizes: { ...l.phoneSizes, [id]: size } }));
+  const setShown = (id: string, on: boolean) => changeOwn((l) => (id === TODAY_TILE ? { today: on } : { hidden: toggleId(l.hidden, id, !on) }));
+  const setSize = (id: string, size: PhoneSize) => changeOwn((l) => ({ sizes: { ...l.sizes, [id]: size } }));
 
   const [target, setTarget] = useState<MenuTarget | null>(null);
   const arrange = useArrange({
@@ -70,7 +100,7 @@ export function PhoneHome({ now }: { now: Date }) {
     zone: () => document.getElementById('main'),
     // Ein Blatt ist offen, z. B. „Heute“ oder „Neu“
     blocked: Boolean(overlayNow),
-    onSave: (next) => change((l) => ({ phoneOrder: mergeOrder(phoneOrderOf(l.phoneOrder, areaIds), next) })),
+    onSave: (next) => changeOwn((l) => ({ order: mergeOrder(phoneOrderOf(l.order, areaIds), next) })),
     nameOf: (id) => t(items.get(id)!.title),
   });
   // Nach einem Neuladen steht das Menü noch im Verlauf, aber niemand weiß mehr, wozu es gehörte
@@ -79,9 +109,12 @@ export function PhoneHome({ now }: { now: Date }) {
     if (menuOpen && !target) hideMenu();
   }, [menuOpen, target, hideMenu]);
   const { grid, ids, dom, dragged, held, ghost, selected, said } = arrange;
-  const look = LOOKS[layout.phoneColumns];
-  const sizeOf = (id: string) => phoneSizeOf(items.get(id)!, layout.phoneSizes);
-  useGlide(grid, `${ids.join()} ${ids.map(sizeOf).join()} ${layout.phoneColumns}`);
+  /** gewählte Spalten; das schmale iPad-Fenster hat fest vier */
+  const base = kind === 'pad' && !roomy ? 4 : home.columns;
+  const columns = roomy && across ? base + PAD_EXTRA : base;
+  const look = lookOf(roomy, base, columns);
+  const sizeOf = (id: string) => phoneSizeOf(items.get(id)!, home.sizes, roomy);
+  useGlide(grid, `${ids.join()} ${ids.map(sizeOf).join()} ${columns}`);
 
   const doneRef = useRef<HTMLButtonElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -107,7 +140,7 @@ export function PhoneHome({ now }: { now: Date }) {
           'grid *:[grid-area:1/1] in-data-cloud:pr-10',
           // Unten durchsichtig, sonst schnitte der Kopf die Minus-Knöpfe der ersten Reihe an
           editing &&
-            'pointer-events-none sticky top-0 z-10 -mx-4 -mt-[calc(env(safe-area-inset-top)+12px)] bg-[linear-gradient(var(--background)_calc(100%-16px),transparent)] px-4 pt-[calc(env(safe-area-inset-top)+12px)] in-data-cloud:pr-14',
+            'pointer-events-none sticky top-0 z-10 -mx-4 -mt-[calc(env(safe-area-inset-top)+var(--page-pad))] bg-[linear-gradient(var(--background)_calc(100%-16px),transparent)] px-4 pt-[calc(env(safe-area-inset-top)+var(--page-pad))] in-data-cloud:pr-14',
         )}
       >
         <header inert={editing} className={cn('flex min-w-0 items-start gap-2 pb-5', editing && 'opacity-0')}>
@@ -135,7 +168,7 @@ export function PhoneHome({ now }: { now: Date }) {
         ) : null}
       </div>
 
-      {editing ? <p className="sr-only">{t('home.icons.hint')}</p> : null}
+      {editing ? <p className="sr-only">{t(kind === 'pad' ? 'home.icons.hint.pad' : 'home.icons.hint')}</p> : null}
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
@@ -145,8 +178,8 @@ export function PhoneHome({ now }: { now: Date }) {
         ref={grid}
         aria-label={t('home.elements')}
         onDragStart={(event) => event.preventDefault()}
-        style={{ '--icon': look.icon, '--cell': look.cell } as React.CSSProperties}
-        className={cn('relative grid grid-flow-row-dense gap-y-4 [-webkit-touch-callout:none]', look.grid)}
+        style={{ '--icon': look.icon, '--cell': look.cell, '--gap': look.gap } as React.CSSProperties}
+        className={cn('relative grid grid-flow-row-dense gap-y-(--gap) [-webkit-touch-callout:none]', look.grid)}
       >
         {dom.map((id) => (
           <HomeCell
@@ -157,10 +190,11 @@ export function PhoneHome({ now }: { now: Date }) {
             editing={editing}
             // Solange der Finger noch darauf liegt, bleibt der Inhalt erreichbar, sonst bräche das Ziehen ab
             still={editing && !held}
-            marks={layout.phoneMarks && !editing}
+            marks={home.marks && !editing}
             dragged={dragged === id}
             selected={selected === id}
-            columns={layout.phoneColumns}
+            look={look}
+            pad={roomy}
             now={now}
             onSelect={() => arrange.toggle(id)}
             onHide={() => hide(id)}
@@ -190,10 +224,13 @@ export function PhoneHome({ now }: { now: Date }) {
             setSize(chosen!.id, size);
             arrange.say(t('home.size.changed', { name: t(chosen!.title), size: t(`home.size.${size}`) }));
           }}
-          columns={layout.phoneColumns}
-          onColumns={(n) => change(() => ({ phoneColumns: n }))}
-          marks={layout.phoneMarks}
-          onMarks={(on) => change(() => ({ phoneMarks: on }))}
+          roomy={roomy}
+          choices={kind === 'phone' ? PHONE_COLUMNS : roomy ? PAD_COLUMNS : []}
+          columns={home.columns}
+          onColumns={(n) => changeOwn(() => ({ columns: n }))}
+          marks={home.marks}
+          onMarks={(on) => changeOwn(() => ({ marks: on }))}
+          resetLabel={t(kind === 'pad' ? 'home.reset.padButton' : 'home.reset')}
           hiddenCount={hidden.length}
           canAdd={hidden.length > 0 || switchedOff.length > 0}
           addRef={addRef}
@@ -215,6 +252,7 @@ export function PhoneHome({ now }: { now: Date }) {
         target={target}
         item={target ? (items.get(target.id) ?? null) : null}
         size={target && items.has(target.id) ? sizeOf(target.id) : null}
+        roomy={roomy}
         onClose={menu.hide}
         onSize={(size) => target && setSize(target.id, size)}
         onHide={() => target && hide(target.id)}
@@ -229,7 +267,7 @@ export function PhoneHome({ now }: { now: Date }) {
           onAdd={(id) => {
             setShown(id, true);
             // Bereiche ans Ende, dort sucht man das Neue zuerst; Suche und „Heute“ bleiben, wo sie waren
-            if (areaIds.includes(id)) change((l) => ({ phoneOrder: [...phoneOrderOf(l.phoneOrder, areaIds).filter((x) => x !== id), id] }));
+            if (areaIds.includes(id)) changeOwn((l) => ({ order: [...phoneOrderOf(l.order, areaIds).filter((x) => x !== id), id] }));
             if (hidden.length === 1) add.hide();
           }}
         />
@@ -237,12 +275,12 @@ export function PhoneHome({ now }: { now: Date }) {
       <ConfirmDialog
         open={resetting}
         onOpenChange={setResetting}
-        title={t('home.reset.title')}
-        description={t('home.reset.phone')}
-        confirmLabel={t('home.reset')}
+        title={t(kind === 'pad' ? 'home.reset.padTitle' : 'home.reset.title')}
+        description={t(kind === 'pad' ? 'home.reset.pad' : 'home.reset.phone')}
+        confirmLabel={t(kind === 'pad' ? 'home.reset.padButton' : 'home.reset')}
         onConfirm={() => {
           arrange.deselect();
-          change(() => PHONE_START);
+          change(() => (kind === 'pad' ? PAD_RESET : PHONE_START));
         }}
       />
     </div>

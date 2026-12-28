@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
-import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { useIsApp } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 
@@ -66,14 +66,14 @@ export function SettingsRow({ icon: Icon, title, text, due, destructive, end, on
 /** Zeile, die ihren Inhalt erst beim Antippen in einem Blatt zeigt. Die Zurück-Taste schließt es. */
 export function SettingsSheetRow({ name, hint, children, ...row }: Omit<RowProps, 'onClick' | 'end'> & { name: string; hint?: string; children: ReactNode }) {
   const overlay = useHistoryOverlay(`settings-${name}`);
-  const isPhone = useIsPhone();
+  const isApp = useIsApp();
   return (
     <>
       <SettingsRow {...row} onClick={overlay.show} />
       <Sheet ownStep open={overlay.open} onOpenChange={(open) => !open && overlay.hide()}>
         <SheetContent
-          side={isPhone ? 'bottom' : 'right'}
-          className="max-h-[88dvh] gap-0 data-[side=right]:max-h-none data-[side=right]:sm:max-w-md"
+          side={isApp ? 'bottom' : 'right'}
+          className="max-h-[88dvh] gap-0 data-[side=bottom]:mx-auto data-[side=bottom]:max-w-lg data-[side=right]:max-h-none data-[side=right]:sm:max-w-md"
           // Nicht gleich in ein Feld springen: Am Handy verdeckte sonst die Tastatur das Blatt
           onOpenAutoFocus={(event) => {
             event.preventDefault();

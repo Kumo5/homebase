@@ -120,7 +120,7 @@ export function RecipeEditor({
 
   const title = exists ? 'recipes.form.edit' : kept?.fresh ? 'recipes.form.check' : 'recipes.form.new';
   return (
-    <form className="max-w-3xl" noValidate onSubmit={(event) => void submit(event)}>
+    <form className="pc:max-w-3xl" noValidate onSubmit={(event) => void submit(event)}>
       <PageHeader title={t(title)} />
       <div className="flex flex-col gap-6">
         {restored ? (

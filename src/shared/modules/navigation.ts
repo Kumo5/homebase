@@ -6,11 +6,11 @@ type NavModule = Pick<ModuleManifest, 'id' | 'nav' | 'order' | 'hideable'>;
 export type Navigation<M extends NavModule> = {
   /** fester erster Punkt überall */
   start: M | undefined;
-  /** alle Bereiche außer Start: am Handy die Symbole der Startseite, auf iPad/PC das Blatt „Alle Bereiche“ */
+  /** alle Bereiche außer Start: auf Handy und iPad die Symbole der Startseite, am PC das Blatt „Alle Bereiche“ */
   areas: M[];
-  /** selbst gewählte Bereiche der Seitenleiste (iPad/PC), ohne die festen Punkte „Start“, „Alle“ und „Einstellungen“ */
+  /** selbst gewählte Bereiche der Seitenleiste (PC), ohne die festen Punkte „Start“, „Alle“ und „Einstellungen“ */
   side: M[];
-  /** Einstellungen. Handy: Zahnrad auf der Startseite, iPad/PC: fest unten in der Seitenleiste */
+  /** Einstellungen. Handy und iPad: Zahnrad auf der Startseite, PC: fest unten in der Seitenleiste */
   fromHome: M[];
 };
 

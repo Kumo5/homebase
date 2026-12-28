@@ -17,11 +17,11 @@ export type Layout = {
   tileOrder: string[];
   /** auf der Startseite ausgeblendete Kacheln (der Bereich selbst bleibt erreichbar) */
   hiddenTiles: string[];
-  /** Karte „Heute“ als Kachel auf iPad und PC; anfangs aus */
+  /** Karte „Heute“ als Kachel am PC; anfangs aus */
   tilesToday: boolean;
   /** selbst gewählte Größen der Kacheln, je Bereich; was fehlt, hat seine Startgröße (`tileSizeOf`) */
   tileSizes: Record<string, string>;
-  /** Elemente der Startseite am Handy (Bereiche, Suche, „Heute“, „Neu“), unabhängig von den Kacheln auf iPad und PC (docs/VISION.md 6.6b) */
+  /** Elemente der Startseite am Handy (Bereiche, Suche, „Heute“, „Neu“), unabhängig von den Kacheln am PC (docs/VISION.md 6.6b) */
   phoneOrder: string[];
   phoneHidden: string[];
   /** selbst gewählte Formen am Handy, je Element: Symbol oder Widget, Leiste, kompakt … (`phoneSizeOf`) */
@@ -32,7 +32,17 @@ export type Layout = {
   phoneMarks: boolean;
   /** Karte „Heute“ am Handy; anfangs aus. Wo sie steht, sagt `phoneOrder` */
   phoneToday: boolean;
-  /** Bereiche in der Seitenleiste (iPad/PC), unabhängig vom Handy; null = noch nie angepasst, dann stehen alle da */
+  /**
+   * Dieselben Angaben für das iPad (docs/VISION.md 6.6e). null = noch nie selbst geändert, dann gilt die Angabe vom Handy. Mit der ersten Änderung
+   * wird alles zur eigenen Anordnung (`changeHome`).
+   */
+  padOrder: string[] | null;
+  padHidden: string[] | null;
+  padSizes: Record<string, string> | null;
+  padColumns: PadColumns | null;
+  padMarks: boolean | null;
+  padToday: boolean | null;
+  /** Bereiche in der Seitenleiste (PC), unabhängig von Handy und iPad; null = noch nie angepasst, dann stehen alle da */
   side: string[] | null;
   /** Welche Bereiche gab es, als die Leiste zuletzt angepasst wurde? Später dazugekommene erscheinen einmalig (sideOf) */
   sideKnown: string[] | null;
@@ -43,6 +53,12 @@ export type Layout = {
 /** So viele Symbole passen am Handy nebeneinander, ohne dass Namen und Tippflächen zu klein werden */
 export const PHONE_COLUMNS = [3, 4, 5] as const;
 export type PhoneColumns = (typeof PHONE_COLUMNS)[number];
+
+/** Hochkant; quer sind es `PAD_EXTRA` mehr */
+export const PAD_COLUMNS = [5, 6, 7] as const;
+export type PadColumns = (typeof PAD_COLUMNS)[number];
+export const PAD_EXTRA = 2;
+const PAD_START: PadColumns = 6;
 
 const ids = z.array(z.string()).transform((list) => [...new Set(list)]);
 const layoutSchema = z.object({
@@ -56,6 +72,12 @@ const layoutSchema = z.object({
   phoneColumns: z.literal(PHONE_COLUMNS).catch(4),
   phoneMarks: z.boolean().catch(true),
   phoneToday: z.boolean().catch(false),
+  padOrder: ids.nullable().catch(null),
+  padHidden: ids.nullable().catch(null),
+  padSizes: z.record(z.string(), z.string()).nullable().catch(null),
+  padColumns: z.literal(PAD_COLUMNS).nullable().catch(null),
+  padMarks: z.boolean().nullable().catch(null),
+  padToday: z.boolean().nullable().catch(null),
   side: ids.nullable().catch(null),
   sideKnown: ids.nullable().catch(null),
   exportDue: z.string().max(20).optional().catch(undefined),
@@ -68,6 +90,8 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 export function readLayout(settings: unknown): Layout {
   return layoutSchema.parse(asRecord(asRecord(settings).layout));
 }
+
+const COPIED_AT = '1970-01-01T00:00:00.000Z';
 
 /** Ändert nur die Anordnung; alle anderen Einstellungen im Profil bleiben, wie sie sind. */
 export async function changeLayout(
@@ -84,7 +108,12 @@ export async function changeLayout(
     const before = asRecord(settings.layout);
     const patch = change(readLayout(settings));
     const at: Record<string, unknown> = { ...asRecord(before.at) };
-    for (const field of Object.keys(patch)) at[field] = nextUpdatedAt(changedAt(before, field), now);
+    const pad = Object.entries(changeHome(readLayout(settings), 'pad', {}));
+    for (const [field, value] of Object.entries(patch)) {
+      // Nur vom Handy mitkopiert: gilt als uralt, sonst verdrängte es die Anordnung eines anderen iPads, die hier noch nicht angekommen ist
+      const copied = !changedAt(before, field) && pad.some(([key, shown]) => key === field && JSON.stringify(shown) === JSON.stringify(value));
+      at[field] = copied ? COPIED_AT : nextUpdatedAt(changedAt(before, field), now);
+    }
     const layout = { ...before, ...patch, at };
     await updateRow(db, 'profiles', userId, { settings: { ...settings, layout } }, now);
   });
@@ -101,6 +130,12 @@ const FIELDS = [
   'phoneColumns',
   'phoneMarks',
   'phoneToday',
+  'padOrder',
+  'padHidden',
+  'padSizes',
+  'padColumns',
+  'padMarks',
+  'padToday',
   'side',
   'sideKnown',
   'exportDue',
@@ -163,11 +198,11 @@ export function fullOrder(saved: readonly string[], known: readonly string[]): s
 /** Zeile mit Suchfeld und Plus: auf der Startseite ein Element wie jede Kachel (Wunsch vom 2026-12-25) */
 export const SEARCH_TILE = 'search';
 
-/** Karte „Heute“ als Kachel auf iPad und PC. Ob sie zu sehen ist, steht in `tilesToday`, nicht in `hiddenTiles`: Sie ist anfangs aus. */
+/** Karte „Heute“ als Kachel am PC. Ob sie zu sehen ist, steht in `tilesToday`, nicht in `hiddenTiles`: Sie ist anfangs aus. */
 export const TODAY_TILE = 'today';
 
 /**
- * Reihenfolge der Startseite auf iPad und PC. Solange niemand sie verschoben hat, steht die Suche ganz oben und „Heute“ direkt darunter,
+ * Reihenfolge der Startseite am PC. Solange niemand sie verschoben hat, steht die Suche ganz oben und „Heute“ direkt darunter,
  * auch über einer schon eigenen Reihenfolge.
  */
 export function homeOrder(saved: readonly string[], known: readonly string[]): string[] {
@@ -177,28 +212,60 @@ export function homeOrder(saved: readonly string[], known: readonly string[]): s
   return fullOrder(order, known);
 }
 
-/** „Neu“ (Schnell hinzufügen) auf der Startseite am Handy */
+/** „Neu“ (Schnell hinzufügen) auf der Startseite von Handy und iPad */
 export const ADD_ITEM = 'add';
 
-/** Reihenfolge am Handy: wie auf iPad und PC, dazu „Neu“ am Ende, solange es niemand verschoben hat */
+/** Reihenfolge auf Handy und iPad: wie am PC, dazu „Neu“ am Ende, solange es niemand verschoben hat */
 export function phoneOrderOf(saved: readonly string[], areas: readonly string[]): string[] {
   const order = homeOrder(saved, [SEARCH_TILE, TODAY_TILE, ...areas]);
   return order.includes(ADD_ITEM) ? order : [...order, ADD_ITEM];
 }
 
-/** Formen der Elemente am Handy; die erste ist die Startform. „Neu“ und Bereiche ohne Widget gibt es nur als Symbol. */
-export type PhoneSize = 'icon' | 'widget' | 'bar' | 'full' | 'compact';
-export function phoneSizes(item: { id: string; hasWidget: boolean }): readonly PhoneSize[] {
-  if (item.id === SEARCH_TILE) return ['bar', 'icon'];
-  if (item.id === TODAY_TILE) return ['full', 'compact'];
-  return item.hasWidget ? ['icon', 'widget'] : ['icon'];
-}
-export function phoneSizeOf(item: { id: string; hasWidget: boolean }, chosen: Readonly<Record<string, string>>): PhoneSize {
-  const sizes = phoneSizes(item);
-  return sizes.find((size) => size === chosen[item.id]) ?? sizes[0]!;
+/** Eigene Anordnung des Homescreens, gemeinsam für Handy und iPad beschrieben */
+export type HomeKind = 'phone' | 'pad';
+export type HomeLayout = { order: string[]; hidden: string[]; sizes: Record<string, string>; columns: number; marks: boolean; today: boolean };
+
+/** Was auf diesem Gerät gilt. Am iPad gilt je Angabe die vom Handy, solange es keine eigene hat. */
+export function homeLayout(layout: Layout, kind: HomeKind): HomeLayout {
+  const phone = { order: layout.phoneOrder, hidden: layout.phoneHidden, sizes: layout.phoneSizes, columns: layout.phoneColumns, marks: layout.phoneMarks, today: layout.phoneToday };
+  if (kind === 'phone') return phone;
+  return {
+    order: layout.padOrder ?? phone.order,
+    hidden: layout.padHidden ?? phone.hidden,
+    sizes: layout.padSizes ?? phone.sizes,
+    columns: layout.padColumns ?? PAD_START,
+    marks: layout.padMarks ?? phone.marks,
+    today: layout.padToday ?? phone.today,
+  };
 }
 
-/** „Zurücksetzen“ am Handy und auf iPad/PC: nur die eigene Hälfte, Daten bleiben unberührt */
+/**
+ * Änderung am Homescreen, bereit zum Speichern. Am Handy nur das Geänderte. Am iPad beim ersten Mal alles: Ab dann ist es seine eigene Anordnung,
+ * und spätere Änderungen am Handy lassen sie in Ruhe.
+ */
+export function changeHome(layout: Layout, kind: HomeKind, patch: Partial<HomeLayout>): Partial<Layout> {
+  const next = kind === 'pad' ? { ...homeLayout(layout, 'pad'), ...patch } : patch;
+  const fields = Object.entries(next).map(([key, value]) => [`${kind}${key[0]!.toUpperCase()}${key.slice(1)}`, value] as const);
+  return Object.fromEntries(fields.filter(([field]) => kind === 'phone' || layout[field as keyof Layout] === null || field.slice(3).toLowerCase() in patch));
+}
+
+/** Formen der Elemente; die erste ist die Startform. „Neu“ und Bereiche ohne Widget gibt es nur als Symbol. Breit und Groß passen nur aufs iPad. */
+export type PhoneSize = 'icon' | 'widget' | 'wide' | 'large' | 'bar' | 'full' | 'compact';
+export function phoneSizes(item: { id: string; hasWidget: boolean }, roomy = false): readonly PhoneSize[] {
+  if (item.id === SEARCH_TILE) return ['bar', 'icon'];
+  if (item.id === TODAY_TILE) return ['full', 'compact'];
+  if (!item.hasWidget) return ['icon'];
+  return roomy ? ['icon', 'widget', 'wide', 'large'] : ['icon', 'widget'];
+}
+/** `roomy`: genug Platz für Breit und Groß. Sonst (iPad im geteilten Bildschirm) steht dort das normale Widget, die Wahl bleibt gespeichert. */
+export function phoneSizeOf(item: { id: string; hasWidget: boolean }, chosen: Readonly<Record<string, string>>, roomy = false): PhoneSize {
+  const sizes = phoneSizes(item, roomy);
+  const wanted = chosen[item.id];
+  return sizes.find((size) => size === wanted) ?? (!roomy && (wanted === 'wide' || wanted === 'large') ? sizes.find((size) => size === 'widget') : undefined) ?? sizes[0]!;
+}
+
+/** „Zurücksetzen“: nur das eigene Gerät, Daten bleiben unberührt. Das iPad folgt danach wieder dem Handy. */
+export const PAD_RESET = { padOrder: null, padHidden: null, padSizes: null, padColumns: null, padMarks: null, padToday: null } satisfies Partial<Layout>;
 export const PHONE_START = { phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false } satisfies Partial<Layout>;
 export const TILES_START = { tileOrder: [], hiddenTiles: [], tileSizes: {}, tilesToday: false } satisfies Partial<Layout>;
 

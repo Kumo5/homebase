@@ -1,7 +1,7 @@
 import { Info, LayoutDashboard, PanelLeft, Shapes } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
-import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { useIsApp } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useLayout } from '@/shared/modules/LayoutProvider';
@@ -95,23 +95,23 @@ function AreasRow() {
   );
 }
 
-/** Startseite und auf iPad/PC die Seitenleiste: führt zu den Stellen, an denen man sie bearbeitet */
+/** Startseite und am PC die Seitenleiste: führt zu den Stellen, an denen man sie bearbeitet */
 function StartGroup() {
   const navigate = useNavigate();
-  const isPhone = useIsPhone();
+  const isApp = useIsApp();
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const { layout } = useLayout();
   const { side } = buildNavigation(modules, hidden, layout);
   return (
-    <SettingsGroup title={t(isPhone ? 'settings.group.start' : 'settings.group.startSide')}>
+    <SettingsGroup title={t(isApp ? 'settings.group.start' : 'settings.group.startSide')}>
       <SettingsRow
         icon={LayoutDashboard}
         title={t('home.edit')}
-        text={t(isPhone ? 'settings.start.edit.phone' : 'settings.start.edit.hint')}
+        text={t(isApp ? 'settings.start.edit.phone' : 'settings.start.edit.hint')}
         onClick={() => void navigate('/', { state: { overlay: 'home-edit' } })}
       />
-      {isPhone ? null : (
+      {isApp ? null : (
         <SettingsRow
           icon={PanelLeft}
           title={t('settings.start.side')}
@@ -131,7 +131,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title={t('module.settings')} />
-      <div className="max-w-2xl gap-8 lg:max-w-none lg:columns-2">
+      <div className="pc:max-w-2xl gap-8 pc-wide:max-w-none pc-wide:columns-2">
         <SettingsGroup title={t('settings.account')}>
           <AccountSection />
         </SettingsGroup>

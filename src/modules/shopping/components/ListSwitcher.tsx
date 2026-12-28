@@ -25,7 +25,7 @@ export function ListSwitcher({
   onManage?: () => void;
 }) {
   return (
-    <nav aria-label={t('shopping.lists')} className="hidden lg:block">
+    <nav aria-label={t('shopping.lists')} className="hidden pc-wide:block">
       <div className="flex items-center justify-between gap-2 pb-2 pl-1">
         <h2 className="text-sm font-semibold text-muted-foreground">{t('shopping.lists')}</h2>
         {onManage ? (
@@ -38,7 +38,7 @@ export function ListSwitcher({
           </button>
         ) : null}
       </div>
-      <ul className="flex gap-2 overflow-x-auto pr-1 pl-4 pb-1 md:px-4 [scrollbar-width:none] lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0">
+      <ul className="flex gap-2 overflow-x-auto pr-1 pl-4 pb-1 pc:px-4 [scrollbar-width:none] pc-wide:flex-col pc-wide:gap-1 pc-wide:overflow-visible pc-wide:px-0">
         {lists.map((list) => {
           const active = list.id === activeId;
           const count = openCounts.get(list.id) ?? 0;
@@ -50,10 +50,10 @@ export function ListSwitcher({
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'inline-flex h-11 max-w-[16rem] items-center gap-2 rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-                  'lg:flex lg:w-full lg:max-w-none lg:justify-between lg:rounded-lg lg:border-transparent',
+                  'pc-wide:flex pc-wide:w-full pc-wide:max-w-none pc-wide:justify-between pc-wide:rounded-lg pc-wide:border-transparent',
                   active
-                    ? 'border-mod-shopping bg-mod-shopping/12 text-foreground lg:bg-mod-shopping/12'
-                    : 'border-border bg-card hover:bg-muted lg:bg-transparent',
+                    ? 'border-mod-shopping bg-mod-shopping/12 text-foreground pc-wide:bg-mod-shopping/12'
+                    : 'border-border bg-card hover:bg-muted pc-wide:bg-transparent',
                 )}
               >
                 <span className="truncate">{list.name}</span>
@@ -74,7 +74,7 @@ export function ListSwitcher({
             <button
               type="button"
               onClick={onNew}
-              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none lg:flex lg:w-full lg:rounded-lg"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none pc-wide:flex pc-wide:w-full pc-wide:rounded-lg"
             >
               <Plus aria-hidden className="size-4" />
               {t('shopping.list.new')}

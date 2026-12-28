@@ -261,7 +261,7 @@ function TasksContent() {
           ) : undefined
         }
       />
-      <div className="flex max-w-3xl flex-col gap-4">
+      <div className="flex pc:max-w-3xl flex-col gap-4">
         <TaskTabs active={tab} due={{ todos: due('todos'), putzplan: due('putzplan') }} onChange={showTab} />
         <div ref={tabRef} className="flex flex-col gap-4">
           {data.views.length ? <SearchField tab={tab} value={query} onChange={setQuery} /> : null}

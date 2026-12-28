@@ -49,7 +49,7 @@ export function NoteReader({
   const isPrivate = note.visibility === 'private';
 
   return (
-    <article className="max-w-3xl">
+    <article className="pc:max-w-3xl">
       <BackButton onClick={onBack}>{t(fromSearch ? 'notes.back.search' : 'notes.back')}</BackButton>
       <PageHeader
         notFirst

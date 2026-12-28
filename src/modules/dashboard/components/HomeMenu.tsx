@@ -22,6 +22,7 @@ export function HomeMenu({
   target,
   item,
   size,
+  roomy,
   onClose,
   onSize,
   onHide,
@@ -31,13 +32,14 @@ export function HomeMenu({
   target: MenuTarget | null;
   item: PhoneItem | null;
   size: PhoneSize | null;
+  roomy: boolean;
   onClose: () => void;
   onSize: (size: PhoneSize) => void;
   onHide: () => void;
   onEdit: () => void;
 }) {
   if (!target || !item || !size) return null;
-  const sizes = phoneSizes(item);
+  const sizes = phoneSizes(item, roomy);
   const { left, top, width, height } = target.box;
   return (
     <DropdownMenu open={open} onOpenChange={(next) => !next && onClose()}>

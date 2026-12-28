@@ -21,7 +21,7 @@ type Options = {
 };
 
 /**
- * Anordnen wie auf einem Handy-Homescreen: Symbole am Handy, Seitenleiste und Kacheln auf iPad/PC (docs/DESIGN.md §4). `grid` enthält je ID ein
+ * Anordnen wie auf einem Handy-Homescreen: Symbole auf Handy und iPad, Seitenleiste und Kacheln am PC (docs/DESIGN.md §4). `grid` enthält je ID ein
  * Element mit `data-area` und `style={{ order: ids.indexOf(id) }}`, gezeichnet in der Reihenfolge `dom`.
  */
 export function useArrange({ saved, editing, onEdit, onMenu, zone, blocked = false, onSave, nameOf, scroller }: Options) {

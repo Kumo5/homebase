@@ -5,7 +5,7 @@ import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { addDays, dayLabel } from '@/shared/lib/days';
 import { animate } from '@/shared/lib/motion';
-import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { useIsApp } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { useData } from '@/shared/sync/DataProvider';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -96,7 +96,7 @@ function CalendarContent() {
   const data = useCalendar();
   const today = useToday();
   const [params, setParams] = useSearchParams();
-  const phone = useIsPhone();
+  const isApp = useIsApp();
   const [open, setOpen] = useState<Open | null>(null);
   const [asking, setAsking] = useState<'edit' | 'delete' | null>(null);
   /** Verschobener Termin einer Serie: noch nichts gespeichert, erst wird gefragt */
@@ -170,17 +170,17 @@ function CalendarContent() {
       holiday,
       ...money,
       showPot: !finance?.personal,
-      onOpenMoney: ({ row }) => void navigate(financeAddress(row.id), { replace: phone }),
+      onOpenMoney: ({ row }) => void navigate(financeAddress(row.id), { replace: isApp }),
       ...(canWrite
         ? {
             onComplete: ({ task }: TaskEntry) => {
               completeTask(db, { userId, householdId }, task.id, task.due_on).catch((e: unknown) => showError(e, 'Aufgabe abhaken'));
             },
-            onOpenTask: ({ task }: TaskEntry) => void navigate(taskAddress(task), { replace: phone }),
+            onOpenTask: ({ task }: TaskEntry) => void navigate(taskAddress(task), { replace: isApp }),
           }
         : {}),
     }),
-    [tasksIn, holiday, money, finance?.personal, canWrite, db, userId, householdId, navigate, phone],
+    [tasksIn, holiday, money, finance?.personal, canWrite, db, userId, householdId, navigate, isApp],
   );
 
   // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (Startseite, Seitenleiste) beginnt der Kalender immer mit dem Monat, ohne Tag heute.
@@ -202,7 +202,7 @@ function CalendarContent() {
 
   // Größe des Monats und der Zeitleiste, je Gerät gemerkt
   const [chosenLevel, setChosenLevel] = useState(lastMonthLevel);
-  const level = chosenLevel ?? defaultMonthLevel(phone);
+  const level = chosenLevel ?? defaultMonthLevel(isApp);
   // Tipp auf „Kalender“ in der Leiste, während er schon offen ist: auch dann beginnt er mit einem ganzen Monat
   const { key: visit } = useLocation();
   const plain = !isView(named);
@@ -426,7 +426,7 @@ function CalendarContent() {
   return (
     <>
       {/* Weniger Rand als andere Seiten: Der Platz gehört dem Kalender (useRoom rechnet mit diesem unteren Rand) */}
-      <div data-calendar className="-mt-3 -mb-8 flex flex-col gap-2 md:-mt-5 md:-mb-6">
+      <div data-calendar className="-mt-3 -mb-8 flex flex-col gap-2 pc:-mt-5 pc:-mb-6">
         <CalendarHeader
           view={view}
           day={day}
@@ -506,7 +506,7 @@ function CalendarContent() {
                   const box = from.getBoundingClientRect();
                   if (area) cameFrom.current = { x: box.x + box.width / 2 - area.x, y: box.y + box.height / 2 - area.y };
                   // Immer der ganze Monat, auch wenn zuletzt nur eine Woche offen war
-                  if (level === 0) setLevel(lastMonthLevel() ?? defaultMonthLevel(phone));
+                  if (level === 0) setLevel(lastMonthLevel() ?? defaultMonthLevel(isApp));
                   show('monat', first.slice(0, 7) === today.slice(0, 7) ? today : first, true);
                   window.scrollTo(0, 0);
                 }}

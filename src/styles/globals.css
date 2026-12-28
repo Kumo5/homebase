@@ -6,6 +6,34 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Handy und iPad gegen PC (docs/DESIGN.md §4). `data-touch` am <html> setzt shared/lib/device.ts.
+ * app: Bedienung wie am Handy: Handy, iPad und schmale Fenster · pc: Seitenleiste, ab 768 px · pc-wide: am PC ab 1024 px
+ * sm:, md: und lg: fragen nur nach dem Platz und gelten auf allen Geräten.
+ */
+@custom-variant app {
+  @media (width < 48rem) {
+    @slot;
+  }
+  :where([data-touch]) & {
+    @slot;
+  }
+}
+@custom-variant pc {
+  @media (width >= 48rem) {
+    :where(html:not([data-touch])) & {
+      @slot;
+    }
+  }
+}
+@custom-variant pc-wide {
+  @media (width >= 64rem) {
+    :where(html:not([data-touch])) & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, sans-serif;
   --font-heading: var(--font-sans);
@@ -70,12 +98,17 @@
     @apply border-border outline-ring/50;
   }
   html {
+    /* Abstand der Seite nach oben auf Handy und iPad; Kopfzeilen, die oben stehen bleiben, rechnen damit */
+    --page-pad: 12px;
     @apply font-sans;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     /* Nur scrollen: kein Zoom mit zwei Fingern oder Doppeltipp (gilt auch für alles darin). Safari beachtet die Sperre in
        index.html nicht, deshalb hier und in main.tsx noch einmal. Fotos vergrößert ImageViewer selbst. */
     touch-action: pan-x pan-y;
+  }
+  html[data-touch="pad"] {
+    --page-pad: 20px;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -121,11 +154,11 @@
 }
 
 /*
- * Erste Zeile einer Seite am Handy: links liegt das Haus-Symbol darüber, rechts bei Bedarf das Wölkchen (AppShell). Beide sind 44 px groß.
+ * Erste Zeile einer Seite auf Handy und iPad: links liegt das Haus-Symbol darüber, rechts bei Bedarf das Wölkchen (AppShell). Beide sind 44 px groß.
  * Jede Seite beginnt mit genau einem Element, das diesen Platz frei hält (PageHeader, BackButton oder die Auswahl oben).
  */
 @utility page-top {
-  @media (width < 48rem) {
+  @variant app {
     min-height: --spacing(11);
     padding-left: --spacing(10);
     [data-cloud] & {

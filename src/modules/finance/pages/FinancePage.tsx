@@ -5,7 +5,7 @@ import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
 import { hasListBelow } from '@/shared/lib/homeEntry';
 import { useFadeOnChange } from '@/shared/lib/motion';
-import { useMediaQuery } from '@/shared/lib/useMediaQuery';
+import { useIsWidePc } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
@@ -38,7 +38,7 @@ function showError(error: unknown, context: string) {
 
 /**
  * Finanzen. Adresse: `topf=alle` = der gemeinsame Topf, `ansicht=einnahmen|fixkosten|budgets|einmalig` = die Liste
- * (Handy und iPad hochkant als eigener Schritt, sonst daneben), einmalig `eintrag=<id>` und `neu=eintrag`.
+ * (Handy und iPad als eigener Schritt, sonst daneben), einmalig `eintrag=<id>` und `neu=eintrag`.
  */
 export default function FinancePage() {
   const { householdId } = useData();
@@ -54,7 +54,7 @@ function FinanceContent() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
-  const wide = useMediaQuery('(min-width: 64rem)');
+  const wide = useIsWidePc();
 
   const pot: Pot = params.get('topf') === 'alle' && !data?.personal ? 'household' : 'private';
   const wanted = params.get('ansicht');
@@ -165,11 +165,11 @@ function FinanceContent() {
         actions={
           <>
             <EyeButton />
-            {addButton('max-md:hidden')}
+            {addButton('app:hidden')}
           </>
         }
       />
-      <div ref={potRef} className={cn('flex flex-col gap-4 max-md:pb-16', !wide && 'max-w-3xl')}>
+      <div ref={potRef} className={cn('flex flex-col gap-4 app:pb-16', !wide && 'pc:max-w-3xl')}>
         {data.personal ? null : (
           <PotSwitch value={pot} onChange={(next) => showPot(next)} label={t('finance.pot.label')} className="w-full max-w-md" />
         )}
@@ -184,15 +184,15 @@ function FinanceContent() {
           </div>
         )}
         {pot === 'household' && !data.personal && !listOnly ? (
-          <p className="flex max-w-3xl gap-3 px-1 text-[15px] text-muted-foreground">
+          <p className="flex pc:max-w-3xl gap-3 px-1 text-[15px] text-muted-foreground">
             <Users aria-hidden className="mt-0.5 size-5 shrink-0" />
             {t('finance.pot.householdNote', { name: households.find((h) => h.id === householdId)?.name ?? '' })}
           </p>
         ) : null}
       </div>
 
-      {/* Handy: schwebend unten rechts */}
-      {addButton('fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+20px)] z-30 h-13 rounded-2xl px-5 shadow-float md:hidden')}
+      {/* Handy und iPad: schwebend unten rechts */}
+      {addButton('fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+20px)] z-30 h-13 rounded-2xl px-5 shadow-float pc:hidden')}
 
       <FinanceSheet
         target={sheet}

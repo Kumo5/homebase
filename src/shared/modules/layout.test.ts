@@ -6,11 +6,12 @@ import { personalHouseholdId } from '@/shared/household/ids';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import { createSyncEngine } from '@/shared/sync/engine';
 import { FakeServer } from '@/shared/sync/testing/fakeServer';
-import { ADD_ITEM, changeLayout, currentSide, defaultSide, fullOrder, homeOrder, mergeOrder, nextSide, nowKnown, phoneOrderOf, phoneSizeOf, readLayout, SEARCH_TILE, sortBySaved, tileSizeOf, TODAY_TILE, toggleId, type Layout } from './layout';
+import { ADD_ITEM, changeHome, changeLayout, currentSide, defaultSide, fullOrder, homeLayout, homeOrder, mergeOrder, nextSide, nowKnown, PAD_RESET, phoneOrderOf, phoneSizeOf, phoneSizes, readLayout, SEARCH_TILE, sortBySaved, tileSizeOf, TODAY_TILE, toggleId, type Layout } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const HOME = { tilesToday: false, tileSizes: {}, phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false };
-const STANDARD = { ...HOME, tileOrder: [], hiddenTiles: [], side: null, sideKnown: null };
+const PAD = { padOrder: null, padHidden: null, padSizes: null, padColumns: null, padMarks: null, padToday: null };
+const STANDARD = { ...PAD, ...HOME, tileOrder: [], hiddenTiles: [], side: null, sideKnown: null };
 
 let counter = 0;
 const open: HomebaseDB[] = [];
@@ -54,6 +55,37 @@ describe('Kachelgröße', () => {
   it('was der Bereich nicht anbietet oder die App nicht kennt, zählt nicht', () => {
     expect(tileSizeOf({ id: 'notes' }, { notes: 'large' })).toBe('small');
     expect(tileSizeOf(calendar, { calendar: 'riesig' })).toBe('wide');
+  });
+});
+
+describe('Homescreen am iPad', () => {
+  const phone = readLayout({ layout: { phoneOrder: ['notes', 'tasks'], phoneHidden: ['pantry'], phoneSizes: { tasks: 'widget' }, phoneColumns: 5, phoneMarks: false, phoneToday: true } });
+  it('folgt dem Handy, solange es nichts Eigenes hat, nur die Spalten nicht', () => {
+    expect(homeLayout(phone, 'pad')).toEqual({ ...homeLayout(phone, 'phone'), columns: 6 });
+  });
+  it('die erste Änderung macht alles zur eigenen Anordnung, danach stört das Handy nicht mehr', () => {
+    const own = { ...phone, ...changeHome(phone, 'pad', { sizes: { tasks: 'large' } }) };
+    expect(own).toEqual({ ...phone, padOrder: ['notes', 'tasks'], padHidden: ['pantry'], padSizes: { tasks: 'large' }, padColumns: 6, padMarks: false, padToday: true });
+    const later = { ...own, ...changeHome(own, 'phone', { order: ['tasks'], today: false }) };
+    expect(homeLayout(later, 'pad')).toEqual(homeLayout(own, 'pad'));
+    expect(homeLayout(later, 'phone')).toMatchObject({ order: ['tasks'], today: false, sizes: { tasks: 'widget' } });
+  });
+  it('spätere Änderungen speichern nur das Geänderte', () => {
+    const own = { ...phone, ...changeHome(phone, 'pad', {}) };
+    expect(changeHome(own, 'pad', { columns: 7 })).toEqual({ padColumns: 7 });
+    expect(changeHome(phone, 'phone', { columns: 3 })).toEqual({ phoneColumns: 3 });
+  });
+  it('„Wie am Handy“ lässt das iPad wieder dem Handy folgen', () => {
+    const own = { ...phone, ...changeHome(phone, 'pad', { order: [], columns: 5 }) };
+    expect({ ...own, ...PAD_RESET }).toEqual(phone);
+  });
+  it('Breit und Groß nur mit genug Platz, sonst das normale Widget', () => {
+    const tasks = { id: 'tasks', hasWidget: true };
+    expect(phoneSizes(tasks, true)).toEqual(['icon', 'widget', 'wide', 'large']);
+    expect(phoneSizeOf(tasks, { tasks: 'large' }, true)).toBe('large');
+    expect(phoneSizeOf(tasks, { tasks: 'large' })).toBe('widget');
+    expect(phoneSizeOf({ id: 'x', hasWidget: false }, { x: 'wide' })).toBe('icon');
+    expect(phoneSizeOf(tasks, { tasks: 'riesig' }, true)).toBe('icon');
   });
 });
 
@@ -232,6 +264,16 @@ describe('Zwei Geräte desselben Kontos', () => {
     expect(await pc.layout()).toEqual(expected);
     expect(readLayout(server.table('profiles').get(ME)!.settings)).toEqual(expected);
     expect((await phone.db._outbox.count()) + (await pc.db._outbox.count())).toBe(0);
+  });
+
+  it('zwei iPads: Die erste Änderung am zweiten verdrängt nicht die Reihenfolge vom ersten', async () => {
+    const { pc: one, phone: two_ } = await two();
+    await changeLayout(one.db, ME, (l) => changeHome(l, 'pad', { order: ['notes', 'tasks'] }), at('10:00:00'));
+    await changeLayout(two_.db, ME, (l) => changeHome(l, 'pad', { columns: 7 }), at('10:01:00'));
+    await one.engine.sync();
+    await two_.engine.sync();
+    await one.engine.sync();
+    for (const layout of [await one.layout(), await two_.layout()]) expect(layout).toMatchObject({ padOrder: ['notes', 'tasks'], padColumns: 7 });
   });
 
   it('Seitenleiste am PC und Größen am Handy: beide bleiben', async () => {

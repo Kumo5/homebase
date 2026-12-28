@@ -40,7 +40,7 @@ const GAP = 16;
 const SPAN: Record<TileSize, string> = { small: '', wide: 'col-span-2', large: 'col-span-2 row-span-2' };
 
 /**
- * Startseite auf iPad und PC: Datum und die Kacheln der Bereiche (Manifest `dashboardTile`) in eigener Reihenfolge und Größe
+ * Startseite am PC: Datum und die Kacheln der Bereiche (Manifest `dashboardTile`) in eigener Reihenfolge und Größe
  * (docs/VISION.md 6.6c). Langes Drücken oder „Startseite bearbeiten“ öffnet den Bearbeiten-Modus auf der Seite selbst.
  */
 export function TilesHome({ now }: { now: Date }) {
@@ -105,8 +105,8 @@ export function TilesHome({ now }: { now: Date }) {
         ) : null}
       </div>
       <div inert={editing} className={dim}>
-        {/* Tablet: Wechsler hier; am PC steht er in der Seitenleiste */}
-        <HouseholdSwitcher className="mb-5 lg:hidden" />
+        {/* Schmales Fenster: Wechsler hier, sonst steht er in der Seitenleiste */}
+        <HouseholdSwitcher className="mb-5 pc-wide:hidden" />
         <ExportReminder />
       </div>
       <p aria-live="polite" className="sr-only">
@@ -264,14 +264,14 @@ function TileCell({
               onClick={() => arrange.toggle(item.id)}
               className={cn(
                 'absolute inset-0 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                isSearch && 'md:max-w-xl',
+                isSearch && 'pc:max-w-xl',
                 selected && 'inset-ring-2 inset-ring-primary',
               )}
             />
             {arrange.dragged ? null : (
               <>
                 {selected ? (
-                  <div data-no-drag className={cn('absolute inset-x-12 z-1 mx-auto max-w-sm', isSearch ? 'top-0.5 md:max-w-md' : 'top-24')}>
+                  <div data-no-drag className={cn('absolute inset-x-12 z-1 mx-auto max-w-sm', isSearch ? 'top-0.5 pc:max-w-md' : 'top-24')}>
                     <StepButtons arrange={arrange} />
                   </div>
                 ) : null}

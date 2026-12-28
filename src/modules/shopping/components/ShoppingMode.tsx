@@ -57,9 +57,9 @@ export function ShoppingMode({
       {/* Bleibt oben stehen und hat deshalb sein eigenes Haus-Symbol (AppShell blendet das andere aus) */}
       <header
         data-own-home
-        className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b border-border bg-background/95 pt-[calc(env(safe-area-inset-top)+12px)] pr-4 pb-3 pl-2 backdrop-blur max-md:-mt-[calc(env(safe-area-inset-top)+12px)] max-md:in-data-cloud:pr-14 sm:-mx-6 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0"
+        className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b border-border bg-background/95 pt-[calc(env(safe-area-inset-top)+var(--page-pad))] pr-4 pb-3 pl-2 backdrop-blur app:-mt-[calc(env(safe-area-inset-top)+var(--page-pad))] app:in-data-cloud:pr-14 sm:-mx-6 pc:static pc:mx-0 pc:border-0 pc:bg-transparent pc:p-0"
       >
-        <HomeButton className="shrink-0 max-md:-mr-2" />
+        <HomeButton className="shrink-0 app:-mr-2" />
         <div className="min-w-0 flex-1">
           <h1 className="text-[22px] [overflow-wrap:anywhere] leading-tight font-bold">{listName}</h1>
           <p className="text-sm font-medium text-muted-foreground tabular-nums" aria-live="polite">

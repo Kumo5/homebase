@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { backCloses } from './backCloses';
 
 /**
- * Am Handy liegt „Start“ im Verlauf immer unter dem offenen Bereich: Die Zurück-Geste schließt erst Blatt oder Einzelansicht und führt dann
+ * Auf Handy und iPad liegt „Start“ im Verlauf immer unter dem offenen Bereich: Die Zurück-Geste schließt erst Blatt oder Einzelansicht und führt dann
  * zur Startseite, das Haus-Symbol jederzeit direkt dorthin (docs/ARCHITEKTUR.md „Startseite“). `idx` ist die Nummer, die der Router
  * jedem Verlaufsschritt gibt; gemerkt wird die der Startseite, je Tab.
  */

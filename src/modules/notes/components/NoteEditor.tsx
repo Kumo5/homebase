@@ -111,9 +111,9 @@ export function NoteEditor({
   const locked = Boolean(note && note.visibility === 'household' && !canMakePrivate(note, userId));
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex pc:max-w-3xl flex-col gap-4">
       <div className="page-top flex items-center gap-2">
-        <Button variant="ghost" className="text-muted-foreground max-md:px-2 md:-ml-3" onClick={() => void finish()}>
+        <Button variant="ghost" className="text-muted-foreground app:px-2 pc:-ml-3" onClick={() => void finish()}>
           <ArrowLeft />
           {t('notes.done')}
         </Button>

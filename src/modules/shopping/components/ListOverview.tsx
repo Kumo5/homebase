@@ -21,7 +21,7 @@ export function ListPickerButton({
   onOpen: () => void;
 }) {
   return (
-    <div className="page-top lg:hidden">
+    <div className="page-top pc-wide:hidden">
       <button
         type="button"
         onClick={onOpen}

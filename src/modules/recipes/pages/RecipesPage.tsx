@@ -5,7 +5,7 @@ import { selectClass } from '@/shared/catalog/ItemFields';
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import { reportError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
-import { useMediaQuery } from '@/shared/lib/useMediaQuery';
+import { useIsWidePc } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
@@ -45,13 +45,13 @@ function searchRecipes(kitchen: Kitchen, query: string): RecipeRow[] {
 
 /**
  * Adressen: `?rezept=<id>` lesen, `&modus=bearbeiten` ändern, `&modus=neu` neu (die ID steht dann schon fest),
- * `?stichwort=<tag>` Filter, einmalig `?neu=rezept` (Plus). Ab 1024 px stehen Liste und Rezept nebeneinander.
+ * `?stichwort=<tag>` Filter, einmalig `?neu=rezept` (Plus). Am PC ab 1024 px stehen Liste und Rezept nebeneinander.
  */
 function RecipesContent() {
   const { db, userId, householdId, households, canWrite } = useData();
   const kitchen = useKitchen();
   const today = useToday();
-  const wide = useMediaQuery('(min-width: 64rem)');
+  const wide = useIsWidePc();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from;
@@ -232,7 +232,7 @@ function RecipesContent() {
           {detail ?? <p className="rounded-2xl border border-dashed border-border px-5 py-8 text-center text-muted-foreground">{t('recipes.pick')}</p>}
         </div>
       ) : (
-        <div className="max-w-3xl">{list}</div>
+        <div className="pc:max-w-3xl">{list}</div>
       )}
       <NewRecipeSheet open={starting} onClose={() => setStarting(false)} unfinished={keptDraft(newKey)?.draft.title ?? null} onContinue={openNew} onStart={start} />
     </>
@@ -271,7 +271,7 @@ function TagFilter({ tags, active, onChange }: { tags: string[]; active: string 
     <div
       role="group"
       aria-label={t('recipes.filter.label')}
-      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 pc:mx-0 pc:flex-wrap pc:px-0"
     >
       {[null, ...tags].map((tag) => (
         <button

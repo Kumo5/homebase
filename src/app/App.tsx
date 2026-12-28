@@ -8,6 +8,7 @@ import { LayoutProvider } from '@/shared/modules/LayoutProvider';
 import { ModulesProvider, RoleModules } from '@/shared/modules/ModulesContext';
 import { SEARCH_PATH } from '@/shared/search/types';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
+import { RotateHint } from '@/shared/pwa/RotateHint';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
 import { DataProvider, useData } from '@/shared/sync/DataProvider';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
@@ -131,6 +132,7 @@ export function App() {
           <Toaster />
           <UpdatePrompt />
           <IosInstallHint />
+          <RotateHint />
         </ModulesProvider>
       </AuthProvider>
     </ThemeProvider>

@@ -63,7 +63,7 @@ export function SortableManager({
   }
 
   return (
-    <div className="max-w-2xl">
+    <div className="pc:max-w-2xl">
       <BackButton onClick={onBack}>{backLabel}</BackButton>
       <PageHeader
         notFirst

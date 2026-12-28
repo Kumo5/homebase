@@ -99,9 +99,9 @@ function SearchContent() {
   const list = names.length > 1 ? t('search.and', { list: names.slice(0, -1).join(', '), last: names.at(-1)! }) : (names[0] ?? '');
 
   return (
-    <div className="max-w-4xl">
+    <div className="pc:max-w-4xl">
       <h1 className="sr-only">{t('search.title')}</h1>
-      <div role="search" className="page-top pb-6 md:max-w-xl">
+      <div role="search" className="page-top pb-6 pc:max-w-xl">
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -119,7 +119,7 @@ function SearchContent() {
             autoComplete="off"
             enterKeyHint="search"
             maxLength={100}
-            className="h-11 rounded-xl pr-12 md:h-12 pl-11 text-base"
+            className="h-11 rounded-xl pr-12 pc:h-12 pl-11 text-base"
           />
           {query ? (
             <Button
@@ -146,7 +146,7 @@ function SearchContent() {
       ) : !groups ? (
         <div className="h-40" aria-busy="true" />
       ) : total ? (
-        <div className="grid items-start gap-x-5 gap-y-5 lg:grid-cols-2">
+        <div className="grid items-start gap-x-5 gap-y-5 pc-wide:grid-cols-2">
           {groups.map((group) => (
             <Group
               key={group.module.id}

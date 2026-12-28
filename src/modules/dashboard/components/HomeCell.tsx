@@ -4,16 +4,16 @@ import { Link } from 'react-router';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
 import { ADD_ITEM, type PhoneColumns, type PhoneSize } from '@/shared/modules/layout';
-import type { ModuleManifest } from '@/shared/modules/types';
+import type { ModuleManifest, WidgetProps } from '@/shared/modules/types';
 import { useData } from '@/shared/sync/DataProvider';
 import { RemoveButton } from '@/shared/ui/arranging';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 import { TodayCard } from './Today';
 
-/** Element der Startseite am Handy: ein Bereich, die Suche, „Heute“ oder „Neu“ */
+/** Element der Startseite auf Handy und iPad: ein Bereich, die Suche, „Heute“ oder „Neu“ */
 export type PhoneItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent' | 'homeMark'> & {
   path?: string;
-  homeWidget?: LazyExoticComponent<ComponentType>;
+  homeWidget?: LazyExoticComponent<ComponentType<WidgetProps>>;
   hasWidget: boolean;
 };
 
@@ -21,10 +21,33 @@ export type PhoneItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent' 
  * Je Anzahl Symbole in einer Reihe: Größe von Symbol, Feld und Schrift. Ein Widget ist zwei Felder hoch und zwei breit, bei fünf Spalten drei,
  * sonst wäre es zu schmal zum Lesen. Alle Maße liegen auf dem 4-px-Raster (docs/DESIGN.md „Luft“).
  */
-export const LOOKS: Record<PhoneColumns, { grid: string; widget: string; icon: string; cell: string; box: string; name: string }> = {
-  3: { grid: 'grid-cols-3 gap-x-3', widget: 'col-span-2', icon: '72px', cell: '108px', box: 'size-18 rounded-2xl [&>svg]:size-9', name: 'text-base leading-5' },
-  4: { grid: 'grid-cols-4 gap-x-3', widget: 'col-span-2', icon: '56px', cell: '92px', box: 'size-14 rounded-2xl', name: 'text-sm leading-5' },
-  5: { grid: 'grid-cols-5 gap-x-1', widget: 'col-span-3', icon: '48px', cell: '80px', box: 'size-12 rounded-xl [&>svg]:size-6', name: 'text-xs leading-4' },
+export type Look = { grid: string; widget: string; icon: string; cell: string; /** Abstand zwischen den Reihen */ gap: string; box: string; name: string };
+const PHONE_LOOKS: Record<PhoneColumns, Look> = {
+  3: { grid: 'grid-cols-3 gap-x-3', gap: '16px', widget: 'col-span-2', icon: '72px', cell: '108px', box: 'size-18 rounded-2xl [&>svg]:size-9', name: 'text-base leading-5' },
+  4: { grid: 'grid-cols-4 gap-x-3', gap: '16px', widget: 'col-span-2', icon: '56px', cell: '92px', box: 'size-14 rounded-2xl', name: 'text-sm leading-5' },
+  5: { grid: 'grid-cols-5 gap-x-1', gap: '16px', widget: 'col-span-3', icon: '48px', cell: '80px', box: 'size-12 rounded-xl [&>svg]:size-6', name: 'text-xs leading-4' },
+};
+/** iPad: große Symbole mit viel Abstand; ab sieben Spalten (quer neun) etwas kleiner */
+const PAD_LOOKS: Record<number, Look> = Object.fromEntries(
+  [
+    ['grid-cols-5', 5],
+    ['grid-cols-6', 6],
+    ['grid-cols-7', 7],
+    ['grid-cols-8', 8],
+    ['grid-cols-9', 9],
+  ].map(([grid, n]) => [n, { widget: 'col-span-2', gap: '24px', name: 'text-base leading-5', grid: `${grid} gap-x-5`, icon: '72px', cell: '108px', box: 'size-18 rounded-2xl [&>svg]:size-9' }]),
+);
+const PAD_TIGHT: Partial<Look> = { name: 'text-sm leading-5', icon: '64px', cell: '100px', box: 'size-16 rounded-2xl [&>svg]:size-8' };
+
+/** `base` = gewählte Zahl hochkant, `shown` = so viele stehen gerade nebeneinander */
+export const lookOf = (pad: boolean, base: number, shown: number): Look =>
+  pad ? { ...PAD_LOOKS[shown]!, ...(base === 7 ? PAD_TIGHT : {}) } : PHONE_LOOKS[base as PhoneColumns];
+
+/** Breite und Höhe in Feldern. Breit und Groß gibt es nur am iPad, dort sind es immer mindestens fünf Spalten */
+const SPANS = {
+  widget: 'row-span-2 min-h-[calc(var(--cell)*2+var(--gap))]',
+  wide: 'col-span-4 row-span-2 min-h-[calc(var(--cell)*2+var(--gap))]',
+  large: 'col-span-4 row-span-4 min-h-[calc(var(--cell)*4+var(--gap)*3)]',
 };
 
 export const PlusIcon = ({ className }: { className?: string }) => (
@@ -44,7 +67,8 @@ export function HomeCell({
   marks,
   dragged,
   selected,
-  columns,
+  look,
+  pad,
   now,
   onSelect,
   onHide,
@@ -59,7 +83,9 @@ export function HomeCell({
   marks: boolean;
   dragged: boolean;
   selected: boolean;
-  columns: PhoneColumns;
+  look: Look;
+  /** genug Platz wie auf einem iPad */
+  pad: boolean;
   now: Date;
   onSelect: () => void;
   onHide: () => void;
@@ -69,7 +95,6 @@ export function HomeCell({
 }) {
   const { householdId } = useData();
   const name = t(item.title);
-  const look = LOOKS[columns];
   const wide = size !== 'icon';
   const Mark = item.homeMark;
   const Widget = item.homeWidget;
@@ -97,12 +122,15 @@ export function HomeCell({
     <li
       data-area={item.id}
       style={{ order }}
-      className={cn('group/cell relative min-w-0', size === 'icon' ? 'min-h-(--cell)' : size === 'widget' ? cn('row-span-2 min-h-[calc(var(--cell)*2+16px)]', look.widget) : 'col-span-full mb-1')}
+      className={cn(
+        'group/cell relative min-w-0',
+        size === 'icon' ? 'min-h-(--cell)' : size === 'widget' || size === 'wide' || size === 'large' ? cn(SPANS[size], size === 'widget' && look.widget) : size === 'full' && pad ? SPANS.wide : 'col-span-full mb-1',
+      )}
     >
       {size === 'full' || size === 'compact' ? (
-        <div className={cn(dragged && 'opacity-30')}>
-          <div inert={still}>
-            <TodayCard now={now} compact={size === 'compact'} />
+        <div className={cn('h-full', dragged && 'opacity-30')}>
+          <div inert={still} className="h-full">
+            <TodayCard now={now} compact={size === 'compact'} columns={pad} />
           </div>
           {still ? <button type="button" aria-pressed={selected} aria-label={t('home.tile.choose', { name })} onClick={onSelect} className={cn('absolute inset-0 rounded-2xl', focus, ring)} /> : null}
         </div>
@@ -115,7 +143,7 @@ export function HomeCell({
           <Search aria-hidden className="size-5 shrink-0" />
           {t('search.placeholder')}
         </Link>
-      ) : size === 'widget' && Widget ? (
+      ) : (size === 'widget' || size === 'wide' || size === 'large') && Widget ? (
         <Link
           to={item.path!}
           {...press}
@@ -132,7 +160,7 @@ export function HomeCell({
           </span>
           <Suspense fallback={null}>
             {/* Je Haushalt neu: Sonst stünde nach dem Wechsel kurz noch der alte Inhalt da */}
-            <Widget key={householdId} />
+            <Widget key={householdId} size={size} />
           </Suspense>
         </Link>
       ) : (

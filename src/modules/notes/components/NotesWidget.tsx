@@ -1,15 +1,17 @@
 import { useMemo } from 'react';
 import { t } from '@/shared/i18n';
-import { WidgetList } from '@/shared/ui/home-widget';
+import type { WidgetProps } from '@/shared/modules/types';
+import { WidgetColumns, WidgetList } from '@/shared/ui/home-widget';
 import { useNotes } from '../data/hooks';
-import { tileNotes } from '../data/views';
+import { preview, tileNotes } from '../data/views';
 
-/** Widget „Notizen“: angeheftete, bewusst nur die Titel */
-export default function NotesWidget() {
+/** Widget „Notizen“: angeheftete, bewusst nur die Titel; Groß auch mit dem Anfang des Textes */
+export default function NotesWidget({ size }: WidgetProps) {
   const data = useNotes();
   const rows = useMemo(
-    () => data && tileNotes(data.notes).map((n) => ({ key: n.id, text: n.title, private: n.visibility === 'private' && t('notes.private') })),
-    [data],
+    () => data && tileNotes(data.notes).map((n) => ({ key: n.id, text: n.title, sub: size === 'large' ? preview(n) : null, private: n.visibility === 'private' && t('notes.private') })),
+    [data, size],
   );
-  return rows ? <WidgetList items={rows} empty={t('notes.tile.none')} /> : null;
+  if (!rows) return null;
+  return size === 'widget' ? <WidgetList items={rows} empty={t('notes.tile.none')} /> : <WidgetColumns items={rows} empty={t('notes.tile.none')} />;
 }

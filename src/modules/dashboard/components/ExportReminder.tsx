@@ -7,7 +7,7 @@ import { useToday } from '@/shared/lib/useToday';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { Button } from '@/shared/ui/button';
 
-/** Einmal im Monat, nur auf iPad und PC (am Handy ein Punkt am Zahnrad): Hinweis auf den Export. „Später“ fragt in einer Woche wieder, abschalten geht beim Export. */
+/** Einmal im Monat, nur am PC (auf Handy und iPad ein Punkt am Zahnrad): Hinweis auf den Export. „Später“ fragt in einer Woche wieder, abschalten geht beim Export. */
 export function ExportReminder() {
   const { change } = useLayout();
   const today = useToday();

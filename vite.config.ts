@@ -5,12 +5,30 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
 import { cspPlugin } from './csp.ts';
 
 // Die App läuft auf GitHub Pages unter https://kumo5.github.io/homebase/ –
 // deshalb liegt alles unter dem Unterpfad /homebase/ (auch lokal).
 const BASE = '/homebase/';
 const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
+/**
+ * Zweites Manifest ohne die Festlegung auf hochkant, für iPad, Android-Tablets und PC. Die Seite tauscht den Verweis (src/shared/lib/device.ts).
+ * Alles andere, auch die `id`, bleibt gleich: Es ist dieselbe App.
+ */
+const freeManifest: Plugin = {
+  name: 'homebase-manifest-frei',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const own = bundle['manifest.webmanifest'];
+    if (own?.type !== 'asset') throw new Error('manifest.webmanifest nicht gefunden');
+    const { orientation, ...rest } = JSON.parse(String(own.source)) as Record<string, unknown>;
+    if (orientation !== 'portrait') throw new Error('manifest.webmanifest: orientation fehlt');
+    this.emitFile({ type: 'asset', fileName: 'manifest-frei.webmanifest', source: JSON.stringify(rest) });
+  },
+};
 
 export default defineConfig(({ mode }) => ({
   base: BASE,
@@ -33,6 +51,8 @@ export default defineConfig(({ mode }) => ({
         start_url: BASE,
         scope: BASE,
         display: 'standalone',
+        // Handy nur hochkant (Wunsch vom 2026-12-26); Android sperrt damit das Drehen der installierten App
+        orientation: 'portrait',
         background_color: '#F3F4EF',
         // Farben müssen zu src/styles/tokens.css passen (Manifest kann keine CSS-Variablen lesen).
         // theme_color = Salbei (Titelleiste der installierten App am PC), background_color = Starthintergrund.
@@ -54,6 +74,7 @@ export default defineConfig(({ mode }) => ({
         clientsClaim: true,
       },
     }),
+    freeManifest,
   ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

@@ -568,13 +568,13 @@ export default function PantryPage() {
   const shownLocation = view.kind === 'location' ? view.location : null;
 
   return (
-    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
-      <aside className="pb-3 lg:sticky lg:top-6 lg:self-start lg:pt-2 lg:pb-0">
+    <div className="pc-wide:grid pc-wide:grid-cols-[15rem_minmax(0,1fr)] pc-wide:gap-8">
+      <aside className="pb-3 pc-wide:sticky pc-wide:top-6 pc-wide:self-start pc-wide:pt-2 pc-wide:pb-0">
         <LocationPickerButton view={view} onOpen={() => setOverviewOpen(true)} />
         <LocationSwitcher views={choices} active={view} summaries={summaries} onSelect={selectView} onManage={readOnly ? undefined : openManage} />
       </aside>
 
-      <div className="flex min-w-0 max-w-2xl flex-col gap-4">
+      <div className="flex min-w-0 pc:max-w-2xl flex-col gap-4">
         <PageHeader
           notFirst
           title={title}
@@ -616,7 +616,7 @@ export default function PantryPage() {
         />
 
         {selecting ? (
-          <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-border bg-background px-4 pt-2 pb-3 md:mx-0 md:rounded-2xl md:border md:px-3">
+          <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-border bg-background px-4 pt-2 pb-3 pc:mx-0 pc:rounded-2xl pc:border pc:px-3">
             <div className="flex flex-wrap items-center gap-2">
               <p className="min-w-0 flex-1 basis-40 font-semibold" aria-live="polite">
                 {selectedViews.length ? t('pantry.select.count', { count: selectedViews.length }) : t('pantry.select.hint')}
@@ -718,7 +718,7 @@ export default function PantryPage() {
             <div
               role="group"
               aria-label={t('pantry.filter.label')}
-              className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+              className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 pc:mx-0 pc:flex-wrap pc:px-0"
             >
               {!empty ? (
                 <Chip active={expiring} onClick={() => updateParams({ filter: expiring ? null : 'bald' })}>

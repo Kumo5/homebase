@@ -5,11 +5,11 @@ import { useGoHome } from '@/shared/lib/homeEntry';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 
-/** Haus-Symbol am Handy, oben links auf jeder Seite außer der Startseite (AppShell). Der Platz daneben: `page-top` in globals.css. */
+/** Haus-Symbol auf Handy und iPad, oben links auf jeder Seite außer der Startseite (AppShell). Der Platz daneben: `page-top` in globals.css. */
 export function HomeButton({ className }: { className?: string }) {
   const goHome = useGoHome();
   return (
-    <Button asChild variant="ghost" size="icon" className={cn('text-muted-foreground md:hidden', className)}>
+    <Button asChild variant="ghost" size="icon" className={cn('text-muted-foreground pc:hidden', className)}>
       <Link
         to="/"
         aria-label={t('nav.home')}

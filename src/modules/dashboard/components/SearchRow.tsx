@@ -21,13 +21,13 @@ export function useOffers(): ModuleManifest[] {
   return canWrite ? modules.filter((m) => m.quickAdd && !hidden.has(m.id)).sort((a, b) => a.order - b.order) : [];
 }
 
-/** Zeile auf iPad und PC: führt zur Suche, daneben das Plus. Gäste haben nur die Suche, sie können nichts eintragen. */
+/** Zeile am PC: führt zur Suche, daneben das Plus. Gäste haben nur die Suche, sie können nichts eintragen. */
 export function SearchRow() {
   const offers = useOffers();
   const sheet = useHistoryOverlay('quick-add');
   const opener = useRef<HTMLButtonElement>(null);
   return (
-    <div className="col-span-full flex gap-2.5 md:max-w-xl">
+    <div className="col-span-full flex gap-2.5 pc:max-w-xl">
       <Link
         to={SEARCH_PATH}
         className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 text-muted-foreground transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"

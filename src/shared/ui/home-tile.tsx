@@ -8,7 +8,7 @@ import type { ModuleAccent, TileSize } from '@/shared/modules/types';
 import { ModuleIcon } from '@/shared/ui/module-icon';
 
 /**
- * Kacheln der Startseite auf iPad und PC (docs/DESIGN.md „Startseiten-Kacheln“): Jede besteht aus Kopf, fünf Zeilen und Fuß; Groß ist genau so
+ * Kacheln der Startseite am PC (docs/DESIGN.md „Startseiten-Kacheln“): Jede besteht aus Kopf, fünf Zeilen und Fuß; Groß ist genau so
  * hoch wie zwei Kacheln mit dem Abstand dazwischen. Was nicht passt, wird gekürzt: lange Zeilen mit „…“, lange Listen mit „… 3 weitere“.
  */
 const TILE_ROWS = 5;

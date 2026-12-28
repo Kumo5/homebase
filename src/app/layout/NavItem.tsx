@@ -27,7 +27,7 @@ const sideItem = 'flex min-h-11 items-center gap-3 rounded-lg text-[15px] font-m
 const sideIdle = 'text-muted-foreground hover:bg-accent hover:text-foreground';
 
 /**
- * Punkt in der Seitenleiste (Tablet: nur Symbol, PC: Symbol + Name). `active` überschreibt die Hervorhebung (nur optisch).
+ * Punkt in der Seitenleiste (schmales Fenster: nur Symbol, sonst Symbol + Name). `active` überschreibt die Hervorhebung (nur optisch).
  * `sheet`: Das Blatt „Alle Bereiche“ ist offen. Der Tipp ersetzt dann dessen Verlaufsschritt; ist man schon genau dort, schließt er nur das Blatt.
  * `choose`: Die Leiste wird gerade bearbeitet, ein Tipp wählt den Bereich zum Verschieben, statt ihn zu öffnen.
  */

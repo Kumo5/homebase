@@ -122,7 +122,7 @@ function NotesContent() {
       return (
         <>
           <PageHeader title={t('module.notes')} />
-          <div className="flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
+          <div className="flex pc:max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-4 py-3" role="status">
             <p className="flex-1 basis-48 text-muted-foreground">{t('notes.error.gone')}</p>
             <Button variant="ghost" className="-mr-2" onClick={() => setParams({}, { replace: true })}>
               {t('notes.back')}
@@ -167,7 +167,7 @@ function NotesContent() {
           ) : undefined
         }
       />
-      <div className="flex max-w-3xl flex-col gap-4">
+      <div className="flex pc:max-w-3xl flex-col gap-4">
         {!canWrite ? <ReadOnlyNotice householdName={household?.name ?? ''} /> : null}
         {data.notes.length ? <SearchField value={query} onChange={setQuery} /> : null}
         {tags.length && !search ? <TagFilter tags={tags} active={tag} onChange={(next) => setParams(next ? { stichwort: next } : {}, { replace: true })} /> : null}
@@ -228,7 +228,7 @@ function TagFilter({ tags, active, onChange }: { tags: string[]; active: string 
     <div
       role="group"
       aria-label={t('notes.filter.label')}
-      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 pc:mx-0 pc:flex-wrap pc:px-0"
     >
       {[null, ...tags].map((tag) => (
         <button

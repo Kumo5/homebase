@@ -46,7 +46,7 @@ export function CategoryFilter({
     <div
       role="group"
       aria-label={t('tasks.filter.label')}
-      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
+      className="-mx-4 scrollbar-none flex items-center gap-2 overflow-x-auto px-4 pb-1 pc:mx-0 pc:flex-wrap pc:px-0"
     >
       {mine ? (
         <Chip active={mine.active} onClick={mine.onToggle}>

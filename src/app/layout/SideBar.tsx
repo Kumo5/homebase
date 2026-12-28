@@ -22,7 +22,7 @@ import { isInside, SideAllButton, SideNavItem, toItem } from './NavItem';
 const searchItem = { path: SEARCH_PATH, label: t('search.title'), icon: Search, accent: 'default' as const, shortcut: '/' };
 
 /**
- * Seitenleiste (iPad/PC): „Start“, „Suche“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen. Einen Bereich lange drücken
+ * Seitenleiste (PC): „Start“, „Suche“, selbst gewählte Bereiche, „Alle“ und fest ganz unten die Einstellungen. Einen Bereich lange drücken
  * oder „Alle“ → „Seitenleiste bearbeiten“ bearbeitet sie an Ort und Stelle (docs/VISION.md 6.6c). Die schmale Leiste klappt dabei über der Seite auf.
  */
 export function SideBar({
@@ -85,29 +85,29 @@ export function SideBar({
 
   return (
     <>
-      {editing ? <div aria-hidden onClick={edit.hide} className="fixed inset-0 z-40 hidden bg-overlay md:block" /> : null}
+      {editing ? <div aria-hidden onClick={edit.hide} className="fixed inset-0 z-40 hidden bg-overlay pc:block" /> : null}
       {/* Bei offenem Blatt liegt sie darüber, nur ihre Punkte bleiben bedienbar */}
-      <aside ref={asideRef} className={cn('sticky top-0 hidden h-dvh w-[76px] shrink-0 md:block lg:w-64', sheetOpen && 'z-60', editing && 'z-45')}>
+      <aside ref={asideRef} className={cn('sticky top-0 hidden h-dvh w-[76px] shrink-0 pc:block pc-wide:w-64', sheetOpen && 'z-60', editing && 'z-45')}>
         <div
           className={cn(
-            'flex h-full flex-col gap-6 border-r border-border bg-background px-3 py-5 lg:px-4 [@media(max-height:560px)]:gap-2 [@media(max-height:560px)]:py-2',
-            editing && 'w-64 shadow-float lg:shadow-none',
+            'flex h-full flex-col gap-6 border-r border-border bg-background px-3 py-5 pc-wide:px-4 [@media(max-height:560px)]:gap-2 [@media(max-height:560px)]:py-2',
+            editing && 'w-64 shadow-float pc-wide:shadow-none',
           )}
         >
           {editing ? (
-            <div className="flex h-9 shrink-0 items-center justify-between gap-2 px-1 lg:px-2">
+            <div className="flex h-9 shrink-0 items-center justify-between gap-2 px-1 pc-wide:px-2">
               <h2 className="min-w-0 text-[15px] leading-tight font-bold">{t('side.edit')}</h2>
               <Button ref={doneRef} data-side-done onClick={edit.hide}>
                 {t('common.done')}
               </Button>
             </div>
           ) : (
-            <div className="flex h-9 shrink-0 items-center gap-2.5 px-1 lg:px-2">
+            <div className="flex h-9 shrink-0 items-center gap-2.5 px-1 pc-wide:px-2">
               <Logo className="size-9 shrink-0" />
-              <span className="hidden text-[17px] font-bold tracking-[0.02em] lg:inline">{t('app.name')}</span>
+              <span className="hidden text-[17px] font-bold tracking-[0.02em] pc-wide:inline">{t('app.name')}</span>
             </div>
           )}
-          <div inert={editing} className={cn('hidden lg:block', fixed)}>
+          <div inert={editing} className={cn('hidden pc-wide:block', fixed)}>
             <HouseholdSwitcher className="w-full" />
           </div>
           <nav aria-label={t('nav.main')} className={cn('flex min-h-0 flex-1 flex-col gap-2', sheetOpen && 'pointer-events-auto')}>
@@ -175,8 +175,8 @@ export function SideBar({
           </nav>
           {/* Sync-Zustand unten in der Seitenleiste */}
           <div inert={editing} className={fixed}>
-            <SyncIndicator className="lg:hidden" />
-            <SyncIndicator withLabel className="hidden lg:flex" />
+            <SyncIndicator className="pc-wide:hidden" />
+            <SyncIndicator withLabel className="hidden pc-wide:flex" />
           </div>
         </div>
       </aside>

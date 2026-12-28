@@ -66,7 +66,7 @@ export function AgendaView({
   const nextEnd = useMemo(() => earliest(earliest(laterEnd(rows, to), endForTasks(extras.tasksIn, to)), endForMoney(extras.moneyDays, to)), [rows, extras.tasksIn, extras.moneyDays, to]);
   const nextStart = useMemo(() => latest(latest(earlierStart(rows, from), startForTasks(extras.tasksIn, today, from)), startForMoney(extras.moneyDays, from)), [rows, extras.tasksIn, extras.moneyDays, today, from]);
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex pc:max-w-3xl flex-col gap-4">
       {nextStart ? (
         <Button variant="ghost" className="self-start text-muted-foreground" onClick={() => onExtend({ from: nextStart, to })}>
           {t('calendar.earlier')}

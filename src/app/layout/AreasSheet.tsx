@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { isInside } from './NavItem';
 
 /**
- * iPad und PC: „Alle“ öffnet dieses Blatt neben der Seitenleiste mit allen Bereichen als Raster; „Seitenleiste bearbeiten“ führt von hier zum
+ * PC: „Alle“ öffnet dieses Blatt neben der Seitenleiste mit allen Bereichen als Raster; „Seitenleiste bearbeiten“ führt von hier zum
  * Bearbeiten in der Leiste selbst (SideBar). Die Leiste bleibt währenddessen bedienbar. Am Handy stehen alle Bereiche auf der Startseite.
  */
 export function AreasSheet({
@@ -31,7 +31,7 @@ export function AreasSheet({
       <SheetContent
         side="left"
         // Schließt ohne zu gleiten, sonst läge es dabei kurz über der Seitenleiste
-        className="gap-0 outline-none data-[side=left]:left-[76px] data-[side=left]:data-closed:slide-out-to-left-0! lg:data-[side=left]:left-64"
+        className="gap-0 outline-none data-[side=left]:left-[76px] data-[side=left]:data-closed:slide-out-to-left-0! pc-wide:data-[side=left]:left-64"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.focus();

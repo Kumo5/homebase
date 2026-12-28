@@ -22,7 +22,11 @@ export type ModuleAccent =
 export type TileSize = 'small' | 'wide' | 'large';
 export type TileProps = { size: TileSize };
 
-/** Zahl oder Punkt am Symbol (Handy). `show` = false: nichts zeigen, Hintergrundarbeit läuft weiter */
+/** Normal (2 × 2 Felder), am iPad auch Breit (4 × 2) und Groß (4 × 4) */
+export type WidgetSize = 'widget' | 'wide' | 'large';
+export type WidgetProps = { size: WidgetSize };
+
+/** Zahl oder Punkt am Symbol (Handy und iPad). `show` = false: nichts zeigen, Hintergrundarbeit läuft weiter */
 export type HomeMarkProps = { show: boolean };
 
 /** Eine Zeile der Karte „Heute“ */
@@ -59,7 +63,7 @@ export type ModuleManifest = {
    * 'start' = die Startseite (überall fest an erster Stelle),
    * 'primary' = steht von Anfang an vorn (selbst änderbar, siehe layout.ts),
    * 'more' = steht von Anfang an dahinter,
-   * 'home' = Einstellungen: am Handy Zahnrad auf der Startseite, auf iPad/PC fest unten in der Seitenleiste.
+   * 'home' = Einstellungen: auf Handy und iPad Zahnrad auf der Startseite, am PC fest unten in der Seitenleiste.
    */
   nav: 'start' | 'primary' | 'more' | 'home';
   /** Reihenfolge innerhalb von 'primary' bzw. 'more' (kleiner = weiter vorn) */
@@ -75,7 +79,7 @@ export type ModuleManifest = {
   /** Was ein Import aus den Tabellen dieses Moduls übernimmt (shared/import); Tabellen ohne Regel kommen nicht mit */
   importRules?: () => Promise<ImportRules>;
   /**
-   * Kachel für die Startseite auf iPad und PC (Baustein shared/ui/home-tile.tsx), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
+   * Kachel für die Startseite am PC (Baustein shared/ui/home-tile.tsx), wird erst beim Anzeigen geladen. Die Startseite zeigt die Kacheln
    * aller Bereiche, die auf diesem Gerät nicht ausgeblendet sind, in der selbst gewählten Reihenfolge (sonst nach `order`).
    * Wichtig: Eine Kachel zeigt nur, was alle im aktiven Haushalt sehen dürfen (nichts Privates).
    * Eigenes Privates („Nur für mich“) darf bei der Person selbst erscheinen, mit Schloss gekennzeichnet.
@@ -85,10 +89,10 @@ export type ModuleManifest = {
   tileSizes?: readonly TileSize[];
   /** Größe, solange niemand eine gewählt hat (sonst klein) */
   tileStart?: TileSize;
-  /** Zahl oder Punkt am Symbol auf der Startseite am Handy; für den Inhalt gilt dieselbe Regel wie für die Kachel */
+  /** Zahl oder Punkt am Symbol auf der Startseite von Handy und iPad; für den Inhalt gilt dieselbe Regel wie für die Kachel */
   homeMark?: LazyExoticComponent<ComponentType<HomeMarkProps>>;
-  /** Widget für die Startseite am Handy (Baustein shared/ui/home-widget.tsx); für den Inhalt gilt dieselbe Regel wie für die Kachel */
-  homeWidget?: LazyExoticComponent<ComponentType>;
+  /** Widget für die Startseite von Handy und iPad (Baustein shared/ui/home-widget.tsx); für den Inhalt gilt dieselbe Regel wie für die Kachel */
+  homeWidget?: LazyExoticComponent<ComponentType<WidgetProps>>;
   /** Was dieser Bereich zur Karte „Heute“ beiträgt */
   todaySource?: LazyExoticComponent<ComponentType<TodaySourceProps>>;
   /** Was die globale Suche in diesem Bereich findet (shared/search), wird erst beim Suchen geladen */

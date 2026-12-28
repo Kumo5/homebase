@@ -514,8 +514,8 @@ export default function ShoppingPage() {
   const selection = selecting ? { selected, onSelect } : undefined;
 
   return (
-    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
-      <aside className="pb-4 lg:sticky lg:top-6 lg:self-start lg:pt-14 lg:pb-0">
+    <div className="pc-wide:grid pc-wide:grid-cols-[15rem_minmax(0,1fr)] pc-wide:gap-8">
+      <aside className="pb-4 pc-wide:sticky pc-wide:top-6 pc-wide:self-start pc-wide:pt-14 pc-wide:pb-0">
         <ListPickerButton list={activeList} total={lists.length} onOpen={() => setOverview({ open: true, select: false })} />
         <ListSwitcher
           lists={lists}
@@ -527,7 +527,7 @@ export default function ShoppingPage() {
         />
       </aside>
 
-      <div className="min-w-0 max-w-2xl">
+      <div className="min-w-0 pc:max-w-2xl">
         {sorting ? (
           <>
             <PageHeader
@@ -609,7 +609,7 @@ export default function ShoppingPage() {
             {restockNotice ? <div className="pb-4">{restockNotice}</div> : null}
 
             {selecting ? (
-              <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 pt-2 pb-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
+              <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 pt-2 pb-3 backdrop-blur pc:static pc:mx-0 pc:border-0 pc:bg-transparent pc:px-0 pc:pt-0 pc:backdrop-blur-none">
                 <p className="min-w-0 flex-1 basis-40 font-semibold" aria-live="polite">
                   {selectedIds.length ? t('shopping.select.count', { count: selectedIds.length }) : t('shopping.select.hint')}
                 </p>
@@ -646,7 +646,7 @@ export default function ShoppingPage() {
                 </div>
               </div>
             ) : (
-              <div className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pt-2 pb-4 backdrop-blur md:static md:mx-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
+              <div className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 pt-2 pb-4 backdrop-blur pc:static pc:mx-0 pc:bg-transparent pc:px-0 pc:pt-0 pc:backdrop-blur-none">
                 {readOnly ? (
                   <ReadOnlyNotice householdName={householdName} />
                 ) : (

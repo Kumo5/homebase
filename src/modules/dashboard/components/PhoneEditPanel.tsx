@@ -2,20 +2,23 @@ import type { RefObject } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { PHONE_COLUMNS, phoneSizes, type PhoneColumns, type PhoneSize } from '@/shared/modules/layout';
+import { phoneSizes, type PhoneSize } from '@/shared/modules/layout';
 import { StepButtons, StepChoice } from '@/shared/ui/arranging';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import type { Arrange } from '@/shared/ui/useArrange';
 import type { PhoneItem } from './HomeCell';
 
-/** Feld unten beim Bearbeiten am Handy: ohne Auswahl die Einstellungen der ganzen Seite, sonst Größe und Platz des Angetippten */
+/** Feld unten beim Bearbeiten auf Handy und iPad: ohne Auswahl die Einstellungen der ganzen Seite, sonst Größe und Platz des Angetippten */
 export function PhoneEditPanel({
   away,
   arrange,
   chosen,
   size,
   onSize,
+  roomy,
+  choices,
+  resetLabel,
   columns,
   onColumns,
   marks,
@@ -32,8 +35,12 @@ export function PhoneEditPanel({
   chosen: PhoneItem | null;
   size: PhoneSize | null;
   onSize: (size: PhoneSize) => void;
-  columns: PhoneColumns;
-  onColumns: (columns: PhoneColumns) => void;
+  roomy: boolean;
+  /** Zur Wahl stehende Spalten; leer = hier fest */
+  choices: readonly number[];
+  resetLabel: string;
+  columns: number;
+  onColumns: (columns: number) => void;
   marks: boolean;
   onMarks: (on: boolean) => void;
   hiddenCount: number;
@@ -42,7 +49,7 @@ export function PhoneEditPanel({
   onAdd: () => void;
   onReset: () => void;
 }) {
-  const sizes = chosen ? phoneSizes(chosen) : [];
+  const sizes = chosen ? phoneSizes(chosen, roomy) : [];
   return (
     <div
       data-no-drag
@@ -62,18 +69,14 @@ export function PhoneEditPanel({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-4">
-            <span aria-hidden className="text-[15px] font-medium">
-              {t('home.columns')}
-            </span>
-            <StepChoice
-              label={t('home.columns')}
-              className="flex-1"
-              options={PHONE_COLUMNS.map((n) => ({ value: n, text: String(n) }))}
-              value={columns}
-              onChange={onColumns}
-            />
-          </div>
+          {choices.length ? (
+            <div className="flex items-center gap-4">
+              <span aria-hidden className="text-[15px] font-medium">
+                {t('home.columns')}
+              </span>
+              <StepChoice label={t('home.columns')} className="flex-1" options={choices.map((n) => ({ value: n, text: String(n) }))} value={columns} onChange={onColumns} />
+            </div>
+          ) : null}
           <label className="flex min-h-11 cursor-pointer items-center gap-4">
             <span className="flex-1 text-[15px] font-medium">{t('home.marks')}</span>
             <Switch checked={marks} onCheckedChange={onMarks} />
@@ -85,7 +88,7 @@ export function PhoneEditPanel({
             </Button>
             <Button variant="outline" onClick={onReset}>
               <RotateCcw aria-hidden />
-              {t('home.reset')}
+              {resetLabel}
             </Button>
           </div>
         </div>

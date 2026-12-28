@@ -33,11 +33,11 @@ export function allViews(locations: readonly LocationRow[], hasLoose: boolean): 
 }
 
 /**
- * Handy/Tablet: Knopf mit dem gewählten Lagerort; öffnet die Übersicht aller Lagerorte (wie „Alle Listen“ im Einkauf).
+ * Handy, iPad und schmale Fenster: Knopf mit dem gewählten Lagerort; öffnet die Übersicht aller Lagerorte (wie „Alle Listen“ im Einkauf).
  */
 export function LocationPickerButton({ view, onOpen }: { view: LocationView; onOpen: () => void }) {
   return (
-    <div className="page-top lg:hidden">
+    <div className="page-top pc-wide:hidden">
       <button
         type="button"
         onClick={onOpen}
@@ -166,7 +166,7 @@ export function LocationSwitcher({
   onManage?: () => void;
 }) {
   return (
-    <nav aria-label={t('pantry.view.allLocations')} className="hidden lg:block">
+    <nav aria-label={t('pantry.view.allLocations')} className="hidden pc-wide:block">
       <div className="flex items-center justify-between gap-2 pb-2 pl-1">
         <h2 className="text-sm font-semibold text-muted-foreground">{t('pantry.locations.title')}</h2>
         {onManage ? (

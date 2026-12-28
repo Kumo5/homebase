@@ -128,7 +128,7 @@ export function SessionBanner() {
 
   if (!expired || !online) return null;
   return (
-    <div role="status" className="mb-6 flex flex-col items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 max-md:mt-2">
+    <div role="status" className="mb-6 flex flex-col items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 app:mt-2">
       <p className="text-[15px]">{t('session.expired')}</p>
       <Button onClick={() => navigate('/anmelden')}>{t('session.signIn')}</Button>
     </div>

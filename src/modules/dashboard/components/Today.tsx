@@ -53,7 +53,7 @@ function useTodayPoints(now: Date): { points: AreaPoint[] | null; areas: ModuleM
 const row =
   'flex w-full min-w-0 items-center gap-2.5 rounded-xl px-2 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50';
 
-/** `tight`: Kachel auf iPad/PC, eine Zeile von 44 px; am Handy bricht ein langer Titel um */
+/** `tight`: Kachel am PC, eine Zeile von 44 px; auf Handy und iPad bricht ein langer Titel um */
 function PointRow({ point, replace, tight = false, className, children }: { point: AreaPoint; replace?: boolean; tight?: boolean; className?: string; children?: ReactNode }) {
   return (
     <Link to={point.to} replace={replace} className={cn(row, tight ? 'h-11' : 'min-h-11 py-2', className)}>
@@ -125,11 +125,11 @@ function useTodaySheet(points: AreaPoint[] | null) {
 }
 
 /**
- * „Heute“ am Handy. Ausführlich: eine kleine Pinnwand mit Platz für drei Zeilen, die bis fünf wächst. Kompakt: nur der nächste Punkt und wie
- * viele noch folgen; ein Tipp zeigt alle.
+ * „Heute“ auf Handy und iPad. Ausführlich: eine kleine Pinnwand mit Platz für drei Zeilen, die bis fünf wächst. Kompakt: nur der nächste Punkt und wie
+ * viele noch folgen; ein Tipp zeigt alle. `columns`: Am iPad stehen Termine und Aufgaben nebeneinander.
  */
-export function TodayCard({ now, compact }: { now: Date; compact: boolean }) {
-  const { points, sources } = useTodayPoints(now);
+export function TodayCard({ now, compact, columns = false }: { now: Date; compact: boolean; columns?: boolean }) {
+  const { points, areas, sources } = useTodayPoints(now);
   const { show, sheet } = useTodaySheet(points);
   const { shown, more } = fit(points ?? [], TODAY_MAX, (p) => p.keep);
   const card = 'flex flex-col rounded-2xl border border-border bg-card p-2';
@@ -152,8 +152,19 @@ export function TodayCard({ now, compact }: { now: Date; compact: boolean }) {
       </section>
     );
   }
+  if (columns && areas.length > 1 && points?.length) {
+    return (
+      <section aria-label={t('today.title')} className={cn(card, 'h-full')}>
+        {sources}
+        <div className="grid grid-cols-2 gap-x-6">
+          <TodayColumns points={points} areas={areas} more={show} wrap />
+        </div>
+        {sheet}
+      </section>
+    );
+  }
   return (
-    <section aria-label={t('today.title')} className={cn(card, 'min-h-[calc(8.25rem+18px)]')}>
+    <section aria-label={t('today.title')} className={cn(card, 'min-h-[calc(8.25rem+18px)]', columns && 'h-full')}>
       {sources}
       {shown.length ? (
         <ul>
@@ -176,6 +187,26 @@ export function TodayCard({ now, compact }: { now: Date; compact: boolean }) {
   );
 }
 
+/** Je Bereich eine Spalte: links Termine, rechts Aufgaben. `wrap`: Lange Titel brechen um, dafür steht eine Zeile weniger da */
+const TodayColumns = ({ points, areas, more, wrap = false }: { points: AreaPoint[]; areas: ModuleManifest[]; more: () => void; wrap?: boolean }) =>
+  [...areas]
+    .sort((a, b) => b.order - a.order)
+    .map((area) => {
+      const own = points.filter((p) => p.area.id === area.id);
+      return (
+        <section key={area.id} aria-label={t(area.title)} className="min-w-0">
+          <p className="flex h-11 items-center px-3 text-sm font-semibold text-muted-foreground">{t(area.title)}</p>
+          {own.length ? (
+            <TileList label={t(area.title)} items={own} max={wrap ? 3 : 4} keep={(p) => p.keep} itemKey={(p) => p.key} more={more}>
+              {(point) => <PointRow point={point} tight={!wrap} className="gap-3 rounded-lg px-3" />}
+            </TileList>
+          ) : (
+            <TileNote>{t('today.noneOf')}</TileNote>
+          )}
+        </section>
+      );
+    });
+
 const NothingToday = () => (
   <p className="m-auto flex items-center gap-2.5 text-[15px] font-medium text-muted-foreground">
     <Sun aria-hidden className="size-5" />
@@ -183,31 +214,16 @@ const NothingToday = () => (
   </p>
 );
 
-/** Dieselbe Liste auf iPad und PC als Kachel, so groß wie alle anderen */
+/** Dieselbe Liste am PC als Kachel, so groß wie alle anderen */
 export function TodayTile({ now, size }: { now: Date } & TileProps) {
   const { points, areas, sources } = useTodayPoints(now);
   const { show, sheet } = useTodaySheet(points);
   return (
     <>
       {points && size === 'wide' && areas.length > 1 ? (
-        // Je Bereich eine Spalte: links Termine, rechts Aufgaben
         <TileFrame title={t('today.title')} icon={Sun} accent="default" size="wide">
           <div className="grid h-full grid-cols-2 gap-x-4">
-            {[...areas].sort((a, b) => b.order - a.order).map((area) => {
-              const own = points.filter((p) => p.area.id === area.id);
-              return (
-                <section key={area.id} aria-label={t(area.title)} className="min-w-0">
-                  <p className="flex h-11 items-center px-3 text-sm font-semibold text-muted-foreground">{t(area.title)}</p>
-                  {own.length ? (
-                    <TileList label={t(area.title)} items={own} max={4} keep={(p) => p.keep} itemKey={(p) => p.key} more={show}>
-                      {(point) => <PointRow point={point} tight className="gap-3 rounded-lg px-3" />}
-                    </TileList>
-                  ) : (
-                    <TileNote>{t('today.noneOf')}</TileNote>
-                  )}
-                </section>
-              );
-            })}
+            <TodayColumns points={points} areas={areas} more={show} />
           </div>
         </TileFrame>
       ) : points ? (

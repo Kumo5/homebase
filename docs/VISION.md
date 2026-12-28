@@ -566,18 +566,20 @@ mit Schaltern füllen: Alles, was man selten braucht, steht nur im Bearbeiten-Mo
 **Umsetzung:** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt. Neues Feld `phoneSizes` in `profiles.settings.layout`; `phoneOrder`/`phoneHidden` nehmen `search`, `today` und `add` auf.
 `bar` und `name` bleiben im Profil unangetastet, werden aber nicht mehr benutzt.
 
-### 6.6e iPad wie Handy, Handy nur hochkant (Vorschlag 2026-12-26, wartet auf Freigabe; Vorschau `docs/vorschau-ipad.html`)
+### 6.6e iPad wie Handy, Handy nur hochkant (Plan bestätigt und umgesetzt 2026-12-26; Vorschau `docs/vorschau-ipad.html`)
 **Wünsche des Nutzers (2026-12-26):** Auf dem iPad funktioniert alles 1:1 wie am Handy (Homescreen mit Symbolen und Widgets, langes Drücken, Kopfzeile A, Haus-Symbol statt Seitenleiste, keine untere Leiste).
 Seitenleiste und Kacheln gibt es nur noch am PC. Der zusätzliche Platz wird genutzt (mehr Symbole pro Reihe, größere Widgets, auch quer), mit genug Luft. Am Handy läuft die App nur hochkant, das iPad darf sich drehen.
+**Ergänzung bei der Freigabe (2026-12-26):** Wirklich 1:1, also auch **keine zweigeteilten Ansichten** in den Bereichen (z. B. Listen links, Artikel rechts). Jeder Bereich sieht aus wie am Handy, nur mit mehr Luft und Breite.
+Die Vorschau zeigt den Einkauf quer noch zweispaltig, das gilt nicht.
 
-**Vorschlag**
+**Festgelegt**
 - **Was ist ein iPad?** Das Gerät entscheidet, nicht die Breite: iPads (auch mit Tastatur oder Maus, auch das mini) und Android-Tablets. Alles andere ist ein PC, auch ein Windows-Notebook mit Touch. Ein schmales
   Fenster am PC zeigt weiter die Handy-Fassung. Im geteilten Bildschirm (Split View) gelten am iPad bei wenig Breite die Spalten und Formen vom Handy.
 - **Raster:** hochkant 5, 6 oder 7 Symbole pro Reihe (Vorgabe 6), quer automatisch zwei mehr. Symbole 72 px, bei der engsten Stufe 64 px.
 - **Formen:** Symbol, Widget (2 × 2 Felder), dazu nur am iPad Breit (4 × 2) und Groß (4 × 4). „Heute“ ausführlich ist so groß wie Breit, kompakt eine Zeile. Jedes Widget bleibt eine einzige Tippfläche.
   Finanzen: Widget nur „Frei verfügbar“, Abbuchungen erst ab Breit. „Beträge verbergen“ und die Regeln für Gäste gelten überall.
-- **Bereiche:** Inhalt wie heute am iPad (quer oft zwei Spalten), oben links das Haus, Wölkchen nur bei Problemen, Zurück wie am Handy, Einstellungen über das Zahnrad.
-- **Anordnung getrennt** (Empfehlung): Das iPad folgt anfangs der Anordnung am Handy. Mit der ersten eigenen Änderung am iPad wird daraus eine eigene. „Wie am Handy anordnen“ stellt den Anfang wieder her.
+- **Bereiche:** einspaltig wie am Handy, mittig und höchstens 896 px breit, oben links das Haus, Wölkchen nur bei Problemen, Zurück wie am Handy, Einstellungen über das Zahnrad.
+- **Anordnung getrennt** (bestätigt): Das iPad folgt anfangs der Anordnung am Handy. Mit der ersten eigenen Änderung am iPad wird daraus eine eigene. „Wie am Handy anordnen“ stellt den Anfang wieder her.
   Hochkant und quer teilen sich eine Anordnung. Die Kacheln und die Seitenleiste, bisher für iPad und PC gemeinsam gespeichert, bleiben unverändert und gelten nur noch am PC.
 - **Hochkant am Handy:** Installierte App auf Android: Angabe `orientation: portrait` im Manifest, die App dreht sich nicht mehr. Chrome-Tab: Sperren geht nur im Vollbild, deshalb ein Hinweis „Bitte dreh dein Handy“.
   iPhone (Tab und Home-Bildschirm): Safari kann es nicht sperren, dort derselbe Hinweis. Der Hinweis liegt über der Seite, darunter bleibt alles stehen. Er richtet sich nach der Haltung des Geräts, nicht nach dem

@@ -125,7 +125,7 @@ export function RecipeDetail({
   const steps = stepsOf(recipe.instructions);
   const info = view.checks.find((c) => c.itemId === infoId) ?? null;
   return (
-    <article className="min-w-0 max-w-3xl">
+    <article className="min-w-0 pc:max-w-3xl">
       <PageHeader
         notFirst={notFirst}
         title={recipe.title}

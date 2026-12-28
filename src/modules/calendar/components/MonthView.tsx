@@ -3,7 +3,7 @@ import { Square, SquareDashed } from 'lucide-react';
 import { MoneyIcon, moneyName } from '@/modules/finance/api';
 import { t } from '@/shared/i18n';
 import { animate, calm } from '@/shared/lib/motion';
-import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { useIsNarrow } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 import { holidayLabel } from '@/shared/lib/holidays';
@@ -40,7 +40,7 @@ export function MonthView({
   onPeek: (day: string) => void;
 }) {
   const { rows, day, today, extras } = props;
-  const phone = useIsPhone();
+  const narrow = useIsNarrow();
   const month = day.slice(0, 7);
   const cells = useMemo(() => monthGrid(`${month}-01`), [month]);
   const weeks = cells.length / 7;
@@ -51,7 +51,7 @@ export function MonthView({
   const frame = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const room = useRoom(frame);
-  const sizes = useMemo(() => monthSizes(weeks, phone ? 48 : 56, room - HANDLE_PX - BORDER_PX), [weeks, phone, room]);
+  const sizes = useMemo(() => monthSizes(weeks, narrow ? 48 : 56, room - HANDLE_PX - BORDER_PX), [weeks, narrow, room]);
   const [titles, setTitles] = useState(0);
   const [dragging, setDragging] = useState(false);
   const height = useRef(0);
@@ -69,7 +69,7 @@ export function MonthView({
     // Beim Einklappen rückt die gewählte Woche nach oben
     const folded = Math.max(0, full - next) / Math.max(1, full - week);
     grid.current.style.transform = `translateY(${-chosenWeek * ((full + 1) / weeks) * folded}px)`;
-    setTitles(titlesIn(next / weeks, phone ? 18 : 22));
+    setTitles(titlesIn(next / weeks, narrow ? 18 : 22));
   };
   const shown = useRef(level);
   useLayoutEffect(() => {
@@ -77,7 +77,7 @@ export function MonthView({
     shown.current = level;
     // place hängt nur an diesen Werten
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sizes, level, chosenWeek, phone]);
+  }, [sizes, level, chosenWeek, narrow]);
 
   const big = level === 2;
   const listed = !big || dragging;
@@ -113,15 +113,15 @@ export function MonthView({
                     className={cn(
                       'flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden transition-colors hover:bg-muted focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset',
                       titles ? 'items-stretch' : 'items-center',
-                      phone && titles ? 'px-0.5 py-1' : 'p-1',
+                      narrow && titles ? 'px-0.5 py-1' : 'p-1',
                       outside ? 'bg-background' : 'bg-card',
                       selected && 'bg-muted ring-2 ring-mod-calendar ring-inset',
                       dropClass,
                     )}
                   >
-                    <span className={cn('flex min-w-0 shrink-0 items-center gap-1', phone && titles && 'justify-center')}>
+                    <span className={cn('flex min-w-0 shrink-0 items-center gap-1', narrow && titles && 'justify-center')}>
                       <DayNumber day={d} today={today} muted={outside} holiday={Boolean(holiday)} />
-                      {holiday && !phone && titles ? (
+                      {holiday && !narrow && titles ? (
                         <span aria-hidden title={holidayLabel(holiday)} className={cn('truncate text-xs', holidayText)}>
                           {holidayLabel(holiday)}
                         </span>
@@ -130,27 +130,27 @@ export function MonthView({
                     {!titles ? (
                       <DayDots items={items} tasks={tasks} money={money} />
                     ) : (
-                      <span aria-hidden className={cn('flex min-w-0 flex-col gap-0.5 text-left', phone ? 'text-[11px] leading-4' : 'text-xs')}>
+                      <span aria-hidden className={cn('flex min-w-0 flex-col gap-0.5 text-left', narrow ? 'text-[11px] leading-4' : 'text-xs')}>
                         {items.slice(0, space).map((item) => (
-                          <span key={item.key} {...(big && props.onCreate ? movable(item, d) : {})} className={cn(big && props.onCreate && movableClass, phone ? cut : 'truncate border-l-3 px-1 py-0.5', 'rounded-sm', colorClasses(item.color).soft, colorClasses(item.color).border)}>
+                          <span key={item.key} {...(big && props.onCreate ? movable(item, d) : {})} className={cn(big && props.onCreate && movableClass, narrow ? cut : 'truncate border-l-3 px-1 py-0.5', 'rounded-sm', colorClasses(item.color).soft, colorClasses(item.color).border)}>
                             <PrivateMark item={item} />
-                            {!phone && item.starts_on === d && item.start_time ? <span className="text-muted-foreground tabular-nums">{item.start_time} </span> : null}
+                            {!narrow && item.starts_on === d && item.start_time ? <span className="text-muted-foreground tabular-nums">{item.start_time} </span> : null}
                             {item.title}
                           </span>
                         ))}
                         {tasks.slice(0, Math.max(0, space - items.length)).map((entry) => (
-                          <span key={entry.key} className={cn('flex items-center', phone ? 'gap-0.5' : 'gap-1 px-1 py-0.5', entry.preview && 'text-muted-foreground', entry.overdue && 'text-destructive')}>
+                          <span key={entry.key} className={cn('flex items-center', narrow ? 'gap-0.5' : 'gap-1 px-1 py-0.5', entry.preview && 'text-muted-foreground', entry.overdue && 'text-destructive')}>
                             {entry.preview ? <SquareDashed className="size-3 shrink-0" /> : <Square className="size-3 shrink-0 text-mod-tasks" />}
-                            <span className={phone ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{entry.task.title}</span>
+                            <span className={narrow ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{entry.task.title}</span>
                           </span>
                         ))}
                         {money.slice(0, Math.max(0, space - items.length - tasks.length)).map((line) => (
-                          <span key={line.key} className={cn('flex items-center', phone ? 'gap-0.5' : 'gap-1 px-1 py-0.5')}>
+                          <span key={line.key} className={cn('flex items-center', narrow ? 'gap-0.5' : 'gap-1 px-1 py-0.5')}>
                             <MoneyIcon line={line} className="size-3" />
-                            <span className={phone ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{moneyName(line)}</span>
+                            <span className={narrow ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{moneyName(line)}</span>
                           </span>
                         ))}
-                        {extra ? <span className="px-1 text-muted-foreground">{phone ? `+${extra}` : t('calendar.day.more', { count: extra })}</span> : null}
+                        {extra ? <span className="px-1 text-muted-foreground">{narrow ? `+${extra}` : t('calendar.day.more', { count: extra })}</span> : null}
                       </span>
                     )}
                   </button>

@@ -24,7 +24,7 @@ export function WasteView({ items, onBack }: { items: readonly ItemRow[]; onBack
   const stats = useMemo(() => thrownAwayStats(rows ?? [], items, today), [rows, items, today]);
 
   return (
-    <div className="max-w-2xl">
+    <div className="pc:max-w-2xl">
       <BackButton onClick={onBack}>{t('pantry.waste.back')}</BackButton>
       <PageHeader notFirst title={t('pantry.waste.title')} />
       <p className="mb-4 text-muted-foreground">{t('pantry.waste.hint')}</p>

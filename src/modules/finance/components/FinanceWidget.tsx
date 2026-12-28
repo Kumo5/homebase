@@ -1,22 +1,32 @@
 import { t } from '@/shared/i18n';
 import { useToday } from '@/shared/lib/useToday';
 import { TileLock } from '@/shared/ui/home-tile';
+import type { WidgetProps } from '@/shared/modules/types';
 import { WidgetNote } from '@/shared/ui/home-widget';
 import { frontPot, monthOf } from '../data/finance';
-import { useFinance } from '../data/hooks';
-import { monthName } from './describe';
+import { useFinance, useHiddenAmounts } from '../data/hooks';
+import { TileChart } from './Charts';
+import { dayName, monthName } from './describe';
 import { Money } from './Money';
+import { upcoming } from './Overview';
 
-/** Widget „Finanzen“: nur, was frei verfügbar ist; bewusst keine Abbuchungen. „Beträge verbergen“ gilt auch hier. */
-export default function FinanceWidget() {
+/** So viele Abbuchungen haben Platz, auch mit zweizeiligen Namen */
+const DEBITS = { wide: 2, large: 3 };
+
+/**
+ * Widget „Finanzen“: nur, was frei verfügbar ist; bewusst keine Abbuchungen. Die gibt es erst ab Breit, in Groß dazu das Diagramm. „Beträge
+ * verbergen“ gilt auch hier.
+ */
+export default function FinanceWidget({ size }: WidgetProps) {
   const data = useFinance();
   const today = useToday();
+  const [amountsHidden] = useHiddenAmounts();
   if (!data) return null;
   const month = monthOf(today);
   const { main, isPrivate, isShared, free } = frontPot(data, month);
   if (!main.length) return <WidgetNote>{t('finance.tile.none')}</WidgetNote>;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center gap-1">
+  const front = (
+    <div className={size === 'widget' ? 'flex min-h-0 flex-1 flex-col justify-center gap-1' : 'flex min-w-0 flex-col gap-1'}>
       <p className="text-sm text-muted-foreground">
         {t(isShared ? 'finance.tile.household' : 'finance.free', { month: monthName(month, today) })}
         {isPrivate ? <span className="sr-only">, {t('finance.pot.private')}</span> : null}
@@ -28,6 +38,42 @@ export default function FinanceWidget() {
         <span aria-hidden className="pt-1">
           <TileLock label="" />
         </span>
+      ) : null}
+    </div>
+  );
+  if (size === 'widget') return front;
+  const debits = upcoming(main, today).slice(0, DEBITS[size]);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-5 pt-1">
+      <div className="grid shrink-0 grid-cols-2 gap-x-8">
+        {front}
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-sm font-semibold text-muted-foreground">{t('finance.next.expense')}</p>
+          {debits.length ? (
+            <ul className="flex flex-col gap-1.5">
+              {debits.map(({ entry, day, cents }) => (
+                <li key={entry.id} className="flex items-start gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 leading-5 [overflow-wrap:anywhere]">{entry.title}</span>
+                    <span className="block text-sm leading-[18px] text-muted-foreground">{dayName(day, today)}</span>
+                  </span>
+                  <Money cents={cents} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <WidgetNote>{t('finance.tile.noDebits')}</WidgetNote>
+          )}
+        </div>
+      </div>
+      {size === 'large' ? (
+        <div className="flex min-h-0 flex-1 flex-col border-t border-border">
+          {amountsHidden || !main.some((e) => e.kind === 'expense') ? (
+            <p className="pt-4 text-[15px] text-muted-foreground">{t(amountsHidden ? 'finance.tile.chartHidden' : 'finance.chart.nothing')}</p>
+          ) : (
+            <TileChart entries={main} today={today} className="min-h-0 flex-1" />
+          )}
+        </div>
       ) : null}
     </div>
   );

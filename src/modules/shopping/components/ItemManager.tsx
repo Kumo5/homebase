@@ -81,7 +81,7 @@ export function ItemManager({
   }
 
   return (
-    <div className="max-w-2xl">
+    <div className="pc:max-w-2xl">
       <BackButton onClick={onBack}>{t('shopping.categories.back')}</BackButton>
       <PageHeader
         notFirst
@@ -98,7 +98,7 @@ export function ItemManager({
       {selecting ? null : <p className="pb-4 text-muted-foreground">{t('shopping.items.hint')}</p>}
 
       {selecting ? (
-        <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 pt-2 pb-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:pt-0 md:backdrop-blur-none">
+        <div className="sticky top-0 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-4 pt-2 pb-3 backdrop-blur pc:static pc:mx-0 pc:border-0 pc:bg-transparent pc:px-0 pc:pt-0 pc:backdrop-blur-none">
           <p className="min-w-0 flex-1 basis-40 font-semibold" aria-live="polite">
             {chosen.length ? t('shopping.select.count', { count: chosen.length }) : t('shopping.items.selectHint')}
           </p>

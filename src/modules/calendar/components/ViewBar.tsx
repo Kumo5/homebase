@@ -3,7 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { LOCALE, t } from '@/shared/i18n';
 import { toDate } from '@/shared/lib/days';
 import { animate } from '@/shared/lib/motion';
-import { useIsPhone } from '@/shared/lib/useMediaQuery';
+import { useIsApp, useIsNarrow } from '@/shared/lib/useMediaQuery';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import type { CalendarView } from '../data/periods';
@@ -55,10 +55,12 @@ export function CalendarHeader({
   /** fehlt bei Gästen */
   onCreate?: () => void;
 }) {
-  const phone = useIsPhone();
+  const narrow = useIsNarrow();
+  /** Handy und iPad: wischen oder den Titel antippen, wie überall ohne Pfeile */
+  const isApp = useIsApp();
   /** Der heutige Tag ist gewählt: „Heute“ hat nichts zu tun, behält aber seinen Platz */
   const isNow = day === today;
-  const title = periodTitle(view, day, today, phone);
+  const title = periodTitle(view, day, today, narrow);
   const { person, onPerson } = filters;
   const only = person ? (person.isMe ? t('calendar.person.onlyMe') : t('calendar.person.only', { name: nameOf(person) })) : '';
   return (
@@ -78,7 +80,7 @@ export function CalendarHeader({
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </button>
         </h1>
-        {arrows && !phone ? (
+        {arrows && !isApp ? (
           <>
             <Button variant="ghost" size="icon" onClick={() => onShift(-1)} aria-label={t(`calendar.prev.${arrows}`)}>
               <ChevronLeft />

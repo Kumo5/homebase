@@ -13,7 +13,7 @@ import { soonNotices, upcoming } from './Overview';
 
 /**
  * Kachel „Finanzen“: was im eigenen Topf frei ist; der gemeinsame nur als eine Zeile, nie vermischt. Klein zeigt bewusst keine Abbuchungen (Wunsch
- * vom 2026-12-26, ein iPad liegt herum). Breit: dazu die nächsten Abbuchungen und bald ablaufende Fristen. Groß: dazu Einnahmen, Ausgaben und ein Diagramm, alles aus demselben Topf wie oben.
+ * vom 2026-12-26, ein Bildschirm ist für alle zu sehen). Breit: dazu die nächsten Abbuchungen und bald ablaufende Fristen. Groß: dazu Einnahmen, Ausgaben und ein Diagramm, alles aus demselben Topf wie oben.
  */
 export default function FinanceTile({ size }: TileProps) {
   const data = useFinance();

@@ -65,7 +65,7 @@ export function FilterBar({
   return (
     <div className="flex flex-col gap-2">
       {priorities?.length ? (
-        <div role="group" aria-label={t('shopping.filter.priority')} className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+        <div role="group" aria-label={t('shopping.filter.priority')} className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 pc:mx-0 pc:flex-wrap pc:px-0">
           <Chip active={chosenPriorities.length === 0} onClick={() => onChange({ ...filter, priorities: null })}>
             {t('shopping.filter.all')}
           </Chip>
@@ -86,7 +86,7 @@ export function FilterBar({
         </div>
       ) : null}
       {stores.length ? (
-        <div role="group" aria-label={t('shopping.filter.store')} className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+        <div role="group" aria-label={t('shopping.filter.store')} className="-mx-4 scrollbar-none flex gap-2 overflow-x-auto px-4 pb-1 pc:mx-0 pc:flex-wrap pc:px-0">
           <Chip active={chosenStores.length === 0} onClick={() => onChange({ ...filter, stores: null })}>
             {t('shopping.filter.allStores')}
           </Chip>
