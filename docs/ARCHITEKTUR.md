@@ -315,7 +315,7 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
 - **Tabellen** (`table.ts`, `@tiptap/extension-table`): übliche Markdown-Tabellen, in jeder Zelle eine Zeile Text. Neu geschrieben wird nur
   die geänderte Zeile, bei neuen oder gelöschten Spalten die ganze Tabelle. Eingabetaste: nächste Zelle, am Ende neue Zeile, in einer
   leeren letzten Zeile geht es darunter weiter. Hat eine Zeile mehr Zellen als der Kopf, öffnet die Notiz im einfachen Textfeld.
-  Hunderte Ebenen ineinander (`isTooDeep`) zeigt auch die Leseansicht als einfachen Text.
+  Hunderte Ebenen ineinander, Riesentabellen und Tausende Zeilen am Stück (`isTooComplex`) zeigt auch die Leseansicht als einfachen Text.
 - **Fotos** (`photo.ts`, `components/PhotoView.tsx`, `NotePhoto.tsx`): `![Foto](datei:<pfad>)` allein auf einer Zeile, höchstens 20. Im Editor ein
   eigener Baustein, der nie in Listen, Zitaten oder Tabellen steht. Nur Pfade der App gelten als Foto, fremde Bilder werden nie geladen. Die Rücktaste darunter
   markiert es zuerst. Ablage und Aufräumen: SYNC.md 7a.

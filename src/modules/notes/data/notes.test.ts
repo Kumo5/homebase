@@ -8,7 +8,7 @@ import { FakeServer, type EarlyGuard } from '@/shared/sync/testing/fakeServer';
 import { TransportError, type SyncRow } from '@/shared/sync/types';
 import { cleanContent, cleanTags, deriveTitle, sameText } from './content';
 import { defaultVisibility } from './copies';
-import { applyFormat, continueList, isTooDeep, plainText, setCheck, withoutTitleLine } from './markdown';
+import { applyFormat, continueList, isTooComplex, plainText, setCheck, withoutTitleLine } from './markdown';
 import { loadNote } from '../rich/editor';
 import { checkItem, createNote, deleteNote, restoreNote, saveContent, setPinned, setVisibility } from './repository';
 import { noteWriteSchema, notesTables, type NoteRow } from './tables';
@@ -466,19 +466,40 @@ it('Freigeben ohne Textänderung lässt den Text Zeichen für Zeichen stehen', a
   await db.delete();
 });
 
-describe('Extrem Verschachteltes', () => {
+describe('Extrem Verschachteltes und Riesiges', () => {
   it('wird erkannt, bevor es gelesen wird, und öffnet im einfachen Textfeld', () => {
     for (const piece of ['>', '- ', '1. ', '*a ', '**a ', '_a ', '~a ', '*a\n', '> *a\n', '*a_ ', '[', '*[', '<u>', '[^a]: ']) {
       const text = piece.repeat(Math.floor(49_000 / piece.length));
-      expect(isTooDeep(text), piece).toBe(true);
+      expect(isTooComplex(text), piece).toBe(true);
       expect(loadNote(text), piece).toBeNull();
     }
   });
 
   it('auch über viele eingerückte Zeilen verteilt', () => {
     const text = Array.from({ length: 300 }, (_, i) => `${' '.repeat(i)}- a`).join('\n');
-    expect(isTooDeep(text)).toBe(true);
+    expect(isTooComplex(text)).toBe(true);
     expect(loadNote(text)).toBeNull();
+  });
+
+  it('auch wenn es erst am Ende wieder zugeht, bei riesigen Tabellen und Tausenden Zeilen am Stück', () => {
+    const wide = (columns: number, rows: number) => ['|a'.repeat(columns), '|-'.repeat(columns), ...Array<string>(rows).fill('a')].join('|\n');
+    for (const text of [
+      '*a\n    - '.repeat(3000) + 'a* '.repeat(3000),
+      '*a\n+ \n'.repeat(3000) + 'a* '.repeat(3000),
+      '<u>a\n    - '.repeat(1000) + 'b</u>'.repeat(1000),
+      ']'.repeat(20_000),
+      '*_a '.repeat(1500) + 'a_* '.repeat(1500),
+      '~_a '.repeat(1500) + 'a_~ '.repeat(1500),
+      ...['😀', '\u200d', '\u0301'].map((x) => `(*${x}`.repeat(1500) + `${x}*)`.repeat(1500)),
+      wide(500, 2000),
+      `${wide(100, 100)}\n\n`.repeat(3),
+      '> a\n' + 'a\n'.repeat(20_000),
+      '> a\r\n' + 'a\r\n'.repeat(15_000),
+      '> a\r' + 'a\r'.repeat(20_000),
+    ]) {
+      expect(isTooComplex(text), text.slice(0, 20)).toBe(true);
+      expect(loadNote(text), text.slice(0, 20)).toBeNull();
+    }
   });
 
   it('Gewöhnliche lange Notizen sind nie betroffen', () => {
@@ -492,8 +513,8 @@ describe('Extrem Verschachteltes', () => {
       '***',
       '~~weg~~, snake_case_name und 2*3*4',
     ];
-    lines.push('1. ~5 € Posten', '~200 g Mehl', '* Punkt', 'char *a;');
-    for (const line of lines) expect(isTooDeep(`${line}\n`.repeat(300)), line).toBe(false);
-    expect(isTooDeep(lines.join('\n').repeat(60))).toBe(false);
+    lines.push('1. ~5 € Posten', '~200 g Mehl', '* Punkt', 'char *a;', '| Milch | ~2 € |', 'Preis 5 € *inkl. MwSt.', '😀 *super* 😀 ***_wichtig_***');
+    for (const line of lines) expect(isTooComplex(`${line}\n`.repeat(600)), line).toBe(false);
+    expect(isTooComplex(lines.join('\n').repeat(60))).toBe(false);
   });
 });

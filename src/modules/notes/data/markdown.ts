@@ -7,31 +7,48 @@ const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)(?:\[([ xX])\](\s+|$))?/;
 /** Anfang der Zeile, in der `at` liegt (lastIndexOf sucht mit -1 trotzdem an Stelle 0) */
 const lineStart = (text: string, at: number) => (at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0);
 
-/** Anfänge und Enden von allem, was sich ineinander schachteln lässt, und Stellen, an denen ein Absatz endet */
-const NESTING = /\n[ \t]*(?=\n|[-+*][ \t])|[[\]]|<\/?u>|[*_~]+/g;
+/** Anfänge und Enden von allem, was sich ineinander schachteln lässt */
+const NESTING = /[[\]]|<\/?u>|\*+|_+|~+/g;
 const DEEPEST = 400;
-/** Leer, Satzzeichen, Buchstabe: Fettdruck beginnt vor dem schwereren Zeichen und endet nach ihm */
-const weight = (char = ' ') => (/\s/.test(char) ? 0 : /[\p{L}\p{N}]/u.test(char) ? 2 : 1);
+/** So viel in einem Stück (ohne Leerzeile) liest die App noch flüssig */
+const LINES_MAX = 5_000;
+const MARKS_MAX = 8_000;
+/** Zellen aller Tabellen zusammen; kurze Zeilen füllt Markdown auf die volle Breite auf */
+const CELLS_MAX = 20_000;
+/** Leer, Satzzeichen, alles andere (auch halbe Emojis): Fettdruck beginnt vor dem schwereren Zeichen und endet nach ihm */
+const weight = (char = ' ') => (/\s/.test(char) ? 0 : /[\p{P}\p{S}]/u.test(char) ? 1 : 2);
 
 /**
- * Hunderte Ebenen ineinander (`>>>>…`, `- - - …`, `*a *a …`) schreibt niemand von Hand; sie brächten die App zum Stillstand.
- * Solche Notizen werden als einfacher Text gezeigt.
+ * Hunderte Ebenen ineinander, Tabellen mit Zehntausenden Zellen und Ähnliches schreibt niemand von Hand; sie brächten die App zum
+ * Stillstand. Solche Notizen werden als einfacher Text gezeigt.
  */
-export function isTooDeep(text: string): boolean {
+export function isTooComplex(text: string): boolean {
   // Zeilenanfang aus Einrückung, Zitat- und Listenzeichen: Auch über viele Zeilen verteilt wird er mit jeder Ebene länger
   if (/^(?:[ \t>]|\[\^[^\]\n]*\]:|(?:[-+*]|\d{1,9}[.)])(?=[ \t])){200}/m.test(text)) return true;
-  // Je Art getrennt: Ein `_` beendet kein `*`
-  let open: Record<string, number> = {};
-  for (const { 0: mark, index } of text.matchAll(NESTING)) {
-    if (mark[0] === '\n') {
-      open = {};
-      continue;
+  let cells = 0;
+  for (const part of text.replace(/\r\n?/g, '\n').split(/\n[ \t]*(?=\n)/)) {
+    const lines = part.split('\n');
+    if (lines.length > LINES_MAX) return true;
+    let columns = 0;
+    for (const line of lines) {
+      if (/^[\s>|:-]*$/.test(line) && line.includes('|') && line.includes('-')) columns = Math.max(columns, line.split('|').length);
+      cells += columns;
     }
-    const kind = mark === ']' ? '[' : mark[0]!;
-    let step = mark === '[' || mark === '<u>' ? 1 : -1;
-    if (/[*_~]/.test(kind)) step = mark.length * Math.sign(weight(text[index + mark.length]) - weight(text[index - 1]));
-    open[kind] = Math.max(0, (open[kind] ?? 0) + step);
-    if (open[kind] > DEEPEST) return true;
+    if (cells > CELLS_MAX) return true;
+
+    // Je Art getrennt: Ein _ beendet kein *. Tief ist nur, was auch wieder zugeht, nicht 500-mal „~5 €“
+    const open: Record<string, number> = {};
+    const most: Record<string, number> = {};
+    let marks = 0;
+    for (const { 0: mark, index } of part.matchAll(NESTING)) {
+      if (++marks > MARKS_MAX) return true;
+      const kind = mark === ']' ? '[' : mark[0]!;
+      let step = mark === '[' || mark === '<u>' ? 1 : -1;
+      if (/[*_~]/.test(kind)) step = mark.length * Math.sign(weight(part[index + mark.length]) - weight(part[index - 1]));
+      open[kind] = Math.max(0, (open[kind] ?? 0) + step);
+      most[kind] = Math.max(most[kind] ?? 0, open[kind]);
+      if (most[kind] - open[kind] > DEEPEST) return true;
+    }
   }
   return false;
 }

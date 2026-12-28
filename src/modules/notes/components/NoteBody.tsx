@@ -3,7 +3,7 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { isTooDeep, rehypeUnderline } from '../data/markdown';
+import { isTooComplex, rehypeUnderline } from '../data/markdown';
 import { cn } from '@/shared/lib/utils';
 import { hasSidePhoto, photoFromAddress } from '../data/photoText';
 import { NotePhoto } from './NotePhoto';
@@ -152,6 +152,10 @@ class PlainOnError extends Component<{ text: string; children: ReactNode }, { fa
     return { failed: true };
   }
 
+  componentDidUpdate(before: { text: string }) {
+    if (this.state.failed && before.text !== this.props.text) this.setState({ failed: false });
+  }
+
   render() {
     return this.state.failed ? plainText(this.props.text) : this.props.children;
   }
@@ -165,7 +169,7 @@ export default function NoteBody({
   /** null = nur lesen; `offset` = Stelle des Listenpunkts im Text */
   onCheck: ((offset: number, checked: boolean) => void) | null;
 }): ReactNode {
-  if (isTooDeep(text)) return plainText(text);
+  if (isTooComplex(text)) return plainText(text);
   return (
     <CheckContext.Provider value={onCheck}>
       <div className="@container">

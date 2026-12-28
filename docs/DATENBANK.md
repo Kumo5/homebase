@@ -309,7 +309,7 @@ Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelau
 `0022` (324–349, angewendet 2026-12-25): Zwei-Faktor-Anmeldung, dazu Einladen und Konto löschen mit Zwei-Faktor. Probelauf 2026-12-25: 349/349 grün;
 dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql` stellt den alten Stand genau her.
 `0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün, danach angewendet.
-`0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`.
+`0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`. Probelauf 2026-12-28: 400/400 grün, danach angewendet.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)

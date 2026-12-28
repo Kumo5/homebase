@@ -18,7 +18,7 @@ set search_path = ''
 as $$
 declare
   uid      uuid := (select auth.uid());
-  alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';  -- 32 Zeichen, ohne 0/O und 1/I
+  alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   bytes    bytea;
   code     text := '';
   clean    text := nullif(btrim(coalesce(p_label, '')), '');
@@ -50,7 +50,6 @@ begin
     raise exception 'too_many_invitations' using errcode = '54000';
   end if;
 
-  -- 12 zufällige Zeichen: 256 ist durch 32 teilbar, also gleich verteilt
   bytes := extensions.gen_random_bytes(12);
   for i in 0..11 loop
     code := code || substr(alphabet, get_byte(bytes, i) % 32 + 1, 1);
