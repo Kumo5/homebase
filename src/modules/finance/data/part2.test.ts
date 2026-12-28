@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calendarMoney, hasCalendarDay, moneyLines } from './calendar';
-import { axisOf, budgetFor, byCategory, debitsIn, nextDue, onceCents, summary, yearOf } from './finance';
+import { budgetFor, byCategory, debitsIn, nextDue, onceCents, summary } from './finance';
 import { categoryOptions, changedValues, emptyForm, formErrors, formFrom, inputFrom, startOf } from './form';
 import type { FinanceInput } from './repository';
 import { financeWriteSchema, type FinanceRow, type Step } from './tables';
@@ -25,13 +25,13 @@ describe('Frei verfügbar mit Budgets und Einmaligem', () => {
   ];
 
   it('zieht Budgets voll ab und verrechnet sie nicht mit Einmaligem', () => {
-    expect(summary(list, DEC)).toEqual({ income: 255000, fixed: 76698, budgets: 42000, once: -15500, free: 120802 });
+    expect(summary(list, DEC, true)).toEqual({ income: 255000, fixed: 76698, budgets: 42000, once: -15500, free: 120802 });
   });
 
   it('Einmaliges zählt nur in seinem Monat, nie bei den Fixkosten', () => {
-    expect(summary(list, '2027-01-01')).toMatchObject({ fixed: 76698, budgets: 42000, once: 0, free: 136302 });
-    expect(summary(list, '2026-11-01')).toEqual({ income: 0, fixed: 0, budgets: 0, once: 0, free: 0 });
-    expect(byCategory([list[4]!], DEC)[0]!.sum).toBe(0);
+    expect(summary(list, '2027-01-01', true)).toMatchObject({ fixed: 76698, budgets: 42000, once: 0, free: 136302 });
+    expect(summary(list, DEC, false).free).toBe(120802 + 42000);
+    expect(byCategory([list[4]!], DEC)).toEqual([]);
   });
 
   it('Betrag 0 wird nicht zu −0', () => {
@@ -48,7 +48,6 @@ describe('Budget-Hinweis', () => {
   const gifts = entry('budget', [step(DEC, 5000)], { title: 'Geschenke', category: 'Geschenke' });
   it('findet das Budget ohne Groß-/Kleinschreibung, nur in Monaten, in denen es gilt', () => {
     expect(budgetFor([gifts], 'geschenke', DEC)).toBe(gifts);
-    expect(budgetFor([gifts], 'Geschenke', '2026-11-01')).toBeNull();
     expect(budgetFor([{ ...gifts, ends_on: '2026-12-31' }], 'Geschenke', '2027-01-01')).toBeNull();
     expect(budgetFor([gifts], 'Abos', DEC)).toBeNull();
     expect(budgetFor([gifts], '', DEC)).toBeNull();
@@ -77,44 +76,6 @@ describe('Abbuchungen im Zeitraum', () => {
   it('stimmt mit „nächste Abbuchung“ überein', () => {
     const e = entry('expense', [step(DEC, 100, 6, '2026-08-31')]);
     expect(debitsIn(e, today, '2027-12-31')[0]).toEqual(nextDue(e, today));
-  });
-});
-
-describe('Jahr', () => {
-  it('zählt den Takt zurück bis „gilt ab“; Jährliches nur in seinem Monat; Einmaliges extra', () => {
-    const rent = entry('expense', [step(DEC, 48000, 1, '2027-01-01')]);
-    const car = entry('expense', [step(DEC, 38400, 12, '2027-01-01')]);
-    const { months, undated } = yearOf([rent, car, once('expense', '2026-12-09', 32000), entry('budget', [step(DEC, 9)]), entry('income', [step(DEC, 9)])], DEC);
-    expect(months).toHaveLength(12);
-    expect(months[0]).toMatchObject({ month: DEC, fixed: 48000, once: 32000 });
-    expect(months[1]).toMatchObject({ fixed: 86400, once: 0 });
-    expect(months[1]!.special.map((s) => s.entry)).toEqual([car]);
-    expect(months[11]).toMatchObject({ month: '2027-11-01', fixed: 48000, special: [] });
-    expect(undated).toEqual([]);
-  });
-
-  it('ohne Abbuchungstag: Monatliches zählt, Jährliches wird gemeldet', () => {
-    const [monthly, yearly] = [entry('expense', [step(DEC, 100)]), entry('expense', [step(DEC, 1200, 12)])];
-    const { months, undated } = yearOf([monthly, yearly], DEC);
-    expect(months.map((m) => m.fixed)).toEqual(Array(12).fill(100));
-    expect(undated).toEqual([yearly]);
-  });
-
-  it('Ende vor dem Abbuchungstag: in diesem Monat geht nichts mehr ab', () => {
-    const { months } = yearOf([entry('expense', [step(DEC, 100, 1, '2026-12-15')], { ends_on: '2027-01-10' })], DEC);
-    expect(months.slice(0, 3).map((m) => m.fixed)).toEqual([100, 0, 0]);
-  });
-
-  it('Achse: runde Schritte, höchstens vier', () => {
-    for (const max of [1, 999, 1001, 70387, 108987, 250000, 999_999_999]) {
-      const { top, lines } = axisOf(max);
-      expect(lines.length).toBeLessThanOrEqual(4);
-      expect(top).toBeGreaterThanOrEqual(max);
-      expect(lines.at(-1)).toBe(top);
-      expect(lines.every((l) => /^[125]0+$/.test(String(l - (lines.indexOf(l) ? lines[lines.indexOf(l) - 1]! : 0))))).toBe(true);
-    }
-    expect(axisOf(108987).lines).toEqual([50000, 100000, 150000]);
-    expect(axisOf(0).lines).toEqual([]);
   });
 });
 
@@ -149,7 +110,7 @@ describe('Formular für Einmaliges und Budgets', () => {
   const valid = (input: FinanceInput) => financeWriteSchema.safeParse({ ...input, moved_to_private: false, deleted_at: null }).success;
 
   it('Einmaliges: nur Datum und Betrag, keine Reste aus anderen Feldern', () => {
-    const form = { ...emptyForm('expense', DEC, today), title: 'Reifen', amount: '320', once_on: '2027-02-09', cancel_by: '2027-01-01', ends_on: '2020-01-01', due: 'x' };
+    const form = { ...emptyForm('expense', today), title: 'Reifen', amount: '320', once_on: '2027-02-09', cancel_by: '2027-01-01', ends_on: '2020-01-01', slot: '3', day: '9' };
     expect(formErrors(null, form, DEC)).toEqual({});
     const input = inputFrom(null, form, DEC);
     expect(input).toMatchObject({ once_on: '2027-02-09', ends_on: null, cancel_by: null, steps: [{ from: '2027-02-01', cents: 32000, every: 1 }] });
@@ -159,15 +120,15 @@ describe('Formular für Einmaliges und Budgets', () => {
 
   it('Einmaliges öffnen und speichern ändert nichts; neuer Betrag fragt nicht „ab wann“', () => {
     const value: FinanceInput = { kind: 'expense', title: 'Reifen', category: null, steps: [step('2026-01-01', 32000)], once_on: '2026-12-09', ends_on: null, cancel_by: null, notes: null, visibility: 'private' };
-    const start = startOf(value, today, DEC)!;
-    const form = formFrom(start, DEC);
+    const start = startOf(value, DEC)!;
+    const form = formFrom(start);
     expect(inputFrom(start, form, DEC)).toEqual(value);
     expect(changedValues(start, { ...form, amount: '1' })).toBe(false);
     expect(inputFrom(start, { ...form, amount: '1' }, DEC).steps).toEqual([step(DEC, 100)]);
   });
 
   it('Budget: „Wofür?“ ist Pflicht und wird Bezeichnung und Kategorie', () => {
-    const form = { ...emptyForm('budget', DEC), amount: '300' };
+    const form = { ...emptyForm('budget'), amount: '300' };
     expect(formErrors(null, form, DEC)).toEqual({ category: expect.any(String) });
     const input = inputFrom(null, { ...form, category: 'Lebensmittel' }, DEC);
     expect(input).toMatchObject({ kind: 'budget', title: 'Lebensmittel', category: 'Lebensmittel', once_on: null });
@@ -176,10 +137,10 @@ describe('Formular für Einmaliges und Budgets', () => {
 
   it('Budget mit eigener Bezeichnung behält sie beim Ändern des Betrags, frühere Monate den alten Betrag', () => {
     const value: FinanceInput = { kind: 'budget', title: 'Wocheneinkauf', category: 'Lebensmittel', steps: [step('2026-06-01', 30000)], once_on: null, ends_on: null, cancel_by: null, notes: null, visibility: 'private' };
-    const start = startOf(value, today, DEC)!;
-    const form = formFrom(start, DEC);
+    const start = startOf(value, DEC)!;
+    const form = formFrom(start);
     expect(inputFrom(start, form, DEC)).toEqual(value);
-    const next = inputFrom(start, { ...form, amount: '320' }, DEC);
+    const next = inputFrom(start, { ...form, amount: '320', changeMonth: '2027-01-01' }, DEC);
     expect(next).toMatchObject({ title: 'Wocheneinkauf', steps: [step('2026-06-01', 30000), step('2027-01-01', 32000)] });
   });
 });

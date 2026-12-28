@@ -376,27 +376,28 @@ Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchste
 
 **Finanzen (Phase 9, Teil 1, `src/modules/finance/`, `/finanzen`):** Eine Tabelle `finance_entries`; `kind` = Einnahme, Ausgabe oder Budget,
 `once_on` gesetzt = einmalig (Teil 2 unten).
-- **Rechnen** (`data/finance.ts`): Beträge stehen als Stufen „gilt ab“ (`steps`). Summen laufen in Zwölftel-Cent, gerundet wird erst die Summe. Der Monat von
-  „läuft bis“ zählt noch ganz. Abbuchungen ergeben sich aus einem Tag und dem Rhythmus; der 31. wird in kurzen Monaten der letzte Tag.
-- **Ändern** (`data/form.ts`): Bei neuem Betrag oder Rhythmus fragt das Blatt „Ab einem Monat“ (Früheres und schon Geplantes bleibt) oder „Die alte Angabe war falsch“.
-  Nur ein neuer Tag gilt sofort. Öffnen und Speichern ohne Änderung schreibt nichts.
-- **Zwei Töpfe**, nie zusammengerechnet; Adresse `?topf=alle`, `?ansicht=einnahmen|fixkosten|budgets|einmalig`, einmalig `?eintrag=<id>` und `?neu=eintrag`. Im persönlichen Haushalt gibt es nur einen.
+- **Rechnen** (`data/finance.ts`, seit 2026-12-28, VISION 6.3b): immer ein echter Monat. `amountIn` sagt, was ein Eintrag in einem Monat zählt: Monatliches immer, auch ohne Datum und vor „gilt ab“; Selteneres
+  voll in seinen Abbuchungsmonaten (gleich `debitsIn`, also wie im Kalender), sonst `null`; ohne Monat nie (`missesMonth`, die App rät nicht); Einmaliges in seinem Monat. Der Monat von „läuft bis“ zählt bei Monatlichem
+  noch ganz. `reserveOf` („Monatlich zurücklegen“) ist nur Info. Der 31. wird in kurzen Monaten der letzte Tag.
+- **Formular** (`data/form.ts`): fragt nur Monat (`slot`) und Tag, gespeichert wird weiter ein Datum je Stufe. Unberührtes bleibt Zeichen für Zeichen, Öffnen und Speichern ohne Änderung schreibt nichts. Bei neuem Betrag oder
+  Rhythmus erscheint „Gilt ab“ (sofort oder später); schon Geplantes steht unter dem Betrag und lässt sich entfernen.
+- **Seite:** Monatswechsler (laufender Monat bis zwei Jahre voraus, wird nicht gemerkt), Übersicht, fünf Reiter mit „Zusammen“. Kündigungsfristen gelten unabhängig vom Monat, ihre Summe ist auf den Monat umgerechnet.
+  Schalter „Budgets einrechnen“: `layout.financeBudgets` im Profil, gilt auch für Kachel und Widget (dort „ohne Budgets“).
+- **Zwei Töpfe**, nie zusammengerechnet; Adresse `?topf=alle`, `?ansicht=einnahmen|fixkosten|budgets|einmalig|fristen`, einmalig `?eintrag=<id>` und `?neu=eintrag`. Im persönlichen Haushalt gibt es nur einen.
 - **Gäste:** `membersOnly` im Manifest nimmt den Bereich aus Leisten, Kacheln und Einstellungen (`RoleModules`) und schickt die Adresse zur Startseite; `membersOnly` an der
   Tabelle räumt das Gerät auf (SYNC.md 4b). Eigentlicher Schutz ist die RLS.
 - **Beträge verbergen:** je Gerät (`homebase.finance.hidden`), überall über `<Money>`; der Betrag steht dann auch nicht im Seiteninhalt. Neue Stellen mit Beträgen müssen `<Money>` benutzen.
 - **IBAN** (`data/iban.ts`): Bezeichnung, Kategorie, Notiz und Import lehnen sie ab.
 
-**Finanzen, Teil 2 (Budgets, Einmaliges, Diagramme, Kalender):** Keine DB-Änderung, `0021` kannte `budget` und `once_on` schon.
-- **Frei verfügbar** = Einnahmen − Fixkosten − Budgets ± Einmaliges des Monats (`summary`). Einmaliges zählt nur im Monat von `once_on`; `activeStep` liefert dafür
+**Finanzen, Teil 2 (Budgets, Einmaliges, Diagramm, Kalender):** Keine DB-Änderung, `0021` kannte `budget` und `once_on` schon.
+- **Frei verfügbar** = Einnahmen − Fixkosten (− Budgets, wenn eingeschaltet) ± Einmaliges des Monats (`summary`). Einmaliges zählt nur im Monat von `once_on`; `activeStep` liefert dafür
   nie eine Stufe, damit es nirgends monatlich mitläuft. Budgets und Einmaliges werden nicht verrechnet, das Formular weist nur darauf hin (`budgetFor`, je Topf).
 - **Formular:** Ein Budget hat nur „Wofür?“, das ist Bezeichnung und Kategorie zugleich. Einmaliges und Regelmäßiges lassen sich nicht ineinander umwandeln.
-- **Jahresdiagramm** (`yearOf`): Der Takt zählt innerhalb von „gilt ab“ auch vor der eingetragenen „nächsten Abbuchung“, sonst wäre der laufende Monat leer. Nicht
-  Monatliches ohne Abbuchungstag fehlt und wird darunter genannt. Von Hand gezeichnet (kein Recharts), bei „Beträge verbergen“ gibt es beide Diagramme nicht.
+- **Diagramm:** Fixkosten des gezeigten Monats nach Kategorie, von Hand gezeichnet; bei „Beträge verbergen“ fehlt es. Das Jahresdiagramm gibt es seit 2026-12-28 nicht mehr.
 - **Kalender** nur über `finance/api.ts`, gerechnet, nie kopiert: `debitsIn` zeigt Abbuchungen erst ab dem eingetragenen Termin (Vergangenes wird nicht erfunden),
   höchstens 366 Tage voraus. Schalter je Gerät (`homebase.calendar.finance`), nicht im Jahr, nichts bei Gästen oder ausgeblendetem Bereich. Privates gehört beim
   Personenfilter zu mir, Gemeinsames bleibt immer sichtbar.
-- Bekannte Grenzen: Trägt man eine spätere „nächste Abbuchung“ ein, verschwinden die früheren dieser Stufe aus dem Kalender (Summen und Diagramm bleiben).
-  Endet ein Eintrag vor seinem Abbuchungstag, zählt „frei verfügbar“ den Monat noch ganz, das Jahresdiagramm nicht.
+- Bekannte Grenzen: Monatliches, das erst später beginnt, zählt sofort mit. Der Kalender zeigt Abbuchungen erst ab dem gespeicherten Beginn.
 - Geräte mit der alten App-Fassung zeigen und zählen Budgets und Einmaliges erst nach dem Update.
 
 **Zurück-Taste:** Blätter „Alle Bereiche“ und „Startseite bearbeiten“ sind ein eigener Verlaufsschritt

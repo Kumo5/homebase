@@ -124,6 +124,20 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* iPhone und iPad geben Datumsfeldern eine feste Mindestbreite, dadurch ragten sie über ihr Nachbarfeld */
+  input:is([type="date"], [type="time"]) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:is([type="date"], [type="time"]) {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    input::-webkit-date-and-time-value {
+      text-align: left;
+    }
+  }
   .tabular {
     font-variant-numeric: tabular-nums;
   }

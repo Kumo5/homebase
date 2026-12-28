@@ -3,7 +3,7 @@ import { Wallet } from 'lucide-react';
 import type { ModuleManifest } from '@/shared/modules/types';
 import { financeTables } from './data/tables';
 
-/** Finanzplaner (Phase 9, Teil 1): Einnahmen, Fixkosten und was davon übrig bleibt. Kein Haushaltsbuch, keine IBAN. */
+/** Finanzplaner: Einnahmen, Fixkosten und was davon im Monat übrig bleibt. Kein Haushaltsbuch, keine IBAN. */
 export const financeModule: ModuleManifest = {
   id: 'finance',
   title: 'module.finance',

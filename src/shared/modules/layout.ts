@@ -46,6 +46,8 @@ export type Layout = {
   side: string[] | null;
   /** Welche Bereiche gab es, als die Leiste zuletzt angepasst wurde? Später dazugekommene erscheinen einmalig (sideOf) */
   sideKnown: string[] | null;
+  /** Finanzen: Budgets bei „Frei verfügbar“ abziehen (Schalter im Bereich Finanzen); anfangs an */
+  financeBudgets: boolean;
   /** ab wann die Startseite wieder an den Export erinnert (shared/db/exportReminder.ts) */
   exportDue?: string;
 };
@@ -80,6 +82,7 @@ const layoutSchema = z.object({
   padToday: z.boolean().nullable().catch(null),
   side: ids.nullable().catch(null),
   sideKnown: ids.nullable().catch(null),
+  financeBudgets: z.boolean().catch(true),
   exportDue: z.string().max(20).optional().catch(undefined),
 });
 
@@ -138,6 +141,7 @@ const FIELDS = [
   'padToday',
   'side',
   'sideKnown',
+  'financeBudgets',
   'exportDue',
   // Nicht mehr benutzt. Hat ein Gerät sie vor dem Update offline geändert, kommt das trotzdem noch an
   'bar',

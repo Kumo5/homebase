@@ -1,14 +1,14 @@
 import { t } from '@/shared/i18n';
+import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useToday } from '@/shared/lib/useToday';
 import { TileLock } from '@/shared/ui/home-tile';
 import type { WidgetProps } from '@/shared/modules/types';
 import { WidgetNote } from '@/shared/ui/home-widget';
-import { frontPot, monthOf } from '../data/finance';
+import { frontPot, monthOf, upcoming } from '../data/finance';
 import { useFinance, useHiddenAmounts } from '../data/hooks';
-import { TileChart } from './Charts';
+import { CategoryBars } from './Charts';
 import { dayName, monthName } from './describe';
 import { Money } from './Money';
-import { upcoming } from './Overview';
 
 /** So viele Abbuchungen haben Platz, auch mit zweizeiligen Namen */
 const DEBITS = { wide: 2, large: 3 };
@@ -21,14 +21,16 @@ export default function FinanceWidget({ size }: WidgetProps) {
   const data = useFinance();
   const today = useToday();
   const [amountsHidden] = useHiddenAmounts();
+  const withBudgets = useLayout().layout.financeBudgets;
   if (!data) return null;
   const month = monthOf(today);
-  const { main, isPrivate, isShared, free } = frontPot(data, month);
+  const { main, isPrivate, isShared, free } = frontPot(data, month, withBudgets);
+  const leavesOut = !withBudgets && main.some((e) => e.kind === 'budget');
   if (!main.length) return <WidgetNote>{t('finance.tile.none')}</WidgetNote>;
   const front = (
     <div className={size === 'widget' ? 'flex min-h-0 flex-1 flex-col justify-center gap-1' : 'flex min-w-0 flex-col gap-1'}>
       <p className="text-sm text-muted-foreground">
-        {t(isShared ? 'finance.tile.household' : 'finance.free', { month: monthName(month, today) })}
+        {t(isShared ? (leavesOut ? 'finance.tile.householdNoBudgets' : 'finance.tile.household') : leavesOut ? 'finance.free.noBudgets' : 'finance.free', { month: monthName(month, today) })}
         {isPrivate ? <span className="sr-only">, {t('finance.pot.private')}</span> : null}
       </p>
       <p className="text-[22px] leading-7 font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">
@@ -68,11 +70,8 @@ export default function FinanceWidget({ size }: WidgetProps) {
       </div>
       {size === 'large' ? (
         <div className="flex min-h-0 flex-1 flex-col border-t border-border">
-          {amountsHidden || !main.some((e) => e.kind === 'expense') ? (
-            <p className="pt-4 text-[15px] text-muted-foreground">{t(amountsHidden ? 'finance.tile.chartHidden' : 'finance.chart.nothing')}</p>
-          ) : (
-            <TileChart entries={main} today={today} className="min-h-0 flex-1" />
-          )}
+          <h3 className="pt-4 pb-3 text-sm font-semibold text-muted-foreground">{t('finance.chart.categories')}</h3>
+          {amountsHidden ? <WidgetNote>{t('finance.tile.chartHidden')}</WidgetNote> : <CategoryBars entries={main} month={month} max={3} />}
         </div>
       ) : null}
     </div>

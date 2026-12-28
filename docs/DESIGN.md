@@ -127,8 +127,7 @@ Schreibweise, gedämpfte Farbe.
 ## 4. Bedienung und Layout
 
 - **Touch-Flächen mindestens 44 × 44 px**, Listenzeilen 48 px hoch. Ausnahme: die Tage der Jahresansicht im Kalender (zwölf Monate auf einen
-  Blick); dort öffnet auch der Monatsname den Monat mit großen Feldern. Ebenso die zwölf Monatssäulen im Finanz-Jahresdiagramm: am Handy
-  schmaler, dafür über die ganze Höhe antippbar.
+  Blick); dort öffnet auch der Monatsname den Monat mit großen Feldern.
 - **Mobile first. Das Gerät entscheidet, nicht die Breite** (seit 2026-12-26, `shared/lib/device.ts`): Das iPad sieht 1:1 aus wie das Handy, nur mit mehr Luft und Breite. **Am iPad gibt es keine
   Seitenleiste und in keinem Bereich zwei Spalten**, auch nicht quer. iPad heißt auch: mini, mit Tastatur oder Maus, Android-Tablet. PC ist alles andere, auch ein Notebook mit Touch; ein schmales Fenster (< 768 px) zeigt dort
   die Handy-Fassung. Im Code: `app:` (Handy, iPad, schmales Fenster), `pc:` (ab 768 px), `pc-wide:` (ab 1024 px), `useIsApp()`; `sm:`, `md:` und `lg:` nur für reine Platzfragen.

@@ -290,12 +290,13 @@ Reihenfolge: Teil 1 → Handytest → Teil 2 → Handytest → Teil 3. Danach Fi
 - Supabase schickt ohne eigenes Postfach nur E-Mails an Mitglieder des Supabase-Teams. Nötig ist ein Versand-Postfach (Vorschlag: eigene kostenlose
   Adresse nur dafür). Das Passwort dafür trägt nur der Nutzer in Supabase ein.
 
-### 6.3b Finanzen vereinfachen (Block A im Fahrplan; zweite Fassung vom 2026-12-28 nach Änderungen des Nutzers, noch nicht bestätigt; Vorschau `docs/vorschau-finanzen-3.html`)
+### 6.3b Finanzen vereinfachen (Block A im Fahrplan; zweite Fassung, bestätigt und umgesetzt am 2026-12-28; Vorschau `docs/vorschau-finanzen-3.html`)
 Gilt vor 6.3 und vor 7.1 A, wo es abweicht. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. **Vorhandene Einträge werden nicht umgeschrieben**, nur anders gerechnet und angezeigt.
 
 **Änderungen des Nutzers (2026-12-28):** (1) nicht alles auf einer Seite, sondern oben eine kurze Übersicht und darunter Reiter. (2) Seltene Zahlungen werden nicht auf den Monat umgerechnet abgezogen,
-sondern zählen nur in ihrem Abbuchungsmonat; dazu Monatswechsler, Infozeile und „Rücklage für Seltenes“ als reine Info.
-**Bestätigt:** Einmaliges getrennt, Jahresdiagramm weg, Liste „Kündigungsfristen“.
+sondern zählen nur in ihrem Abbuchungsmonat; dazu Monatswechsler, Infozeile und Rücklage als reine Info.
+**Änderungen bei der Bestätigung (2026-12-28):** (3) **Einmaliges zählt im jeweiligen Monat mit**, der Reiter bleibt. (4) „Rücklage für Seltenes“ heißt „Monatlich zurücklegen: … €“, darunter klein wofür; Antippen erklärt es.
+**Bestätigt:** Jahresdiagramm weg, Liste „Kündigungsfristen“.
 
 **Rechnung: ein echter Monat**
 - Gerechnet wird immer für den Monat im Wechsler. Er beginnt beim laufenden Monat und geht zwei Jahre voraus. Vergangene Monate gibt es nicht.
@@ -305,8 +306,8 @@ sondern zählen nur in ihrem Abbuchungsmonat; dazu Monatswechsler, Infozeile und
   frühestens ab dem gespeicherten Beginn, genau wie im Kalender (Test: Monatsergebnis gleich `debitsIn`). Liegt die Abbuchung nach „Läuft bis“, zählt sie nicht.
 - **Seltenes ohne Monat** (vorhandene Einträge): Die App rät nicht und zählt es in keinem Monat mit. Es steht im Reiter oben mit „Monat fehlt, bitte eintragen“, in der Übersicht steht ein Hinweis.
 - „Läuft bis“ bei Monatlichem: Der letzte Monat zählt noch ganz.
-- **Frei verfügbar im Monat = Einnahmen − Fixkosten (− Budgets, wenn eingeschaltet).** Einmaliges steht getrennt und zählt nicht mit (siehe Frage).
-- **Rücklage für Seltenes** = alle seltenen Ausgaben, bei denen ab dem gezeigten Monat noch eine Abbuchung kommt, auf den Monat umgerechnet (je Eintrag gerundet: Vierteljahr durch 3, Halbjahr durch 6, Jahr durch 12), auch solche ohne
+- **Frei verfügbar im Monat = Einnahmen − Fixkosten ± Einmaliges (− Budgets, wenn eingeschaltet).**
+- **Monatlich zurücklegen** = alle seltenen Ausgaben, bei denen ab dem gezeigten Monat noch eine Abbuchung kommt, auf den Monat umgerechnet (je Eintrag gerundet: Vierteljahr durch 3, Halbjahr durch 6, Jahr durch 12), auch solche ohne
   Monat. Reine Info, wird nie abgezogen. Seltene Einnahmen werden nicht dagegen gerechnet. Ohne seltene Ausgaben fehlt die Zeile.
 - Budgets zählen jeden Monat; eines mit anderem Rhythmus (nur über Import möglich) wird auf den Monat umgerechnet.
 - Eigene Rechenfunktion. `activeStep`, `nextDue` und `debitsIn` bleiben, denn daran hängt der Kalender (Test: Kalender vorher und nachher gleich). Die Töpfe bleiben getrennt.
@@ -314,7 +315,7 @@ sondern zählen nur in ihrem Abbuchungsmonat; dazu Monatswechsler, Infozeile und
 **Seite**
 - Oben immer: Topf, Wechsler „‹ Januar 2027 ›“ (Antippen des Namens springt zum laufenden Monat), große Zahl „Frei verfügbar“, darunter Einnahmen, Fixkosten und Budgets mit dem Schalter „einrechnen“ in
   derselben Zeile. Der Balken entfällt, damit die Übersicht kurz bleibt.
-- **Infozeilen**, nur wenn es etwas gibt: „Diesen Monat zusätzlich: Autoversicherung 540,00 €“, bei Einnahmen „Diesen Monat kommt dazu: Weihnachtsgeld 1.200,00 €“, „Rücklage für Seltenes: 63,36 €/Monat“,
+- **Infozeilen**, nur wenn es etwas gibt: „Diesen Monat zusätzlich: Autoversicherung 540,00 €“, bei Einnahmen „Diesen Monat kommt dazu: Weihnachtsgeld 1.200,00 €“, „Monatlich zurücklegen: 63,36 €“,
   Fristen und Enden der nächsten 30 Tage in Orange. Mehr als zwei Namen werden zu „und 2 weitere“.
 - **Reiter:** Einnahmen, Fixkosten, Budgets, Einmalig, Kündigungsfristen. Am Handy eine Zeile zum Wischen; der gewählte rückt ins Bild. Alle Reiter gibt es immer, auch leer. Die Adressen `?ansicht=` bleiben, dazu `fristen`.
 - **Einnahmen und Fixkosten:** was im gezeigten Monat zählt mit echtem Betrag, Teures zuerst, darunter „Zusammen“. Darunter getrennt „Kommt in anderen Monaten“ mit Betrag und nächstem Monat (sonst „keine Abbuchung mehr“), nicht mitgezählt.
@@ -326,7 +327,7 @@ sondern zählen nur in ihrem Abbuchungsmonat; dazu Monatswechsler, Infozeile und
 - **PC:** links die Übersicht, rechts Reiter und Liste. iPad wie Handy.
 - **Schalter:** anfangs an, gilt für beide Töpfe und alle eigenen Haushalte, auch in Kachel und Widget (dort „ohne Budgets“, wenn aus). Für das Konto auf allen Geräten in `profiles.settings.layout`
   (Typ, Leseprüfung und `FIELDS`). Ändert nur die eigene Ansicht. Ohne Budgets ist er nicht zu sehen.
-- **Kachel und Widget:** laufender Monat, gleiche Rechnung, „Frei verfügbar im Dezember“. Klein weiter ohne Abbuchungen. Groß: Kategorien statt Jahresdiagramm, „Einmaliges“ nicht mehr bei den Zahlen.
+- **Kachel und Widget:** laufender Monat, gleiche Rechnung, „Frei verfügbar im Dezember“. Klein weiter ohne Abbuchungen. Groß: Kategorien statt Jahresdiagramm.
 - **Beträge verbergen** gilt überall, auch in Infozeilen, Rücklage, Fristen und Diagramm.
 
 **Formular**
@@ -343,14 +344,11 @@ sondern zählen nur in ihrem Abbuchungsmonat; dazu Monatswechsler, Infozeile und
 - **Betrag oder Rhythmus geändert:** eine Zeile „Gilt ab“ mit „Sofort“ (vorbelegt) oder einem späteren Monat. „Sofort“ behält frühere Beträge im Verlauf; ist der Eintrag erst diesen Monat oder später gestartet, wird
   der Betrag ersetzt. Schon geplante Änderungen bleiben. Sie stehen direkt unter dem Betrag („ab März 2027 sind 12,99 € geplant“) mit
   „Entfernen“, damit klar ist, warum sich ein späterer Monat nicht ändert. Bei Beendetem fehlt die Zeile, der Betrag wird berichtigt.
-- **Einmaliges:** Datum bleibt oben und Pflicht, Hinweis „Zählt nicht zu Frei verfügbar“. Der alte Hinweis „Beides wird abgezogen“ entfällt. „Läuft bis“ vor dem laufenden Monat: „Schon vorbei, zählt dann nicht mit“, Speichern geht trotzdem.
+- **Einmaliges:** Datum bleibt oben und Pflicht. Der Hinweis „Beides wird abgezogen“ bei Einmaligem und Budget derselben Kategorie bleibt, solange Budgets eingerechnet sind. „Läuft bis“ vor dem laufenden Monat: „Schon vorbei, zählt dann nicht mit“, Speichern geht trotzdem.
 - **Überlappung:** Die beiden Felder gibt es nicht mehr, übrige Datumsfelder stehen in eigener Zeile. Dazu eine Regel für alle Datumsfelder der App; die Ursache (vermutlich die Mindestbreite auf iPhone und
   iPad) bestätigt erst das echte Gerät.
 
-**Vorschlag von Claude (Frage):** Weil oben jetzt ein echter Monat steht, würde Einmaliges dieses Monats besser mitzählen, wie seltene Zahlungen auch. Sonst fehlen 540 € Versicherung im Betrag, 320 € für neue Reifen
-aber nicht. Im Plan und in der Vorschau steht es getrennt, wie bestätigt.
-
-**Grenzen:** Monatliches, das erst später beginnt, zählt sofort mit. Bei einer neuen Miete deshalb einen Eintrag führen und den neuen Betrag „ab März“ eintragen, sonst zählen bis zum Ende der alten beide. Neues Seltenes beginnt immer im nächsten passenden Monat, ein erst
+**Grenzen:** Fehlt der Monat nur bei einer geplanten Änderung (aus einer alten App-Fassung), hilft nur „Entfernen“ und neu eintragen. Beginnt Seltenes bewusst später und in einem kurzen Monat, wird aus Tag 31 dessen letzter Tag. Monatliches, das erst später beginnt, zählt sofort mit. Bei einer neuen Miete deshalb einen Eintrag führen und den neuen Betrag „ab März“ eintragen, sonst zählen bis zum Ende der alten beide. Neues Seltenes beginnt immer im nächsten passenden Monat, ein erst
 späterer erster Termin lässt sich nicht eingeben. Der Kalender zeigt
 Abbuchungen weiter erst ab dem gespeicherten Beginn. Geräte mit der alten App-Fassung zeigen bis zum Update die alten Summen, Daten gehen nicht verloren.
 
@@ -766,7 +764,7 @@ Entscheidung vorlegt. Je Block: erst Plan und Vorschau mit gesammelten Fragen, d
 ### 7.1 Phase 1: Funktionen
 Reihenfolge: A, dann B. Für den Rest schlägt Claude die Reihenfolge vor (7.4, noch nicht bestätigt).
 
-#### A) Finanzen (zuerst; Plan in 6.3b)
+#### A) Finanzen (umgesetzt 2026-12-28; Plan in 6.3b)
 **Geändert am 2026-12-28:** Seltene Zahlungen zählen nur in ihrem Abbuchungsmonat statt umgerechnet jeden Monat, dazu Monatswechsler und Reiter. Es gilt 6.3b.
 - Fehler: „Nächste Abbuchung“ und „Gilt ab“ überlappen im Formular für einen neuen Eintrag.
 - Einfache Rechnung: Alle regelmäßigen Einnahmen und Fixkosten zählen sofort als normaler Monat, egal wann sie abgebucht werden. Vierteljährliches, Jährliches usw. wird auf den

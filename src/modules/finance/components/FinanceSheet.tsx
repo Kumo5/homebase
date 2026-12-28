@@ -1,33 +1,36 @@
 import { useId, useState, type FormEvent } from 'react';
-import { ChevronDown, Eye, Info, Trash2, X } from 'lucide-react';
+import { ChevronDown, Eye, Info, Trash2 } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
 import { useUnsaved } from '@/shared/lib/unsaved';
 import { cn } from '@/shared/lib/utils';
+import { useLayout } from '@/shared/modules/LayoutProvider';
 import { Button } from '@/shared/ui/button';
 import { FormField } from '@/shared/ui/form-field';
 import { Label } from '@/shared/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
-import { budgetFor, isRhythm, monthOf, parseEuro, perMonth, type Kind } from '../data/finance';
+import { budgetFor, isRhythm, maxDay, monthOf, parseEuro, type Kind } from '../data/finance';
 import {
   categoryOptions,
   changedValues,
   changeMonths,
-  chosenMonth,
+  dayOf,
   emptyForm,
+  firstLater,
   formErrors,
   formFrom,
   inputFrom,
-  startMonths,
+  isEnded,
   startOf,
+  withRhythm,
   type FinanceForm,
   type FormErrors,
   isMoneyDay,
 } from '../data/form';
 import { useHiddenAmounts } from '../data/hooks';
 import { canMakePrivate, toInput, type FinanceInput } from '../data/repository';
-import { FINANCE_CATEGORY_MAX, FINANCE_NOTES_MAX, FINANCE_TITLE_MAX, RHYTHMS, type FinanceRow } from '../data/tables';
-import { money, monthName } from './describe';
+import { FINANCE_CATEGORY_MAX, FINANCE_NOTES_MAX, FINANCE_TITLE_MAX, RHYTHMS, type FinanceRow, type Step } from '../data/tables';
+import { money, monthName, slotName } from './describe';
 import { PotSwitch } from './PotSwitch';
 
 export type SheetTarget = {
@@ -76,8 +79,8 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
   const { row } = target;
   const month = monthOf(today);
   // Der Stand beim Öffnen: Ein Abgleich im Hintergrund ändert das Formular nicht
-  const [start] = useState(() => startOf(row ? toInput(row) : null, today, month));
-  const [form, setForm] = useState<FinanceForm>(() => (start ? formFrom(start, month) : emptyForm(target.kind, month, target.once ? today : null)));
+  const [start] = useState(() => startOf(row ? toInput(row) : null, month));
+  const [form, setForm] = useState<FinanceForm>(() => (start ? formFrom(start) : emptyForm(target.kind, target.once ? today : null)));
   const [errors, setErrors] = useState<FormErrors>({});
   const [busy, setBusy] = useState(false);
   useUnsaved(form);
@@ -85,7 +88,7 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
   const [revealed, setRevealed] = useState(!start);
   const masked = amountsHidden && !revealed;
   const [ownCategory, setOwnCategory] = useState(false);
-  const [more, setMore] = useState(() => Boolean((!form.once && (form.cancel_by || form.ends_on)) || form.notes));
+  const [more, setMore] = useState(() => Boolean((!form.once && (form.cancel_by || form.ends_on || (form.every === 1 && form.day))) || form.notes));
 
   const patch = (values: Partial<FinanceForm>) => {
     setForm((prev) => ({ ...prev, ...values }));
@@ -93,20 +96,26 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
   };
 
   const isBudget = form.kind === 'budget';
+  const { layout } = useLayout();
   // Nur ein Hinweis: Einmaliges und Budget werden nicht verrechnet. Töpfe bleiben getrennt.
   const budget =
-    form.kind === 'expense' && form.once && isMoneyDay(form.once_on)
+    layout.financeBudgets && form.kind === 'expense' && form.once && isMoneyDay(form.once_on)
       ? budgetFor(entries.filter((e) => personal || e.visibility === form.visibility), form.category, monthOf(form.once_on))
       : null;
   const options = categoryOptions(form.kind, entries);
   // Die eigene Schreibweise des Eintrags steht immer zur Wahl
   if (form.category && !ownCategory && !options.includes(form.category)) options.unshift(form.category);
 
-  const cents = parseEuro(form.amount);
-  const changed = changedValues(start, form) && cents !== null;
-  const months = start && changed ? changeMonths(start, form, month) : [];
-  const changeMonth = start && changed ? chosenMonth(start, form, month) : undefined;
+  const ended = isEnded(form, month);
+  const asksWhen = start !== null && changedValues(start, form) && parseEuro(form.amount) !== null && !ended;
   const steps = start?.input.steps ?? [];
+  const planned = steps.filter((s) => s.from > start!.edited.from && !form.removed.includes(s.from));
+  const past = steps.filter((s) => s.from <= start!.edited.from);
+  const rare = !isBudget && !form.once && form.every > 1;
+  const side = form.kind === 'income' ? 'income' : 'expense';
+  const first = rare ? firstLater(start, form, month) : null;
+  const stepText = (key: 'finance.planned' | 'finance.history.row', s: Step) =>
+    t(key, { month: monthName(s.from, today, true), amount: masked ? t('finance.amounts.masked') : money(s.cents), rhythm: t(`finance.rhythm.${s.every}`) });
   const locked = row !== null && row.visibility === 'household' && !canMakePrivate(row, userId);
   const visibilityHint =
     row && form.visibility !== row.visibility
@@ -166,18 +175,30 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
       onChange={(e) => patch({ once_on: e.target.value })}
     />
   );
-  const fromField = (
+  const dayField = (label: string, hint?: string) => (
     <div className="flex min-w-0 flex-col gap-2">
-      <Label htmlFor={`${id}-from`} className="text-[15px]">
-        {t('finance.field.from')}
+      <Label htmlFor={`${id}-day`} className="text-[15px]">
+        {label}
       </Label>
-      <select id={`${id}-from`} value={form.from} onChange={(e) => patch({ from: e.target.value })} className={selectClass}>
-        {startMonths(start, month).map((m) => (
-          <option key={m} value={m}>
-            {monthName(m, today, true)}
+      <select
+        id={`${id}-day`}
+        value={rare ? dayOf(form) : form.day}
+        aria-describedby={hint ? `${id}-day-hint` : undefined}
+        onChange={(e) => patch({ day: e.target.value })}
+        className={selectClass}
+      >
+        {rare ? null : <option value="">{t('finance.field.dayNone')}</option>}
+        {Array.from({ length: maxDay(form.every, form.slot ? Number(form.slot) : null) }, (_, i) => (
+          <option key={i} value={i + 1}>
+            {i + 1}.
           </option>
         ))}
       </select>
+      {hint ? (
+        <p id={`${id}-day-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
   const categoryField = (
@@ -238,7 +259,7 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
               onClick={() => {
                 if (kind === form.kind) return;
                 setOwnCategory(false);
-                patch({ kind, category: '', cancel_by: '', ...(kind === 'budget' ? { once: false, every: 1, due: '' } : {}) });
+                patch({ kind, category: '', cancel_by: '', ...(kind === 'budget' ? { once: false, every: 1, slot: '', day: '' } : {}) });
               }}
               className={cn(
                 'min-h-11 rounded-lg px-2 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
@@ -266,11 +287,9 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
       )}
 
       <div className="flex flex-col gap-2">
-        <div className="grid grid-cols-2 items-start gap-3">
+        <div className={cn('grid items-start gap-3', !isBudget && 'grid-cols-2')}>
           {amountField}
-          {isBudget ? (
-            fromField
-          ) : start && form.once ? (
+          {isBudget ? null : start && form.once ? (
             onceField
           ) : (
             <div className="flex min-w-0 flex-col gap-2">
@@ -283,7 +302,7 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
                 onChange={(e) => {
                   const every = Number(e.target.value);
                   if (e.target.value === ONCE) patch({ once: true, once_on: form.once_on || today });
-                  else if (isRhythm(every)) patch({ once: false, every });
+                  else if (isRhythm(every)) patch({ once: false, ...withRhythm(start, form, every) });
                 }}
                 className={selectClass}
               >
@@ -299,48 +318,41 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
           )}
         </div>
         {isBudget ? <p className="text-sm text-muted-foreground">{t('finance.budget.hint')}</p> : null}
-        {!form.once && form.every > 1 && cents !== null && !masked ? (
-          <p className="text-sm text-muted-foreground">
-            {t('finance.perMonth', { amount: money(perMonth({ from: month, cents, every: form.every })) })}
+        {planned.map((s) => (
+          <p key={s.from} className="flex min-h-11 items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span className="min-w-0">{stepText('finance.planned', s)}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              className="shrink-0 text-primary"
+              aria-label={t('finance.history.remove', { month: monthName(s.from, today, true) })}
+              onClick={() => patch({ removed: [...form.removed, s.from] })}
+            >
+              {t('finance.planned.remove')}
+            </Button>
           </p>
-        ) : null}
+        ))}
       </div>
 
-      {start && changed ? (
-        <fieldset className="flex flex-col gap-2 rounded-xl bg-mod-finance/10 p-3">
-          <legend className="float-left pb-1 font-semibold">{t('finance.change.title')}</legend>
-          <ModeOption
-            name={`${id}-mode`}
-            checked={form.mode === 'from'}
-            onSelect={() => patch({ mode: 'from' })}
-            label={t('finance.change.from')}
-            hint={t('finance.change.fromHint', {
-              amount: masked ? t('finance.amounts.masked') : money(start.edited.cents),
-              rhythm: t(`finance.rhythm.${start.edited.every}`),
-            })}
-          />
-          {form.mode === 'from' ? (
-            <select
-              value={changeMonth}
-              onChange={(e) => patch({ changeMonth: e.target.value })}
-              aria-label={t('finance.change.month')}
-              className={selectClass}
-            >
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {monthName(m, today, true)}
-                </option>
-              ))}
-            </select>
+      {asksWhen ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-change`} className="text-[15px]">
+            {t('finance.field.from')}
+          </Label>
+          <select id={`${id}-change`} value={form.changeMonth} onChange={(e) => patch({ changeMonth: e.target.value })} className={selectClass}>
+            <option value="">{t('finance.change.now')}</option>
+            {changeMonths(start, month).map((m) => (
+              <option key={m} value={m}>
+                {monthName(m, today, true)}
+              </option>
+            ))}
+          </select>
+          {form.changeMonth ? (
+            <p className="text-sm text-muted-foreground">
+              {t('finance.change.until', { amount: masked ? t('finance.amounts.masked') : money(start.edited.cents), rhythm: t(`finance.rhythm.${start.edited.every}`) })}
+            </p>
           ) : null}
-          <ModeOption
-            name={`${id}-mode`}
-            checked={form.mode === 'fix'}
-            onSelect={() => patch({ mode: 'fix' })}
-            label={t('finance.change.fix')}
-            hint={t('finance.change.fixHint')}
-          />
-        </fieldset>
+        </div>
       ) : null}
       {errors.steps ? (
         <p role="alert" className="text-sm font-medium text-destructive">
@@ -371,57 +383,39 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
             ) : null}
           </div>
         </div>
-      ) : isBudget ? null : (
-        <div className="grid grid-cols-2 items-start gap-3">
-          <FormField
-            id={`${id}-due`}
-            label={t(form.kind === 'income' ? 'finance.field.due.income' : 'finance.field.due.expense')}
-            type="date"
-            value={form.due}
-            min="1900-01-01"
-            max="2199-12-31"
-            error={errors.due}
-            className="min-w-0"
-            onChange={(e) => patch({ due: e.target.value })}
-          />
-          {fromField}
+      ) : rare ? (
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-[1fr_96px] items-start gap-3">
+            <div className="flex min-w-0 flex-col gap-2">
+              <Label htmlFor={`${id}-slot`} className="text-[15px]">
+                {t(`finance.field.slot.${side}`)}
+              </Label>
+              <select
+                id={`${id}-slot`}
+                value={form.slot}
+                aria-invalid={errors.slot ? true : undefined}
+                aria-describedby={`${id}-slot-hint`}
+                onChange={(e) => patch({ slot: e.target.value })}
+                className={cn(selectClass, 'aria-invalid:border-destructive')}
+              >
+                {/* Einmal gewählt, bleibt es ein Monat: Leer zählte der Eintrag nirgends mit */}
+                {form.slot ? null : <option value="">{t('finance.field.slotChoose')}</option>}
+                {Array.from({ length: form.every }, (_, i) => (
+                  <option key={i} value={i}>
+                    {slotName(i, form.every)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {dayField(t('finance.field.day'))}
+          </div>
+          <p id={`${id}-slot-hint`} role={errors.slot ? 'alert' : undefined} className={cn('text-sm', errors.slot ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+            {errors.slot ??
+              (form.slot
+                ? `${form.every === 12 ? t('finance.field.slotHint.one', { month: slotName(Number(form.slot), 12) }) : t('finance.field.slotHint.many')}${first ? ` ${t('finance.field.slotFirst', { month: monthName(first, today, true) })}` : ''}`
+                : t('finance.field.slotUnknown'))}
+          </p>
         </div>
-      )}
-
-      {steps.length > 1 ? (
-        <section aria-label={t('finance.history')} className="flex flex-col">
-          <h3 className="text-[15px] font-medium">{t('finance.history')}</h3>
-          <ul>
-            {steps.map((s) => {
-              const removed = form.removed.includes(s.from);
-              const later = s.from > start!.edited.from;
-              const name = monthName(s.from, today, true);
-              return removed ? null : (
-                <li key={s.from} className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
-                  <span className={s === start!.edited ? 'font-medium' : 'text-muted-foreground'}>
-                    {t('finance.history.row', {
-                      month: name,
-                      amount: masked ? t('finance.amounts.masked') : money(s.cents),
-                      rhythm: t(`finance.rhythm.${s.every}`),
-                    })}
-                  </span>
-                  {later ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('finance.history.remove', { month: name })}
-                      title={t('finance.history.remove', { month: name })}
-                      onClick={() => patch({ removed: [...form.removed, s.from] })}
-                    >
-                      <X aria-hidden />
-                    </Button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
       ) : null}
 
       {form.once || isBudget ? null : categoryField}
@@ -434,11 +428,12 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
           onClick={() => setMore(!more)}
           className="flex min-h-11 items-center gap-2 self-start rounded-lg font-semibold text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
-          {t(form.once ? 'finance.field.notes' : form.kind === 'expense' ? 'finance.field.more.expense' : 'finance.field.more.income')}
+          {t(form.once ? 'finance.field.notes' : 'finance.field.more')}
           <ChevronDown aria-hidden className={cn('size-4 transition-transform', more && 'rotate-180')} />
         </button>
         <div id={`${id}-more`} hidden={!more} className={cn(more && 'flex flex-col gap-5')}>
-          <div className={form.once ? 'hidden' : 'grid grid-cols-2 items-start gap-3'}>
+          {isBudget || rare || form.once ? null : dayField(t(`finance.field.day.${side}`), t(side === 'income' ? 'finance.field.dayHint.income' : 'finance.field.dayHint'))}
+          <div className={form.once ? 'hidden' : 'flex flex-col gap-5'}>
             {form.kind === 'expense' ? (
               <FormField
                 id={`${id}-cancel`}
@@ -460,6 +455,7 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
               min="1900-01-01"
               max="2199-12-31"
               error={errors.ends_on}
+              hint={ended ? t('finance.field.ended') : undefined}
               className="min-w-0"
               onChange={(e) => patch({ ends_on: e.target.value })}
             />
@@ -484,6 +480,16 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
               </p>
             ) : null}
           </div>
+          {past.length > 1 ? (
+            <section aria-label={t('finance.history')}>
+              <h3 className="text-[15px] font-medium">{t('finance.history')}</h3>
+              <ul className="pt-1 text-sm leading-7 text-muted-foreground">
+                {past.map((s) => (
+                  <li key={s.from}>{stepText('finance.history.row', s)}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
 
@@ -511,17 +517,5 @@ function Fields({ target, today, userId, entries, personal, onSave, onDelete }: 
         </Button>
       </div>
     </form>
-  );
-}
-
-function ModeOption({ name, checked, onSelect, label, hint }: { name: string; checked: boolean; onSelect: () => void; label: string; hint: string }) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3">
-      <input type="radio" name={name} checked={checked} onChange={onSelect} className="mt-0.5 size-5 shrink-0 accent-primary" />
-      <span className="min-w-0">
-        <span className="block font-medium">{label}</span>
-        <span className="block text-sm text-muted-foreground">{hint}</span>
-      </span>
-    </label>
   );
 }

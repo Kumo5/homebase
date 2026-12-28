@@ -1,15 +1,15 @@
 import { CalendarClock, Plus, Wallet } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useToday } from '@/shared/lib/useToday';
 import type { TileProps } from '@/shared/modules/types';
 import { HomeTileSkeleton, TileAction, TileFrame, TileLink, TileList, TileLock, TileNote, TileText } from '@/shared/ui/home-tile';
-import { frontPot, monthOf, summary } from '../data/finance';
+import { frontPot, monthOf, soonNotices, summary, upcoming } from '../data/finance';
 import { useFinance, useHiddenAmounts } from '../data/hooks';
 import type { FinanceRow } from '../data/tables';
-import { TileChart } from './Charts';
+import { CategoryBars } from './Charts';
 import { dayName, monthName, noticeText } from './describe';
 import { Money } from './Money';
-import { soonNotices, upcoming } from './Overview';
 
 /**
  * Kachel „Finanzen“: was im eigenen Topf frei ist; der gemeinsame nur als eine Zeile, nie vermischt. Klein zeigt bewusst keine Abbuchungen (Wunsch
@@ -19,17 +19,20 @@ export default function FinanceTile({ size }: TileProps) {
   const data = useFinance();
   const today = useToday();
   const [amountsHidden] = useHiddenAmounts();
+  const withBudgets = useLayout().layout.financeBudgets;
   if (!data) return <HomeTileSkeleton size={size} />;
   const month = monthOf(today);
-  const { main, own, shared, isPrivate, isShared, free } = frontPot(data, month);
+  const { main, own, shared, isPrivate, isShared, free } = frontPot(data, month, withBudgets);
   const address = `/finanzen${isShared ? '?topf=alle' : ''}`;
+  const leavesOut = (pot: typeof main) => !withBudgets && pot.some((e) => e.kind === 'budget');
+  const sharedLabel = leavesOut(shared) ? 'finance.tile.householdNoBudgets' : 'finance.tile.household';
   const names = { month: monthName(month, today) };
 
   const lead = main.length
     ? [
         <TileLink key="free" to={address}>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm leading-[18px] text-muted-foreground">{t(isShared ? 'finance.tile.household' : 'finance.free', names)}</span>
+            <span className="block truncate text-sm leading-[18px] text-muted-foreground">{t(isShared ? sharedLabel : leavesOut(main) ? 'finance.free.noBudgets' : 'finance.free', names)}</span>
             <span className="block text-[21px] leading-[25px] font-bold tracking-[-0.02em]">
               <Money cents={free} />
             </span>
@@ -39,8 +42,8 @@ export default function FinanceTile({ size }: TileProps) {
         ...(own.length && shared.length
           ? [
               <TileLink key="shared" to="/finanzen?topf=alle">
-                <TileText>{t('finance.tile.household', names)}</TileText>
-                <Money cents={summary(shared, month).free} />
+                <TileText>{t(sharedLabel, names)}</TileText>
+                <Money cents={summary(shared, month, withBudgets).free} />
               </TileLink>,
             ]
           : []),
@@ -76,12 +79,12 @@ export default function FinanceTile({ size }: TileProps) {
   }
 
   const notices = soonNotices(main, today);
-  const { income, fixed, budgets, once } = summary(main, month);
+  const { income, fixed, budgets, once } = summary(main, month, withBudgets);
   const figures = [
     { key: 'income', cents: income },
     { key: 'expense', cents: -fixed },
-    ...(main.some((e) => e.kind === 'budget') ? [{ key: 'budget', cents: -budgets } as const] : []),
-    ...(main.some((e) => e.once_on) ? [{ key: 'once', cents: once } as const] : []),
+    ...(withBudgets && main.some((e) => e.kind === 'budget') ? [{ key: 'budget', cents: -budgets } as const] : []),
+    ...(once ? [{ key: 'once', cents: once } as const] : []),
   ] as const;
   return (
     <TileFrame {...head} size={size}>
@@ -122,11 +125,10 @@ export default function FinanceTile({ size }: TileProps) {
               </div>
             ))}
           </dl>
-          {amountsHidden || !main.some((e) => e.kind === 'expense') ? (
-            <p className="pt-3 text-sm text-muted-foreground">{t(amountsHidden ? 'finance.tile.chartHidden' : 'finance.chart.nothing')}</p>
-          ) : (
-            <TileChart entries={main} today={today} className="min-h-0 flex-1 pb-1" />
-          )}
+          <div className="min-h-0 flex-1 pt-3">
+            <h3 className="pb-2 text-sm font-semibold text-muted-foreground">{t('finance.chart.categories')}</h3>
+            {amountsHidden ? <p className="text-sm text-muted-foreground">{t('finance.tile.chartHidden')}</p> : <CategoryBars entries={main} month={month} max={4} />}
+          </div>
         </div>
       ) : null}
     </TileFrame>

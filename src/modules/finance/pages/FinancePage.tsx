@@ -1,35 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Info, Plus, Users, Wallet } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
-import { hasListBelow } from '@/shared/lib/homeEntry';
 import { useFadeOnChange } from '@/shared/lib/motion';
 import { useIsWidePc } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
+import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useData } from '@/shared/sync/DataProvider';
-import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
-import { monthName } from '../components/describe';
-import { EntryList } from '../components/EntryList';
+import { CategoryChart } from '../components/Charts';
+import { EntryList, NoticeList } from '../components/EntryList';
 import { FinanceSheet, type SheetTarget } from '../components/FinanceSheet';
-import { EyeButton, WithMoney } from '../components/Money';
+import { FinanceTabs } from '../components/FinanceTabs';
+import { EyeButton } from '../components/Money';
 import { OnceList } from '../components/OnceList';
-import { Overview } from '../components/Overview';
+import { MonthSwitch, Overview } from '../components/Overview';
 import { PotSwitch } from '../components/PotSwitch';
-import { viewOf, type View } from '../components/views';
-import { monthOf, summary, type Pot } from '../data/finance';
+import { viewOf, VIEWS, type View } from '../components/views';
+import { monthOf, type Pot } from '../data/finance';
 import { useFinance } from '../data/hooks';
 import { createEntry, deleteEntry, restoreEntry, updateEntry, type FinanceInput } from '../data/repository';
 import type { FinanceRow } from '../data/tables';
 
-const ADDRESS: Record<View, string> = { income: 'einnahmen', expense: 'fixkosten', budget: 'budgets', once: 'einmalig' };
-const VIEWS = Object.keys(ADDRESS) as View[];
+const ADDRESS: Record<View, string> = { income: 'einnahmen', expense: 'fixkosten', budget: 'budgets', once: 'einmalig', notice: 'fristen' };
 
 function showError(error: unknown, context: string) {
   reportError(error, context);
@@ -37,8 +36,8 @@ function showError(error: unknown, context: string) {
 }
 
 /**
- * Finanzen. Adresse: `topf=alle` = der gemeinsame Topf, `ansicht=einnahmen|fixkosten|budgets|einmalig` = die Liste
- * (Handy und iPad als eigener Schritt, sonst daneben), einmalig `eintrag=<id>` und `neu=eintrag`.
+ * Finanzen: oben Monat und „Frei verfügbar“, darunter fünf Reiter. Adresse: `topf=alle` = der gemeinsame Topf,
+ * `ansicht=einnahmen|fixkosten|budgets|einmalig|fristen` = der Reiter, einmalig `eintrag=<id>` und `neu=eintrag`.
  */
 export default function FinancePage() {
   const { householdId } = useData();
@@ -51,25 +50,26 @@ function FinanceContent() {
   const ctx = { userId, householdId };
   const data = useFinance();
   const today = useToday();
-  const navigate = useNavigate();
+  const { layout, change } = useLayout();
   const [params, setParams] = useSearchParams();
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const wide = useIsWidePc();
+  // Vergangene Monate gibt es nicht; steht die Seite über den Monatswechsel offen, rückt sie mit
+  const [chosen, setChosen] = useState(monthOf(today));
+  const month = chosen > today ? chosen : monthOf(today);
 
   const pot: Pot = params.get('topf') === 'alle' && !data?.personal ? 'household' : 'private';
   const wanted = params.get('ansicht');
-  const view: View | null = VIEWS.find((v) => ADDRESS[v] === wanted) ?? null;
-  const potRef = useFadeOnChange<HTMLDivElement>(`${pot}:${view}`);
+  const view: View = VIEWS.find((v) => ADDRESS[v] === wanted) ?? 'expense';
+  const potRef = useFadeOnChange<HTMLDivElement>(pot);
+  const listRef = useFadeOnChange<HTMLDivElement>(`${view}:${month}`);
   const entries = useMemo(
     () => (data?.entries ?? []).filter((e) => data?.personal || e.visibility === pot),
     [data, pot],
   );
 
-  const search = (next: Pot, kind: View | null) => {
-    const query = new URLSearchParams({ ...(next === 'household' ? { topf: 'alle' } : {}), ...(kind ? { ansicht: ADDRESS[kind] } : {}) });
-    return query.toString();
-  };
-  const showPot = (next: Pot, kind = view) => setParams(search(next, kind), { replace: true });
+  const show = (next: Pot, tab = view) =>
+    setParams(new URLSearchParams({ ...(next === 'household' ? { topf: 'alle' } : {}), ansicht: ADDRESS[tab] }), { replace: true });
 
   const openId = params.get('eintrag');
   const wantsNew = params.get('neu') === 'eintrag';
@@ -83,6 +83,7 @@ function FinanceContent() {
         const next = new URLSearchParams(prev);
         next.delete('eintrag');
         next.delete('neu');
+        if (row) next.set('ansicht', ADDRESS[viewOf(row)]);
         if (row?.visibility === 'household' && !data.personal) next.set('topf', 'alle');
         return next;
       },
@@ -93,7 +94,7 @@ function FinanceContent() {
   if (!data) return <LoadingScreen label={t('module.finance')} />;
 
   const open = (row: FinanceRow) => setSheet({ row, kind: row.kind });
-  const add = () => setSheet({ row: null, kind: view === 'once' || !view ? 'expense' : view, once: view === 'once' });
+  const add = () => setSheet({ row: null, kind: view === 'once' || view === 'notice' ? 'expense' : view, once: view === 'once' });
 
   async function save(input: FinanceInput, base: FinanceInput | null) {
     if (!sheet) return;
@@ -102,9 +103,9 @@ function FinanceContent() {
       setSheet(null);
       // Neues ist immer erst privat, und beim Umstellen wandert der Eintrag: dorthin mitgehen, sonst wirkt er verschwunden
       const nextPot = data?.personal ? pot : saved.visibility;
-      // Steht eine Liste offen, zu der er nicht gehört, ebenso
-      const nextView = (view || wide) && viewOf(saved) !== (view ?? 'expense') ? viewOf(saved) : view;
-      if (nextPot !== pot || nextView !== view) showPot(nextPot, nextView);
+      // Ebenso der Reiter; bei den Fristen bleibt man, solange der Eintrag dort steht
+      const nextView = view === 'notice' && saved.cancel_by ? view : viewOf(saved);
+      if (nextPot !== pot || nextView !== view) show(nextPot, nextView);
     } catch (error) {
       showError(error, 'Finanzen speichern');
     }
@@ -122,46 +123,19 @@ function FinanceContent() {
     }
   }
 
-  const back = () =>
-    hasListBelow() ? void navigate(-1) : setParams(search(pot, null), { replace: true });
-  const listOnly = view !== null && !wide;
-  const listed: View = view ?? 'expense';
-  const sums = summary(entries, monthOf(today));
   const addButton = (className: string) => (
     <Button onClick={add} className={className}>
       <Plus />
       {t('finance.new')}
     </Button>
   );
-  const list = (
-    <section className="flex min-w-0 flex-col gap-3">
-      {listOnly ? null : <h2 className="text-[19px] font-semibold">{t(`finance.${listed}`)}</h2>}
-      <p className="text-muted-foreground">
-        {listed === 'once' ? (
-          <WithMoney text={t('finance.once.sum').replace('{month}', monthName(monthOf(today), today))} cents={sums.once} signed />
-        ) : (
-          <WithMoney text={t(listed === 'budget' ? 'finance.budget.together' : 'finance.together')} cents={{ income: sums.income, expense: sums.fixed, budget: sums.budgets }[listed]} />
-        )}
-      </p>
-      {listed === 'once' ? <OnceList entries={entries} today={today} onOpen={open} /> : <EntryList kind={listed} entries={entries} today={today} onOpen={open} />}
-      {listed === 'budget' ? (
-        <p className="flex gap-3 px-1 text-[15px] text-muted-foreground">
-          <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
-          {t('finance.budget.note')}
-        </p>
-      ) : null}
-    </section>
-  );
+  const shared = { entries, today, month, onOpen: open };
 
   return (
     <>
-      {listOnly ? (
-        <BackButton onClick={back}>{t('finance.back')}</BackButton>
-      ) : null}
       <PageHeader
-        title={t(listOnly ? `finance.${listed}` : 'module.finance')}
-        notFirst={listOnly}
-        topActions={!listOnly}
+        title={t('module.finance')}
+        topActions
         actions={
           <>
             <EyeButton />
@@ -171,19 +145,38 @@ function FinanceContent() {
       />
       <div ref={potRef} className={cn('flex flex-col gap-4 app:pb-16', !wide && 'pc:max-w-3xl')}>
         {data.personal ? null : (
-          <PotSwitch value={pot} onChange={(next) => showPot(next)} label={t('finance.pot.label')} className="w-full max-w-md" />
+          <PotSwitch value={pot} onChange={(next) => show(next)} label={t('finance.pot.label')} className="w-full max-w-md" />
         )}
         {!entries.length ? (
           <EmptyState icon={Wallet} accent="finance" title={t('finance.empty.title')} text={t(`finance.empty.${pot}`)} />
-        ) : listOnly ? (
-          list
         ) : (
-          <div className={cn(wide && 'grid grid-cols-2 items-start gap-6')}>
-            <Overview entries={entries} today={today} linkTo={(kind) => `/finanzen?${search(pot, kind)}`} active={wide ? listed : null} onOpen={open} />
-            {wide ? list : null}
+          <div className={cn(wide ? 'grid grid-cols-[2fr_3fr] items-start gap-6' : 'flex flex-col gap-4')}>
+            <div className="flex min-w-0 flex-col gap-4">
+              <MonthSwitch month={month} today={today} onChange={setChosen} />
+              <Overview {...shared} withBudgets={layout.financeBudgets} onBudgets={(on) => change(() => ({ financeBudgets: on }))} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-4">
+              <FinanceTabs active={view} onChange={(tab) => show(pot, tab)} />
+              <div ref={listRef} className="flex flex-col gap-4">
+                {view === 'once' ? (
+                  <OnceList {...shared} />
+                ) : view === 'notice' ? (
+                  <NoticeList entries={entries} today={today} onOpen={open} />
+                ) : (
+                  <EntryList key={view} kind={view} {...shared} />
+                )}
+                {view === 'expense' ? <CategoryChart entries={entries} month={month} /> : null}
+                {view === 'budget' ? (
+                  <p className="flex gap-3 px-1 text-[15px] text-muted-foreground">
+                    <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
+                    {t('finance.budget.note')}
+                  </p>
+                ) : null}
+              </div>
+            </div>
           </div>
         )}
-        {pot === 'household' && !data.personal && !listOnly ? (
+        {pot === 'household' && !data.personal ? (
           <p className="flex pc:max-w-3xl gap-3 px-1 text-[15px] text-muted-foreground">
             <Users aria-hidden className="mt-0.5 size-5 shrink-0" />
             {t('finance.pot.householdNote', { name: households.find((h) => h.id === householdId)?.name ?? '' })}

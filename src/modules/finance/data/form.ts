@@ -2,8 +2,8 @@ import { nameKey } from '@/shared/catalog/names';
 import { t } from '@/shared/i18n';
 import { isDayBetween } from '@/shared/lib/days';
 import {
-  addMonths, changeFrom, correct, currentStep, dueFromShown, dueInRhythm, euroInput, firstSteps, monthOf, nextDue, parseEuro, stepAt, withNewDay,
-  type Kind, type StepValues,
+  addMonths, changeFrom, currentStep, dueAt, euroInput, firstSteps, maxDay, monthOf, parseEuro, slotMonth, slotOf, withDay, withNewDay,
+  type Kind,
 } from './finance';
 import { containsIban } from './iban';
 import type { FinanceInput } from './repository';
@@ -19,11 +19,11 @@ export type FinanceForm = {
   title: string;
   amount: string;
   every: Rhythm;
-  due: string;
-  /** erster Monat, der zählt */
-  from: string;
-  /** Betrag oder Rhythmus geändert: ab einem Monat, oder war die alte Angabe falsch? */
-  mode: 'from' | 'fix';
+  /** „Abgebucht im“ bei Selteneres als monatlich: Monat im Takt (`slotOf`), leer = noch nicht gewählt */
+  slot: string;
+  /** Tag im Monat, nur für den Kalender; leer = monatlich kein fester Tag, sonst der 1. */
+  day: string;
+  /** Betrag oder Rhythmus geändert: leer = sofort, sonst ab diesem späteren Monat */
   changeMonth: string;
   category: string;
   ends_on: string;
@@ -34,17 +34,19 @@ export type FinanceForm = {
   removed: string[];
 };
 
-export type FormErrors = Partial<Record<'title' | 'amount' | 'once_on' | 'due' | 'category' | 'cancel_by' | 'ends_on' | 'notes' | 'steps', string>>;
+export type FormErrors = Partial<Record<'title' | 'amount' | 'once_on' | 'slot' | 'category' | 'cancel_by' | 'ends_on' | 'notes' | 'steps', string>>;
 
 /** Der gespeicherte Eintrag beim Öffnen; null = neu */
-export type FormStart = { input: FinanceInput; edited: Step; due: string } | null;
+export type FormStart = { input: FinanceInput; edited: Step; slot: string; day: string } | null;
 
-export function startOf(input: FinanceInput | null, today: string, month: string): FormStart {
+export function startOf(input: FinanceInput | null, month: string): FormStart {
   if (!input) return null;
-  return { input, edited: currentStep(input.steps, month), due: input.once_on ? '' : (nextDue(input, today)?.day ?? '') };
+  const edited = currentStep(input.steps, month);
+  const { due, every } = edited;
+  return { input, edited, slot: due && every > 1 ? String(slotOf(due, every)) : '', day: due ? String(Number(due.slice(8))) : '' };
 }
 
-export function emptyForm(kind: Kind, month: string, once: string | null = null): FinanceForm {
+export function emptyForm(kind: Kind, once: string | null = null): FinanceForm {
   return {
     kind,
     once: once !== null,
@@ -52,10 +54,9 @@ export function emptyForm(kind: Kind, month: string, once: string | null = null)
     title: '',
     amount: '',
     every: 1,
-    due: '',
-    from: month,
-    mode: 'from',
-    changeMonth: addMonths(month, 1),
+    slot: '',
+    day: '',
+    changeMonth: '',
     category: '',
     ends_on: '',
     cancel_by: '',
@@ -66,7 +67,7 @@ export function emptyForm(kind: Kind, month: string, once: string | null = null)
   };
 }
 
-export function formFrom(start: NonNullable<FormStart>, month: string): FinanceForm {
+export function formFrom(start: NonNullable<FormStart>): FinanceForm {
   const { input, edited } = start;
   return {
     kind: input.kind,
@@ -75,10 +76,9 @@ export function formFrom(start: NonNullable<FormStart>, month: string): FinanceF
     title: input.title,
     amount: euroInput(edited.cents),
     every: edited.every,
-    due: start.due,
-    from: input.steps[0]!.from,
-    mode: 'from',
-    changeMonth: addMonths(edited.from >= month ? edited.from : month, 1),
+    slot: start.slot,
+    day: start.day,
+    changeMonth: '',
     category: input.category ?? '',
     ends_on: input.ends_on ?? '',
     cancel_by: input.cancel_by ?? '',
@@ -88,76 +88,80 @@ export function formFrom(start: NonNullable<FormStart>, month: string): FinanceF
   };
 }
 
-const range = (from: string, to: string): string[] => {
-  const months: string[] = [];
-  for (let m = from; m <= to; m = addMonths(m, 1)) months.push(m);
-  return months;
-};
-
-/** Auswahl „Gilt ab“: der erste Monat, vor der nächsten Stufe */
-export function startMonths(start: FormStart, month: string): string[] {
-  const own = start?.input.steps[0]!.from ?? month;
-  const second = start?.input.steps[1]?.from;
-  const earliest = own < addMonths(month, -36) ? own : addMonths(month, -36);
-  const latest = second ? addMonths(second, -1) : own > addMonths(month, 24) ? own : addMonths(month, 24);
-  return range(earliest, latest);
+/** Neuer Rhythmus: Der gewählte Monat bleibt, soweit er noch eindeutig ist; zurück zum alten Rhythmus gilt wieder das Gespeicherte */
+export function withRhythm(start: FormStart, form: FinanceForm, every: Rhythm): Pick<FinanceForm, 'every' | 'slot'> {
+  if (start?.edited.every === every) return { every, slot: start.slot };
+  return { every, slot: every > 1 && form.every > every && form.slot ? String(Number(form.slot) % every) : '' };
 }
 
-/** Auswahl „Ab einem Monat“: nach Beginn der bearbeiteten Stufe, sonst wäre es eine Berichtigung */
-export function changeMonths(start: NonNullable<FormStart>, form: FinanceForm, month: string): string[] {
-  const begin = start.edited.from === start.input.steps[0]!.from ? form.from : start.edited.from;
-  const first = addMonths(begin, 1);
-  const earliest = first < addMonths(month, -36) ? addMonths(month, -36) : first;
-  const last = addMonths(begin > month ? begin : month, 24);
-  return range(earliest, last);
-}
+/** Schon vor diesem Monat zu Ende: zählt nicht mehr, Änderungen berichtigen dann nur noch */
+export const isEnded = (form: FinanceForm, month: string): boolean => !form.once && Boolean(form.ends_on) && form.ends_on < month;
 
-/** Der gewählte Monat, sonst der erste mögliche (z. B. wenn „Gilt ab“ verschoben wurde) */
-export function chosenMonth(start: NonNullable<FormStart>, form: FinanceForm, month: string): string {
-  const months = changeMonths(start, form, month);
-  return months.includes(form.changeMonth) ? form.changeMonth : months[0]!;
-}
-
+/** Betrag oder Rhythmus geändert: Dann fragt das Formular „Gilt ab“ */
 export const changedValues = (start: FormStart, form: FinanceForm): boolean =>
   start !== null && !form.once && (parseEuro(form.amount) !== start.edited.cents || form.every !== start.edited.every);
 
-/** Fertige Stufen aus dem Formular; nur aufrufen, wenn der Betrag stimmt */
+/** Auswahl „Gilt ab“ neben „Sofort“ */
+export function changeMonths(start: NonNullable<FormStart>, month: string): string[] {
+  const begin = start.edited.from > month ? start.edited.from : month;
+  return Array.from({ length: 24 }, (_, i) => addMonths(begin, i + 1));
+}
+
+export const dayOf = (form: FinanceForm): number => Math.min(Number(form.day || 1), maxDay(form.every, form.slot ? Number(form.slot) : null));
+
+/** Der Termin aus „Abgebucht im“ und „Tag“: der nächste passende Monat, `from` zählt mit */
+function dueOf(form: FinanceForm, from: string): string | null {
+  if (form.every === 1) return form.day ? dueAt(from, 1, dayOf(form)) : null;
+  return form.slot ? dueAt(slotMonth(from, form.every, Number(form.slot)), form.every, dayOf(form)) : null;
+}
+
+/** Beginnt es bewusst später als im nächsten passenden Monat? Dann sagt das Formular es dazu. */
+export function firstLater(start: FormStart, form: FinanceForm, month: string): string | null {
+  const due = start?.edited.due;
+  if (!start || !due || form.every === 1 || form.every !== start.edited.every || form.slot !== start.slot) return null;
+  const slot = Number(form.slot);
+  const first = slotMonth(monthOf(due) > start.edited.from ? monthOf(due) : start.edited.from, form.every, slot);
+  return first > slotMonth(month, form.every, slot) ? first : null;
+}
+
+/** Fertige Stufen aus dem Formular; nur aufrufen, wenn der Betrag stimmt. Unberührtes bleibt, wie es gespeichert ist. */
 export function stepsFrom(start: FormStart, form: FinanceForm, month: string): Step[] {
   const cents = parseEuro(form.amount) ?? 0;
+  const { every } = form;
   if (form.once) {
-    // Es zählt nur der Betrag; Unberührtes bleibt, wie es gespeichert ist
     if (start?.input.once_on && start.input.once_on === form.once_on && start.input.steps[0]!.cents === cents) return start.input.steps;
     return firstSteps(monthOf(form.once_on), { cents, every: 1, due: null });
   }
-  if (!start) return firstSteps(form.from, { cents, every: form.every, due: form.due || null });
+  if (!start) return firstSteps(month, { cents, every, due: dueOf(form, month) });
 
-  const newDay = form.due !== start.due;
-  const newRhythm = form.every !== start.edited.every;
+  const { edited, input } = start;
+  const kept = input.steps.filter((s) => !form.removed.includes(s.from));
+  const values = changedValues(start, form);
+  const newRhythm = every !== edited.every;
+  const newMonth = newRhythm || form.slot !== start.slot;
+  const newDue = newMonth || form.day !== start.day;
+  if (!values && !newDue) return kept;
 
-  const index = start.input.steps.findIndex((s) => s.from === start.edited.from);
-  const kept = start.input.steps.flatMap((s, i) =>
-    i > index && form.removed.includes(s.from) ? [] : [i === 0 && s.from !== form.from ? { ...s, from: form.from } : s],
-  );
-  const edited = kept[index]!;
-  // Der angezeigte Termin kann schon aus einer späteren Stufe stammen; ein neuer Tag gehört dann zu ihr
-  const source = (start.due && stepAt(kept, monthOf(start.due))) || edited;
-  const dayed = newDay ? withNewDay(kept, edited.from, source, form.due || null) : kept;
-  if (!changedValues(start, form)) return dayed;
-
-  const here = source.from === edited.from;
-  const from = form.mode === 'fix' ? edited.from : chosenMonth(start, form, month);
-  // Unberührt bleibt der gespeicherte Tag: Der 31. soll nicht zum 28. werden, nur weil gerade Februar ist
+  const ended = isEnded(form, month);
+  const later = values && !ended && form.changeMonth ? form.changeMonth : null;
+  // „Sofort“: ab diesem Monat, frühere behalten ihren Betrag. Hat die Stufe erst jetzt oder noch gar nicht begonnen, wird sie ersetzt
+  const from = later ?? (ended || edited.from > month ? edited.from : month);
+  const begin = later ?? (ended ? edited.from : month);
   let due = edited.due ?? null;
-  if (newDay && here) due = form.due || null;
-  else if (newRhythm && due) {
-    if (form.mode === 'from') due = dueInRhythm(edited, from, form.every);
-    else due = here && start.due ? dueFromShown(start.due, form.every, due) : dueInRhythm(edited, month, form.every);
+  if (newMonth || (newDue && (!due || !form.day))) due = dueOf(form, begin);
+  else if (newDue && due) due = withDay(due, every, dayOf(form), slotMonth(begin, every, slotOf(due, every)));
+
+  // Schon geplante Änderungen ziehen beim Tag mit, aber nur im selben Takt
+  const dayed = newDue && !newRhythm ? withNewDay(kept, edited.from, edited, due) : kept;
+  const steps = values ? changeFrom(kept.map((s, i) => (s.from >= from ? dayed[i]! : s)), edited, from, { cents, every, due }) : dayed;
+
+  // Selbst ein Monat vor dem Beginn gewählt: Der Beginn rückt mit, sonst fehlte die Zahlung in Rechnung und Kalender
+  const first = steps[0]!;
+  if (newMonth && form.slot && !later && !ended && first.from > month) {
+    const wanted = slotMonth(month, every, Number(form.slot));
+    if (wanted < first.from) return [{ ...first, from: wanted }, ...steps.slice(1)];
   }
-  const values: StepValues = { cents, every: form.every, due };
-  if (form.mode === 'fix') return correct(dayed, edited, values);
-  // Bis zum gewählten Monat bleibt alles, wie es war; nur die spätere Stufe, deren Termin angezeigt war, bekommt den neuen Tag
-  const before = kept.map((s, i) => (s.from >= from || (!here && s === source) ? dayed[i]! : s));
-  return changeFrom(before, edited, from, values);
+  return steps;
 }
 
 export const isMoneyDay = (day: string) => isDayBetween(day, '1900-01-01', '2199-12-31');
@@ -175,11 +179,11 @@ export function formErrors(start: FormStart, form: FinanceForm, month: string): 
     if (!isMoneyDay(form.once_on)) errors.once_on = t('finance.field.dateInvalid');
     return errors;
   }
-  if (form.kind !== 'budget' && form.due && !isMoneyDay(form.due)) errors.due = t('finance.field.dateInvalid');
+  // Fehlte der Monat schon beim Öffnen, bleibt er freiwillig: Sonst ließe sich nicht einmal die Notiz ändern. Ein Tag allein ginge aber verloren.
+  if (form.kind !== 'budget' && form.every > 1 && !form.slot && !(start && !start.slot && start.edited.every === form.every && form.day === start.day)) errors.slot = t('finance.field.slotMissing');
   if (form.kind === 'expense' && form.cancel_by && !isMoneyDay(form.cancel_by)) errors.cancel_by = t('finance.field.dateInvalid');
   if (form.ends_on && !isMoneyDay(form.ends_on)) errors.ends_on = t('finance.field.dateInvalid');
-  else if (form.ends_on && form.ends_on < form.from) errors.ends_on = t('finance.field.endsTooEarly');
-  if (start && !errors.amount && !errors.ends_on && changedValues(start, form) && form.mode === 'from' && form.ends_on && chosenMonth(start, form, month) > form.ends_on) {
+  if (start && !errors.amount && !errors.ends_on && changedValues(start, form) && !isEnded(form, month) && form.ends_on && form.changeMonth > form.ends_on) {
     errors.steps = t('finance.change.afterEnd');
   } else if (!errors.amount && stepsFrom(start, form, month).length > MAX_STEPS) errors.steps = t('finance.error.steps');
   return errors;

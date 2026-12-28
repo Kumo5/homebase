@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMonths, byCategory, changeFrom, correct, euroInput, frontPot, monthlySum, nextDue, nextStep, noticeOf, parseEuro, stepAt, summary, withNewDay,
+  addMonths, amountIn, byCategory, changeFrom, debitsIn, euroInput, frontPot, missesMonth, nextDue, nextStep, noticeOf, parseEuro, perMonth, reserveOf, stepAt, summary, withNewDay,
 } from './finance';
 import { containsIban } from './iban';
 import { stepsSchema, type FinanceRow, type Step } from './tables';
@@ -23,39 +23,89 @@ describe('Rechnen im Monat', () => {
     expect(stepAt(steps, '2027-01-01')?.cents).toBe(1599);
   });
 
-  it('rechnet auf den Monat um und rundet erst die Summe', () => {
-    const yearly = entry('expense', [step(DEC, 100, 12)]);
-    // 3 × 8,333 Cent = 25, einzeln gerundet wären es 24
-    expect(monthlySum([yearly, yearly, yearly], DEC)).toBe(25);
-    expect(monthlySum([entry('expense', [step(DEC, 9000, 3)]), entry('expense', [step(DEC, 6000, 6)])], DEC)).toBe(4000);
+  it('Monatliches zählt immer: ohne Tag, vor „gilt ab“, mit dem Betrag des Monats', () => {
+    const e = entry('expense', [step('2027-01-01', 1099), step('2027-03-01', 1299)]);
+    expect([DEC, '2027-01-01', '2027-02-01', '2027-03-01', '2028-07-01'].map((m) => amountIn(e, m))).toEqual([1099, 1099, 1099, 1299, 1299]);
   });
 
-  it('frei = Einnahmen − Fixkosten − Budgets, auch negativ', () => {
+  it('Selteneres zählt voll, nur in seinen Monaten, über den Jahreswechsel und auch bei Einnahmen', () => {
+    const months = (every: Step['every'], due: string, kind: FinanceRow['kind'] = 'expense', from = '2026-01-01') =>
+      Array.from({ length: 24 }, (_, i) => addMonths(DEC, i)).filter((m) => amountIn(entry(kind, [step(from, 9000, every, due)]), m) === 9000);
+    expect(months(12, '2026-01-05')).toEqual(['2027-01-01', '2028-01-01']);
+    expect(months(12, '2026-11-30', 'income')).toEqual(['2027-11-01', '2028-11-01']);
+    expect(months(6, '2026-08-31')).toEqual(['2027-02-01', '2027-08-01', '2028-02-01', '2028-08-01']);
+    expect(months(3, '2026-01-31').slice(0, 4)).toEqual(['2027-01-01', '2027-04-01', '2027-07-01', '2027-10-01']);
+    // Das gespeicherte Datum liegt erst später: davor keine
+    expect(months(3, '2027-07-15')[0]).toBe('2027-07-01');
+    // „Gilt ab“ nach dem Datum: erst ab dann
+    expect(months(3, '2026-12-15', 'expense', '2027-01-01')[0]).toBe('2027-03-01');
+  });
+
+  it('Selteneres stimmt in jedem Monat mit dem Kalender überein', () => {
+    const list = [
+      entry('expense', [step('2026-06-01', 100, 3, '2026-08-31'), step('2027-06-01', 200, 12, '2027-09-01')], { ends_on: '2028-09-01' }),
+      entry('expense', [step('2027-02-01', 100, 6, '2026-12-15')], { ends_on: '2027-12-14' }),
+      entry('income', [step(DEC, 100, 12, '2028-02-29')]),
+    ];
+    for (const e of list) {
+      for (let m = DEC; m < '2029-06-01'; m = addMonths(m, 1)) {
+        expect(amountIn(e, m)).toBe(debitsIn(e, m, `${m.slice(0, 8)}${m.slice(5, 7) === '02' ? '29' : '31'}`)[0]?.cents ?? null);
+      }
+    }
+  });
+
+  it('Selteneres ohne Datum: zählt nirgends und wird gemeldet; mit Ende davor auch das nicht mehr', () => {
+    const e = entry('expense', [step(DEC, 9600, 12)]);
+    expect([amountIn(e, DEC), missesMonth(e, DEC)]).toEqual([null, true]);
+    expect(missesMonth({ ...e, ends_on: '2026-11-30' }, DEC)).toBe(false);
+    expect(missesMonth(entry('expense', [step(DEC, 1)]), DEC)).toBe(false);
+    expect(missesMonth(entry('budget', [step(DEC, 300, 3)]), DEC)).toBe(false);
+    expect(amountIn(entry('budget', [step(DEC, 300, 3)]), DEC)).toBe(100);
+  });
+
+  it('monatlich zurücklegen: seltene Ausgaben je Eintrag gerundet, größte zuerst; auch ohne Monat, nicht mehr nach der letzten Abbuchung', () => {
+    const car = entry('expense', [step(DEC, 54000, 12, '2027-01-01')], { title: 'Auto' });
+    const radio = entry('expense', [step(DEC, 5508, 3, '2027-01-15')], { title: 'Rundfunk' });
+    const tax = entry('expense', [step(DEC, 100, 12)], { title: 'Steuer' });
+    const gone = entry('expense', [step('2026-01-01', 54000, 12, '2026-11-01')], { ends_on: '2027-03-31' });
+    const others = [entry('expense', [step(DEC, 9)]), entry('income', [step(DEC, 9, 12, '2027-11-01')]), entry('budget', [step(DEC, 9, 3)])];
+    const { cents, entries } = reserveOf([tax, radio, gone, car, ...others], DEC);
+    expect([cents, entries.map((e) => e.title)]).toEqual([4500 + 1836 + 8, ['Auto', 'Rundfunk', 'Steuer']]);
+    expect(reserveOf(others, DEC)).toEqual({ cents: 0, entries: [] });
+    // Angekündigt teurer, bevor das nächste Mal abgebucht wird: gleich dafür zurücklegen
+    expect(reserveOf([entry('expense', [step('2026-01-01', 1200, 12, '2026-03-01'), step('2027-02-01', 2400, 12, '2026-03-01')])], DEC).cents).toBe(200);
+    expect(perMonth(step(DEC, 6000, 6))).toBe(1000);
+  });
+
+  it('frei = Einnahmen − Fixkosten − Budgets, auch negativ; der Schalter lässt nur die Budgets weg', () => {
     const list = [entry('income', [step(DEC, 100_00)]), entry('expense', [step(DEC, 150_00)]), entry('budget', [step(DEC, 20_00)])];
-    expect(summary(list, DEC)).toEqual({ income: 100_00, fixed: 150_00, budgets: 20_00, once: 0, free: -70_00 });
+    expect(summary(list, DEC, true)).toEqual({ income: 100_00, fixed: 150_00, budgets: 20_00, once: 0, free: -70_00 });
+    expect(summary(list, DEC, false)).toEqual({ income: 100_00, fixed: 150_00, budgets: 20_00, once: 0, free: -50_00 });
   });
 
   it('Kachel und Widget: der eigene Topf vorn, ohne eigene Einträge der gemeinsame; vermischt wird nie', () => {
     const mine = entry('income', [step(DEC, 100_00)], { visibility: 'private' });
     const ours = entry('income', [step(DEC, 900_00)], { visibility: 'household' });
-    expect(frontPot({ personal: false, entries: [mine, ours] }, DEC)).toMatchObject({ free: 100_00, isPrivate: true, isShared: false });
-    expect(frontPot({ personal: false, entries: [ours] }, DEC)).toMatchObject({ free: 900_00, isPrivate: false, isShared: true });
-    expect(frontPot({ personal: true, entries: [ours] }, DEC)).toMatchObject({ free: 900_00, isPrivate: false, isShared: false });
-    expect(frontPot({ personal: false, entries: [] }, DEC)).toMatchObject({ main: [], isPrivate: false, isShared: false });
+    expect(frontPot({ personal: false, entries: [mine, ours] }, DEC, true)).toMatchObject({ free: 100_00, isPrivate: true, isShared: false });
+    expect(frontPot({ personal: false, entries: [ours] }, DEC, true)).toMatchObject({ free: 900_00, isPrivate: false, isShared: true });
+    expect(frontPot({ personal: true, entries: [ours] }, DEC, true)).toMatchObject({ free: 900_00, isPrivate: false, isShared: false });
+    expect(frontPot({ personal: false, entries: [] }, DEC, true)).toMatchObject({ main: [], isPrivate: false, isShared: false });
   });
 
   it('der Endmonat zählt noch ganz, danach nichts mehr', () => {
     const e = entry('expense', [step('2026-01-01', 500)], { ends_on: '2026-12-10' });
-    expect(monthlySum([e], DEC)).toBe(500);
-    expect(monthlySum([e], '2027-01-01')).toBe(0);
+    expect(amountIn(e, DEC)).toBe(500);
+    expect(amountIn(e, '2027-01-01')).toBeNull();
   });
 
-  it('fasst Kategorien ohne Groß-/Kleinschreibung zusammen, teuerste zuerst, ohne Kategorie am Ende', () => {
+  it('fasst Kategorien ohne Groß-/Kleinschreibung zusammen, teuerste zuerst, ohne Kategorie am Ende, nur was in dem Monat kommt', () => {
     const list = [
       entry('expense', [step(DEC, 9999)]),
       entry('expense', [step(DEC, 100)], { category: 'Abos' }),
       entry('expense', [step(DEC, 200)], { category: 'abos' }),
       entry('expense', [step(DEC, 900)], { category: 'Wohnen' }),
+      entry('expense', [step(DEC, 5000, 12, '2027-01-01')], { category: 'Auto' }),
+      entry('income', [step(DEC, 7000)], { category: 'Wohnen' }),
     ];
     expect(byCategory(list, DEC).map((g) => [g.key, g.sum])).toEqual([['wohnen', 900], ['abos', 300], ['', 9999]]);
   });
@@ -116,7 +166,7 @@ describe('Ändern', () => {
     expect(changeFrom(steps, edited, '2027-03-01', { cents: 9, every: 1, due: null }).map((s) => s.cents)).toEqual([100, 200, 9]);
   });
   it('berichtigen ändert nur diese Stufe; ein neuer Tag gilt auch für Späteres', () => {
-    expect(correct(steps, edited, { cents: 5, every: 1, due: null }).map((s) => s.cents)).toEqual([100, 5, 300]);
+    expect(changeFrom(steps, edited, edited.from, { cents: 5, every: 1, due: null }).map((s) => s.cents)).toEqual([100, 5, 300]);
     expect(withNewDay(steps, edited.from, edited, '2027-01-05').map((s) => s.due)).toEqual([undefined, '2027-01-05', '2027-01-05']);
   });
 });
