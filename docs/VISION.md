@@ -177,6 +177,8 @@ Phase 1 ist groß. Vorschlag: zwei Teilschritte mit je eigenem Halt.
 
 ## 6. Die nächsten vier Bausteine (Wunsch des Nutzers, 2026-12-23)
 
+**Seit 2026-12-28 gilt für die Reihenfolge der Fahrplan in Abschnitt 7.** Die Ziele und Regeln hier gelten weiter, soweit dort nichts anderes steht.
+
 **Das ist das Ziel, nicht alles auf einmal.** Vor jedem Baustein gibt es einen eigenen Plan, in dem Einzelheiten bestätigt werden.
 Reihenfolge: 5d → 5e (Anhänge in Notizen) → Kalender → Import → Finanzplaner → Rezepte → Push. Wo dieser Abschnitt vom `PROJEKTAUFTRAG.txt` abweicht, gilt dieser Abschnitt.
 Mit **Vorschlag** Markiertes ist die Empfehlung von Claude und noch nicht bestätigt, ebenso die Aufteilung in 6a, 6b und 6c.
@@ -288,6 +290,60 @@ Reihenfolge: Teil 1 → Handytest → Teil 2 → Handytest → Teil 3. Danach Fi
 - Supabase schickt ohne eigenes Postfach nur E-Mails an Mitglieder des Supabase-Teams. Nötig ist ein Versand-Postfach (Vorschlag: eigene kostenlose
   Adresse nur dafür). Das Passwort dafür trägt nur der Nutzer in Supabase ein.
 
+### 6.3b Finanzen vereinfachen (Block A im Fahrplan; Plan vom 2026-12-28, noch nicht bestätigt; Vorschau `docs/vorschau-finanzen-3.html`)
+Gilt vor 6.3, wo es abweicht. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. **Vorhandene Einträge werden nicht umgeschrieben**, nur anders gerechnet und angezeigt.
+
+**Rechnung: ein normaler Monat**
+- Jeder regelmäßige Eintrag zählt sofort, auch wenn „gilt ab“ in der Zukunft liegt. Es gilt der heutige Betrag, bei noch nicht begonnenen Einträgen der erste eingetragene (`currentStep`).
+  Vierteljährlich wird durch 3, halbjährlich durch 6, jährlich durch 12 geteilt.
+- Weiterhin nicht mitgezählt: Einträge, deren „Läuft bis“-Monat vorbei ist.
+- Das Abbuchungsdatum kommt in keiner Summe vor. Es bleibt Info: am Eintrag, unter „Nächste Abbuchungen“, in Kachel und Kalender.
+- Jeder Eintrag wird auf ganze Cent gerundet, dann addiert. So ergibt die Summe genau das, was in der Liste steht (bisher wurde erst die Summe gerundet, Unterschied höchstens wenige Cent).
+- **Frei verfügbar = Einnahmen − Fixkosten (− Budgets, wenn eingeschaltet).** Einmaliges zählt nicht mehr mit (Frage 2), ersetzt insoweit F) aus 6.3.
+- Der normale Monat bekommt eine eigene Rechenfunktion. `activeStep` bleibt, denn daran hängen Kalender und „Nächste Abbuchungen“ (Test: Kalender vorher und nachher gleich).
+- Dieselbe Rechnung in Seite, Kachel, Widget und Diagramm. Die Töpfe „Nur für mich“ und „Für alle“ bleiben getrennt.
+
+**Seite (Empfehlung: alles auf einer Seite, Frage 1)**
+- Oben groß „Frei verfügbar“ mit „in einem normalen Monat“, darunter der kleine Balken (nur Fixkosten und eingerechnete Budgets).
+- Darunter wie bisher die orangen Hinweise auf Fristen und Enden in den nächsten 30 Tagen, unabhängig von Frage 4.
+- „Einnahmen“: Liste, darunter „Zusammen“. „Fixkosten“: Liste, darunter „Zusammen“ und direkt dort der Schalter „Budgets einrechnen“. Danach „Budgets“ mit eigener Summe.
+- In den Listen steht rechts immer der Betrag im Monat, darunter klein der echte („540,00 € im Jahr“). So lässt sich die Summe nachrechnen. Die Kategorie steht klein unter dem Namen,
+  Teures zuerst; Summen je Kategorie zeigt das Diagramm. Beendetes steht zugeklappt am Ende.
+  Nächste Abbuchung, geplante Änderung und Frist bleiben als kleine Zeilen am Eintrag. Noch nicht Begonnenes trägt „ab März, zählt schon mit“.
+- Darunter Einmaliges, Kündigungsfristen, Nächste Abbuchungen, Diagramm nach Kategorie. Einmaliges und Kündigungsfristen öffnen eine eigene Liste, in der man nach
+  dem Speichern bleibt.
+- **PC:** links Frei verfügbar, Hinweise, Einmaliges, Fristen, Abbuchungen und Diagramm, rechts Einnahmen, Fixkosten und Budgets. Nichts steht doppelt da.
+- **Kachel und Widget:** Titel „Frei verfügbar“ ohne Monatsnamen, „Einmaliges“ steht in der großen Kachel nicht mehr bei den Zahlen. Sind Budgets ausgeschaltet, steht klein „ohne Budgets“ dabei.
+- **Beträge verbergen** gilt auch in der Fristenliste, beim Hinweis „Bis dahin zählen weiter …“ und fürs Diagramm in der Kachel.
+- **Schalter:** anfangs an (wie bisher), gilt für beide Töpfe und alle eigenen Haushalte, auch in Kachel und Widget. Gemerkt für das Konto auf allen Geräten in `profiles.settings.layout` wie die Export-Erinnerung. Er
+  ändert nur die eigene Ansicht, nie die anderer Mitglieder. Ohne Budgets ist er nicht zu sehen.
+
+**Formular**
+- Sichtbar: Bezeichnung, Betrag, „Wie oft?“, Kategorie, bei gemeinsamen Haushalten „Wer sieht das?“. Unter „Mehr“: Abbuchung am, Kündbar bis, Läuft bis, Notiz. Steht dort schon etwas,
+  ist „Mehr“ beim Bearbeiten offen. Bei Einmaligem bleibt das Datum oben sichtbar, es ist dort Pflicht.
+- **„Gilt ab“ entfällt** beim Eintragen, die App setzt den laufenden Monat. Beim Bearbeiten bleibt der gespeicherte Wert, wie er ist. Einzige Ausnahme: Trägt
+  man selbst ein Abbuchungsdatum vor dem ersten Monat ein, rückt dieser beim Speichern dorthin. Sonst stünde z. B. statt 30. Dezember 2026 überall der 30. Dezember 2027.
+- „Nächste Abbuchung“ heißt „Abbuchung am“ (Einnahmen: „Eingang am“), Hinweis: „Nur zur Info, auch im Kalender. Ändert keine Summe.“
+- **Betrag oder Rhythmus geändert:** Statt der zwei Auswahlpunkte nur eine Zeile „Gilt ab“ mit „Sofort“ (vorbelegt) oder einem späteren Monat. Bis dahin zählt der alte Betrag. „Sofort“ behält frühere
+  Beträge im Verlauf; ist der Eintrag erst diesen Monat oder später gestartet, wird sein Betrag einfach ersetzt. Schon geplante spätere Änderungen bleiben stehen und lassen sich wie bisher entfernen.
+  Bei Beendetem fehlt die Zeile, der Betrag wird berichtigt.
+- Texte, die nicht mehr stimmen, werden angepasst: „zählt ab …“ entfällt, bei Einmaligem „Zählt nicht zu Frei verfügbar“, der Hinweis „Beides wird abgezogen“ entfällt. „Läuft bis“ wird bei neuen
+  Einträgen und beim Ändern mit dem laufenden Monat verglichen (statt mit dem unsichtbaren ersten): Liegt es davor, steht dort „Schon vorbei, zählt dann nicht mit“. Speichern geht trotzdem.
+- **Überlappung:** Ursache sind vermutlich Datumsfelder, die auf iPhone und iPad ihre eigene Mindestbreite mitbringen. Behoben mit einer Regel für alle Datumsfelder der App, also auch in
+  Kalender, Vorrat und Aufgaben. Ob das die Ursache war, zeigt erst das echte Gerät. Jedes Datumsfeld im Finanzformular bekommt zusätzlich eine eigene Zeile.
+
+**Diagramme:** „Fixkosten nach Kategorie“ bleibt und steht auch in der großen Kachel. „Abbuchungen übers Jahr“ entfällt (Frage 3), weil es nur aus dem Abbuchungsdatum rechnet.
+
+**Idee „Verträge“ (Frage 4):** Liste „Kündigungsfristen“ (`?ansicht=fristen`) mit allen Einträgen, die „Kündbar bis“ haben, nächste zuerst. Ab 30 Tagen vorher orange wie bisher. Vorbei gegangene stehen
+darunter mit „Frist vorbei, Datum prüfen“. Beendetes fehlt. Zeile auf der Seite nur, wenn es Fristen gibt.
+
+**Grenzen:** Etwas, das erst später beginnt, zählt sofort mit. Stehen alte und neue Miete als zwei Einträge da, zählen bis zum Ende der alten beide. Besser: nur einen Eintrag führen und beim neuen
+Betrag „Gilt ab März“ wählen. Geräte mit der alten App-Fassung zeigen bis zum Update noch die alten Summen, Daten gehen nicht verloren.
+**Kalender:** bleibt unverändert. Abbuchungen erscheinen dort erst ab dem gespeicherten „gilt ab“.
+
+**Fragen:** 1. Alles auf einer Seite oder Listen wie bisher als eigener Schritt? 2. Einmaliges nur getrennt zeigen? 3. Jahresdiagramm weglassen? 4. Liste „Kündigungsfristen“ dazu?
+**Test:** Rechenregeln mit Tests (gilt ab in der Zukunft, geplante Änderung, Ende, Rundung, Schalter, Datum vor dem ersten Monat, beendeter Eintrag), Öffnen und Speichern ohne Änderung schreibt nichts, Browser-Test, Prüfagent voll.
+
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten
 so gut wie möglich erkennen · Kochmodus (große Schrift, Bildschirm bleibt an, Schritte abhaken) · Wochenplan mit Mahlzeiten · Zutaten auf
@@ -370,19 +426,21 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
 - Bestehendes ändert sich nur an drei Stellen (leere Spalte an `items`, Fotoordner, „Konto löschen“). Keine Pakete. `LOCAL_DB_VERSION` wird 13.
 
-#### 6.4a Block B: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, noch nicht bestätigt; Vorschau `docs/vorschau-block-b.html`)
+#### 6.4a Block B: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, Fragen beantwortet; Vorschau `docs/vorschau-block-b.html`, dort ist YouTube noch alt)
+**Im Fahrplan jetzt Block G** (nicht mehr „Block B“). **Antworten des Nutzers (2026-12-28):** kein Auslesen von YouTube und keine YouTube-API, nur ein Video-Link. Vorrat erst nach dem
+Einkauf reservieren: ja. Keine Fotos von Webseiten. Vor dem Bauen kommt eine angepasste Vorschau.
+
 Gilt zusätzlich zu 6.4. Die Mengenregel oben bleibt Zeile für Zeile gleich. **Ersetzt** aus 6.4 „Kein Abruf von Webseiten“ (Wunsch 2026-12-28).
-Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. Neu: `0024_rezept_import` (nur Funktionen: Zählen und
+Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. Neu: `0024_rezept_import` (außer dem noch offenen Video-Link nur Funktionen: Zählen und
 Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktion `homebase-import-recipe`.
 
 **Teil 1: Rezept-Import**
-- „Neues Rezept“ bekommt „Von einem Link“. Danach dasselbe Formular wie bei „Aus Text einfügen“: prüfen, anpassen, speichern. Vorher entsteht nichts. Der Link wird Quelle.
+- „Neues Rezept“ bekommt „Von einem Link“. Danach dasselbe Formular wie bei „Aus Text einfügen“: prüfen, anpassen, speichern. Vorher entsteht nichts. Der Link wird Quelle (ein YouTube-Link wird stattdessen Video-Link).
 - **Webseite:** nur strukturierte Rezeptdaten (JSON-LD, schema.org `Recipe`), kein Raten aus dem Seitentext, keine KI. Die Serverfunktion gibt nur Titel, Portionen,
   Zeit, Zutatenzeilen und Schritte zurück, nie die Seite. Jede Zutatenzeile läuft durch die vorhandene Erkennung in der App. Das Foto kommt nicht mit (Urheberrecht).
-- **YouTube:** erkannt an der Adresse (youtube.com, youtu.be, Shorts). `videos.list` mit `part=snippet` holt Titel und Beschreibung, die Texterkennung macht den Rest. Findet sie
-  kein Rezept: „In der Beschreibung steht kein Rezept“ mit „Aus Text einfügen“. Zeitmarken („0:00 Intro“) fallen vorher weg; als Rezept gilt eine Überschrift „Zutaten“ oder mindestens
-  drei Zeilen mit Menge und Einheit. Quelle ist immer der Videolink, nie ein Link aus der Beschreibung. Schlüssel nur als Secret `YOUTUBE_API_KEY` in Supabase, beim Abruf im Header, nie in
-  der Adresse. Fehlt er, geht nur YouTube nicht. Anleitung zum Anlegen kommt in EINRICHTUNG.md.
+- **YouTube:** erkannt an der Adresse (youtube.com, youtu.be, Shorts). Es wird nichts abgerufen. Ein geteilter oder eingefügter YouTube-Link öffnet ein neues Rezept mit diesem Link als Video, den Rest trägt
+  man selbst ein oder nimmt „Aus Text einfügen“. Jedes Rezept kann einen Video-Link haben, am Rezept steht dann „Video ansehen“. Offen bis zum Bau: eigene Spalte für den Video-Link neben der Quelle
+  (kleine DB-Änderung) oder die vorhandene Quelle.
 - **Geht es nicht** (keine Rezeptdaten, Seite sperrt Abrufe, offline, Grenze erreicht): klarer Grund, der Link bleibt stehen, „Aus Text einfügen“ übernimmt ihn als Quelle.
 - **Teilen-Menü (Android, installierte App):** `share_target` mit GET. Die App nimmt den Link aus allen drei Feldern (Android legt ihn in „text“), entfernt ihn aus der Adresse und öffnet
   den Import ausgefüllt. **Geholt wird erst nach einem Tipp**, damit keine fremde Adresse einen Abruf auslöst. Ohne Link geht der Text an „Aus Text einfügen“. Nicht angemeldet: bleibt
@@ -428,8 +486,7 @@ Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktio
   vorhanden. Was andere Gerichte beanspruchen (Regel oben), geht vom Vorrat ab, soweit es nicht schon auf der Liste steht; dann steht dabei, für welches Gericht. „Haben wir immer da“ gilt als vorhanden. Reihenfolge: alles da, dann nur zu prüfen, dann nach Zahl der fehlenden Zutaten. Innerhalb davon zuerst,
   was bald Ablaufendes verbraucht (3 Tage, wie im Vorrat). Rezepte ohne Zutaten stehen am Ende.
 
-**Offene Fragen:** 1. YouTube-Regel (Daten aus der Schnittstelle höchstens 30 Tage speichern). 2. Anspruch erst nach dem Einkauf (Teil 2). 3. Fotos von Webseiten.
-**Weggelassen, weil nicht gewünscht:** Küchenwecker, Ziehen im Wochenplan, Wochenvorlagen, Rezeptdaten im älteren Microdata-Format.
+**Später (Wunsch 2026-12-28):** Küchenwecker, Ziehen im Wochenplan, Wochenvorlagen. **Weggelassen:** Rezeptdaten im älteren Microdata-Format.
 **Reihenfolge:** alles bauen und testen → SQL mit Probelauf und Serverfunktion zeigen → nach OK: Migration, Serverfunktion, App. Prüfagent voll bei Datenbank, Rechten, Rechenregeln und Serverfunktion.
 
 ### 6.5 Push-Benachrichtigungen (Phase 11)
@@ -686,3 +743,123 @@ Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
 - **Konto löschen, Austritt:** private Fotos werden mitgelöscht (Serverfunktion erweitern). Der Export enthält weiter keine Fotos.
 - **Nötig:** eine Migration nur für die Ordner-Regeln (keine neue Tabelle, das Foto steht als Verweis im Text), Rechte-Test „privat bleibt
   privat“ auch für Dateien. Vorhandene Notizen und Bilder bleiben unverändert. Ältere App-Versionen zeigen solche Notizen im einfachen Textfeld.
+
+## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
+
+**Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit
+Neues gut bedienbar ist. Dieser Abschnitt gilt vor Abschnitt 4 und 6, wenn sie sich widersprechen. Punkte mit **„Idee:“** sind Vorschläge, die Claude im passenden Block zur
+Entscheidung vorlegt. Je Block: erst Plan und Vorschau mit gesammelten Fragen, dann bauen. Anmerkungen von Claude stehen getrennt in 7.4.
+
+### 7.1 Phase 1: Funktionen
+Reihenfolge: A, dann B. Für den Rest schlägt Claude die Reihenfolge vor (7.4, noch nicht bestätigt).
+
+#### A) Finanzen (zuerst; Plan in 6.3b)
+- Fehler: „Nächste Abbuchung“ und „Gilt ab“ überlappen im Formular für einen neuen Eintrag.
+- Einfache Rechnung: Alle regelmäßigen Einnahmen und Fixkosten zählen sofort als normaler Monat, egal wann sie abgebucht werden. Vierteljährliches, Jährliches usw. wird auf den
+  Monat umgerechnet. Anlass: Es stand überall 0 €, weil alles ab Januar gilt, das verwirrt.
+- Das Abbuchungsdatum ist nur eine Info im Eintrag und beeinflusst keine Rechnung. Im Kalender darf es weiter als Info stehen.
+- Oben ein klarer Betrag „Frei verfügbar“ = Einnahmen minus Fixkosten (minus Budgets, wenn eingeschaltet).
+- Unter den Einnahmen und unter den Fixkosten je eine Gesamtsumme, die sich beim Hinzufügen und Entfernen sofort aktualisiert.
+- Direkt bei der Fixkosten-Summe ein Schalter „Budgets einrechnen“ (an/aus), im Bereich Finanzen selbst, nicht in den Einstellungen.
+- „Gilt ab“ und „Nächste Abbuchung“ vereinfachen oder unter „Mehr“ verstecken, mit erklärtem Vorschlag.
+- Vorhandene Einträge werden nicht verändert, nur Rechnung und Anzeige.
+- Idee: Liste „Verträge“ mit allen „kündbar bis“-Fristen, sortiert nach Datum.
+
+#### B) Sicherheits-Check (direkt nach den Finanzen)
+Die App prüfen wie ein Angreifer, ausschließlich mit Testkonten, auf dem Testserver oder rein lesend. Echte Daten werden nie verändert. Mindestens:
+- Schadcode (Script/HTML) in Namen, Haushaltsnamen, Notizen, Rezepten, Kategorien, auch über Tiptap und eingefügten Text
+- Gefährliche Links (`javascript:`, `data:`) in Notizen und Rezept-Quellen
+- Fremde IDs in der Adresse oder in Anfragen ändern, um fremde Daten zu lesen oder zu ändern
+- /admin oder versteckte Seiten aufrufen
+- Schlüssel im Browser: nur der öffentliche Schlüssel, nie service_role oder Secrets
+- Jede Tabelle, jede Funktion und der Foto-Speicher mit RLS bzw. Rechten geschützt, auch neue
+- Selbst zum Eigentümer werden, Rollen ändern, sich in fremde Haushalte einschleusen
+- Einladungscodes sowie Anmelde- und Zwei-Faktor-Codes durch Raten knacken (Begrenzungen prüfen)
+- .env oder Secrets in Git, auch in der ganzen Geschichte und in GitHub Actions
+- Uploads, die kein Foto sind (umbenannte Dateien, SVG/HTML, zu große Dateien)
+- Rate Limiting und Eingabeprüfung bei allen Serverfunktionen, später auch beim Webseiten-Import (keine internen Adressen)
+- Supabase-Einstellungen: Registrierung aus, erlaubte Weiterleitungsadressen, Passwortlänge, Sitzungen
+- GitHub-Einstellungen: wer darf ändern, Schutz der Veröffentlichung, Hinweise auf unsichere Pakete (nur lesend prüfen, nichts installieren)
+- Einbetten der App in fremde Seiten (Clickjacking) und was bei GitHub Pages dagegen möglich ist
+- Was Claude sonst noch einfällt. Die App hat keine KI-Funktion; Claude sagt, ob trotzdem etwas zu beachten ist.
+
+Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein Plan für die Verbesserungen. SQL und Serverfunktionen wie immer vorher zeigen.
+
+#### C) Aufgaben und Putzplan
+- Aufgaben so simpel wie möglich, mit den Ansichten „Heute“, „Alle“ und „Erledigt“.
+- Der Putzplan wird ein eigener Bereich mit eigenem Symbol, zur Startseite hinzufügbar und entfernbar.
+- Idee: Putzplan reihum zwischen Mitgliedern (wer ist diese Woche dran), anzeigen in „Heute“.
+
+#### D) Notizen
+- Zeichnen in Notizen, gut kombinierbar mit Text und Bildern. Ist dafür ein neues Paket nötig, vorher fragen.
+- Links zu Webseiten und YouTube einfügen, gut erkennbar und antippbar.
+- Jede Notiz bekommt eine Farbe, die in der Übersicht sichtbar ist.
+- Idee: Checklisten in Notizen (abhakbare Punkte im Text).
+
+#### E) Startseite (alle Geräte)
+- Alle Symbole und Widgets, auch die Suchleiste (in Breite und Länge), lassen sich durch Ziehen am Rand größer und kleiner machen, auch am Handy und iPad, in festen Stufen im Raster.
+- Die Art wechselt mit der Größe: klein = nur Symbol, größer = Widget mit Inhalt, groß = ausführliche Ansicht. Jede Größe hat einen eigenen Zweck und zeigt wichtige Infos schnell und
+  übersichtlich. Beispiel Kalender: Symbol, mittel = heute und die nächsten 3 Tage, groß = ganzer Monat. Claude schlägt das für jeden Bereich vor.
+- Verschieben flüssiger und zuverlässiger. Manchmal lassen sich Widgets nicht an die gewünschte Stelle schieben.
+- Idee: „Heute“ zeigt auch den Putzplan-Dienst.
+
+#### F) Einkauf und Vorrat
+- Es wird NICHT automatisch etwas vom Einkauf in den Vorrat übernommen. Der Vorrat bleibt als Reserve-Funktion, der Nutzer nutzt ihn wahrscheinlich kaum.
+- Vorgemerkt: Wischgesten, „Geöffnet am“, Inventur-Modus.
+
+#### G) Rezepte (früher „Block B“; Plan in 6.4a, an diese Punkte angepasst)
+- Webseiten-Import (schema.org) und Teilen-Menü am Android.
+- Kein YouTube-Auslesen und keine YouTube-API. Stattdessen bei einem Rezept nur ein Video-Link mit Knopf „Video ansehen“. Wird ein YouTube-Link geteilt oder eingefügt, entsteht ein
+  neues Rezept mit diesem Link als Video.
+- Wochenplan, „Heute gibt es …“ (in der Pinnwand „Heute“), Gerichte im Kalender, Einkauf für die Woche.
+- Kochmodus, Vorrat abziehen, „Was kann ich kochen?“.
+- Vorrat erst nach dem Einkauf reservieren, keine Fotos von Webseiten.
+- Später: Küchenwecker, Ziehen im Wochenplan, Wochenvorlagen.
+
+#### H) Push-Benachrichtigungen (früher „Block C“; Ziele in 6.5)
+- Je Art abschaltbar, täglicher Überblick, Ruhezeiten, Privates nur bei der eigenen Person.
+- Idee: Erinnerung an Kündigungsfristen.
+
+#### I) Für alle Mitglieder
+- Idee: „Was ist neu“ nach Updates, kurz und abschaltbar.
+- Idee: Kurze Einführung für neue Mitglieder beim ersten Öffnen.
+
+#### J) Daten (vorgemerkt)
+- „Passwort vergessen“ mit eigenem Postfach.
+- Fotos im Export als vollständige Sicherung, .ics-Import, Aufräumen verwaister Fotos.
+
+### 7.2 Phase 2: Aussehen (ganz zum Schluss)
+- Ganze App in UI und UX durchsehen: simpel, sofort verständlich, alles hat seinen Platz, greift organisch und logisch ineinander.
+- Was gut funktioniert, nicht ohne Grund ändern. Verbesserungen, die auffallen, angehen.
+- Kalender: Aufbau und Bedienung bleiben 1:1, sein Aussehen wird an das neue Design angepasst, damit er nicht als einziger Bereich anders aussieht.
+- Haus-Symbol und Zurück-Pfeil: beste, gut erreichbare Position je Gerät, harmonisch abgestimmt.
+- iPad: seitlich wirkende Ausrichtung der Symbole prüfen.
+- Klar trennen, was für iPad, Handy, PC oder alle gilt, damit nichts unnötig geändert wird.
+- Idee: Eine feste Farbe pro Bereich, einheitlich in Symbol, Widget und Kopfzeile.
+- Idee: Einheitliche leere Zustände mit kurzem Hinweis, was man hier tun kann.
+- Idee: Große Schrift und Dunkelmodus überall sauber prüfen.
+- Regel „Luft zum Atmen“ aus DESIGN.md gilt überall.
+
+### 7.3 Regeln (unverändert)
+Echte Daten nicht anfassen, keine Pakete ohne Frage, SQL vorher zeigen mit Probelauf und Rollback, Serverfunktionen vor dem Veröffentlichen zeigen, Hochladen nur nach Freigabe.
+Prüfagent voll bei Datenbank, Rechten, Rechenregeln, Sicherheit und Serverfunktionen, bei reiner Optik reicht eine Runde.
+
+### 7.4 Anmerkungen von Claude (2026-12-28, noch nicht bestätigt)
+**Vorschlag zur Reihenfolge nach A und B:** J, erster Teil („Passwort vergessen“, Sicherung mit Fotos) → C → D → G → E → H → I → Rest von J und F → kurzer zweiter Sicherheits-Check → Phase 2.
+- J zum Teil vorgezogen: Inzwischen stecken echte Daten von mehreren Personen in der App, und der Export enthält keine Fotos.
+- C, D und G vor E: Dann gibt es alle Bereiche und Inhalte (Putzplan, Notizfarben, „Heute gibt es …“) schon, wenn die Größen der Startseite entworfen werden.
+- H nach C und G: Der tägliche Überblick braucht Putzplan-Dienst und Essen. I danach, weil die Einführung sonst sofort veraltet.
+- Zweiter Sicherheits-Check: G, H und J bringen neue Serverfunktionen, die der erste noch nicht kennt.
+
+**Das gibt es schon:**
+- Checklisten in Notizen (Abhak-Listen, seit 5c).
+- Putzplan reihum (seit 5b, je Putzaufgabe einstellbar). Die Zeile „Aufgaben“ in „Heute“ zählt fällige Putzaufgaben schon mit. Es fehlt, dass dort steht, wer dran ist, und ein
+  gemeinsamer Wochendienst.
+- Vom Einkauf kommt nichts automatisch in den Vorrat. Es gibt nur ein Angebot beim Abschließen eines Einkaufs. In F entscheiden: behalten oder abschaltbar machen.
+- Internetadressen in Notizen sind beim Lesen schon antippbar. Es fehlt das bequeme Einfügen mit eigenem Text und das deutliche Aussehen beim Schreiben.
+
+**Fehlte in der Liste:**
+- B: Test 2 mit Zwei-Faktor und Testkonto (offen seit 2026-12-25) und die Server-Abfrage „Gibt es dieses Konto noch?“ (vorgemerkt 2026-12-22).
+- H: Termin-Erinnerungen mit Vorlauf, Haushalts-Ereignisse und der Schalter für Inhalte auf dem Sperrbildschirm (6.5).
+- C: „Demnächst“ fällt als Ansicht weg. Künftige Aufgaben stehen dann in „Alle“.
+- Phase 2: Tempo mit vielen Daten prüfen, vor allem auf dem Samsung-Handy.

@@ -205,11 +205,13 @@ du eine neue Phase beginnst.
   zuerst das oberste Blatt (`shared/lib/backCloses.ts`; neue Blätter mit `useHistoryOverlay` brauchen `ownStep`). Echte Fingergesten testet der Nutzer.
   **Nichts geht still verloren (Wunsch 2026-12-26):** Blätter und Fenster mit Ungespeichertem fragen „Änderungen verwerfen?“. **Jedes neue Formular in einem Blatt braucht `useUnsaved` mit allen Feldern**
   (`shared/lib/unsaved.ts`, ARCHITEKTUR.md „Ungespeichertes“); Rezepte behalten den Entwurf, Notizen speichern von selbst.
-  **iPad wie Handy, Handy nur hochkant (VISION 6.6e): umgesetzt und hochgeladen** (2026-12-28, `bc4bfe7`, Checkliste iPad, Handy und PC beim Nutzer offen). **Regel: Das iPad sieht 1:1 aus wie das Handy, keine Seitenleiste und in keinem Bereich zwei Spalten, auch quer
+  **iPad wie Handy, Handy nur hochkant (VISION 6.6e): umgesetzt und hochgeladen** (2026-12-28, `bc4bfe7`, vom Nutzer getestet 2026-12-28). **Regel: Das iPad sieht 1:1 aus wie das Handy, keine Seitenleiste und in keinem Bereich zwei Spalten, auch quer
   nicht.** Das Gerät entscheidet (`shared/lib/device.ts`, CSS `app:`/`pc:`/`pc-wide:`, `useIsApp`), nicht die Breite; neue Bereiche nie mit `md:`/`lg:` für Aufbau. iPad mit eigener Anordnung (`pad…` in
   `settings.layout`, folgt anfangs dem Handy), Widgets dort auch Breit und Groß. Verhalten in ARCHITEKTUR.md „Startseite“, DESIGN.md §4. Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1074 Tests, Prüfagent (Befunde behoben), Browser-Test
   (375, 507, 640, 744, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Geräten. Echtes iPad, Drehen und Sperre testet der Nutzer.
-  **Block B (Rezept-Import, Wochenplan, Kochen): Plan und Vorschau vorgelegt, noch nicht bestätigt** (2026-12-28, VISION 6.4a, `docs/vorschau-block-b.html`). Erst nach dem OK bauen.
+  **▶ Ab hier gilt der „Fahrplan ab Januar“ (Wunsch 2026-12-28, VISION Abschnitt 7): zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt; bis dahin keine großen Umgestaltungen.**
+  Reihenfolge: **A Finanzen** → **B Sicherheits-Check** → Rest nach Vorschlag in VISION 7.4 (noch nicht bestätigt). Rezept-Import, Wochenplan und Kochen heißen jetzt Block G (VISION 6.4a, kein YouTube-Auslesen).
+  **Block A (Finanzen vereinfachen): Plan und Vorschau vorgelegt, noch nicht bestätigt** (VISION 6.3b, `docs/vorschau-finanzen-3.html`). Erst nach dem OK bauen.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
@@ -388,8 +390,7 @@ du eine neue Phase beginnst.
   Nach jeder Phase: selbst testen, Doku aktualisieren, Git-Commit, Testanleitung geben, **auf OK warten**.
 - **Feste Arbeitsweise (2026-12-26): größere Blöcke.** (1) Einmal Plan und Vorschau für den ganzen Block, alle offenen Fragen auf einmal. (2) Nach der Freigabe den Block komplett bauen;
   kleine Entscheidungen zu Design und Bedienung selbst nach `DESIGN.md` treffen und berichten, nur fragen, wenn etwas schwer rückgängig zu machen ist oder Wünsche verändert. (3) Ein Bericht mit
-  Prüfagent-Ergebnis und einer gemeinsamen Checkliste, dann einmal nach dem Hochladen fragen. Alle festen Regeln unten gelten weiter. Blöcke: **A** Startseite am Handy + Kachelgrößen Teil 2 (ohne DB),
-  **B** Rezepte Teil 2 und 3, **C** Push (später, einzeln).
+  Prüfagent-Ergebnis und einer gemeinsamen Checkliste, dann einmal nach dem Hochladen fragen. Alle festen Regeln unten gelten weiter. Die Blöcke A bis J stehen in VISION Abschnitt 7.
 - **Vorher fragen** bei: Pakete installieren, DB-Tabellen anlegen/ändern, zu GitHub hochladen, Dateien löschen.
 - **Feste Regel (2026-12-15):** Keine Pakete oder Werkzeuge installieren oder herunterladen, ohne vorher zu fragen –
   auch nicht vorübergehend per `npx`, `npm exec`, `pnpm dlx` o. Ä. Nur Werkzeuge aus `node_modules` des Projekts nutzen
