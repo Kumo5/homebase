@@ -37,6 +37,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { TextKey } from '@/shared/i18n';
+import { own } from '@/shared/lib/own';
 import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 import type { CategoryRow } from '../data/tables';
@@ -87,7 +88,7 @@ export const CATEGORY_ICON_CHOICES = Object.entries(ICONS).map(([key, Icon]) => 
 }));
 
 export function categoryIcon(name: string | null | undefined): LucideIcon {
-  return (name && ICONS[name]) || Tag;
+  return own(ICONS, name) ?? Tag;
 }
 
 /** Symbol auf getönter Fläche (Verwaltung, Putzplan) */

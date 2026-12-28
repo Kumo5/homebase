@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { t, type TextKey } from '@/shared/i18n';
+import { own } from '@/shared/lib/own';
 import { cn } from '@/shared/lib/utils';
 import { colorClasses } from '@/shared/ui/colors';
 import type { PriorityLevel } from '../data/priorities';
@@ -40,7 +41,7 @@ export const PRIORITY_ICON_CHOICES = Object.entries(ICONS).map(([key, Icon]) => 
 }));
 
 export function priorityIcon(name: string | null | undefined): LucideIcon {
-  return (name && ICONS[name]) || Circle;
+  return own(ICONS, name) ?? Circle;
 }
 
 /**

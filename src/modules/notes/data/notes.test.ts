@@ -8,7 +8,8 @@ import { FakeServer, type EarlyGuard } from '@/shared/sync/testing/fakeServer';
 import { TransportError, type SyncRow } from '@/shared/sync/types';
 import { cleanContent, cleanTags, deriveTitle, sameText } from './content';
 import { defaultVisibility } from './copies';
-import { applyFormat, continueList, plainText, setCheck, withoutTitleLine } from './markdown';
+import { applyFormat, continueList, isTooDeep, plainText, setCheck, withoutTitleLine } from './markdown';
+import { loadNote } from '../rich/editor';
 import { checkItem, createNote, deleteNote, restoreNote, saveContent, setPinned, setVisibility } from './repository';
 import { noteWriteSchema, notesTables, type NoteRow } from './tables';
 import { activeNotes, allTags, preview, searchNotes, tileNotes } from './views';
@@ -463,4 +464,36 @@ it('Freigeben ohne Textänderung lässt den Text Zeichen für Zeichen stehen', a
   const shared = await setVisibility(db, ctx, id, 'household', { title: 'T', body_md: 'a\r\nb', tags: [] }, later(1));
   expect([shared.visibility, shared.body_md]).toEqual(['household', 'a\r\nb']);
   await db.delete();
+});
+
+describe('Extrem Verschachteltes', () => {
+  it('wird erkannt, bevor es gelesen wird, und öffnet im einfachen Textfeld', () => {
+    for (const piece of ['>', '- ', '1. ', '*a ', '**a ', '_a ', '~a ', '*a\n', '> *a\n', '*a_ ', '[', '*[', '<u>', '[^a]: ']) {
+      const text = piece.repeat(Math.floor(49_000 / piece.length));
+      expect(isTooDeep(text), piece).toBe(true);
+      expect(loadNote(text), piece).toBeNull();
+    }
+  });
+
+  it('auch über viele eingerückte Zeilen verteilt', () => {
+    const text = Array.from({ length: 300 }, (_, i) => `${' '.repeat(i)}- a`).join('\n');
+    expect(isTooDeep(text)).toBe(true);
+    expect(loadNote(text)).toBeNull();
+  });
+
+  it('Gewöhnliche lange Notizen sind nie betroffen', () => {
+    const lines = [
+      '**Hinweis**: das ist *wichtig*, (**sehr**) und „**so**“.',
+      '- [ ] ~5 € für **Milch**',
+      '1. __eins__ und _zwei_',
+      '> Zitat mit [Link](https://example.com) und <u>Strich</u>',
+      '| **a** | *b* | 3 * 4 |',
+      'Name: ____________________________________________________________________________________________________________________',
+      '***',
+      '~~weg~~, snake_case_name und 2*3*4',
+    ];
+    lines.push('1. ~5 € Posten', '~200 g Mehl', '* Punkt', 'char *a;');
+    for (const line of lines) expect(isTooDeep(`${line}\n`.repeat(300)), line).toBe(false);
+    expect(isTooDeep(lines.join('\n').repeat(60))).toBe(false);
+  });
 });

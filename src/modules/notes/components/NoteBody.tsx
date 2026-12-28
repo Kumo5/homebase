@@ -1,9 +1,9 @@
-import { createContext, memo, useContext, type ReactNode } from 'react';
+import { Component, createContext, memo, useContext, type ReactNode } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { rehypeUnderline } from '../data/markdown';
+import { isTooDeep, rehypeUnderline } from '../data/markdown';
 import { cn } from '@/shared/lib/utils';
 import { hasSidePhoto, photoFromAddress } from '../data/photoText';
 import { NotePhoto } from './NotePhoto';
@@ -142,6 +142,21 @@ const flowing = [
   '[&_blockquote]:flow-root [&_.task-list-item]:flow-root [&>:is(ul,ol):not(.contains-task-list):has(ul,ol)]:flow-root [&>:is(pre,hr,.overflow-x-auto)]:clear-both [&>p:has(>[data-note-photo])]:clear-both',
 ].join(' ');
 
+const plainText = (text: string) => <p className="text-[17px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">{text}</p>;
+
+/** Scheitert die Darstellung doch einmal, bleibt der Text lesbar */
+class PlainOnError extends Component<{ text: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? plainText(this.props.text) : this.props.children;
+  }
+}
+
 export default function NoteBody({
   text,
   onCheck,
@@ -150,11 +165,14 @@ export default function NoteBody({
   /** null = nur lesen; `offset` = Stelle des Listenpunkts im Text */
   onCheck: ((offset: number, checked: boolean) => void) | null;
 }): ReactNode {
+  if (isTooDeep(text)) return plainText(text);
   return (
     <CheckContext.Provider value={onCheck}>
       <div className="@container">
         <div className={cn(prose, hasSidePhoto(text) ? flowing : 'flex flex-col gap-3')}>
-          <Rendered text={text} />
+          <PlainOnError text={text}>
+            <Rendered text={text} />
+          </PlainOnError>
         </div>
       </div>
     </CheckContext.Provider>

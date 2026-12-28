@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { rehypeUnderline } from '../data/markdown';
+import { isTooDeep, rehypeUnderline } from '../data/markdown';
 import { isPlainAlt, photoFromAddress } from '../data/photoText';
 
 /**
@@ -78,10 +78,12 @@ const plain = (node: Tree): string => node.value ?? (node.children ?? []).map(pl
 
 /** null = Darin ist etwas, das der Editor nicht darstellen kann */
 export function parseNote(text: string): Parsed | null {
+  if (isTooDeep(text)) return null;
   try {
     return parse(text);
   } catch (error) {
-    if (error instanceof Unsupported) return null;
+    // RangeError: zu tief verschachtelt
+    if (error instanceof Unsupported || error instanceof RangeError) return null;
     throw error;
   }
 }

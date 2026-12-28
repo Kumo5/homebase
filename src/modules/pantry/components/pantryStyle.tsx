@@ -1,5 +1,6 @@
 import { AlarmClock, Archive, CircleAlert, MapPin, Refrigerator, Snowflake, Warehouse, type LucideIcon } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { own } from '@/shared/lib/own';
 import { formatShortDate } from '@/shared/i18n/format';
 import { cn } from '@/shared/lib/utils';
 import { daysUntil, SOON_DAYS, type ExpiryState } from '../data/expiry';
@@ -13,7 +14,7 @@ const LOCATION_ICONS: Record<string, LucideIcon> = {
 
 /** Symbol eines Lagerorts (Vorlagen haben eigene, selbst angelegte eine Stecknadel) */
 export function locationIcon(icon: string | null | undefined): LucideIcon {
-  return (icon && LOCATION_ICONS[icon]) || MapPin;
+  return own(LOCATION_ICONS, icon) ?? MapPin;
 }
 
 /** „abgelaufen seit 2 Tagen“, „läuft heute ab“, „bis 20.12.2026“ */

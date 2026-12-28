@@ -62,6 +62,9 @@ Geräte mit falsch gehender Uhr keine Änderungen verpassen (siehe `SYNC.md`).
    Die Zeile fehlt aber in der Rückgabe des Upserts. Daran erkennt das Gerät, dass seine Fassung verloren
    hat, und protokolliert den Konflikt (siehe `SYNC.md`).
 
+4. **kürzt** `updated_at` auf höchstens einen Tag in der Zukunft (seit `0024_absichern`). Gekürzt statt abgelehnt, damit ein Gerät mit falscher Uhr
+   weiter abgleichen kann; die App übernimmt die gekürzte Zeit.
+
 `created_by` hat den Default `auth.uid()` und wird vom Gerät nie hochgeladen (Begründung in `SYNC.md` 4a).
 
 **Ausnahmen vom Standardmuster:**
@@ -105,7 +108,7 @@ Ein Eintrag je Nutzer.
 | `id` | uuid PK → `auth.users.id` (on delete cascade) | |
 | `display_name` | text | |
 | `default_household_id` | uuid → households | Haushalt, der nach dem Login geöffnet wird |
-| `settings` | jsonb | `layout` = eigene Anordnung von Startseite und Seitenleiste (ARCHITEKTUR.md Abschnitt 4) |
+| `settings` | jsonb | `layout` = eigene Anordnung von Startseite und Seitenleiste (ARCHITEKTUR.md Abschnitt 4), höchstens 64 KB (`0024`) |
 | `created_at`, `updated_at`, `server_updated_at` | timestamptz | |
 
 ### `homebase.households`
@@ -179,6 +182,8 @@ nur dünne Aufrufer mit `security invoker`, damit der Advisor nicht warnt). Fehl
 - Verwalten: Rolle ändern und entfernen nur Eigentümer, austreten und eigenen Namen ändern jeder. Immer mindestens
   ein Eigentümer; der persönliche Haushalt bleibt privat. Die eigene feste Mitgliedschafts-ID darf nur im
   persönlichen Haushalt angelegt werden (Lücke aus 0003 geschlossen).
+- Seit `0024_absichern`: Wird jemand entfernt, tritt aus oder ist nicht mehr Eigentümer, zieht ein Trigger auf `household_members` alle offenen Einladungen
+  zurück, die diese Person für diesen Haushalt erstellt hat.
 
 ### Realtime-Signale (Phase 7d, **angewendet** mit `0013_realtime`)
 - Statement-Trigger `realtime_insert`/`realtime_update` (Übergangstabelle) auf `households`, `household_members`,
@@ -304,6 +309,7 @@ Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelau
 `0022` (324–349, angewendet 2026-12-25): Zwei-Faktor-Anmeldung, dazu Einladen und Konto löschen mit Zwei-Faktor. Probelauf 2026-12-25: 349/349 grün;
 dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql` stellt den alten Stand genau her.
 `0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün, danach angewendet.
+`0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)

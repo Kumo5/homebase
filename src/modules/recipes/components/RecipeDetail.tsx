@@ -17,7 +17,7 @@ import { showError } from '../data/hooks';
 import { viewRecipe, type ItemCheck, type Kitchen } from '../data/kitchen';
 import { endMeal, mealOf, shopRecipe, undoEndMeal, undoShopRecipe } from '../data/repository';
 import { SERVINGS_MAX, type RecipeRow } from '../data/tables';
-import { stepsOf } from '../data/text';
+import { cleanUrl, stepsOf } from '../data/text';
 import { ingredientCount, reason, servingsText } from './describe';
 import { IngredientInfo } from './IngredientInfo';
 
@@ -123,6 +123,8 @@ export function RecipeDetail({
   }
 
   const steps = stepsOf(recipe.instructions);
+  // Noch einmal prüfen: Den Link kann auch eine veränderte App gespeichert haben
+  const sourceUrl = recipe.source_url ? cleanUrl(recipe.source_url) : null;
   const info = view.checks.find((c) => c.itemId === infoId) ?? null;
   return (
     <article className="min-w-0 pc:max-w-3xl">
@@ -152,9 +154,9 @@ export function RecipeDetail({
               {t('recipes.minutes', { count: recipe.minutes })}
             </span>
           ) : null}
-          {recipe.source_url ? (
+          {sourceUrl ? (
             <a
-              href={recipe.source_url}
+              href={sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

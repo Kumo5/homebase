@@ -33,8 +33,8 @@ export function notifyLocalChange(): void {
  * leicht vorgehender Uhr stammt.
  */
 export function nextUpdatedAt(previous: string | undefined, now: Date = new Date()): string {
-  if (!previous) return now.toISOString();
-  const prevMs = Math.ceil(Date.parse(previous));
+  const prevMs = previous ? Math.ceil(Date.parse(previous)) : NaN;
+  if (!previous || !Number.isFinite(prevMs)) return now.toISOString();
   return compareTs(now.toISOString(), previous) > 0 ? now.toISOString() : new Date(prevMs + 1).toISOString();
 }
 

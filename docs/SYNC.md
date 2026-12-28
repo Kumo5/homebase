@@ -132,7 +132,8 @@ Konfliktlösung (z. B. pro Feld zusammenführen) ist bewusst nicht geplant.
 
 **Bekannte Grenze:** Geht die Uhr eines Geräts stark falsch, gewinnen dessen Änderungen zu oft bzw. zu
 selten. Moderne Handys und PCs stellen die Uhr automatisch, deshalb nehmen wir das in Kauf. Den
-*Download* betrifft das nicht, weil er sich nach der Server-Uhr richtet.
+*Download* betrifft das nicht, weil er sich nach der Server-Uhr richtet. Mehr als einen Tag Vorsprung gibt es nicht: Der Server
+kürzt die Zeit (`0024`), die App übernimmt sie nach dem Upload (`settleUploaded`). Zeilen mit unlesbaren Zeiten werden übersprungen (`hasValidTimes`).
 
 ---
 

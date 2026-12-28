@@ -395,6 +395,67 @@ describe('Sync-Engine', () => {
   });
 });
 
+describe('Sync-Engine: Zeiten aus der Zukunft (0024)', () => {
+  it('Uhr geht Jahre vor: Die gekürzte Zeit gilt auch lokal, andere Geräte bleiben handlungsfähig', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const b = device(server);
+    const row = await createRow(a.db, 'items', { name: 'Brot' }, ctx, at('2099-01-01T10:00:00Z'));
+    await a.engine.sync();
+    const local = (await a.db.rows('items').get(row.id))!;
+    expect(Date.parse(local.updated_at)).toBeLessThan(Date.now() + 25 * 60 * 60 * 1000);
+    expect(await a.db._outbox.count()).toBe(0);
+
+    await b.engine.sync();
+    await updateRow(b.db, 'items', row.id, { name: 'Brot (B)' });
+    await b.engine.sync();
+    await a.engine.sync();
+    expect(server.table('items').get(row.id)?.name).toBe('Brot (B)');
+    expect((await a.db.rows('items').get(row.id))?.name).toBe('Brot (B)');
+  });
+
+  it('Während des Hochladens weitergeschrieben: Die neuere Eingabe bleibt und kommt beim nächsten Lauf an', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    let edit: (() => Promise<unknown>) | null = null;
+    const transport = server.transportFor(USER, { beforeUpsert: async () => void (await edit?.()) });
+    const a = device(server, { transport });
+    const row = await createRow(a.db, 'items', { name: 'Brot' }, ctx, at('2099-01-01T10:00:00Z'));
+    edit = async () => {
+      edit = null;
+      await updateRow(a.db, 'items', row.id, { name: 'Brot, zwei' }, at('2099-01-01T10:00:05Z'));
+    };
+    await a.engine.sync();
+    await a.engine.sync();
+    expect((await a.db.rows('items').get(row.id))?.name).toBe('Brot, zwei');
+    expect(server.table('items').get(row.id)?.name).toBe('Brot, zwei');
+    expect(await a.db._outbox.count()).toBe(0);
+  });
+
+  it('Eine lokale Zeile aus ferner Zukunft ohne wartende Änderung folgt wieder dem Server', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const row = await createRow(a.db, 'items', { name: 'Brot' }, ctx);
+    await a.engine.sync();
+    await a.db.rows('items').update(row.id, { name: 'eingefroren', updated_at: '2099-01-01T00:00:00.000Z' });
+    await a.engine.sync();
+    expect((await a.db.rows('items').get(row.id))?.name).toBe('Brot');
+  });
+
+  it('Eine Zeile mit unlesbarer Zeit wird übersprungen, die übrigen kommen an', async () => {
+    const server = new FakeServer(IMMUTABLE);
+    const a = device(server);
+    const b = device(server);
+    const bad = await createRow(a.db, 'items', { name: 'kaputt' }, ctx);
+    const good = await createRow(a.db, 'items', { name: 'gut' }, ctx);
+    await a.engine.sync();
+    server.table('items').get(bad.id)!.checked_at = 'infinity';
+    const run = await b.engine.sync();
+    expect(run.ok).toBe(true);
+    expect(await b.db.rows('items').get(bad.id)).toBeUndefined();
+    expect((await b.db.rows('items').get(good.id))?.name).toBe('gut');
+  });
+});
+
 describe('Sync-Engine: Fremdschlüssel (Eltern vor Kindern)', () => {
   const plain = (name: string, references?: Record<string, string>): SyncTableConfig => ({
     name,

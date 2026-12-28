@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0023)
--- Spielt die Testnutzer A bis L durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0024)
+-- Spielt die Testnutzer A bis O durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -55,7 +55,13 @@ begin
     'dateien', (select md5(coalesce(string_agg(x.id::text || x.name, '|' order by x.id), '')) from storage.objects x));
 end $$;
 
-grant execute on function pg_temp.als(uuid), pg_temp.pruefe(boolean, text) to authenticated, anon, service_role;
+-- Spätere Änderungszeiten: Der Server kürzt alles, was mehr als einen Tag voraus ist (0024). Deshalb rücken die Tage aus dem Jahr
+-- 2100 in die nächsten 24 Stunden, in derselben Reihenfolge. 2099 bleibt „älter“.
+create function pg_temp.z(t timestamptz) returns timestamptz language sql stable as $$
+  select now() + interval '1 hour' + (t - timestamptz '2100-01-01') / 200;
+$$;
+
+grant execute on function pg_temp.z(timestamptz), pg_temp.als(uuid), pg_temp.pruefe(boolean, text) to authenticated, anon, service_role;
 
 do $$
 declare
@@ -240,7 +246,7 @@ begin
   perform pg_temp.pruefe(not exists (select 1 from homebase.profiles where id = a), '13 B sieht A''s Profil nicht');
 
   -- B kann A's Haushalt nicht ändern (betrifft 0 Zeilen)
-  update homebase.households set name = 'gekapert', updated_at = '2100-01-01' where id = ha;
+  update homebase.households set name = 'gekapert', updated_at = pg_temp.z('2100-01-01') where id = ha;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '14 B kann A''s Haushalt nicht ändern');
 
@@ -407,7 +413,7 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  update homebase.shopping_list_entries set quantity = 99, updated_at = '2100-01-01' where id = ea;
+  update homebase.shopping_list_entries set quantity = 99, updated_at = pg_temp.z('2100-01-01') where id = ea;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '39 B kann A''s Eintrag nicht ändern');
 
@@ -558,7 +564,7 @@ begin
   fa := ha::text || '/einkauf/' || gen_random_uuid()::text || '.webp';
   insert into storage.objects (bucket_id, name) values ('homebase-files', fa);
   update homebase.items set image_path = fa, updated_at = '2005-01-01' where id = im;
-  update homebase.categories set image_path = fa, updated_at = '2100-01-01' where id = ka;  -- Kategorie wurde mit now() angelegt
+  update homebase.categories set image_path = fa, updated_at = pg_temp.z('2100-01-01') where id = ka;  -- Kategorie wurde mit now() angelegt
   perform pg_temp.pruefe((select image_path from homebase.items where id = im) = fa
     and (select image_path from homebase.categories where id = ka) = fa
     and exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fa),
@@ -572,7 +578,7 @@ begin
   end;
 
   begin
-    update homebase.categories set image_path = 'https://example.invalid/bild.webp', updated_at = '2100-01-02'
+    update homebase.categories set image_path = 'https://example.invalid/bild.webp', updated_at = pg_temp.z('2100-01-02')
       where id = ka;
     raise exception 'FEHLER: 62 ein Bildpfad in falscher Form muss abgelehnt werden';
   exception when check_violation then null;
@@ -616,7 +622,7 @@ begin
 
   fb := hb::text || '/einkauf/' || gen_random_uuid()::text || '.jpg';
   insert into storage.objects (bucket_id, name) values ('homebase-files', fb);
-  update homebase.categories set image_path = fb, updated_at = '2100-01-03' where id = kb;
+  update homebase.categories set image_path = fb, updated_at = pg_temp.z('2100-01-03') where id = kb;
   perform pg_temp.pruefe((select image_path from homebase.categories where id = kb) = fb,
     '69 B lädt ein eigenes Bild hoch und die eigene Kategorie merkt es sich');
 
@@ -642,13 +648,13 @@ begin
     '74 A legt einen Lagerort und einen Posten an, created_by setzt der Server');
 
   begin
-    update homebase.pantry_stock set quantity = 0, updated_at = '2100-02-01' where id = va;
+    update homebase.pantry_stock set quantity = 0, updated_at = pg_temp.z('2100-02-01') where id = va;
     raise exception 'FEHLER: 75 eine Menge von 0 oder weniger muss abgelehnt werden';
   exception when check_violation then null;
   end;
 
   begin
-    update homebase.pantry_stock set expires_on = '1900-01-01', updated_at = '2100-02-02' where id = va;
+    update homebase.pantry_stock set expires_on = '1900-01-01', updated_at = pg_temp.z('2100-02-02') where id = va;
     raise exception 'FEHLER: 76 ein unsinniges Ablaufdatum muss abgelehnt werden';
   exception when check_violation then null;
   end;
@@ -672,7 +678,7 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  update homebase.pantry_stock set quantity = 99, deleted_at = '2100-02-03', updated_at = '2100-02-03' where id = va;
+  update homebase.pantry_stock set quantity = 99, deleted_at = pg_temp.z('2100-02-03'), updated_at = pg_temp.z('2100-02-03') where id = va;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '80 B kann A''s Posten weder ändern noch als aufgebraucht markieren');
 
@@ -688,7 +694,7 @@ begin
   insert into homebase.storage_locations (id, household_id, name) values (ob, hb, 'Keller B');
   insert into homebase.pantry_stock (id, household_id, item_id, location_id, quantity, unit)
     values (vb, hb, ib, ob, 1, 'Stück');
-  update homebase.pantry_stock set household_id = ha, updated_at = '2100-02-04' where id = vb;
+  update homebase.pantry_stock set household_id = ha, updated_at = pg_temp.z('2100-02-04') where id = vb;
   perform pg_temp.pruefe((select household_id from homebase.pantry_stock where id = vb) = hb,
     '82 ein Posten wandert nie in einen anderen Haushalt');
 
@@ -697,7 +703,7 @@ begin
   perform pg_temp.pruefe((select quantity = 2 and deleted_at is null from homebase.pantry_stock where id = va),
     '83 A''s Posten ist nach dem Versuch von B unverändert');
   begin
-    update homebase.pantry_stock set location_id = ob, updated_at = '2100-02-05' where id = va;
+    update homebase.pantry_stock set location_id = ob, updated_at = pg_temp.z('2100-02-05') where id = va;
     raise exception 'FEHLER: 84 ein Posten darf nicht auf einen Lagerort aus einem anderen Haushalt verweisen';
   exception when foreign_key_violation then null;
   end;
@@ -711,7 +717,7 @@ begin
     '86 A legt einen Mindestbestand an, created_by setzt der Server');
 
   begin
-    update homebase.pantry_minimums set quantity = 0, updated_at = '2100-03-01' where id = ma;
+    update homebase.pantry_minimums set quantity = 0, updated_at = pg_temp.z('2100-03-01') where id = ma;
     raise exception 'FEHLER: 87 ein Mindestbestand von 0 oder weniger muss abgelehnt werden';
   exception when check_violation then null;
   end;
@@ -739,7 +745,7 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  update homebase.pantry_minimums set quantity = 50, deleted_at = '2100-03-02', updated_at = '2100-03-02' where id = ma;
+  update homebase.pantry_minimums set quantity = 50, deleted_at = pg_temp.z('2100-03-02'), updated_at = pg_temp.z('2100-03-02') where id = ma;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '92 B kann A''s Mindestbestand weder ändern noch entfernen');
 
@@ -748,7 +754,7 @@ begin
   mb := gen_random_uuid();
   insert into homebase.shopping_lists (id, household_id, name) values (lb, hb, 'Liste B');
   insert into homebase.pantry_minimums (id, household_id, item_id, quantity, target_list_id) values (mb, hb, ib, 3, lb);
-  update homebase.pantry_minimums set household_id = ha, updated_at = '2100-03-03' where id = mb;
+  update homebase.pantry_minimums set household_id = ha, updated_at = pg_temp.z('2100-03-03') where id = mb;
   perform pg_temp.pruefe((select household_id from homebase.pantry_minimums where id = mb) = hb,
     '93 ein Mindestbestand wandert nie in einen anderen Haushalt');
 
@@ -757,7 +763,7 @@ begin
   perform pg_temp.pruefe((select quantity = 1 and deleted_at is null from homebase.pantry_minimums where id = ma),
     '94 A''s Mindestbestand ist nach dem Versuch von B unverändert');
   begin
-    update homebase.pantry_minimums set target_list_id = lb, updated_at = '2100-03-04' where id = ma;
+    update homebase.pantry_minimums set target_list_id = lb, updated_at = pg_temp.z('2100-03-04') where id = ma;
     raise exception 'FEHLER: 95 ein Mindestbestand darf nicht auf eine Liste aus einem anderen Haushalt zeigen';
   exception when foreign_key_violation then null;
   end;
@@ -771,7 +777,7 @@ begin
   -- A (angemeldet): Gesamtbild des Lagerorts im Ordner "vorrat" des eigenen Haushalts
   fa := ha::text || '/vorrat/' || gen_random_uuid()::text || '.webp';
   insert into storage.objects (bucket_id, name) values ('homebase-files', fa);
-  update homebase.storage_locations set image_path = fa, image_taken_at = '2026-12-19 10:00+00', updated_at = '2100-04-01'
+  update homebase.storage_locations set image_path = fa, image_taken_at = '2026-12-19 10:00+00', updated_at = pg_temp.z('2100-04-01')
     where id = oa;
   perform pg_temp.pruefe((select image_path = fa and image_taken_at is not null from homebase.storage_locations where id = oa)
     and exists (select 1 from storage.objects where bucket_id = 'homebase-files' and name = fa),
@@ -779,14 +785,14 @@ begin
 
   begin
     update homebase.storage_locations set image_path = hb::text || '/vorrat/' || gen_random_uuid()::text || '.webp',
-      updated_at = '2100-04-02' where id = oa;
+      updated_at = pg_temp.z('2100-04-02') where id = oa;
     raise exception 'FEHLER: 99 ein Lagerort-Bild darf nicht in den Ordner eines anderen Haushalts zeigen';
   exception when check_violation then null;
   end;
 
   begin
     update homebase.storage_locations set image_path = null, image_taken_at = '2026-12-19 10:00+00',
-      updated_at = '2100-04-03' where id = oa;
+      updated_at = pg_temp.z('2100-04-03') where id = oa;
     raise exception 'FEHLER: 100 ein Aufnahmezeitpunkt ohne Bild muss abgelehnt werden';
   exception when check_violation then null;
   end;
@@ -799,12 +805,12 @@ begin
   end;
 
   begin
-    update homebase.pantry_stock set outcome = 'verschenkt', updated_at = '2100-04-04' where id = va;
+    update homebase.pantry_stock set outcome = 'verschenkt', updated_at = pg_temp.z('2100-04-04') where id = va;
     raise exception 'FEHLER: 102 outcome darf nur "aufgebraucht" oder "weggeworfen" sein';
   exception when check_violation then null;
   end;
-  update homebase.pantry_stock set outcome = 'weggeworfen', deleted_at = '2100-04-05', stored_on = '2026-12-01',
-    updated_at = '2100-04-05' where id = va;
+  update homebase.pantry_stock set outcome = 'weggeworfen', deleted_at = pg_temp.z('2100-04-05'), stored_on = '2026-12-01',
+    updated_at = pg_temp.z('2100-04-05') where id = va;
   perform pg_temp.pruefe((select outcome = 'weggeworfen' and stored_on = '2026-12-01' from homebase.pantry_stock where id = va),
     '103 A markiert den eigenen Posten als weggeworfen und setzt "Im Vorrat seit"');
 
@@ -854,7 +860,7 @@ begin
   end;
   perform pg_temp.pruefe(msg = 'invalid_name', '112 ein leerer Name wird abgelehnt');
 
-  update homebase.household_members set role = 'guest', updated_at = '2100-01-01'
+  update homebase.household_members set role = 'guest', updated_at = pg_temp.z('2100-01-01')
    where household_id = hx and user_id = a;
   perform pg_temp.pruefe(homebase_private.is_household_owner(hx),
     '113 A kann die eigene Rolle nicht direkt ändern (Haushalt bleibt nie ohne Eigentümer)');
@@ -867,12 +873,12 @@ begin
   perform homebase.rename_household(hx, ' Familie 2 ');
   perform pg_temp.pruefe((select name from homebase.households where id = hx) = 'Familie 2',
     '115 der Eigentümer kann den weiteren Haushalt über die Funktion umbenennen');
-  update homebase.households set name = 'direkt', updated_at = '2100-01-01' where id = hx;
-  update homebase.households set deleted_at = now(), updated_at = '2100-01-02' where id = hx;
+  update homebase.households set name = 'direkt', updated_at = pg_temp.z('2100-01-01') where id = hx;
+  update homebase.households set deleted_at = now(), updated_at = pg_temp.z('2100-01-02') where id = hx;
   perform pg_temp.pruefe((select name = 'Familie 2' and deleted_at is null from homebase.households where id = hx),
     '116 einen weiteren Haushalt kann man nicht direkt umbenennen oder löschen (nur über die Funktionen)');
   begin
-    update homebase.households set deleted_at = now(), updated_at = '2100-01-03' where id = ha;
+    update homebase.households set deleted_at = now(), updated_at = pg_temp.z('2100-01-03') where id = ha;
     raise exception 'FEHLER: 130 der persönliche Haushalt darf nicht direkt gelöscht werden';
   exception when insufficient_privilege then null;
   end;
@@ -915,7 +921,7 @@ begin
   perform pg_temp.pruefe(not exists (select 1 from homebase.households where id = hy),
     '121 A sieht B''s weiteren Haushalt nicht');
 
-  update homebase.profiles set default_household_id = hx, updated_at = '2100-01-01' where id = a;
+  update homebase.profiles set default_household_id = hx, updated_at = pg_temp.z('2100-01-01') where id = a;
   perform homebase.delete_household(hx);
   perform pg_temp.pruefe(not homebase_private.is_household_member(hx) and not homebase_private.can_write(hx)
       and not exists (select 1 from homebase.households where id = hx),
@@ -1043,7 +1049,7 @@ begin
   exception when others then msg := sqlerrm;
   end;
   perform pg_temp.pruefe(msg = 'not_owner', '145d ein Mitglied kann keine Einladung zurückziehen');
-  update homebase.household_members set role = 'owner', updated_at = '2100-01-01' where id = mbx;
+  update homebase.household_members set role = 'owner', updated_at = pg_temp.z('2100-01-01') where id = mbx;
   perform pg_temp.pruefe(not homebase_private.is_household_owner(hs), '145e ein Mitglied kann seine Rolle nicht direkt ändern');
 
   perform pg_temp.als(a);
@@ -1061,7 +1067,7 @@ begin
     raise exception 'FEHLER: 146b ein Gast darf nichts eintragen';
   exception when insufficient_privilege then null;
   end;
-  update homebase.shopping_lists set name = 'vom Gast', updated_at = '2100-01-01' where id = ls;
+  update homebase.shopping_lists set name = 'vom Gast', updated_at = pg_temp.z('2100-01-01') where id = ls;
   perform pg_temp.pruefe((select name from homebase.shopping_lists where id = ls) = 'Gemeinsame Liste',
     '146c ein Gast kann nichts ändern');
   perform homebase.set_display_name(hs, ' Bea M. ');
@@ -1277,12 +1283,12 @@ begin
   -- Ändern (auch Soft Delete) sendet ebenfalls; ein Befehl über zwei Haushalte ergibt zwei Signale
   delete from signale;
   perform pg_temp.als(c);
-  update homebase.shopping_lists set deleted_at = now(), updated_at = '2100-05-01' where household_id = hr;
+  update homebase.shopping_lists set deleted_at = now(), updated_at = pg_temp.z('2100-05-01') where household_id = hr;
   execute 'reset role';
   perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'shopping_lists') = 1,
     '169 Ändern und Löschen (deleted_at) senden ebenfalls genau ein Signal');
   delete from signale;
-  update homebase.shopping_lists set updated_at = '2100-05-03' where household_id in (hr, hs);
+  update homebase.shopping_lists set updated_at = pg_temp.z('2100-05-03') where household_id in (hr, hs);
   perform pg_temp.pruefe((select count(*) from signale) = 2 and (select count(distinct topic) from signale) = 2,
     '170 ein Befehl über zwei Haushalte: je Haushalt ein Signal, jedes nur an seinen Haushalt');
 
@@ -1397,7 +1403,7 @@ begin
   insert into homebase.items (id, household_id, name, name_key)
     values (extensions.uuid_generate_v5(ns, hd::text || ':item:the'), hd, 'The', 'the');
   update homebase.items set merged_into = extensions.uuid_generate_v5(ns, hd::text || ':item:tee'), merged_at = now(),
-         deleted_at = now(), updated_at = '2100-05-01'
+         deleted_at = now(), updated_at = pg_temp.z('2100-05-01')
    where id = extensions.uuid_generate_v5(ns, hd::text || ':item:the');
 
   perform homebase.create_household(hg, 'Gemeinsam 7e');
@@ -1471,8 +1477,8 @@ begin
     values (tp, hg, 'Geschenk für E', 'private'), (ts, hg, 'Erst privat', 'private');
   insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by)
     values (cp, hg, tp, now(), md1), (cs, hg, ts, now(), md1);
-  update homebase.tasks set notes = 'geheim', updated_at = '2100-01-01' where id = tp;
-  update homebase.task_completions set updated_at = '2100-01-01' where id = cp;
+  update homebase.tasks set notes = 'geheim', updated_at = pg_temp.z('2100-01-01') where id = tp;
+  update homebase.task_completions set updated_at = pg_temp.z('2100-01-01') where id = cp;
   execute 'reset role';
   perform pg_temp.pruefe((select count(*) from signale) = 0,
     '203 private Aufgaben und ihre Erledigt-Einträge senden kein Signal');
@@ -1484,14 +1490,14 @@ begin
   perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id in (tp, ts))
       and not exists (select 1 from homebase.task_completions where id in (cp, cs)),
     '205 privat bleibt privat: E sieht weder D''s private Aufgaben noch ihre Historie');
-  update homebase.tasks set title = 'gekapert', updated_at = '2100-02-01' where id = tp;
+  update homebase.tasks set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = tp;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '206a E kann D''s private Aufgabe nicht ändern');
-  update homebase.task_completions set deleted_at = now(), updated_at = '2100-02-01' where id = cp;
+  update homebase.task_completions set deleted_at = now(), updated_at = pg_temp.z('2100-02-01') where id = cp;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '206b E kann D''s private Historie nicht ändern');
   begin
-    insert into homebase.tasks (id, household_id, title, updated_at) values (tp, hg, 'gekapert', '2100-02-01')
+    insert into homebase.tasks (id, household_id, title, updated_at) values (tp, hg, 'gekapert', pg_temp.z('2100-02-01'))
       on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
     raise exception 'FEHLER: 206c E darf D''s private Aufgabe nicht per Upsert übernehmen';
   exception when insufficient_privilege then null;
@@ -1503,13 +1509,13 @@ begin
   exception when insufficient_privilege then null;
   end;
 
-  update homebase.tasks set title = 'Müll rausbringen', updated_at = '2100-01-01' where id = tg;
+  update homebase.tasks set title = 'Müll rausbringen', updated_at = pg_temp.z('2100-01-01') where id = tg;
   perform pg_temp.pruefe((select title = 'Müll rausbringen' and created_by = d from homebase.tasks where id = tg),
     '207a E darf die gemeinsame Aufgabe ändern');
   -- Gemeinsam → privat (Gerät mit altem Stand, Upsert wie in der App): Privat Gemeintes wird nie für alle sichtbar
   perform pg_temp.als(d);
   insert into homebase.tasks (id, household_id, title, notes, visibility, deleted_at, updated_at)
-    values (tg, hg, 'geheimer Titel', 'geheime Notiz', 'private', now(), '2100-01-02')
+    values (tg, hg, 'geheimer Titel', 'geheime Notiz', 'private', now(), pg_temp.z('2100-01-02'))
     on conflict (id) do update set title = excluded.title, notes = excluded.notes, visibility = excluded.visibility,
       deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
@@ -1520,25 +1526,25 @@ begin
 
   -- Erledigen: gleiche ID von zwei Geräten = eine Zeile, die neuere Fassung gewinnt
   insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by, updated_at)
-    values (cg, hg, tg, '2026-12-29', '2026-12-29 10:00+00', me1, '2100-01-01');
+    values (cg, hg, tg, '2026-12-29', '2026-12-29 10:00+00', me1, pg_temp.z('2100-01-01'));
   perform pg_temp.als(d);
   insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by, updated_at)
-    values (cg, hg, tg, '2027-01-05', '2026-12-29 11:00+00', md1, '2100-01-02')
+    values (cg, hg, tg, '2027-01-05', '2026-12-29 11:00+00', md1, pg_temp.z('2100-01-02'))
     on conflict (id) do update set task_id = ts, due_on = excluded.due_on, completed_at = excluded.completed_at,
       completed_by = excluded.completed_by, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select count(*) from homebase.task_completions where task_id = tg) = 1
       and (select completed_by = md1 and created_by = e and due_on = '2026-12-29' from homebase.task_completions where id = cg),
     '208 doppelt abgehakt ergibt eine Zeile; Aufgabe, Fälligkeit und Ersteller stehen fest');
 
-  update homebase.task_completions set completed_by = me1, updated_at = '2100-01-01' where id = cg;
+  update homebase.task_completions set completed_by = me1, updated_at = pg_temp.z('2100-01-01') where id = cg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select completed_by = md1 from homebase.task_completions where id = cg),
     '208b eine ältere Fassung wird verworfen');
   perform pg_temp.als(e);
-  update homebase.task_completions set deleted_at = now(), updated_at = '2100-01-03' where id = cg;
+  update homebase.task_completions set deleted_at = now(), updated_at = pg_temp.z('2100-01-03') where id = cg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1, '208c wieder öffnen darf jedes Mitglied, auch wenn jemand anderes abgehakt hat');
-  update homebase.task_completions set deleted_at = null, updated_at = '2100-01-04' where id = cg;
+  update homebase.task_completions set deleted_at = null, updated_at = pg_temp.z('2100-01-04') where id = cg;
   perform pg_temp.als(d);
 
   -- Privat → gemeinsam: Historie bekommt einen neuen Server-Stempel und ein Signal
@@ -1546,7 +1552,7 @@ begin
   execute 'reset role';
   delete from signale;
   perform pg_temp.als(d);
-  insert into homebase.tasks (id, household_id, title, visibility, updated_at) values (ts, hg, 'Erst privat', 'household', '2100-01-01')
+  insert into homebase.tasks (id, household_id, title, visibility, updated_at) values (ts, hg, 'Erst privat', 'household', pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select server_updated_at from homebase.task_completions where id = cs) > t1,
     '209a wird eine private Aufgabe gemeinsam, wird ihre Historie für die anderen neu gestempelt');
@@ -1567,39 +1573,39 @@ begin
   -- Privat stellen (Zeile mit Markierung löschen): taucht nie wieder gemeinsam auf
   insert into homebase.tasks (id, household_id, title) values (tm, hg, 'Überraschung');
   perform pg_temp.als(e);
-  update homebase.tasks set notes = 'E war schneller', updated_at = '2100-02-01' where id = tm;
+  update homebase.tasks set notes = 'E war schneller', updated_at = pg_temp.z('2100-02-01') where id = tm;
   perform pg_temp.als(d);
   insert into homebase.tasks (id, household_id, title, notes, moved_to_private, deleted_at, updated_at)
-    values (tm, hg, 'geheimer Titel', 'geheime Notiz', true, now(), '2100-01-01')
+    values (tm, hg, 'geheimer Titel', 'geheime Notiz', true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, notes = excluded.notes, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Überraschung'
-                                      and notes = 'E war schneller' and updated_at = '2100-02-01' from homebase.tasks where id = tm),
+                                      and notes = 'E war schneller' and updated_at = pg_temp.z('2100-02-01') from homebase.tasks where id = tm),
     '221a privat stellen gewinnt auch gegen eine neuere Änderung; der private Inhalt landet nicht in der alten Zeile');
   perform pg_temp.als(e);
   insert into homebase.tasks (id, household_id, title, moved_to_private, deleted_at, updated_at)
-    values (tm, hg, 'offline von E geändert', false, null, '2100-03-01')
+    values (tm, hg, 'offline von E geändert', false, null, pg_temp.z('2100-03-01'))
     on conflict (id) do update set title = excluded.title, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Überraschung'
-                                      and updated_at = '2100-03-01' from homebase.tasks where id = tm),
+                                      and updated_at = pg_temp.z('2100-03-01') from homebase.tasks where id = tm),
     '221b eine spätere Offline-Änderung von E holt die Aufgabe nicht zurück, und E''s Upload hängt nicht');
-  update homebase.tasks set title = 'zu alt', deleted_at = null, moved_to_private = false, updated_at = '2100-02-15' where id = tm;
+  update homebase.tasks set title = 'zu alt', deleted_at = null, moved_to_private = false, updated_at = pg_temp.z('2100-02-15') where id = tm;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select deleted_at is not null and title = 'Überraschung' from homebase.tasks where id = tm),
     '221c auch eine ältere Fassung holt sie nicht zurück');
   -- Privat stellen darf nur, wer die Aufgabe angelegt hat: E versucht es bei D's Aufgabe (Upsert und direkt)
   insert into homebase.tasks (id, household_id, title, moved_to_private, deleted_at, updated_at)
-    values (ts, hg, 'von E weggenommen', true, now(), '2100-01-05')
+    values (ts, hg, 'von E weggenommen', true, now(), pg_temp.z('2100-01-05'))
     on conflict (id) do update set title = excluded.title, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and visibility = 'household'
                                       and title = 'Erst privat' and created_by = d from homebase.tasks where id = ts),
     '225a E kann D''s gemeinsame Aufgabe nicht privat stellen: sie bleibt unverändert, der Upload hängt nicht');
-  update homebase.tasks set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = '2100-01-06' where id = ts;
+  update homebase.tasks set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = pg_temp.z('2100-01-06') where id = ts;
   perform pg_temp.pruefe((select not moved_to_private and deleted_at is null and created_by = d from homebase.tasks where id = ts),
     '225b auch nicht, wenn E sich dabei selbst als Ersteller einträgt');
   perform pg_temp.als(d);
@@ -1610,7 +1616,7 @@ begin
     '222 nie gemeinsam gewesen: von der Aufgabe bleibt für die anderen kein Inhalt');
   insert into homebase.tasks (id, household_id, title, visibility) values (tv, hg, 'Nur D', 'private');
   insert into homebase.tasks (id, household_id, title, notes, moved_to_private, deleted_at, updated_at)
-    values (tv, hg, 'geheimer Titel', 'geheime Notiz', true, now(), '2100-01-01')
+    values (tv, hg, 'geheimer Titel', 'geheime Notiz', true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, notes = excluded.notes, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select visibility = 'private' and deleted_at is not null and title = 'Nur D' and notes is null
@@ -1618,8 +1624,8 @@ begin
   perform pg_temp.als(e);
   perform pg_temp.pruefe(not exists (select 1 from homebase.tasks where id = tv), '224b und E bekommt sie nie zu sehen');
   perform pg_temp.als(d);
-  update homebase.tasks set deleted_at = now(), updated_at = '2100-04-01' where id = ts;
-  update homebase.tasks set deleted_at = null, updated_at = '2100-04-02' where id = ts;
+  update homebase.tasks set deleted_at = now(), updated_at = pg_temp.z('2100-04-01') where id = ts;
+  update homebase.tasks set deleted_at = null, updated_at = pg_temp.z('2100-04-02') where id = ts;
   perform pg_temp.pruefe((select deleted_at is null from homebase.tasks where id = ts),
     '223 normales Löschen lässt sich weiterhin rückgängig machen');
 
@@ -1629,10 +1635,10 @@ begin
   perform pg_temp.pruefe(exists (select 1 from homebase.tasks where id = tg)
       and exists (select 1 from homebase.task_completions where id = cg)
       and not exists (select 1 from homebase.tasks where id = tp), '211a ein Gast sieht nur gemeinsame Aufgaben');
-  update homebase.tasks set title = 'vom Gast', updated_at = '2100-03-01' where id in (tg, te);
+  update homebase.tasks set title = 'vom Gast', updated_at = pg_temp.z('2100-03-01') where id in (tg, te);
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '211b ein Gast kann keine Aufgabe ändern');
-  update homebase.task_completions set deleted_at = now(), updated_at = '2100-03-01' where id = cg;
+  update homebase.task_completions set deleted_at = now(), updated_at = pg_temp.z('2100-03-01') where id = cg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '211c ein Gast kann nichts wieder öffnen');
   begin
@@ -1711,11 +1717,11 @@ begin
     '226 eine neue Kategorie sendet genau ein Signal an den Haushalt');
 
   perform pg_temp.als(e);
-  update homebase.task_categories set name = 'Badezimmer', household_id = hu, created_by = e, updated_at = '2100-01-02' where id = kg;
+  update homebase.task_categories set name = 'Badezimmer', household_id = hu, created_by = e, updated_at = pg_temp.z('2100-01-02') where id = kg;
   perform pg_temp.pruefe((select name = 'Badezimmer' and household_id = hg and created_by = d and cleaning_area
                             from homebase.task_categories where id = kg),
     '227 jedes Mitglied darf umbenennen; Haushalt und Ersteller stehen fest');
-  update homebase.task_categories set name = 'zu alt', updated_at = '2100-01-01' where id = kg;
+  update homebase.task_categories set name = 'zu alt', updated_at = pg_temp.z('2100-01-01') where id = kg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select name = 'Badezimmer' from homebase.task_categories where id = kg),
     '228 eine ältere Fassung der Kategorie wird verworfen');
@@ -1742,7 +1748,7 @@ begin
   perform homebase.set_member_role(me1, 'guest');
   perform pg_temp.als(e);
   perform pg_temp.pruefe(exists (select 1 from homebase.task_categories where id = kg), '230a ein Gast sieht die Kategorien');
-  update homebase.task_categories set name = 'vom Gast', updated_at = '2100-02-01' where id = kg;
+  update homebase.task_categories set name = 'vom Gast', updated_at = pg_temp.z('2100-02-01') where id = kg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '230b ein Gast kann keine Kategorie ändern');
   begin
@@ -1790,29 +1796,29 @@ begin
     values (tw, hg, 'Aufräumen', '2026-12-29', 'FREQ=WEEKLY', 'after_done', array[me1, ma2]);
   perform pg_temp.pruefe((select rotation is null and repeat_mode = 'after_done' from homebase.tasks where id = tw),
     '235 bleibt nur eine Person übrig, ist die Aufgabe nicht reihum');
-  update homebase.tasks set rotation = array[md1, me1], updated_at = '2100-01-01' where id = tw;
-  update homebase.tasks set recurrence = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,FR;UNTIL=20301231', updated_at = '2100-01-02' where id = tw;
+  update homebase.tasks set rotation = array[md1, me1], updated_at = pg_temp.z('2100-01-01') where id = tw;
+  update homebase.tasks set recurrence = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,FR;UNTIL=20301231', updated_at = pg_temp.z('2100-01-02') where id = tw;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select repeat_mode = 'after_done' and recurrence = 'FREQ=WEEKLY;INTERVAL=2;UNTIL=20301231'
                                       and rotation = array[md1, me1] from homebase.tasks where id = tw),
     '236a ältere App hängt Wochentage an: „ab Erledigung“ bleibt, der Upload hängt nicht');
-  update homebase.tasks set recurrence = 'FREQ=MONTHLY;BYMONTHDAY=31', updated_at = '2100-01-02 01:00' where id = tw;
+  update homebase.tasks set recurrence = 'FREQ=MONTHLY;BYMONTHDAY=31', updated_at = pg_temp.z('2100-01-02 01:00') where id = tw;
   perform pg_temp.pruefe((select repeat_mode = 'after_done' and recurrence = 'FREQ=MONTHLY' from homebase.tasks where id = tw),
     '236a2 ebenso beim Monatstag');
   -- Upsert ohne die neuen Spalten, wie ihn die App von 5a schickt
   insert into homebase.tasks (id, household_id, title, notes, due_on, recurrence, assigned_to, updated_at)
-    values (tr, hg, 'Bad putzen', 'Notiz aus alter App', '2026-12-29', 'FREQ=WEEKLY;BYDAY=TU', me1, '2100-01-01')
+    values (tr, hg, 'Bad putzen', 'Notiz aus alter App', '2026-12-29', 'FREQ=WEEKLY;BYDAY=TU', me1, pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, notes = excluded.notes, due_on = excluded.due_on,
       recurrence = excluded.recurrence, assigned_to = excluded.assigned_to, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select notes = 'Notiz aus alter App' and category_id = kg and repeat_mode = 'after_done'
                                       and recurrence = 'FREQ=WEEKLY' and rotation = array[me1, md1] from homebase.tasks where id = tr),
     '236d Notiz aus der älteren App: Kategorie, „ab Erledigung“ und „reihum“ bleiben erhalten');
-  update homebase.tasks set recurrence = null, updated_at = '2100-01-03' where id = tw;
+  update homebase.tasks set recurrence = null, updated_at = pg_temp.z('2100-01-03') where id = tw;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select repeat_mode is null and rotation is null from homebase.tasks where id = tw),
     '236b ältere App stellt auf einmalig: „reihum“ fällt weg, der Upload hängt nicht');
-  update homebase.tasks set recurrence = 'FREQ=WEEKLY', rotation = array[md1, me1], household_id = hq, updated_at = '2100-01-04' where id = tw;
+  update homebase.tasks set recurrence = 'FREQ=WEEKLY', rotation = array[md1, me1], household_id = hq, updated_at = pg_temp.z('2100-01-04') where id = tw;
   perform pg_temp.pruefe((select rotation = array[md1, me1] and household_id = hg from homebase.tasks where id = tw),
     '236c geprüft wird gegen den echten Haushalt der Aufgabe, nicht gegen einen mitgeschickten');
 
@@ -1848,13 +1854,13 @@ begin
     raise exception 'FEHLER: 240 echtes Löschen von Kategorien muss verboten sein';
   exception when insufficient_privilege then null;
   end;
-  update homebase.task_categories set deleted_at = now(), updated_at = '2100-03-01' where id = kg;
+  update homebase.task_categories set deleted_at = now(), updated_at = pg_temp.z('2100-03-01') where id = kg;
   perform pg_temp.pruefe((select category_id = kg from homebase.tasks where id = tr),
     '241a gelöschte Kategorie: die Aufgabe bleibt unverändert');
-  update homebase.tasks set notes = 'mit gelöschter Kategorie', updated_at = '2100-03-01' where id = tr;
+  update homebase.tasks set notes = 'mit gelöschter Kategorie', updated_at = pg_temp.z('2100-03-01') where id = tr;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1, '241b und lässt sich weiter ändern');
-  update homebase.task_categories set deleted_at = null, updated_at = '2100-03-02' where id = kg;
+  update homebase.task_categories set deleted_at = null, updated_at = pg_temp.z('2100-03-02') where id = kg;
   perform pg_temp.pruefe((select deleted_at is null from homebase.task_categories where id = kg), '241c Löschen lässt sich rückgängig machen');
 
   -- Haushalt hq verschwindet später mit D's Konto: Kategorie und Verweis dürfen das nicht blockieren
@@ -1875,7 +1881,7 @@ begin
   perform pg_temp.als(d);
   insert into homebase.notes (id, household_id, title, body_md, tags, visibility)
     values (np, hg, 'Geschenke', 'Buch für E', array['Geheim'], 'private'), (nw, hg, 'Erst privat', 'Entwurf', '{}', 'private');
-  update homebase.notes set body_md = 'Schal für E', updated_at = '2100-01-01' where id = np;
+  update homebase.notes set body_md = 'Schal für E', updated_at = pg_temp.z('2100-01-01') where id = np;
   get diagnostics n = row_count;
   execute 'reset role';
   perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0, '247 private Notizen senden kein Signal');
@@ -1884,12 +1890,12 @@ begin
   perform pg_temp.pruefe((select tags = array['Technik', 'Wohnung'] from homebase.notes where id = ng),
     '248a Tags werden aufgeräumt: keine leeren, keine doppelten, Reihenfolge bleibt');
   update homebase.notes set tags = (select array_agg('Tag ' || g || repeat('x', 40) order by g) from generate_series(1, 12) g),
-         updated_at = '2100-01-01' where id = ng;
+         updated_at = pg_temp.z('2100-01-01') where id = ng;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select cardinality(tags) = 10 and tags[10] like 'Tag 10x%' and char_length(tags[10]) = 30
                                       from homebase.notes where id = ng),
     '248b zu viele und zu lange Tags werden gekürzt, der Upload hängt nicht');
-  update homebase.notes set tags = null, updated_at = '2100-01-01 01:00' where id = ng;
+  update homebase.notes set tags = null, updated_at = pg_temp.z('2100-01-01 01:00') where id = ng;
   perform pg_temp.pruefe((select tags = '{}' from homebase.notes where id = ng), '248c gar keine Tags ist eine leere Liste');
 
   -- E: gemeinsam lesen und ändern, privat weder sehen noch ändern
@@ -1899,11 +1905,11 @@ begin
   perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id in (np, nw))
       and not exists (select 1 from homebase.notes where 'Geheim' = any (tags)),
     '250 privat bleibt privat: E sieht weder D''s private Notizen noch ihre Tags');
-  update homebase.notes set body_md = 'gekapert', updated_at = '2100-02-01' where id = np;
+  update homebase.notes set body_md = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = np;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '251a E kann D''s private Notiz nicht ändern');
   begin
-    insert into homebase.notes (id, household_id, title, updated_at) values (np, hg, 'gekapert', '2100-02-01')
+    insert into homebase.notes (id, household_id, title, updated_at) values (np, hg, 'gekapert', pg_temp.z('2100-02-01'))
       on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
     raise exception 'FEHLER: 251b E darf D''s private Notiz nicht per Upsert übernehmen';
   exception when insufficient_privilege then null;
@@ -1913,10 +1919,10 @@ begin
     raise exception 'FEHLER: 251c E darf keine Notiz im Namen von D anlegen';
   exception when insufficient_privilege then null;
   end;
-  update homebase.notes set body_md = 'Netz: Gast', created_by = e, household_id = hu, updated_at = '2100-01-02' where id = ng;
+  update homebase.notes set body_md = 'Netz: Gast', created_by = e, household_id = hu, updated_at = pg_temp.z('2100-01-02') where id = ng;
   perform pg_temp.pruefe((select body_md = 'Netz: Gast' and created_by = d and household_id = hg from homebase.notes where id = ng),
     '252a E darf die gemeinsame Notiz ändern; Haushalt und Ersteller stehen fest');
-  update homebase.notes set body_md = 'zu alt', updated_at = '2100-01-01' where id = ng;
+  update homebase.notes set body_md = 'zu alt', updated_at = pg_temp.z('2100-01-01') where id = ng;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select body_md = 'Netz: Gast' from homebase.notes where id = ng), '252b eine ältere Fassung wird verworfen');
   insert into homebase.notes (id, household_id, title, visibility) values (ne, hg, 'Privat E', 'private');
@@ -1924,12 +1930,12 @@ begin
   perform pg_temp.als(d);
   perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id = ne),
     '253 auch der Eigentümer sieht private Notizen anderer nicht');
-  update homebase.notes set body_md = 'gekapert', updated_at = '2100-02-01' where id = ne;
+  update homebase.notes set body_md = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = ne;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '253b und kann sie nicht ändern');
   -- Gemeinsam → privat direkt (Gerät mit altem Stand): Privat Gemeintes wird nie für alle sichtbar
   insert into homebase.notes (id, household_id, title, body_md, tags, visibility, updated_at)
-    values (ng, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], 'private', '2100-01-03')
+    values (ng, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], 'private', pg_temp.z('2100-01-03'))
     on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, tags = excluded.tags,
       visibility = excluded.visibility, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
@@ -1941,7 +1947,7 @@ begin
   execute 'reset role';
   delete from signale;
   perform pg_temp.als(d);
-  update homebase.notes set visibility = 'household', updated_at = '2100-01-01' where id = nw;
+  update homebase.notes set visibility = 'household', updated_at = pg_temp.z('2100-01-01') where id = nw;
   execute 'reset role';
   perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'notes') = 1, '255a eine Notiz wird gemeinsam: ein Signal');
   perform pg_temp.als(e);
@@ -1951,32 +1957,32 @@ begin
   perform pg_temp.als(d);
   insert into homebase.notes (id, household_id, title, body_md) values (nm, hg, 'Überraschung', 'alt');
   perform pg_temp.als(e);
-  update homebase.notes set body_md = 'E war schneller', updated_at = '2100-02-01' where id = nm;
+  update homebase.notes set body_md = 'E war schneller', updated_at = pg_temp.z('2100-02-01') where id = nm;
   perform pg_temp.als(d);
   insert into homebase.notes (id, household_id, title, body_md, tags, pinned, moved_to_private, deleted_at, updated_at)
-    values (nm, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, now(), '2100-01-01')
+    values (nm, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, tags = excluded.tags,
       pinned = excluded.pinned, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Überraschung'
                                       and body_md = 'E war schneller' and tags = '{}' and not pinned
-                                      and updated_at = '2100-02-01' from homebase.notes where id = nm),
+                                      and updated_at = pg_temp.z('2100-02-01') from homebase.notes where id = nm),
     '256a privat stellen gewinnt auch gegen eine neuere Änderung; der private Inhalt landet nicht in der alten Zeile');
   perform pg_temp.als(e);
   insert into homebase.notes (id, household_id, title, body_md, moved_to_private, deleted_at, updated_at)
-    values (nm, hg, 'offline von E', 'offline von E', false, null, '2100-03-01')
+    values (nm, hg, 'offline von E', 'offline von E', false, null, pg_temp.z('2100-03-01'))
     on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and body_md = 'E war schneller'
                                       from homebase.notes where id = nm),
     '256b eine spätere Offline-Änderung von E holt die Notiz nicht zurück, und E''s Upload hängt nicht');
-  update homebase.notes set body_md = 'zu alt', deleted_at = null, moved_to_private = false, updated_at = '2100-02-15' where id = nm;
+  update homebase.notes set body_md = 'zu alt', deleted_at = null, moved_to_private = false, updated_at = pg_temp.z('2100-02-15') where id = nm;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select deleted_at is not null and body_md = 'E war schneller' from homebase.notes where id = nm),
     '256g auch eine ältere Fassung holt sie nicht zurück');
-  update homebase.notes set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = '2100-01-05' where id = nw;
+  update homebase.notes set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = pg_temp.z('2100-01-05') where id = nw;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and created_by = d and body_md = 'Entwurf'
                                       from homebase.notes where id = nw),
@@ -1992,7 +1998,7 @@ begin
   perform pg_temp.als(d);
   insert into homebase.notes (id, household_id, title, visibility) values (nv, hg, 'Nur D', 'private');
   insert into homebase.notes (id, household_id, title, body_md, tags, pinned, moved_to_private, deleted_at, updated_at)
-    values (nv, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, now(), '2100-01-01')
+    values (nv, hg, 'geheimer Titel', 'geheimer Text', array['geheim'], true, true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, body_md = excluded.body_md, tags = excluded.tags,
       pinned = excluded.pinned, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
@@ -2004,8 +2010,8 @@ begin
   perform pg_temp.als(e);
   perform pg_temp.pruefe(not exists (select 1 from homebase.notes where id = nv), '256f und E bekommt sie nie zu sehen');
   perform pg_temp.als(d);
-  update homebase.notes set deleted_at = now(), updated_at = '2100-04-01' where id = nw;
-  update homebase.notes set deleted_at = null, updated_at = '2100-04-02' where id = nw;
+  update homebase.notes set deleted_at = now(), updated_at = pg_temp.z('2100-04-01') where id = nw;
+  update homebase.notes set deleted_at = null, updated_at = pg_temp.z('2100-04-02') where id = nw;
   perform pg_temp.pruefe((select deleted_at is null from homebase.notes where id = nw), '257 normales Löschen lässt sich rückgängig machen');
 
   -- E als Gast: gemeinsame Notizen nur lesen
@@ -2014,7 +2020,7 @@ begin
   perform pg_temp.pruefe(exists (select 1 from homebase.notes where id = ng) and not exists (select 1 from homebase.notes where id = np)
       and exists (select 1 from homebase.notes where id = ne),
     '258a ein Gast sieht nur gemeinsame Notizen und die eigenen von früher');
-  update homebase.notes set body_md = 'vom Gast', updated_at = '2100-05-01' where id in (ng, ne);
+  update homebase.notes set body_md = 'vom Gast', updated_at = pg_temp.z('2100-05-01') where id in (ng, ne);
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '258b ein Gast kann keine Notiz ändern oder darin etwas abhaken');
   begin
@@ -2200,8 +2206,8 @@ begin
   insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, participants, visibility)
     values (xp, hg, zp, '2028-02-01', 'Geheimer Tag', '2028-02-03', '2028-02-03', array[me1], 'private'),
            (xw, hg, zw, '2027-02-02', 'Verschoben', '2027-02-03', '2027-02-03', '{}', 'household');
-  update homebase.calendar_events set notes = 'geheim', updated_at = '2100-01-01' where id = zp;
-  update homebase.calendar_event_changes set notes = 'geheim', updated_at = '2100-01-01' where id = xp;
+  update homebase.calendar_events set notes = 'geheim', updated_at = pg_temp.z('2100-01-01') where id = zp;
+  update homebase.calendar_event_changes set notes = 'geheim', updated_at = pg_temp.z('2100-01-01') where id = xp;
   get diagnostics n = row_count;
   execute 'reset role';
   perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0, '279a private Termine und ihre einzelnen Tage senden kein Signal');
@@ -2217,21 +2223,21 @@ begin
   perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id in (zp, zw))
       and not exists (select 1 from homebase.calendar_event_changes where event_id in (zp, zw)),
     '280b privat bleibt privat: E sieht weder D''s private Termine noch deren einzelne Tage');
-  update homebase.calendar_events set location = 'Halle 2', created_by = e, household_id = hu, updated_at = '2100-01-02' where id = zg;
+  update homebase.calendar_events set location = 'Halle 2', created_by = e, household_id = hu, updated_at = pg_temp.z('2100-01-02') where id = zg;
   perform pg_temp.pruefe((select location = 'Halle 2' and created_by = d and household_id = hg from homebase.calendar_events where id = zg),
     '281a E darf den gemeinsamen Termin ändern; Haushalt und Ersteller stehen fest');
-  update homebase.calendar_events set location = 'zu alt', updated_at = '2100-01-01' where id = zg;
+  update homebase.calendar_events set location = 'zu alt', updated_at = pg_temp.z('2100-01-01') where id = zg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select location = 'Halle 2' from homebase.calendar_events where id = zg), '281b eine ältere Fassung wird verworfen');
-  update homebase.calendar_events set title = 'gekapert', updated_at = '2100-02-01' where id = zp;
+  update homebase.calendar_events set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = zp;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '282a E kann D''s privaten Termin nicht ändern');
-  update homebase.calendar_event_changes set title = 'gekapert', updated_at = '2100-02-01' where id = xp;
+  update homebase.calendar_event_changes set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = xp;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '282b und auch dessen einzelne Tage nicht');
   begin
     insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, updated_at)
-      values (zp, hg, 'gekapert', '2027-02-01', '2027-02-01', '2100-02-01')
+      values (zp, hg, 'gekapert', '2027-02-01', '2027-02-01', pg_temp.z('2100-02-01'))
       on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
     raise exception 'FEHLER: 282c E darf D''s privaten Termin nicht per Upsert übernehmen';
   exception when insufficient_privilege then null;
@@ -2244,7 +2250,7 @@ begin
   end;
   begin
     insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled, updated_at)
-      values (xp, hg, zg, '2027-01-26', true, '2100-02-01')
+      values (xp, hg, zg, '2027-01-26', true, pg_temp.z('2100-02-01'))
       on conflict (id) do update set cancelled = excluded.cancelled, updated_at = excluded.updated_at;
     raise exception 'FEHLER: 282f auch nicht über die Nummer eines privaten Tages und einen gemeinsamen Termin';
   exception when insufficient_privilege then null;
@@ -2260,7 +2266,7 @@ begin
   perform pg_temp.als(d);
   perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id = ze),
     '283a auch der Eigentümer sieht private Termine anderer nicht');
-  update homebase.calendar_events set title = 'gekapert', updated_at = '2100-02-01' where id = ze;
+  update homebase.calendar_events set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = ze;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '283b und kann sie nicht ändern');
 
@@ -2277,22 +2283,22 @@ begin
   perform pg_temp.pruefe((select title = 'Training (später)' and created_by = e and participants = array[me1]
                             from homebase.calendar_event_changes where id = xg), '284b D sieht den geänderten Tag, fremde Teilnehmer fallen weg');
   update homebase.calendar_event_changes set cancelled = true, event_id = zp, original_on = '2027-03-01', created_by = d,
-         household_id = hq, updated_at = '2100-01-01' where id = xg;
+         household_id = hq, updated_at = pg_temp.z('2100-01-01') where id = xg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select cancelled and event_id = zg and original_on = '2027-01-12' and created_by = e and household_id = hg
                                       and visibility = 'household' from homebase.calendar_event_changes where id = xg),
     '284c jedes Mitglied darf den Tag absagen; Termin, Tag, Haushalt und Ersteller stehen fest');
-  update homebase.calendar_event_changes set cancelled = false, title = 'zu alt', updated_at = '2099-01-01' where id = xg;
+  update homebase.calendar_event_changes set cancelled = false, title = 'zu alt', updated_at = pg_temp.z('2099-01-01') where id = xg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select cancelled from homebase.calendar_event_changes where id = xg), '284d eine ältere Fassung wird verworfen');
-  update homebase.calendar_event_changes set deleted_at = now(), updated_at = '2100-01-02' where id = xg;
-  update homebase.calendar_event_changes set deleted_at = null, cancelled = false, updated_at = '2100-01-03' where id = xg;
+  update homebase.calendar_event_changes set deleted_at = now(), updated_at = pg_temp.z('2100-01-02') where id = xg;
+  update homebase.calendar_event_changes set deleted_at = null, cancelled = false, updated_at = pg_temp.z('2100-01-03') where id = xg;
   perform pg_temp.pruefe((select deleted_at is null and not cancelled and title = 'Training (später)' from homebase.calendar_event_changes where id = xg),
     '284e absagen und wieder zurücknehmen verliert nichts');
 
   -- Gemeinsam → privat direkt (Gerät mit altem Stand): Privat Gemeintes wird nie für alle sichtbar
   insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, notes, visibility, updated_at)
-    values (zg, hg, 'geheimer Titel', '2027-05-05', '2027-05-05', 'geheim', 'private', '2100-01-03')
+    values (zg, hg, 'geheimer Titel', '2027-05-05', '2027-05-05', 'geheim', 'private', pg_temp.z('2100-01-03'))
     on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on,
       notes = excluded.notes, visibility = excluded.visibility, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
@@ -2300,7 +2306,7 @@ begin
                                       and participants = array[me1, md1] and deleted_at is null from homebase.calendar_events where id = zg),
     '285a ein gemeinsamer Termin wird nicht direkt privat; der privat gemeinte Inhalt wird verworfen, der Upload hängt nicht');
   insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, notes, visibility, updated_at)
-    values (xg, hg, zg, '2027-01-12', 'geheimer Tag', '2027-01-12', '2027-01-12', 'geheim', 'private', '2100-01-04')
+    values (xg, hg, zg, '2027-01-12', 'geheimer Tag', '2027-01-12', '2027-01-12', 'geheim', 'private', pg_temp.z('2100-01-04'))
     on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on, notes = excluded.notes,
       cancelled = excluded.cancelled, deleted_at = excluded.deleted_at, visibility = excluded.visibility, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
@@ -2314,7 +2320,7 @@ begin
                             from homebase.calendar_event_changes where id = xs),
     '285c und bei einem neuen Tag bleibt nur eine leere, gelöschte Zeile');
   insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled, updated_at)
-    values (xs, hg, zg, '2027-01-19', true, '2100-01-01')
+    values (xs, hg, zg, '2027-01-19', true, pg_temp.z('2100-01-01'))
     on conflict (id) do update set cancelled = excluded.cancelled, visibility = excluded.visibility, deleted_at = excluded.deleted_at,
       updated_at = excluded.updated_at;
   get diagnostics n = row_count;
@@ -2327,7 +2333,7 @@ begin
   delete from signale;
   select server_updated_at into t1 from homebase.calendar_event_changes where id = xw;
   perform pg_temp.als(d);
-  update homebase.calendar_events set visibility = 'household', updated_at = '2100-01-01' where id = zw;
+  update homebase.calendar_events set visibility = 'household', updated_at = pg_temp.z('2100-01-01') where id = zw;
   execute 'reset role';
   perform pg_temp.pruefe((select count(*) from signale where payload ->> 't' = 'calendar_events') = 1, '286a ein Termin wird gemeinsam: ein Signal');
   perform pg_temp.pruefe((select server_updated_at > t1 from homebase.calendar_event_changes where id = xw),
@@ -2342,18 +2348,18 @@ begin
     values (zm, hg, 'Arzt', '2027-03-01', '2027-03-01', 'FREQ=WEEKLY');
   insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, cancelled) values (xm, hg, zm, '2027-03-08', true);
   perform pg_temp.als(e);
-  update homebase.calendar_events set notes = 'E war schneller', updated_at = '2100-02-01' where id = zm;
+  update homebase.calendar_events set notes = 'E war schneller', updated_at = pg_temp.z('2100-02-01') where id = zm;
   perform pg_temp.als(d);
   insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, notes, moved_to_private, deleted_at, updated_at)
-    values (zm, hg, 'geheimer Titel', '2027-03-02', '2027-03-02', 'geheim', true, now(), '2100-01-01')
+    values (zm, hg, 'geheimer Titel', '2027-03-02', '2027-03-02', 'geheim', true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on, notes = excluded.notes,
       visibility = excluded.visibility, moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Arzt' and starts_on = '2027-03-01'
-                                      and notes = 'E war schneller' and updated_at = '2100-02-01' from homebase.calendar_events where id = zm),
+                                      and notes = 'E war schneller' and updated_at = pg_temp.z('2100-02-01') from homebase.calendar_events where id = zm),
     '287a privat stellen gewinnt auch gegen eine neuere Änderung; der private Inhalt landet nicht in der alten Zeile');
   insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, notes, updated_at)
-    values (xm, hg, zm, '2027-03-08', 'geheimer Tag', '2027-03-09', '2027-03-09', 'geheim', '2100-03-01')
+    values (xm, hg, zm, '2027-03-08', 'geheimer Tag', '2027-03-09', '2027-03-09', 'geheim', pg_temp.z('2100-03-01'))
     on conflict (id) do update set title = excluded.title, starts_on = excluded.starts_on, ends_on = excluded.ends_on, notes = excluded.notes,
       cancelled = excluded.cancelled, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
@@ -2361,13 +2367,13 @@ begin
     '287b danach ändert sich auch kein einzelner Tag der alten Zeile mehr, und der Upload hängt nicht');
   perform pg_temp.als(e);
   insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, moved_to_private, deleted_at, updated_at)
-    values (zm, hg, 'offline von E', '2027-03-01', '2027-03-01', false, null, '2100-03-01')
+    values (zm, hg, 'offline von E', '2027-03-01', '2027-03-01', false, null, pg_temp.z('2100-03-01'))
     on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, moved_to_private = excluded.moved_to_private,
       deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = 'Arzt' from homebase.calendar_events where id = zm),
     '287c eine spätere Offline-Änderung von E holt den Termin nicht zurück, und E''s Upload hängt nicht');
-  update homebase.calendar_events set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = '2100-01-05' where id = zw;
+  update homebase.calendar_events set moved_to_private = true, deleted_at = now(), created_by = e, updated_at = pg_temp.z('2100-01-05') where id = zw;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and created_by = d from homebase.calendar_events where id = zw),
     '287d E kann D''s gemeinsamen Termin nicht privat stellen');
@@ -2389,7 +2395,7 @@ begin
   insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, visibility)
     values (zv, hg, 'Nur D', '2027-03-01', '2027-03-01', 'private');
   insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, moved_to_private, deleted_at, updated_at)
-    values (zv, hg, 'geheimer Titel', '2027-03-01', '2027-03-01', true, now(), '2100-01-01')
+    values (zv, hg, 'geheimer Titel', '2027-03-01', '2027-03-01', true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select visibility = 'private' and not moved_to_private and deleted_at is not null and title = 'Nur D'
@@ -2398,8 +2404,8 @@ begin
   perform pg_temp.pruefe((select count(*) from signale) = 0, '287g dabei entsteht kein Signal');
   perform pg_temp.als(e);
   perform pg_temp.pruefe(not exists (select 1 from homebase.calendar_events where id = zv), '287h und E bekommt sie nie zu sehen');
-  update homebase.calendar_events set deleted_at = now(), updated_at = '2100-04-01' where id = zw;
-  update homebase.calendar_events set deleted_at = null, updated_at = '2100-04-02' where id = zw;
+  update homebase.calendar_events set deleted_at = now(), updated_at = pg_temp.z('2100-04-01') where id = zw;
+  update homebase.calendar_events set deleted_at = null, updated_at = pg_temp.z('2100-04-02') where id = zw;
   perform pg_temp.pruefe((select deleted_at is null from homebase.calendar_events where id = zw),
     '288 jedes Mitglied darf gemeinsame Termine löschen, und das lässt sich rückgängig machen');
 
@@ -2410,10 +2416,10 @@ begin
   perform pg_temp.pruefe(exists (select 1 from homebase.calendar_events where id = zg)
       and exists (select 1 from homebase.calendar_event_changes where id = xg)
       and not exists (select 1 from homebase.calendar_events where id = zp), '289a ein Gast sieht gemeinsame Termine, private anderer nicht');
-  update homebase.calendar_events set title = 'vom Gast', updated_at = '2100-05-01' where id in (zg, ze);
+  update homebase.calendar_events set title = 'vom Gast', updated_at = pg_temp.z('2100-05-01') where id in (zg, ze);
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '289b ein Gast kann keinen Termin ändern');
-  update homebase.calendar_event_changes set cancelled = true, updated_at = '2100-05-01' where id = xg;
+  update homebase.calendar_event_changes set cancelled = true, updated_at = pg_temp.z('2100-05-01') where id = xg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '289c und keinen einzelnen Tag');
   begin
@@ -2468,7 +2474,7 @@ begin
     '290h auch weit zurückliegende Geburtstage gehen');
   insert into homebase.calendar_events (id, household_id, title, starts_on, start_time, ends_on, end_time)
     values (gen_random_uuid(), hg, 'Über Mitternacht', '2027-12-31', '20:00', '2028-01-01', '02:00');
-  update homebase.calendar_events set participants = null, updated_at = '2100-01-01' where household_id = hg and title = 'Über Mitternacht';
+  update homebase.calendar_events set participants = null, updated_at = pg_temp.z('2100-01-01') where household_id = hg and title = 'Über Mitternacht';
   perform pg_temp.pruefe((select participants = '{}' from homebase.calendar_events where household_id = hg and title = 'Über Mitternacht'),
     '290g über Mitternacht geht, gar keine Teilnehmer ist eine leere Liste');
 
@@ -2536,11 +2542,11 @@ begin
     raise exception 'FEHLER: 295c nur die 16 Bundesländer';
   exception when check_violation then null;
   end;
-  update homebase.households set holiday_region = 'BY', updated_at = '2100-01-01' where id = hd;
+  update homebase.households set holiday_region = 'BY', updated_at = pg_temp.z('2100-01-01') where id = hd;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select holiday_region = 'BY' from homebase.households where id = hd),
     '296a im persönlichen Haushalt geht es über die Synchronisation, also auch offline');
-  insert into homebase.households (id, name, updated_at) values (hd, 'Haushalt D', '2100-01-02')
+  insert into homebase.households (id, name, updated_at) values (hd, 'Haushalt D', pg_temp.z('2100-01-02'))
     on conflict (id) do update set name = excluded.name, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select holiday_region = 'BY' from homebase.households where id = hd),
     '296b eine ältere App, die das Feld nicht kennt, löscht es nicht');
@@ -2566,7 +2572,7 @@ begin
   perform pg_temp.als(d);
   insert into homebase.finance_entries (id, household_id, kind, title, steps, notes)
     values (yp, hg, 'income', 'Gehalt', st, 'geheim'), (yw, hg, 'expense', 'Erst privat', st, null);
-  update homebase.finance_entries set notes = 'sehr geheim', updated_at = '2100-01-01' where id = yp;
+  update homebase.finance_entries set notes = 'sehr geheim', updated_at = pg_temp.z('2100-01-01') where id = yp;
   get diagnostics n = row_count;
   execute 'reset role';
   perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0
@@ -2579,18 +2585,18 @@ begin
     '306a ein Mitglied sieht den gemeinsamen Eintrag');
   perform pg_temp.pruefe(not exists (select 1 from homebase.finance_entries where id in (yp, yw)),
     '306b privat bleibt privat: E sieht D''s private Einträge nicht');
-  update homebase.finance_entries set title = 'Kaltmiete', created_by = e, household_id = hu, updated_at = '2100-01-02' where id = yg;
+  update homebase.finance_entries set title = 'Kaltmiete', created_by = e, household_id = hu, updated_at = pg_temp.z('2100-01-02') where id = yg;
   perform pg_temp.pruefe((select title = 'Kaltmiete' and created_by = d and household_id = hg from homebase.finance_entries where id = yg),
     '307a E darf Gemeinsames ändern; Haushalt und Ersteller stehen fest');
-  update homebase.finance_entries set title = 'zu alt', updated_at = '2100-01-01' where id = yg;
+  update homebase.finance_entries set title = 'zu alt', updated_at = pg_temp.z('2100-01-01') where id = yg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select title = 'Kaltmiete' from homebase.finance_entries where id = yg), '307b eine ältere Fassung wird verworfen');
-  update homebase.finance_entries set title = 'gekapert', updated_at = '2100-02-01' where id = yp;
+  update homebase.finance_entries set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = yp;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '308a E kann D''s privaten Eintrag nicht ändern');
   begin
     insert into homebase.finance_entries (id, household_id, kind, title, steps, updated_at)
-      values (yp, hg, 'income', 'gekapert', st, '2100-02-01')
+      values (yp, hg, 'income', 'gekapert', st, pg_temp.z('2100-02-01'))
       on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, updated_at = excluded.updated_at;
     raise exception 'FEHLER: 308b auch nicht per Upsert übernehmen';
   exception when insufficient_privilege then null;
@@ -2603,7 +2609,7 @@ begin
   end;
   insert into homebase.finance_entries (id, household_id, kind, title, steps) values (ye, hg, 'income', 'Gehalt E', st);
   perform pg_temp.als(d);
-  update homebase.finance_entries set title = 'gekapert', updated_at = '2100-02-01' where id = ye;
+  update homebase.finance_entries set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = ye;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and not exists (select 1 from homebase.finance_entries where id = ye),
     '309 auch der Eigentümer sieht und ändert private Einträge anderer nicht');
@@ -2612,7 +2618,7 @@ begin
   execute 'reset role';
   delete from signale;
   perform pg_temp.als(d);
-  update homebase.finance_entries set visibility = 'household', updated_at = '2100-01-01' where id = yw;
+  update homebase.finance_entries set visibility = 'household', updated_at = pg_temp.z('2100-01-01') where id = yw;
   execute 'reset role';
   perform pg_temp.pruefe((select count(*) from signale) = 1, '310a ein Eintrag wird gemeinsam: ein Signal');
   perform pg_temp.als(e);
@@ -2620,27 +2626,27 @@ begin
 
   -- Gemeinsam → privat: nie direkt, nur als Umzug, nur durch D; der Rest ist leer
   perform pg_temp.als(d);
-  update homebase.finance_entries set visibility = 'private', title = 'heimlich', updated_at = '2100-01-02' where id = yw;
+  update homebase.finance_entries set visibility = 'private', title = 'heimlich', updated_at = pg_temp.z('2100-01-02') where id = yw;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select visibility = 'household' and title = 'Erst privat' from homebase.finance_entries where id = yw),
     '311a direkt privat stellen wird verworfen, ohne hängen zu bleiben');
   perform pg_temp.als(e);
-  update homebase.finance_entries set moved_to_private = true, deleted_at = now(), updated_at = '2100-01-05' where id = ym;
+  update homebase.finance_entries set moved_to_private = true, deleted_at = now(), updated_at = pg_temp.z('2100-01-05') where id = ym;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select not moved_to_private and deleted_at is null and title = 'Sportkurs' from homebase.finance_entries where id = ym),
     '311b E darf D''s Eintrag nicht privat stellen');
-  update homebase.finance_entries set notes = 'E war schneller', updated_at = '2100-02-01' where id = ym;
+  update homebase.finance_entries set notes = 'E war schneller', updated_at = pg_temp.z('2100-02-01') where id = ym;
   perform pg_temp.als(d);
   insert into homebase.finance_entries (id, household_id, kind, title, category, steps, visibility, moved_to_private, deleted_at, updated_at)
-    values (ym, hg, 'expense', 'Sportkurs', 'Freizeit', st, 'household', true, now(), '2100-01-10')
+    values (ym, hg, 'expense', 'Sportkurs', 'Freizeit', st, 'household', true, now(), pg_temp.z('2100-01-10'))
     on conflict (id) do update set title = excluded.title, steps = excluded.steps, visibility = excluded.visibility,
       moved_to_private = excluded.moved_to_private, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = '–' and category is null and notes is null
-                                      and steps = leer and updated_at = '2100-02-01' from homebase.finance_entries where id = ym),
+                                      and steps = leer and updated_at = pg_temp.z('2100-02-01') from homebase.finance_entries where id = ym),
     '311c D stellt privat: gewinnt auch gegen Neueres, und auf dem Server bleiben keine Beträge liegen');
   perform pg_temp.als(e);
-  update homebase.finance_entries set title = 'Sportkurs', steps = st, deleted_at = null, moved_to_private = false, updated_at = '2100-03-01' where id = ym;
+  update homebase.finance_entries set title = 'Sportkurs', steps = st, deleted_at = null, moved_to_private = false, updated_at = pg_temp.z('2100-03-01') where id = ym;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select moved_to_private and deleted_at is not null and title = '–' from homebase.finance_entries where id = ym),
     '311d danach kann ihn niemand zurückholen, auch kein Gerät mit altem Stand');
@@ -2655,7 +2661,7 @@ begin
   perform pg_temp.als(d);
   insert into homebase.finance_entries (id, household_id, kind, title, steps) values (yv, hg, 'expense', 'Hin und her', st);
   insert into homebase.finance_entries (id, household_id, kind, title, steps, visibility, moved_to_private, deleted_at, updated_at)
-    values (yv, hg, 'expense', 'Hin und her', st, 'household', true, now(), '2100-01-01')
+    values (yv, hg, 'expense', 'Hin und her', st, 'household', true, now(), pg_temp.z('2100-01-01'))
     on conflict (id) do update set title = excluded.title, visibility = excluded.visibility, moved_to_private = excluded.moved_to_private,
       deleted_at = excluded.deleted_at, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select visibility = 'private' and not moved_to_private and deleted_at is not null from homebase.finance_entries where id = yv),
@@ -2663,8 +2669,8 @@ begin
   execute 'reset role';
   perform pg_temp.pruefe((select count(*) from signale) = 0, '313b dabei entsteht kein Signal');
   perform pg_temp.als(d);
-  update homebase.finance_entries set deleted_at = now(), updated_at = '2100-04-01' where id = yw;
-  update homebase.finance_entries set deleted_at = null, updated_at = '2100-04-02' where id = yw;
+  update homebase.finance_entries set deleted_at = now(), updated_at = pg_temp.z('2100-04-01') where id = yw;
+  update homebase.finance_entries set deleted_at = null, updated_at = pg_temp.z('2100-04-02') where id = yw;
   perform pg_temp.pruefe((select deleted_at is null and steps = st from homebase.finance_entries where id = yw),
     '314 normales Löschen lässt sich rückgängig machen, samt Beträgen');
 
@@ -2675,7 +2681,7 @@ begin
     '315a Gegenprobe: E ist Gast und sieht gemeinsame Termine weiterhin');
   perform pg_temp.pruefe((select count(*) from homebase.finance_entries) = 0,
     '315b ein Gast sieht keinen einzigen Finanzeintrag, weder gemeinsame noch fremde private noch eigene von früher');
-  update homebase.finance_entries set title = 'vom Gast', updated_at = '2100-05-01' where id in (yg, yw, ye);
+  update homebase.finance_entries set title = 'vom Gast', updated_at = pg_temp.z('2100-05-01') where id in (yg, yw, ye);
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '315c ein Gast kann nichts ändern');
   begin
@@ -2684,7 +2690,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    insert into homebase.finance_entries (id, household_id, kind, title, steps, updated_at) values (yg, hg, 'expense', 'Gast', st, '2100-05-01')
+    insert into homebase.finance_entries (id, household_id, kind, title, steps, updated_at) values (yg, hg, 'expense', 'Gast', st, pg_temp.z('2100-05-01'))
       on conflict (id) do update set title = excluded.title, updated_at = excluded.updated_at;
     raise exception 'FEHLER: 315e auch nicht per Upsert auf einen gemeinsamen Eintrag';
   exception when insufficient_privilege then null;
@@ -2692,7 +2698,7 @@ begin
   execute 'reset role';
   delete from signale;
   perform pg_temp.als(d);
-  update homebase.finance_entries set notes = 'mit Gast im Haushalt', updated_at = '2100-05-02' where id = yg;
+  update homebase.finance_entries set notes = 'mit Gast im Haushalt', updated_at = pg_temp.z('2100-05-02') where id = yg;
   get diagnostics n = row_count;
   execute 'reset role';
   perform pg_temp.pruefe(n = 1 and (select count(*) from signale) = 0,
@@ -2898,17 +2904,17 @@ begin
       and not exists (select 1 from homebase.household_members where household_id in (hu, hw) and user_id is distinct from e),
     '197b vom früher geteilten Haushalt bleibt nur ein leerer, gelöschter Platzhalter ohne Namen');
   perform pg_temp.als(e);
-  update homebase.shopping_list_entries set quantity = 2, checked_by = d, updated_at = '2100-06-01' where id = eg;
+  update homebase.shopping_list_entries set quantity = 2, checked_by = d, updated_at = pg_temp.z('2100-06-01') where id = eg;
   perform pg_temp.pruefe((select quantity = 2 and checked_by is null from homebase.shopping_list_entries where id = eg),
     '198 verspätete Änderung mit gelöschtem Konto in „abgehakt von“ bleibt nicht hängen');
-  update homebase.tasks set assigned_to = md1, updated_at = '2100-06-01' where id = tg;
+  update homebase.tasks set assigned_to = md1, updated_at = pg_temp.z('2100-06-01') where id = tg;
   perform pg_temp.pruefe((select assigned_to = md1 from homebase.tasks where id = tg),
     '218 verspätete Änderung mit ehemaligem Mitglied als zuständig bleibt nicht hängen');
-  update homebase.tasks set rotation = array[md1, me1], updated_at = '2100-06-01' where id = tr;
+  update homebase.tasks set rotation = array[md1, me1], updated_at = pg_temp.z('2100-06-01') where id = tr;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select rotation = array[md1, me1] from homebase.tasks where id = tr),
     '243 verspätete Änderung mit ehemaligem Mitglied in der Reihenfolge bleibt nicht hängen');
-  update homebase.calendar_events set participants = array[md1, me1], updated_at = '2100-06-01' where id = zg;
+  update homebase.calendar_events set participants = array[md1, me1], updated_at = pg_temp.z('2100-06-01') where id = zg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 1 and (select participants = array[md1, me1] from homebase.calendar_events where id = zg),
     '299 verspätete Änderung mit ehemaligem Mitglied als Teilnehmer bleibt nicht hängen');
@@ -3288,7 +3294,7 @@ begin
     '350 Rezept, Zutat und Essensplan senden je Befehl genau ein Signal an den Haushalt');
   delete from signale;
   perform pg_temp.als(h);
-  update homebase.recipes set deleted_at = now(), updated_at = '2100-01-01' where id = rx;
+  update homebase.recipes set deleted_at = now(), updated_at = pg_temp.z('2100-01-01') where id = rx;
   insert into homebase.recipes (id, household_id, title, servings) values (rp, hp, 'Nur für H', 1);
   insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (zp, hp, rp, ip);
   insert into homebase.meal_plan_entries (id, household_id, planned_on, slot, title) values (gen_random_uuid(), hp, '2027-01-01', 'lunch', 'Reste');
@@ -3302,17 +3308,17 @@ begin
   perform pg_temp.pruefe((select count(*) from homebase.recipes) = 2 and (select count(*) from homebase.recipe_ingredients) = 1
       and (select count(*) from homebase.meal_plan_entries) = 1 and not exists (select 1 from homebase.recipes where id = rp),
     '352 ein Mitglied sieht alles Gemeinsame und nichts aus dem persönlichen Haushalt von H');
-  update homebase.recipes set title = 'Eierkuchen', created_by = j, household_id = homebase_private.personal_household_id(), updated_at = '2100-01-02' where id = rg;
-  update homebase.recipe_ingredients set quantity = 500, created_by = j, updated_at = '2100-01-02' where id = zg;
-  update homebase.meal_plan_entries set planned_on = '2027-01-02', slot = 'dinner', listed_at = now(), updated_at = '2100-01-02' where id = eg;
+  update homebase.recipes set title = 'Eierkuchen', created_by = j, household_id = homebase_private.personal_household_id(), updated_at = pg_temp.z('2100-01-02') where id = rg;
+  update homebase.recipe_ingredients set quantity = 500, created_by = j, updated_at = pg_temp.z('2100-01-02') where id = zg;
+  update homebase.meal_plan_entries set planned_on = '2027-01-02', slot = 'dinner', listed_at = now(), updated_at = pg_temp.z('2100-01-02') where id = eg;
   perform pg_temp.pruefe((select title = 'Eierkuchen' and created_by = h and household_id = hh from homebase.recipes where id = rg)
       and (select quantity = 500 and created_by = h from homebase.recipe_ingredients where id = zg)
       and (select slot = 'dinner' and created_by = h from homebase.meal_plan_entries where id = eg),
     '353 ein Mitglied darf Gemeinsames ändern; Haushalt und Ersteller stehen fest');
-  update homebase.recipes set title = 'zu alt', updated_at = '2100-01-01' where id = rg;
+  update homebase.recipes set title = 'zu alt', updated_at = pg_temp.z('2100-01-01') where id = rg;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0 and (select title = 'Eierkuchen' from homebase.recipes where id = rg), '354 eine ältere Fassung wird verworfen');
-  update homebase.recipes set title = 'gekapert', updated_at = '2100-02-01' where id = rp;
+  update homebase.recipes set title = 'gekapert', updated_at = pg_temp.z('2100-02-01') where id = rp;
   get diagnostics n = row_count;
   perform pg_temp.pruefe(n = 0, '355 Rezepte aus dem persönlichen Haushalt von H lassen sich nicht ändern');
   begin
@@ -3329,8 +3335,8 @@ begin
   perform pg_temp.pruefe((select created_by = j from homebase.meal_plan_entries where id = et), '358 ein Mitglied darf den Essensplan füllen, auch mit eigenem Text');
 
   -- „Haben wir immer da“ am Artikel; eine ältere App, die das Feld nicht kennt, löscht es nicht
-  update homebase.items set is_staple = true, updated_at = '2100-01-01' where id = im;
-  insert into homebase.items (id, household_id, name, name_key, updated_at) values (im, hh, 'Mehl', 'mehl', '2100-01-02')
+  update homebase.items set is_staple = true, updated_at = pg_temp.z('2100-01-01') where id = im;
+  insert into homebase.items (id, household_id, name, name_key, updated_at) values (im, hh, 'Mehl', 'mehl', pg_temp.z('2100-01-02'))
     on conflict (id) do update set name = excluded.name, updated_at = excluded.updated_at;
   perform pg_temp.pruefe((select is_staple from homebase.items where id = im), '359 „Haben wir immer da“ bleibt, wenn eine ältere App den Artikel speichert');
   insert into homebase.items (id, household_id, name, name_key)
@@ -3391,7 +3397,7 @@ begin
   bg := hh::text || '/rezepte/' || gen_random_uuid()::text || '.webp';
   bp := hp::text || '/rezepte/' || gen_random_uuid()::text || '.webp';
   insert into storage.objects (bucket_id, name) values ('homebase-files', bg), ('homebase-files', bp);
-  update homebase.recipes set image_path = bg, updated_at = '2100-01-03' where id = rg;
+  update homebase.recipes set image_path = bg, updated_at = pg_temp.z('2100-01-03') where id = rg;
   perform pg_temp.pruefe((select image_path = bg from homebase.recipes where id = rg), '366 Rezeptfoto hochladen und merken');
   begin
     insert into storage.objects (bucket_id, name) values ('homebase-files', hh::text || '/rezepte/' || gen_random_uuid()::text || '.pdf');
@@ -3408,13 +3414,13 @@ begin
       and (select count(*) from homebase.meal_plan_entries) = 2 and exists (select 1 from storage.objects where name = bg),
     '369 ein Gast liest Rezepte, Zutaten, Essensplan und Fotos mit');
   foreach tbl in array array['recipes', 'recipe_ingredients', 'meal_plan_entries'] loop
-    execute format('update homebase.%I set deleted_at = now(), updated_at = ''2100-06-01'' where household_id = $1', tbl) using hh;
+    execute format('update homebase.%I set deleted_at = now(), updated_at = pg_temp.z(''2100-06-01'') where household_id = $1', tbl) using hh;
     get diagnostics n = row_count;
     perform pg_temp.pruefe(n = 0, '370 ein Gast ändert und löscht nichts: ' || tbl);
   end loop;
   foreach sql in array array[
     format('insert into homebase.recipes (id, household_id, title, servings) values (gen_random_uuid(), %L, ''vom Gast'', 4)', hh),
-    format('insert into homebase.recipes (id, household_id, title, servings, updated_at) values (%L, %L, ''vom Gast'', 4, ''2100-06-01'')
+    format('insert into homebase.recipes (id, household_id, title, servings, updated_at) values (%L, %L, ''vom Gast'', 4, pg_temp.z(''2100-06-01''))
               on conflict (id) do update set title = excluded.title, updated_at = excluded.updated_at', rg, hh),
     format('insert into homebase.recipe_ingredients (id, household_id, recipe_id, item_id) values (gen_random_uuid(), %L, %L, %L)', hh, rg, im),
     format('insert into homebase.meal_plan_entries (id, household_id, title) values (gen_random_uuid(), %L, ''vom Gast'')', hh),
@@ -3546,7 +3552,7 @@ begin
   end loop;
   -- Wer als Eigentümer schon früher ausgeschieden ist, ebenfalls nicht
   execute 'reset role';
-  update homebase.household_members set role = 'owner', deleted_at = now() - interval '1 day', updated_at = '2100-01-01'
+  update homebase.household_members set role = 'owner', deleted_at = now() - interval '1 day', updated_at = pg_temp.z('2100-01-01')
    where household_id = hh and user_id = k;
   perform pg_temp.pruefe((select role = 'owner' and deleted_at < now() from homebase.household_members where household_id = hh and user_id = k),
     '386b Aufbau: K gilt als früherer Eigentümer');
@@ -3564,6 +3570,118 @@ begin
     '387 das Abfragen der Liste ändert nichts');
 end $$;
 
-select 'Alle 387 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0024: Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Eigene Testnutzer: M, N, O
+-- -----------------------------------------------------------------------------------------------------
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', x.id::uuid, 'authenticated', 'authenticated', x.mail, '{}', '{}', now(), now()
+  from (values ('99999999-0000-4000-8000-00000000000c', 'test-m@homebase.invalid'),
+               ('99999999-0000-4000-8000-00000000000d', 'test-n@homebase.invalid'),
+               ('99999999-0000-4000-8000-00000000000e', 'test-o@homebase.invalid')) as x (id, mail);
+
+do $$
+declare
+  m  uuid := '99999999-0000-4000-8000-00000000000c';
+  n  uuid := '99999999-0000-4000-8000-00000000000d';
+  o  uuid := '99999999-0000-4000-8000-00000000000e';
+  hm uuid := gen_random_uuid();   -- gemeinsamer Haushalt von M und N
+  h2 uuid := gen_random_uuid();   -- zweiter gemeinsamer Haushalt
+  mn uuid;                        -- N's Mitgliedschaft in hm
+  li uuid := gen_random_uuid();
+  l2 uuid := gen_random_uuid();
+  cm text;                        -- Codes von M und N
+  cn text;
+  c2 text;
+  res jsonb;
+begin
+  perform pg_temp.als(m);
+  perform homebase.create_household(hm, 'Gemeinsam M');
+  perform homebase.create_household(h2, 'Zweiter M');
+  c2 := homebase.create_invitation(h2, 'member', 7, null) ->> 'code';
+  cn := homebase.create_invitation(hm, 'member', 7, null) ->> 'code';
+  cm := homebase.create_invitation(hm, 'member', 7, 'von M') ->> 'code';
+  perform pg_temp.als(n);
+  perform homebase.accept_invitation(cn, 'Robin');
+  perform homebase.accept_invitation(c2, 'Robin');
+  perform pg_temp.als(m);
+  select id into mn from homebase.household_members where household_id = hm and user_id = n;
+  perform homebase.set_member_role(mn, 'owner');
+  perform homebase.set_member_role((select id from homebase.household_members where household_id = h2 and user_id = n), 'owner');
+
+  -- Herabstufen
+  perform pg_temp.als(n);
+  cn := homebase.create_invitation(hm, 'member', 7, 'von N') ->> 'code';
+  c2 := homebase.create_invitation(h2, 'member', 7, 'von N') ->> 'code';
+  perform homebase.set_display_name(hm, 'Robin N');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from homebase.household_invitations where created_by = n and revoked_at is null) = 2,
+    '388 andere Änderungen an der Mitgliedschaft ziehen nichts zurück');
+  perform pg_temp.als(m);
+  perform homebase.set_member_role(mn, 'member');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from homebase.household_invitations where created_by = n and household_id = hm and revoked_at is null) = 0
+      and (select count(*) from homebase.household_invitations where created_by = n and household_id = h2 and revoked_at is null) = 1
+      and (select count(*) from homebase.household_invitations where created_by = m and household_id = hm and used_at is null and revoked_at is null) = 1,
+    '389 Herabstufen zieht nur die Einladungen dieser Person in diesem Haushalt zurück');
+  perform pg_temp.als(o);
+  res := homebase.accept_invitation(cn, 'Alex');
+  perform pg_temp.pruefe(res ->> 'error' = 'invalid_code', '390 der zurückgezogene Code funktioniert nicht mehr');
+
+  -- Entfernen: Wer entfernt wurde, kommt mit einem eigenen Code nicht zurück
+  perform pg_temp.als(m);
+  perform homebase.set_member_role(mn, 'owner');
+  perform pg_temp.als(n);
+  cn := homebase.create_invitation(hm, 'member', 7, null) ->> 'code';
+  perform pg_temp.als(m);
+  perform homebase.remove_member(mn);
+  perform pg_temp.als(n);
+  res := homebase.accept_invitation(cn, 'Robin');
+  perform pg_temp.pruefe(res ->> 'error' = 'invalid_code' and not homebase_private.is_household_member(hm),
+    '391 entfernt: der vorher erstellte eigene Code bringt niemanden zurück');
+  begin
+    perform homebase.create_invitation(hm, 'member', 7, null);
+    raise exception 'FEHLER: 392 Entfernte können keine Einladung mehr erstellen';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'not_owner' then raise; end if;
+  end;
+
+  -- Austreten
+  perform homebase.leave_household(h2);
+  perform pg_temp.als(o);
+  res := homebase.accept_invitation(c2, 'Alex');
+  perform pg_temp.pruefe(res ->> 'error' = 'invalid_code', '393 ausgetreten: der vorher erstellte Code funktioniert nicht mehr');
+  res := homebase.accept_invitation(cm, 'Alex');
+  perform pg_temp.pruefe(res ->> 'error' is null and homebase_private.is_household_member(hm), '394 Einladungen der anderen gelten weiter');
+  begin
+    perform homebase_private.revoke_open_invitations();
+    raise exception 'FEHLER: 395 die Trigger-Funktion darf niemand direkt aufrufen';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Änderungszeit: gekürzt statt abgelehnt, andere bleiben handlungsfähig
+  insert into homebase.shopping_lists (id, household_id, name, updated_at) values (li, hm, 'Eins', '2099-01-01'), (l2, hm, 'Zwei', 'infinity');
+  perform pg_temp.pruefe((select bool_and(updated_at = now() + interval '1 day') and count(*) = 2 from homebase.shopping_lists where id in (li, l2)),
+    '396 beim Anlegen wird eine Zeit in ferner Zukunft auf einen Tag gekürzt');
+  update homebase.shopping_lists set name = 'Eingefroren', updated_at = '9999-12-31' where id = li;
+  perform pg_temp.als(m);
+  update homebase.shopping_lists set name = 'Wieder frei', updated_at = now() + interval '2 days' where id = li;
+  perform pg_temp.pruefe((select name = 'Wieder frei' and updated_at = now() + interval '1 day' from homebase.shopping_lists where id = li),
+    '397 ein Mitglied kann einen gemeinsamen Eintrag nicht für andere sperren');
+  update homebase.shopping_lists set name = 'zu alt', updated_at = now() where id = li;
+  perform pg_temp.pruefe((select name = 'Wieder frei' from homebase.shopping_lists where id = li), '398 ältere Änderungen verlieren weiterhin');
+
+  -- Größe der Einstellungen
+  insert into homebase.profiles (id, settings) values (m, jsonb_build_object('text', repeat('x', 60000)));
+  perform pg_temp.pruefe((select octet_length(settings::text) > 60000 from homebase.profiles where id = m), '399 normale Größen gehen weiter');
+  begin
+    update homebase.profiles set settings = jsonb_build_object('text', repeat('x', 70000)), updated_at = pg_temp.z('2100-01-01') where id = m;
+    raise exception 'FEHLER: 400 riesige Einstellungen werden abgelehnt';
+  exception when check_violation then null;
+  end;
+  execute 'reset role';
+end $$;
+
+select 'Alle 400 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

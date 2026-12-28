@@ -1,4 +1,5 @@
 import type { TextKey } from '@/shared/i18n';
+import { own } from '@/shared/lib/own';
 
 /**
  * Farben zum Auswählen (Prioritäten im Einkauf, Kategorien der Aufgaben): Namen von Design-Tokens (--prio-…),
@@ -21,5 +22,5 @@ export const COLOR_CLASSES: Record<ColorName, { text: string; soft: string; bord
 export const COLOR_CHOICES = COLOR_NAMES.map((key) => ({ key, label: `shopping.color.${key}` as TextKey, ...COLOR_CLASSES[key] }));
 
 export function colorClasses(color: string | null | undefined) {
-  return COLOR_CLASSES[color as ColorName] ?? COLOR_CLASSES.grau;
+  return own(COLOR_CLASSES, color) ?? COLOR_CLASSES.grau;
 }

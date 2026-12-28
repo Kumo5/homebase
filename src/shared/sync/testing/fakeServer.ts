@@ -1,10 +1,11 @@
-import { compareTs } from '../time';
+import { MAX_AHEAD_MS, compareTs } from '../time';
 import { TransportError, type AcceptedRow, type SyncRow, type SyncTransport } from '../types';
 
 /**
  * Nachgebauter Server für Tests (nur in *.test.ts benutzt). Wendet dieselben Regeln an wie der
  * Trigger homebase_private.sync_before_write (supabase/migrations/0001_grundlagen.sql):
  * - ältere Änderung (updated_at) wird verworfen und fehlt in der Rückgabe
+ * - updated_at höchstens einen Tag voraus, sonst gekürzt (0024)
  * - unveränderliche Spalten bleiben, created_by setzt der Server
  * - server_updated_at setzt der Server (mit Mikrosekunden und „+00:00“ wie Postgres)
  * - optional: Regeln einzelner Tabellen (`guards`), die zusätzliche Trigger nachbilden
@@ -21,6 +22,11 @@ function asPostgres(row: SyncRow): SyncRow {
   const copy: SyncRow = { ...row };
   for (const key of ['created_at', 'updated_at', 'deleted_at']) if (key in copy) (copy as Record<string, unknown>)[key] = time(copy[key]);
   return copy;
+}
+
+function capped(ts: string): string {
+  const latest = new Date(Date.now() + MAX_AHEAD_MS).toISOString();
+  return compareTs(ts, latest) > 0 ? latest : ts;
 }
 
 export class FakeServer {
@@ -98,8 +104,9 @@ export class FakeServer {
         for (const raw of rows) {
           const existing = store.get(String(raw.id));
           const early = this.earlyGuards[table];
-          const row = early ? early(existing, { ...existing, ...raw } as SyncRow, userId) : (raw as SyncRow);
-          if (existing && compareTs(row.updated_at, existing.updated_at) < 0) continue;
+          const sent = early ? early(existing, { ...existing, ...raw } as SyncRow, userId) : (raw as SyncRow);
+          const row = { ...sent, updated_at: capped(sent.updated_at) };
+          if (existing && compareTs(row.updated_at, capped(existing.updated_at)) < 0) continue;
           let merged: SyncRow = existing ? { ...existing, ...row } : { created_by: userId, ...row };
           if (existing) for (const col of this.immutable[table] ?? []) merged[col] = existing[col];
           const guard = this.guards[table];

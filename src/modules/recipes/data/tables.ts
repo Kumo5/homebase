@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isDay } from '@/shared/lib/days';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 
 /** Tabellen der Rezepte (Migration 0023_rezepte). Alles gemeinsam im Haushalt, Zutaten zeigen auf bekannte Artikel (items). */
@@ -52,7 +53,7 @@ export const ingredientSchema = z.looseObject({
 /** Essensplan. Teil 1 nutzt nur Vorgemerktes ohne Tag. */
 export const mealSchema = z.looseObject({
   ...base,
-  planned_on: z.string().nullable(),
+  planned_on: z.string().refine(isDay).nullable(),
   slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).nullable(),
   recipe_id: z.uuid().nullable(),
   title: z.string().max(TITLE_MAX).nullable(),

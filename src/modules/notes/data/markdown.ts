@@ -7,6 +7,35 @@ const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)(?:\[([ xX])\](\s+|$))?/;
 /** Anfang der Zeile, in der `at` liegt (lastIndexOf sucht mit -1 trotzdem an Stelle 0) */
 const lineStart = (text: string, at: number) => (at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0);
 
+/** Anfänge und Enden von allem, was sich ineinander schachteln lässt, und Stellen, an denen ein Absatz endet */
+const NESTING = /\n[ \t]*(?=\n|[-+*][ \t])|[[\]]|<\/?u>|[*_~]+/g;
+const DEEPEST = 400;
+/** Leer, Satzzeichen, Buchstabe: Fettdruck beginnt vor dem schwereren Zeichen und endet nach ihm */
+const weight = (char = ' ') => (/\s/.test(char) ? 0 : /[\p{L}\p{N}]/u.test(char) ? 2 : 1);
+
+/**
+ * Hunderte Ebenen ineinander (`>>>>…`, `- - - …`, `*a *a …`) schreibt niemand von Hand; sie brächten die App zum Stillstand.
+ * Solche Notizen werden als einfacher Text gezeigt.
+ */
+export function isTooDeep(text: string): boolean {
+  // Zeilenanfang aus Einrückung, Zitat- und Listenzeichen: Auch über viele Zeilen verteilt wird er mit jeder Ebene länger
+  if (/^(?:[ \t>]|\[\^[^\]\n]*\]:|(?:[-+*]|\d{1,9}[.)])(?=[ \t])){200}/m.test(text)) return true;
+  // Je Art getrennt: Ein `_` beendet kein `*`
+  let open: Record<string, number> = {};
+  for (const { 0: mark, index } of text.matchAll(NESTING)) {
+    if (mark[0] === '\n') {
+      open = {};
+      continue;
+    }
+    const kind = mark === ']' ? '[' : mark[0]!;
+    let step = mark === '[' || mark === '<u>' ? 1 : -1;
+    if (/[*_~]/.test(kind)) step = mark.length * Math.sign(weight(text[index + mark.length]) - weight(text[index - 1]));
+    open[kind] = Math.max(0, (open[kind] ?? 0) + step);
+    if (open[kind] > DEEPEST) return true;
+  }
+  return false;
+}
+
 type HtmlNode = { type: string; value?: string; tagName?: string; properties?: object; children?: HtmlNode[]; position?: { start: unknown; end: unknown } };
 
 /**

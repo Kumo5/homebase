@@ -4,7 +4,7 @@ import { backoffDelay } from './backoff';
 import { indicatorView } from './indicator';
 import { phaseFromResult } from './status';
 import { classifyError } from './supabaseTransport';
-import { compareTs, minusMs, toMicros } from './time';
+import { compareTs, hasValidTimes, minusMs, toMicros } from './time';
 
 describe('Zeitstempel', () => {
   it('vergleicht Geräte- und Server-Format richtig', () => {
@@ -17,6 +17,15 @@ describe('Zeitstempel', () => {
   it('rechnet Mikrosekunden und zieht die Überlappung ab', () => {
     expect(toMicros('1970-01-01T00:00:01.000001+00:00')).toBe(1_000_001);
     expect(minusMs('2026-03-01T10:02:00.5+00:00', 120_000)).toBe('2026-03-01T10:00:00.500Z');
+  });
+
+  it('unlesbare Zeiten vom Server fallen auf und blockieren keine eigene Änderung', () => {
+    const now = new Date('2026-03-01T10:00:00.000Z');
+    for (const bad of ['infinity', '-infinity', '10000-01-01T00:00:00+00:00']) {
+      expect(hasValidTimes({ completed_at: bad })).toBe(false);
+      expect(nextUpdatedAt(bad, now)).toBe('2026-03-01T10:00:00.000Z');
+    }
+    expect(hasValidTimes({ completed_at: '2026-03-01T10:00:00.123456+00:00', deleted_at: null, name: 'infinity' })).toBe(true);
   });
 
   it('nächste Änderungszeit liegt nie vor der bisherigen Fassung', () => {

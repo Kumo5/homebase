@@ -367,6 +367,18 @@ Umfang: die Liste in 7.1 B. Erst prüfen, dann Bericht „sicher / verbessern / 
 **Regeln:** Funde, die sich ausnutzen lassen, stehen bis zur Behebung nur im Chat, nie im öffentlichen Repo. Findet sich etwas Dringendes, wird sofort Bescheid gegeben. Geheime Werte werden nie angezeigt, nur ihr Fundort.
 **Nutzer:** Einstellungen, die nur im Dashboard von Supabase und GitHub zu sehen sind, und der offene Zwei-Faktor-Test (Test 2) mit Testkonto.
 
+**Verbesserungen (bestätigt 2026-12-28):** Offene Einladungen einer Person werden zurückgezogen, wenn sie entfernt wird, austritt oder nicht mehr Eigentümer ist. Änderungszeiten
+höchstens einen Tag voraus, unbekannte Symbole und extrem verschachtelte Notizen stören keine Ansicht, Größengrenze für die Einstellungen im Profil, Rezeptlinks werden auch beim
+Anzeigen geprüft, Veröffentlichung mit festgelegten Bausteinen und kleinsten Rechten. Datenbank: `0024_absichern`.
+
+**Bewusst akzeptierte Risiken (Entscheidung des Nutzers, 2026-12-28):**
+- **Gestohlenes, entsperrtes Gerät:** Die Daten liegen auf dem Gerät, damit die App offline geht. Davor schützen nur Gerätesperre und Löschen aus der Ferne.
+- **Mitglieder, denen man nicht trauen kann:** Wer eingeladen ist, kann den gemeinsamen Haushalt stören, aber nichts Privates oder Fremdes lesen. Deshalb nur Vertraute einladen.
+- **Beitritt neuer Konten:** Die Begrenzung der Fehlversuche kann vorübergehend auch Eingeladene aufhalten. Daten sind nicht betroffen.
+- **Gemeinsame Adresse `kumo5.github.io`:** Alle Seiten dort teilen sich einen Bereich im Browser. Dort nur eigene Projekte veröffentlichen.
+- **Einbetten in fremde Seiten:** Lässt sich bei GitHub Pages nicht ganz verhindern.
+- **Datensicherung:** Es gibt nur den eigenen Export, ohne Fotos. Deshalb erinnert die App monatlich daran.
+
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten
 so gut wie möglich erkennen · Kochmodus (große Schrift, Bildschirm bleibt an, Schritte abhaken) · Wochenplan mit Mahlzeiten · Zutaten auf
@@ -454,7 +466,7 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 Einkauf reservieren: ja. Keine Fotos von Webseiten. Vor dem Bauen kommt eine angepasste Vorschau.
 
 Gilt zusätzlich zu 6.4. Die Mengenregel oben bleibt Zeile für Zeile gleich. **Ersetzt** aus 6.4 „Kein Abruf von Webseiten“ (Wunsch 2026-12-28).
-Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. Neu: `0024_rezept_import` (außer dem noch offenen Video-Link nur Funktionen: Zählen und
+Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. Neu: `0025_rezept_import` (außer dem noch offenen Video-Link nur Funktionen: Zählen und
 Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktion `homebase-import-recipe`.
 
 **Teil 1: Rezept-Import**

@@ -1,4 +1,5 @@
 import { t, type TextKey } from '@/shared/i18n';
+import { own } from '@/shared/lib/own';
 import { AUTH_STORAGE_KEY, getSupabase } from '@/shared/supabase/client';
 
 /**
@@ -88,7 +89,8 @@ const CODE_TO_TEXT: Record<string, TextKey> = {
 export function authErrorMessage(error: unknown): string {
   const e = (error ?? {}) as { code?: unknown; status?: unknown; name?: unknown; message?: unknown };
   const code = typeof e.code === 'string' ? e.code : undefined;
-  if (code && code in CODE_TO_TEXT) return t(CODE_TO_TEXT[code]!);
+  const known = own(CODE_TO_TEXT, code);
+  if (known) return t(known);
   if (e.name === 'AuthSessionMissingError') return t('auth.error.sessionExpired');
 
   const message = typeof e.message === 'string' ? e.message : '';

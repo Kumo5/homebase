@@ -26,6 +26,14 @@ export function minusMs(ts: string, ms: number): string {
   return new Date(Math.floor(toMicros(ts) / 1000) - ms).toISOString();
 }
 
+/** Weiter voraus darf keine Änderungszeit liegen: Der Server kürzt sie (sync_before_write, Migration 0024). */
+export const MAX_AHEAD_MS = 24 * 60 * 60 * 1000;
+
+/** Sind alle Zeitpunkte einer Zeile lesbar? Postgres kennt auch „infinity“ und Jahre über 9999, daran scheiterte die Anzeige. */
+export function hasValidTimes(row: Record<string, unknown>): boolean {
+  return Object.entries(row).every(([key, value]) => !key.endsWith('_at') || typeof value !== 'string' || Number.isFinite(Date.parse(value)));
+}
+
 /** Feste, sehr alte Änderungszeit für automatisch angelegte Startdaten (Haushalt, Profil):
  *  Jede echte Änderung ist neuer und gewinnt. */
 export const BOOTSTRAP_UPDATED_AT = '2000-01-01T00:00:00.000Z';

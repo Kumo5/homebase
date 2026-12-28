@@ -1,6 +1,6 @@
 import type { HomebaseDB } from '@/shared/db/database';
 import { backoffDelay } from './backoff';
-import { DOWNLOAD_OVERLAP_MS, compareTs, minusMs } from './time';
+import { DOWNLOAD_OVERLAP_MS, MAX_AHEAD_MS, compareTs, hasValidTimes, minusMs } from './time';
 import {
   SERVER_ONLY_COLUMNS,
   TransportError,
@@ -87,6 +87,12 @@ export function checkUploadOrder(tables: readonly SyncTableConfig[]): void {
   }
 }
 
+/** Zeile vom Server prüfen; null = nicht verwendbar */
+function readRow(cfg: SyncTableConfig, raw: unknown): SyncRow | null {
+  const parsed = cfg.schema.safeParse(raw);
+  return parsed.success && hasValidTimes(parsed.data) ? parsed.data : null;
+}
+
 export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   checkUploadOrder(options.tables);
   const {
@@ -134,9 +140,16 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   ): Promise<{ uploaded: number; lostIds: string[] }> {
     const acceptedRows = new Map(accepted.map((r) => [r.id, r]));
     const lostIds: string[] = [];
-    await db.transaction('rw', [db._outbox, db._conflicts, ...collisionTables(cfg)], async () => {
+    await db.transaction('rw', [db.rows(cfg.name), db._outbox, db._conflicts, ...collisionTables(cfg)], async () => {
       for (const row of sent) {
         const own = acceptedRows.get(row.id);
+        // Uhr geht weit vor: Der Server hat die Zeit gekürzt. Übernehmen, sonst gölte die eigene Fassung hier für immer als neuer
+        if (own && compareTs(own.updated_at, row.updated_at) < 0) {
+          const local = await db.rows(cfg.name).get(row.id);
+          if (local && compareTs(local.updated_at, row.updated_at) === 0) {
+            await db.rows(cfg.name).update(row.id, { updated_at: own.updated_at });
+          }
+        }
         // Die eigene Fassung auf dem Server ist gesehen, sonst hielte sie der nächste Upload für eine fremde
         if (own?.server_updated_at && cfg.onCollision) {
           await db.rows(cfg.name).update(row.id, { server_updated_at: own.server_updated_at });
@@ -183,9 +196,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     const replaced = new Set<string>();
     const byId = new Map(rows.map((r) => [r.id, r]));
     for (const raw of await transport.fetchRows(cfg.name, [...byId.keys()])) {
-      const parsed = cfg.schema.safeParse(raw);
-      if (!parsed.success || !byId.has(parsed.data.id)) continue;
-      const server = parsed.data;
+      const server = readRow(cfg, raw);
+      if (!server || !byId.has(server.id)) continue;
       // Während der Anfrage kann weitergeschrieben worden sein: Es zählt der jetzige Stand
       const mine = (await db.rows(cfg.name).get(server.id)) ?? byId.get(server.id)!;
       const sent = (await db._meta.get(sentKey(cfg, server.id)))?.value;
@@ -325,8 +337,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
     const byId = new Map<string, SyncRow>();
     for (const raw of serverRows) {
-      const parsed = cfg.schema.safeParse(raw);
-      if (parsed.success) byId.set(parsed.data.id, parsed.data);
+      const row = readRow(cfg, raw);
+      if (row) byId.set(row.id, row);
     }
     await db.transaction('rw', db.rows(cfg.name), db._outbox, db._conflicts, async () => {
       for (const local of blocked) {
@@ -360,9 +372,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     let applied = 0;
     const valid: SyncRow[] = [];
     for (const raw of serverRows) {
-      const parsed = cfg.schema.safeParse(raw);
-      if (parsed.success) valid.push(parsed.data);
-      else console.error(`[HOMEBASE · Sync] ungültige Zeile in ${cfg.name} übersprungen`, raw, parsed.error);
+      const row = readRow(cfg, raw);
+      if (row) valid.push(row);
+      else console.error(`[HOMEBASE · Sync] ungültige Zeile in ${cfg.name} übersprungen`, raw);
     }
 
     const scope = [db.rows(cfg.name), db._outbox, db._conflicts, db._sync_state, ...collisionTables(cfg)];
@@ -374,7 +386,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           await db.rows(cfg.name).put(server);
           applied++;
         } else if (!pending) {
-          if (compareTs(server.updated_at, local.updated_at) >= 0) {
+          // Zeiten aus ferner Zukunft gibt es auf dem Server nicht mehr: Dann gilt immer dessen Fassung
+          if (
+            compareTs(server.updated_at, local.updated_at) >= 0 ||
+            compareTs(local.updated_at, new Date(now() + MAX_AHEAD_MS).toISOString()) > 0
+          ) {
             await db.rows(cfg.name).put(server);
             applied++;
           }

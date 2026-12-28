@@ -53,6 +53,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { TextKey } from '@/shared/i18n/de';
+import { own } from '@/shared/lib/own';
 
 /**
  * Symbole der Kategorien (Spalte `icon`). Die Reihenfolge ist die der Auswahl („Kategorie bearbeiten“):
@@ -119,5 +120,5 @@ export const CATEGORY_ICON_CHOICES: { key: string; Icon: LucideIcon; label: Text
 );
 
 export function categoryIcon(name: string | null | undefined): LucideIcon {
-  return (name && ICONS[name]) || Tag;
+  return own(ICONS, name) ?? Tag;
 }
