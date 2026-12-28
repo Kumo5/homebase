@@ -211,7 +211,7 @@ du eine neue Phase beginnst.
   (375, 507, 640, 744, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Geräten. Echtes iPad, Drehen und Sperre testet der Nutzer.
   **▶ Ab hier gilt der „Fahrplan ab Januar“ (Wunsch 2026-12-28, VISION Abschnitt 7): zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt; bis dahin keine großen Umgestaltungen.**
   Reihenfolge: **A Finanzen** → **B Sicherheits-Check** → Rest nach Vorschlag in VISION 7.4 (noch nicht bestätigt). Rezept-Import, Wochenplan und Kochen heißen jetzt Block G (VISION 6.4a, kein YouTube-Auslesen).
-  **Block A (Finanzen vereinfachen): umgesetzt, noch nicht hochgeladen** (2026-12-28, Plan bestätigt, VISION 6.3b, Verhalten in ARCHITEKTUR.md „Finanzen“). Monatswechsler, Übersicht, fünf Reiter mit „Zusammen“,
+  **Block A (Finanzen vereinfachen): umgesetzt und hochgeladen** (2026-12-28, Checkliste Handy und iPad beim Nutzer offen, Plan bestätigt, VISION 6.3b, Verhalten in ARCHITEKTUR.md „Finanzen“). Monatswechsler, Übersicht, fünf Reiter mit „Zusammen“,
   Seltenes zählt nur im Abbuchungsmonat, Einmaliges in seinem Monat, „Monatlich zurücklegen“, Schalter „Budgets einrechnen“ (`layout.financeBudgets`), neues Formular, Regel für alle Datumsfelder. Keine DB-Änderung, keine Pakete,
   `LOCAL_DB_VERSION` bleibt 13, 1077 Tests, Browser-Test (375, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Datumsfelder auf echtem iPhone/iPad testet der Nutzer. **Danach: Block B Sicherheits-Check (erst Plan).**
   Verlauf der letzten Bausteine:
