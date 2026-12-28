@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { animate } from '@/shared/lib/motion';
+import { animate, calm } from '@/shared/lib/motion';
+import { atEdge, axisOf, swipeStep } from '@/shared/lib/swipe';
 import { cn } from '@/shared/lib/utils';
-import { atEdge, axisOf, swipeStep } from '../data/gestures';
 
 type Point = { x: number; y: number };
 
@@ -20,7 +20,7 @@ function glide(zone: HTMLElement, from: number) {
 /**
  * Wischen (ein Finger) und Zoomen (zwei Finger) auf einer Fläche. Nur Berührungen, die Maus hat die Knöpfe. Bewusst
  * Touch- statt Pointer-Ereignisse: Nur sie lassen sich noch aufhalten, wenn der Browser selbst rollen will.
- * `start` ist der erste Tag des gezeigten Zeitraums. Wechselt er, gleitet der neue Inhalt von der Seite herein, auch nach
+ * `start` sagt, wo man ist, und wird als Text verglichen (Kalender: der erste Tag des gezeigten Zeitraums, Finanzen: die Nummer des Reiters). Wechselt er, gleitet der neue Inhalt von der Seite herein, auch nach
  * Pfeil, „Heute“ oder einem Tipp auf einen anderen Tag. Ändert sich nur, wie lang der Zeitraum ist
  * (`span`: Monat auf eine Woche eingeklappt), gleitet nichts. Bereiche mit `data-no-swipe` behandeln ihre Berührungen selbst.
  */
@@ -140,9 +140,9 @@ export function GestureZone({ start: begins, span = '', className, children, ...
       }
       hold(event);
       trail = [...trail.filter((p) => event.timeStamp - p.at < 100), { x: now.x, at: event.timeStamp }];
-      // Am Ende des Kalenders zieht es sich nur noch schwer
+      // Am Ende zieht es sich nur noch schwer
       shown = latest.current.swipe?.can(dx < 0 ? 1 : -1) ? dx : dx / 4;
-      area.style.transform = `translateX(${shown}px)`;
+      if (!calm()) area.style.transform = `translateX(${shown}px)`;
     }
 
     function onEnd(event: TouchEvent) {

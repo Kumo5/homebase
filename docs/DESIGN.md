@@ -182,6 +182,7 @@ Schreibweise, gedämpfte Farbe.
   mit (`data-own-home`). Neue oder geänderte Köpfe in 360 px prüfen, auch mit langem Titel.
 - **Tastatur** (PC): sichtbarer Fokusrahmen (2 px `primary`, 2 px Abstand), sinnvolle Tab-Reihenfolge,
   Enter = hinzufügen, Esc = schließen, `/` = Suche.
+- **Bildlaufleiste:** auf Handy und iPad überall ausgeblendet (Wunsch 2026-12-28, eine Regel in `globals.css`), am PC sichtbar.
 - **iPhone**: `env(safe-area-inset-*)` für Notch und Home-Leiste.
 
 ---

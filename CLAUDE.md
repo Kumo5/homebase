@@ -213,7 +213,11 @@ du eine neue Phase beginnst.
   Reihenfolge: **A Finanzen** → **B Sicherheits-Check** → Rest nach Vorschlag in VISION 7.4 (noch nicht bestätigt). Rezept-Import, Wochenplan und Kochen heißen jetzt Block G (VISION 6.4a, kein YouTube-Auslesen).
   **Block A (Finanzen vereinfachen): umgesetzt und hochgeladen** (2026-12-28, Checkliste Handy und iPad beim Nutzer offen, Plan bestätigt, VISION 6.3b, Verhalten in ARCHITEKTUR.md „Finanzen“). Monatswechsler, Übersicht, fünf Reiter mit „Zusammen“,
   Seltenes zählt nur im Abbuchungsmonat, Einmaliges in seinem Monat, „Monatlich zurücklegen“, Schalter „Budgets einrechnen“ (`layout.financeBudgets`), neues Formular, Regel für alle Datumsfelder. Keine DB-Änderung, keine Pakete,
-  `LOCAL_DB_VERSION` bleibt 13, 1077 Tests, Browser-Test (375, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Datumsfelder auf echtem iPhone/iPad testet der Nutzer. **Danach: Block B Sicherheits-Check (erst Plan).**
+  `LOCAL_DB_VERSION` bleibt 13, 1077 Tests, Browser-Test (375, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Datumsfelder auf echtem iPhone/iPad testet der Nutzer. 
+  **Block B (Sicherheits-Check): Plan bestätigt, läuft** (2026-12-28, VISION 6.3c). Funde, die sich ausnutzen lassen, nur im Chat, nie ins Repo, bis sie behoben sind.
+  **OFFEN beim Nutzer, am Ende von Block B daran erinnern:** (1) Klick-Liste für die Einstellungen in Supabase und GitHub, (2) Zwei-Faktor-Test mit Testkonto (= Test 2 oben).
+  **Kleine Wünsche (2026-12-28): umgesetzt, noch nicht hochgeladen.** Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
+  1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);

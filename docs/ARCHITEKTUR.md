@@ -269,7 +269,7 @@ sichtbar. `useRoom.ts` misst den Platz bis zum unteren Rand; großer Monat und Z
 - **Monat** (`MonthView.tsx`): Alle Wochen sind immer da, der Rahmen zeigt mehr oder weniger davon. Höhe und Verschiebung setzt `place` beim Ziehen direkt am
   Element, React erfährt nur, wie viele Titel passen.
 
-**Gesten im Kalender (2026-12-24):** `components/GestureZone.tsx` (Berührungen) und `data/gestures.ts` (Rechnen, je Gerät gemerkte Größen).
+**Gesten im Kalender (2026-12-24):** `shared/ui/gesture-zone.tsx` (Berührungen, auch für die Finanz-Reiter), `shared/lib/swipe.ts` und `data/gestures.ts` (Rechnen, je Gerät gemerkte Größen).
 **Regel: Jede Geste hat auch einen Knopf- oder Tipp-Weg.** Wischen, Zoomen und der Griff speichern nie etwas an Terminen.
 - **Wischen** blättert, ohne Schritt im Verlauf; in der Woche auf der Leiste wochenweise, darunter tageweise. Nicht im Terminplan und nicht in den äußeren
   24 px (Zurück-Geste des Geräts). Bereiche mit `data-no-swipe` (Griff) behandeln ihre Berührungen selbst.
@@ -383,6 +383,7 @@ Ein anderes Gerät übernimmt die Änderung mit dem nächsten Abgleich (höchste
   Rhythmus erscheint „Gilt ab“ (sofort oder später); schon Geplantes steht unter dem Betrag und lässt sich entfernen.
 - **Seite:** Monatswechsler (laufender Monat bis zwei Jahre voraus, wird nicht gemerkt), Übersicht, fünf Reiter mit „Zusammen“. Kündigungsfristen gelten unabhängig vom Monat, ihre Summe ist auf den Monat umgerechnet.
   Schalter „Budgets einrechnen“: `layout.financeBudgets` im Profil, gilt auch für Kachel und Widget (dort „ohne Budgets“).
+- **Wischen** nach links/rechts wechselt den Reiter wie ein Tipp (`GestureZone` nur um den Inhalt darunter, nicht um Monatswechsler, Übersicht und Reiterzeile; die äußeren 24 px gehören der Zurück-Geste). Kein Schritt im Verlauf, kein Ringschluss.
 - **Zwei Töpfe**, nie zusammengerechnet; Adresse `?topf=alle`, `?ansicht=einnahmen|fixkosten|budgets|einmalig|fristen`, einmalig `?eintrag=<id>` und `?neu=eintrag`. Im persönlichen Haushalt gibt es nur einen.
 - **Gäste:** `membersOnly` im Manifest nimmt den Bereich aus Leisten, Kacheln und Einstellungen (`RoleModules`) und schickt die Adresse zur Startseite; `membersOnly` an der
   Tabelle räumt das Gerät auf (SYNC.md 4b). Eigentlicher Schutz ist die RLS.

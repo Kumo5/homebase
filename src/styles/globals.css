@@ -181,6 +181,15 @@
   }
 }
 
+/* Handy und iPad: nirgends eine Bildlaufleiste (Wunsch 2026-12-28), gerollt wird wie immer. Der PC behält sie, auch im schmalen Fenster. */
+[data-touch],
+[data-touch] * {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Waagerecht wischbare Chip-Reihen (Filter): ohne sichtbare Bildlaufleiste, Wischen/Scrollen bleibt */
 @utility scrollbar-none {
   scrollbar-width: none;

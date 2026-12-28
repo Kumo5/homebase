@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Info, Plus, Users, Wallet } from 'lucide-react';
 import { reportError, toUserMessage } from '@/shared/errors/errors';
@@ -11,6 +11,7 @@ import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { GestureZone } from '@/shared/ui/gesture-zone';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
@@ -62,7 +63,8 @@ function FinanceContent() {
   const wanted = params.get('ansicht');
   const view: View = VIEWS.find((v) => ADDRESS[v] === wanted) ?? 'expense';
   const potRef = useFadeOnChange<HTMLDivElement>(pot);
-  const listRef = useFadeOnChange<HTMLDivElement>(`${view}:${month}`);
+  const listRef = useFadeOnChange<HTMLDivElement>(month);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const entries = useMemo(
     () => (data?.entries ?? []).filter((e) => data?.personal || e.visibility === pot),
     [data, pot],
@@ -70,6 +72,16 @@ function FinanceContent() {
 
   const show = (next: Pot, tab = view) =>
     setParams(new URLSearchParams({ ...(next === 'household' ? { topf: 'alle' } : {}), ansicht: ADDRESS[tab] }), { replace: true });
+
+  const place = VIEWS.indexOf(view);
+  const swipe = {
+    can: (step: 1 | -1) => VIEWS[place + step] !== undefined,
+    go: (step: 1 | -1) => {
+      // Weit unten gewischt: Der neue Reiter beginnt oben
+      tabsRef.current?.scrollIntoView({ block: 'nearest' });
+      show(pot, VIEWS[place + step]);
+    },
+  };
 
   const openId = params.get('eintrag');
   const wantsNew = params.get('neu') === 'eintrag';
@@ -156,23 +168,27 @@ function FinanceContent() {
               <Overview {...shared} withBudgets={layout.financeBudgets} onBudgets={(on) => change(() => ({ financeBudgets: on }))} />
             </div>
             <div className="flex min-w-0 flex-col gap-4">
-              <FinanceTabs active={view} onChange={(tab) => show(pot, tab)} />
-              <div ref={listRef} className="flex flex-col gap-4">
-                {view === 'once' ? (
-                  <OnceList {...shared} />
-                ) : view === 'notice' ? (
-                  <NoticeList entries={entries} today={today} onOpen={open} />
-                ) : (
-                  <EntryList key={view} kind={view} {...shared} />
-                )}
-                {view === 'expense' ? <CategoryChart entries={entries} month={month} /> : null}
-                {view === 'budget' ? (
-                  <p className="flex gap-3 px-1 text-[15px] text-muted-foreground">
-                    <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
-                    {t('finance.budget.note')}
-                  </p>
-                ) : null}
+              <div ref={tabsRef} className="scroll-mt-[calc(env(safe-area-inset-top)+3.5rem)]">
+                <FinanceTabs active={view} onChange={(tab) => show(pot, tab)} />
               </div>
+              <GestureZone start={String(place)} swipe={swipe} pinch={null} className="app:min-h-[40dvh]">
+                <div ref={listRef} className="flex flex-col gap-4">
+                  {view === 'once' ? (
+                    <OnceList {...shared} />
+                  ) : view === 'notice' ? (
+                    <NoticeList entries={entries} today={today} onOpen={open} />
+                  ) : (
+                    <EntryList key={view} kind={view} {...shared} />
+                  )}
+                  {view === 'expense' ? <CategoryChart entries={entries} month={month} /> : null}
+                  {view === 'budget' ? (
+                    <p className="flex gap-3 px-1 text-[15px] text-muted-foreground">
+                      <Info aria-hidden className="mt-0.5 size-5 shrink-0" />
+                      {t('finance.budget.note')}
+                    </p>
+                  ) : null}
+                </div>
+              </GestureZone>
             </div>
           </div>
         )}

@@ -355,14 +355,14 @@ Abbuchungen weiter erst ab dem gespeicherten Beginn. Geräte mit der alten App-F
 **Test:** Rechenregeln mit Tests (jeder Rhythmus über Jahreswechsel, Einnahmen, Datum vor und nach dem gezeigten Monat, 31. in kurzen Monaten, nur Tag geändert, Rhythmuswechsel, gilt ab in der Zukunft, geplante Änderung, Ende, fehlender Monat,
 Rücklage, Schalter), Öffnen und Speichern ohne Änderung schreibt nichts, Kalender unverändert, Browser-Test, Prüfagent voll.
 
-### 6.3c Sicherheits-Check (Block B im Fahrplan; Plan vom 2026-12-28, noch nicht bestätigt)
+### 6.3c Sicherheits-Check (Block B im Fahrplan; Plan bestätigt 2026-12-28)
 Umfang: die Liste in 7.1 B. Erst prüfen, dann Bericht „sicher / verbessern / Risiko“, dann ein eigener Plan für die Verbesserungen. In der Prüfung wird an App, Datenbank und Einstellungen nichts geändert.
 
 **Vier Wege, je nach Gefahr für echte Daten:**
 1. **Nur lesen:** Code, Migrationen, Serverfunktionen, die ganze Git-Geschichte, GitHub-Abläufe, die gebaute App. In Supabase nur Regeln, Rechte, Einstellungen und Advisors, keine Inhalte aus Haushalten.
 2. **Testserver auf dem PC mit erfundenen Konten:** Schadcode in allen Textfeldern, gefährliche Links, eingefügter Text, Import-Dateien, falsche Dateien als Foto, versteckte Adressen, Gast und Fremde. Echte Fassung mit CSP.
 3. **Probelauf in der echten Datenbank, der sich vollständig zurücknimmt:** erfundene Personen versuchen Fremdes zu lesen, sich zu befördern, Haushalte zu wechseln und Codes zu raten. Das SQL wird vorher gezeigt.
-4. **Echter Server von außen, ohne Anmeldung:** wenige einzelne Anfragen, die abgelehnt werden müssen. Kein Massen-Raten: Die Sperre gegen Raten gilt zum Teil für alle, echte Einladungen wären sonst blockiert.
+4. **Echter Server von außen, ohne Anmeldung:** wenige einzelne Anfragen, die abgelehnt werden müssen. Kein Massen-Raten auf dem echten Server.
 
 **Regeln:** Funde, die sich ausnutzen lassen, stehen bis zur Behebung nur im Chat, nie im öffentlichen Repo. Findet sich etwas Dringendes, wird sofort Bescheid gegeben. Geheime Werte werden nie angezeigt, nur ihr Fundort.
 **Nutzer:** Einstellungen, die nur im Dashboard von Supabase und GitHub zu sehen sind, und der offene Zwei-Faktor-Test (Test 2) mit Testkonto.

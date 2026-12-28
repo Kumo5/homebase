@@ -12,6 +12,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
+import { GestureZone, type Gestures } from '@/shared/ui/gesture-zone';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { calendarTasks, completeTask, taskAddress, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
@@ -29,7 +30,6 @@ import { DayBlock, DayView, useDays, WeekStrip, YearView, type ViewProps } from 
 import { CalendarHeader } from '../components/ViewBar';
 import { JumpDialog } from '../components/JumpDialog';
 import { ScopeDialog } from '../components/ScopeDialog';
-import { GestureZone, type Gestures } from '../components/GestureZone';
 import { MoveZone } from '../components/MoveZone';
 import { eventMatches, moneyMatches, rememberMoney, rememberTasks, showsMoney, showsTasks, taskMatches } from '../data/filter';
 import { newEvent, newEventOn } from '../data/form';
