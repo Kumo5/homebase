@@ -211,7 +211,7 @@ du eine neue Phase beginnst.
   (375, 507, 640, 744, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und nachgestellten Geräten. Echtes iPad, Drehen und Sperre testet der Nutzer.
   **▶ Ab hier gilt der „Fahrplan ab Januar“ (Wunsch 2026-12-28, VISION Abschnitt 7): zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt; bis dahin keine großen Umgestaltungen.**
   Reihenfolge: **A Finanzen** → **B Sicherheits-Check** → Rest nach Vorschlag in VISION 7.4 (noch nicht bestätigt). Rezept-Import, Wochenplan und Kochen heißen jetzt Block G (VISION 6.4a, kein YouTube-Auslesen).
-  **Block A (Finanzen vereinfachen): Plan und Vorschau vorgelegt, noch nicht bestätigt** (VISION 6.3b, `docs/vorschau-finanzen-3.html`). Erst nach dem OK bauen.
+  **Block A (Finanzen vereinfachen): Plan und Vorschau in zweiter Fassung vorgelegt, noch nicht bestätigt** (VISION 6.3b, `docs/vorschau-finanzen-3.html`). Erst nach dem OK bauen.
   Verlauf der letzten Bausteine:
   1) **Startseite, Zahnrad, Handy-Leiste: umgesetzt, hochgeladen** (2026-12-23, `58a42ef`; Handy-Checkliste 2026-12-23 ok).
      Entscheidungen: Startseite bearbeiten auf dem Handy als Blatt mit Schaltern (Entwurf C), auf PC/iPad als kompakte Liste (A);
@@ -414,6 +414,8 @@ du eine neue Phase beginnst.
   Code, Tests, Doku, Entwürfen und Commit-Nachrichten. Beispiele heißen Alex, Kim, Robin, „Familie“, `…@example.com`.
 - **Feste Regel (2026-12-26): Luft vor Fülle.** Alles braucht genug Abstand und wirkt nie gequetscht: Abstände nur aus dem Raster, Text nicht abschneiden, weil es eng wird (lieber weniger zeigen oder scrollen),
   Innenabstand, wenige Schriftgrößen, lieber ein Element weniger. Gilt überall, Einzelheiten in `DESIGN.md` §3.
+- **Feste Regel (2026-12-28): Übersicht nach jedem Block.** Ist ein Block fertig, also nach dem Hochladen, wenn der Nutzer testen soll, steht am Ende der Antwort eine kurze, verständliche Übersicht:
+  (1) wo wir gerade stehen (Phase und Block im Fahrplan), (2) was gerade abgeschlossen wurde, (3) was er jetzt testen soll (Checkliste), (4) womit wir als Nächstes weitermachen.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 
 ## Festgelegte Entscheidungen (Phase 0)
