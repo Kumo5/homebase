@@ -379,7 +379,7 @@ Anzeigen geprüft, Veröffentlichung mit festgelegten Bausteinen und kleinsten R
 - **Einbetten in fremde Seiten:** Lässt sich bei GitHub Pages nicht ganz verhindern.
 - **Datensicherung:** Es gibt nur den eigenen Export (Fotos seit 6.3d). Deshalb erinnert die App monatlich daran.
 
-### 6.3d „Passwort vergessen“ und Sicherung mit Fotos (Block J, erster Teil; **bestätigt am 2026-12-29 mit allen drei Empfehlungen, umgesetzt am 2026-12-29, noch nicht hochgeladen**; Vorschau `docs/vorschau-sicherung.html`)
+### 6.3d „Passwort vergessen“ und Sicherung mit Fotos (Block J, erster Teil; **bestätigt am 2026-12-29 mit allen drei Empfehlungen, umgesetzt und hochgeladen am 2026-12-29**; Vorschau `docs/vorschau-sicherung.html`)
 Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleibt 13. Zwei Teile, ein Block, ein Hochladen. Ersetzt den Kurzplan „Teil 3“ in 6.3a.
 
 **Teil 1: Passwort vergessen**
