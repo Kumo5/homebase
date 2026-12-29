@@ -1,5 +1,5 @@
 import { nameKey } from '@/shared/catalog/names';
-import { quantity, text, textOrNull } from '@/shared/import/read';
+import { imagePhoto, quantity, text, textOrNull } from '@/shared/import/read';
 import { Blocked, type ImportRules } from '@/shared/import/types';
 import { INGREDIENT_NOTE_MAX, INSTRUCTIONS_MAX, MINUTES_MAX, SECTION_MAX, SERVINGS_MAX, TITLE_MAX } from './tables';
 import { cleanTags, cleanUrl } from './text';
@@ -30,6 +30,7 @@ export const importRules: ImportRules = {
       };
     },
     alike: (row) => nameKey(String(row.title ?? '')),
+    photos: imagePhoto('rezepte'),
   },
   recipe_ingredients: {
     area: 'module.recipes',

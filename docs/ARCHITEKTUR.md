@@ -339,13 +339,16 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen
 Datenbank alle registrierten Sync-Tabellen (`useData().tables`), nur den aktiven Haushalt, ohne gelöschte Zeilen,
 und speichert `homebase-export-JJJJ-MM-TT.json` (Format `homebase-export`, Version 1). Funktioniert offline.
+**Mit Fotos** (vorbelegt, `shared/import/backup.ts`) wird es eine ZIP-Datei: dieselbe JSON-Datei und der Ordner `fotos` mit den Fotos, auf die eine mitgenommene Zeile zeigt
+(`photos` in den Import-Regeln). Was nicht auf dem Gerät liegt, wird vorher geladen; fehlt danach eines, fragt die App. Nicht verschlüsselt. Grenzen: 200 MB Fotos, 20.000 Zeilen.
+ZIP-Code: `shared/lib/zip.ts` (schreibt unkomprimiert, liest auch neu gepackte Dateien).
 Private Einträge („Nur für mich“) kommen nur mit, wenn man es ankreuzt (die Frage erscheint nur, wenn es welche gibt).
 Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. Vergessene Artikel kommen nur mit, wenn sie noch auf einer Liste oder
 im Vorrat stehen (sonst hätte der Eintrag keinen Namen). Einmal im Monat erinnert die App daran (`shared/db/exportReminder.ts`, `useExportDue`; am Handy nur ein Punkt am Zahnrad; der nächste Tag
 steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
 
 **Import (seit 2026-12-24, `shared/import/`, Tests in `src/app/import.test.ts`):** Einstellungen → „Daten importieren“ liest einen HOMEBASE-Export ein.
-- **Grundsatz: nur hinzufügen.** `addRows` legt neue Zeilen mit `bulkAdd` an; gibt es eine ID schon, scheitert alles. Einzige Ausnahme: Gelöschtes mit
+- **Grundsatz: nur hinzufügen.** `addRows` legt neue Zeilen mit `bulkAdd` an; gibt es eine ID schon, scheitert alles. Erste Ausnahme: Gelöschtes mit
   fester ID (Artikel, Mindestbestand), das man in der Vorschau ausdrücklich ankreuzt, wird wiederhergestellt.
 - **Ablauf:** Datei lesen (`file.ts`, nur auf dem Gerät) → Abgleich, ohne den geht es nicht → Plan (`plan.ts`, schreibt nichts) → Vorschau und Auswahl →
   bei gemeinsamen Haushalten Rückfrage mit Name und Anzahl → Abgleich → `applyImport`: eine Transaktion, in der neu gerechnet wird. Hat sich an der
@@ -356,8 +359,12 @@ steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
   `read` nennt jede Spalte einzeln und prüft sie; danach prüft das Schema der Tabelle. Die Datei gilt als fremd. **Neue Tabelle = neue Regel, sonst kommt sie nicht mit.**
 - **Aufgaben** kommen mit dem nächsten offenen Termin (`effectiveDue`), Erledigtes gar nicht. Personen werden über ihr Konto zugeordnet, Fremde fallen weg.
 - **Vorlagen:** Hat das Ziel z. B. noch keine Kategorien, kommen die Vorlagen des Bereichs mit, sonst legte er sie nie mehr an.
-- **Zurücknehmen:** Merkzettel des letzten Imports in `_meta` (je Gerät). Entfernt nur Unverändertes, worauf nichts Bleibendes zeigt; Vorlagen bleiben.
-- Grenzen: höchstens 20 MB und 20.000 Zeilen; umbenannte Artikel führen auch im Ziel zum neuen Namen; ein Export aus dem persönlichen Haushalt ist in einem gemeinsamen
+- **Fotos** (seit 2026-12-29, Tests in `src/app/backup.test.ts`): Jedes Foto wird geprüft (`shared/files/photoCheck.ts`: echtes WebP/JPEG/PNG, bis 2 MB und 1600 px), bekommt einen neuen
+  Dateinamen im Ziel-Haushalt und wird wie ein neu aufgenommenes hochgeladen. Ohne brauchbares Foto kommt der Eintrag ohne.
+- **Fehlende Fotos ergänzen:** zweite Ausnahme vom Grundsatz, nie vorbelegt. Ein vorhandener Eintrag mit **leerem** Fotofeld bekommt das Foto aus der Datei (nicht bei Notizen).
+  Ist nur die Datei verloren gegangen, kommt sie unter demselben Pfad zurück, die Zeile ändert sich nicht; das lässt sich nicht zurücknehmen.
+- **Zurücknehmen:** Merkzettel des letzten Imports in `_meta` (je Gerät). Entfernt nur Unverändertes, worauf nichts Bleibendes zeigt; Vorlagen bleiben. Leert dabei die Fotofelder und merkt die Dateien zum Löschen vor.
+- Grenzen: höchstens 20 MB Einträge, 200 MB Fotos und 20.000 Zeilen; umbenannte Artikel führen auch im Ziel zum neuen Namen; ein Export aus dem persönlichen Haushalt ist in einem gemeinsamen
   für alle sichtbar (Hinweis in Vorschau und Rückfrage); nach dem Zurücknehmen gilt der Inhalt als „hier schon
   einmal gelöscht“ und ist beim nächsten Mal nicht angekreuzt.
 
@@ -466,7 +473,7 @@ Schritte (Checkliste):
   Neues überschreibt nie Vorhandenes: Ist die ID aus der Adresse schon vergeben (zweiter Tab, gelöschtes Rezept), bekommt das neue Rezept eine eigene.
 - **Umbenannte Artikel:** `repairMergedIngredients` zieht Zutaten mit um, wie bei Liste und Vorrat.
 - **Texterkennung fragt nach**, statt zu raten: „2–3 Eier“, „gr.“ unter 50 (Gramm oder groß?), ähnliche Artikel („Apfel“, „Äpfel“). Ab 50 gilt „gr.“ als Gramm.
-- **Export/Import:** Rezepte und Zutaten ja, Fotos und Vorgemerktes nein.
+- **Export/Import:** Rezepte, Zutaten und Fotos ja, Vorgemerktes nein.
 - **Grenzen:** „Gekocht“ ändert den Vorrat noch nicht (Teil 3). Vorgemerktes ohne Tag zählt 14 Tage. Zwei Rezepte mit gleichem Titel teilen sich ihre Notiz auf der
   Liste; passt sie nicht mehr in 200 Zeichen, bleibt die alte stehen.
 
@@ -526,6 +533,15 @@ Schritte (Checkliste):
   zweiter Client (`createTemporaryClient`), nie der normale. Eine Anmeldung dort würde die Sitzung des Geräts ersetzen. Danach `updateUser` und
   `signOut({ scope: 'others' })`. Vorher fragt `getUser` den Server, weil `signOut` eine ungültige Sitzung verschweigt. Andere Geräte behalten ihre
   lokalen Daten und gleichen nach höchstens etwa 1 Stunde nicht mehr ab.
+- **Passwort vergessen** (`shared/auth/passwordReset.ts`, Seite `/passwort-vergessen`, auch angemeldet über „Passwort ändern“, dann nur für das eigene Konto):
+  - Adresse → Code aus der E-Mail → nur mit Zwei-Faktor deren Code → neues Passwort. Alles im vorläufigen Client ohne Speicher; erst wenn das
+    Passwort gilt, bekommt das Gerät die Sitzung. Lokale Daten werden dabei nie gelöscht. Danach `signOut({ scope: 'others' })`.
+  - Die Antwort ist immer dieselbe, egal ob es das Konto gibt, auch bei Serverfehlern (gemeldet wird nur, was mit dem Konto nichts zu tun hat: keine Verbindung, zu viele Anfragen, ungültige Eingabe).
+  - Das Gerät merkt sich 15 Minuten lang Adresse, Zeitpunkt und „Code benutzt“ (`homebase.passwordReset`), damit iOS beim Wechsel ins Postfach nichts
+    verliert. Code und Passwort werden nie gespeichert. Abmelden löscht auch das.
+  - Geht die Antwort beim Speichern verloren, behauptet die App nichts, sondern bittet, noch einmal zu speichern; „gleiches Passwort“ zählt dann als geklappt.
+  - Meldet sich inzwischen in einem anderen Tab ein anderes Konto an, bleibt dessen Anmeldung (`checkDevice`).
+  - Versand, Texte und Einstellungen: EINRICHTUNG.md 2.6. Ohne eigenes Postfach kommt bei Mitgliedern nichts an.
 - **Zwei-Faktor-Anmeldung** (`shared/auth/secondFactor.ts`, Einstellungen → Konto, freiwillig je Konto; den Code verlangt der Server, `0022`):
   - Anmelden läuft in einem vorläufigen Client ohne Speicher. Erst nach dem richtigen Code bekommt das Gerät die Sitzung (`startSignIn`).
     Bei mehreren Authenticator-Apps wird der Code bei jeder probiert.

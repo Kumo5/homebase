@@ -377,9 +377,9 @@ Anzeigen geprüft, Veröffentlichung mit festgelegten Bausteinen und kleinsten R
 - **Beitritt neuer Konten:** Die Begrenzung der Fehlversuche kann vorübergehend auch Eingeladene aufhalten. Daten sind nicht betroffen.
 - **Gemeinsame Adresse `kumo5.github.io`:** Alle Seiten dort teilen sich einen Bereich im Browser. Dort nur eigene Projekte veröffentlichen.
 - **Einbetten in fremde Seiten:** Lässt sich bei GitHub Pages nicht ganz verhindern.
-- **Datensicherung:** Es gibt nur den eigenen Export, ohne Fotos. Deshalb erinnert die App monatlich daran.
+- **Datensicherung:** Es gibt nur den eigenen Export (Fotos seit 6.3d). Deshalb erinnert die App monatlich daran.
 
-### 6.3d „Passwort vergessen“ und Sicherung mit Fotos (Block J, erster Teil; **Vorschlag vom 2026-12-29, noch nicht bestätigt**; Vorschau `docs/vorschau-sicherung.html`)
+### 6.3d „Passwort vergessen“ und Sicherung mit Fotos (Block J, erster Teil; **bestätigt am 2026-12-29 mit allen drei Empfehlungen, umgesetzt am 2026-12-29, noch nicht hochgeladen**; Vorschau `docs/vorschau-sicherung.html`)
 Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleibt 13. Zwei Teile, ein Block, ein Hochladen. Ersetzt den Kurzplan „Teil 3“ in 6.3a.
 
 **Teil 1: Passwort vergessen**
@@ -419,7 +419,8 @@ Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleib
 **Tests:** Logik (Code falsch, abgelaufen, Funkloch vor und nach dem Speichern, mit und ohne Zwei-Faktor; ZIP hin und zurück, kaputte und riesige Dateien, alte JSON-Datei, private Fotos, Gast,
 Zurücknehmen), Browser (375, 820, 1280 px, offline) mit erfundenen Konten auf dem Testserver, Prüfagent voll. Echter Versand nur mit einem Testkonto des Nutzers.
 
-**Offene Fragen:** 1. Postfach: eigene Gmail-Adresse (Empfehlung) oder eigene Internetadresse mit Mail-Dienst. 2. „Fehlende Fotos ergänzen“ einbauen (Empfehlung: ja). 3. Hinweis-Mail „Passwort geändert“ (Empfehlung: ja).
+**Entschieden (2026-12-29):** eigene Gmail-Adresse nur für HOMEBASE (richtet der Nutzer ein, EINRICHTUNG.md 2.6) · „Fehlende Fotos ergänzen“ freiwillig · Hinweis-Mail „Passwort geändert“ an.
+**Reihenfolge vor dem Hochladen:** Postfach einrichten → Test mit Testkonto auf dem PC → alle Mitglieder prüfen ihre Adresse → Freigabe.
 
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten

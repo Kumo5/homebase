@@ -67,7 +67,7 @@ Dashboard → **Authentication**:
     `https://kumo5.github.io/homebase/` (alle drei sind eingetragen).
 - E-Mail-Bestätigung: bleibt **eingeschaltet** (entschieden nach Phase 0). Der eingebaute E-Mail-Versand im Free Plan
   schafft nur wenige Mails pro Stunde.
-- Hinweis zu Links in E-Mails (Bestätigen, Passwort zurücksetzen): Sie funktionieren nur im **selben
+- Hinweis zu Links in E-Mails (Bestätigen): Sie funktionieren nur im **selben
   Browser**, in dem du sie angefordert hast. Auf dem iPhone hat die installierte App einen eigenen Speicher,
   getrennt von Safari. Lege dein Konto deshalb am besten **am PC** an und bestätige es auch dort.
 
@@ -95,10 +95,73 @@ stillschweigend Daten, die auch anderen gehören.
 - **Pausieren nach 7 Tagen ohne Nutzung:** Supabase pausiert kostenlose Projekte, wenn eine Woche lang
   niemand darauf zugreift. HOMEBASE funktioniert dann weiter offline, synchronisiert aber nicht mehr.
   Lösung: im Dashboard auf **Restore project** klicken. Wer die App regelmäßig nutzt, ist davon nicht betroffen.
-- **Keine Sicherungen, die du selbst herunterladen kannst:** Nutze regelmäßig den JSON-Export der App (ab Phase 3).
+- **Keine Sicherungen, die du selbst herunterladen kannst:** Nutze regelmäßig „Daten exportieren“ in der App, am besten mit Fotos.
 - Speicher: 500 MB Datenbank, 1 GB Dateien.
 - **Schutz vor bekannten Passwörtern** (*Prevent use of leaked passwords*) ist im Free Plan gesperrt. Der
   Sicherheits-Advisor zeigt deshalb dauerhaft eine Warnung; sie ist bewusst akzeptiert (`DATENBANK.md`).
+
+### 2.6 Postfach für „Passwort vergessen“ (Block J, 2026-12-29)
+Supabase verschickt ohne eigenes Postfach nur E-Mails an das Supabase-Team. Deshalb bekommt HOMEBASE eine eigene Gmail-Adresse,
+die für nichts anderes benutzt wird. **Adresse und Passwort stehen nur bei Google und in Supabase**, nie in diesem Projekt
+(das Repo ist öffentlich) und nie im Chat.
+
+**A) Gmail**
+1. Neues Google-Konto anlegen, neutrale Adresse, eigenes langes Passwort.
+2. Im Google-Konto unter **Sicherheit**: Bestätigung in zwei Schritten einschalten, Wiederherstellungs-Adresse eintragen,
+   Ersatzcodes ausdrucken.
+3. `https://myaccount.google.com/apppasswords` öffnen, Namen „HOMEBASE“ eingeben → **Erstellen**. Google zeigt 16 Zeichen an, nur einmal.
+
+**B) Supabase, Versand** (Projekt „meine-apps“ → **Authentication → Emails → SMTP Settings**, dort **Enable custom SMTP**)
+
+| Feld | Wert |
+|---|---|
+| Sender email | die neue Gmail-Adresse |
+| Sender name | HOMEBASE |
+| Host | `smtp.gmail.com` |
+| Port | `465` |
+| Username | die neue Gmail-Adresse |
+| Password | die 16 Zeichen, ohne Leerzeichen |
+
+**C) Supabase, Code** (**Authentication → Sign In / Providers → Email**): **Email OTP Length** `8`, **Email OTP Expiration** `900` (= 15 Minuten).
+
+Unter **Authentication → Rate Limits** nachsehen: **Rate limit for sending emails** soll auf `30` pro Stunde stehen (Vorgabe nach Schritt B).
+
+**D) Supabase, Texte** (**Authentication → Emails → Templates**; jeweils Betreff und Inhalt ersetzen, erst nach B möglich)
+
+*Reset password*, Betreff: `HOMEBASE: Dein Code für ein neues Passwort`
+```html
+<h2>Dein Code für ein neues Passwort</h2>
+<p>Tippe diesen Code in der App ein:</p>
+<p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+<p>Er gilt 15 Minuten und nur einmal.</p>
+<p>Du hast nichts angefordert? Dann ignoriere diese E-Mail, dein Passwort bleibt gleich. Gib den Code nie weiter.</p>
+```
+
+*Magic link* (nutzt die App nicht, die E-Mail lässt sich aber von außen auslösen), Betreff: `HOMEBASE: Bitte ignorieren`
+```html
+<p>Jemand wollte sich mit dieser Adresse ohne Passwort bei HOMEBASE anmelden. Das bietet die App nicht an.</p>
+<p>Du musst nichts tun, dein Konto ist unverändert.</p>
+```
+
+*Password changed* (Bereich **Security**, dort einschalten), Betreff: `HOMEBASE: Dein Passwort wurde geändert`
+```html
+<p>Das Passwort für dein HOMEBASE-Konto wurde gerade geändert.</p>
+<p>Warst du das? Dann musst du nichts tun.</p>
+<p>Warst du es nicht? Öffne HOMEBASE, tippe auf „Passwort vergessen?“, setze ein neues Passwort und sag der Person Bescheid, die HOMEBASE verwaltet.</p>
+```
+In den Texten steht absichtlich kein Link: Er würde auf dem iPad in Safari statt in der App öffnen, und Betrüger ahmen solche Links gern nach.
+
+**Vor dem ersten Hochladen testen** (nur mit einem Testkonto): im Projektordner `npm run build`, danach `npm run preview`, dann
+`http://localhost:4173/homebase/` öffnen. Diese Fassung spricht mit dem echten Supabase, ist aber nur auf diesem PC zu sehen.
+
+**Gut zu wissen**
+- Das Postfach gilt für das ganze Projekt „meine-apps“, also auch für spätere andere Apps.
+- Wer das Google-Passwort ändert, macht das App-Passwort ungültig: neues erstellen und in Supabase eintragen.
+- Google löscht Konten nach 2 Jahren ohne Anmeldung. Einmal im Jahr anmelden.
+- Verschickte Codes liegen im Ordner „Gesendet“. Wer in dieses Postfach kommt, kann Passwörter zurücksetzen (außer bei Zwei-Faktor). Deshalb gut schützen.
+- Höchstens 30 E-Mails pro Stunde für alle zusammen, je Adresse eine pro Minute.
+- Die App kann aus Sicherheitsgründen nicht sagen, ob die E-Mail wirklich rausging. Kommt nichts an: **Logs → Auth** in Supabase ansehen.
+- Der Code geht an die Adresse des Kontos. Jedes Mitglied soll sie einmal prüfen: **Einstellungen → Konto → „Angemeldet als“**.
 
 ---
 

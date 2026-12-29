@@ -82,6 +82,10 @@ const CODE_TO_TEXT: Record<string, TextKey> = {
   too_many_enrolled_mfa_factors: 'twoFactor.error.tooMany',
   mfa_totp_enroll_not_enabled: 'twoFactor.error.disabled',
   mfa_totp_verify_not_enabled: 'twoFactor.error.disabled',
+  reset_code: 'auth.error.resetCode',
+  reset_unknown: 'auth.error.resetUnknown',
+  reset_other_user: 'auth.error.resetOtherUser',
+  reset_sign_in: 'auth.error.resetSignIn',
   reauthentication_needed: 'auth.error.reauthenticate',
 };
 

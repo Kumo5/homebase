@@ -1,24 +1,23 @@
 import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { FileUp, Lock, TriangleAlert, Undo2, Users } from 'lucide-react';
-import { catalogImportRules } from '@/shared/catalog/importRules';
 import { AppError, reportError, toUserMessage } from '@/shared/errors/errors';
 import { householdMembers, type MyHousehold } from '@/shared/household/households';
 import { personalHouseholdId } from '@/shared/household/ids';
 import { t } from '@/shared/i18n';
 import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { formatDateTime } from '@/shared/i18n/format';
-import { applyImport, lastImport, previewImport, undoImport, type ImportReceipt } from '@/shared/import/apply';
-import { MAX_FILE_BYTES, parseExport, type ImportFile } from '@/shared/import/file';
+import { applyImport, lastImport, lostPhotos, previewImport, undoImport, type ImportReceipt } from '@/shared/import/apply';
+import { readBackup, type ImportFile } from '@/shared/import/file';
 import { buildRows, defaultSelection, keepSelection, type ImportPlan } from '@/shared/import/plan';
 import type { ImportRules } from '@/shared/import/types';
+import { useImportRules } from '@/shared/import/useImportRules';
 import { cn } from '@/shared/lib/utils';
-import { useAllModules } from '@/shared/modules/ModulesContext';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { ImportPreview } from './ImportPreview';
-import { entries } from './importText';
+import { amount, entries, entriesAndPhotos } from './importText';
 import { SettingsSheetRow } from './SettingsGroup';
 
 /** „Daten importieren“: liest einen HOMEBASE-Export ein. Es kommt nur etwas dazu, Vorhandenes bleibt, wie es ist. */
@@ -30,11 +29,13 @@ export function ImportSection() {
   );
 }
 
+const photoCount = (count: number) => amount(count, 'import.photo', 'import.photos');
+
 type Checked = { plan: ImportPlan; rules: ImportRules; household: MyHousehold; others: number };
 
 function ImportFlow() {
-  const { db, userId, householdId, households, tables, syncNow } = useData();
-  const modules = useAllModules();
+  const { db, userId, householdId, households, tables, files, syncNow } = useData();
+  const loadRules = useImportRules();
   const input = useRef<HTMLInputElement>(null);
   const targets = households.filter((h) => h.role !== 'guest');
   const [file, setFile] = useState<{ name: string; content: ImportFile } | null>(null);
@@ -72,18 +73,15 @@ function ImportFlow() {
 
   function open(picked: File | undefined) {
     if (!picked) return;
-    void run(async () => {
-      if (picked.size > MAX_FILE_BYTES) throw new AppError('import.error.tooBig');
-      setFile({ name: picked.name, content: parseExport(await picked.text()) });
-    });
+    void run(async () => setFile({ name: picked.name, content: await readBackup(picked) }));
   }
 
   async function check(household: MyHousehold, before?: Checked) {
     if (!file) return;
     await syncOrStop();
-    const own = await Promise.all(modules.map((m) => m.importRules?.()));
-    const rules: ImportRules = Object.assign({}, catalogImportRules, ...own);
-    const plan = await previewImport({ db, tables, rules, target: { userId, householdId: household.id } }, file.content);
+    const rules = await loadRules();
+    const setup = { db, tables, rules, target: { userId, householdId: household.id } };
+    const plan = await previewImport(setup, file.content, new Date(), await lostPhotos(setup, file.content, files));
     const members = await householdMembers(db, household.id, userId);
     setSelection(before ? keepSelection(before.plan, selection, plan) : defaultSelection(plan));
     setPreset(before ? keepSelection(before.plan, preset, plan) : defaultSelection(plan));
@@ -120,11 +118,14 @@ function ImportFlow() {
 
   if (checked && rows) {
     const { household, others } = checked;
-    const amount = entries(rows.count);
+    const chosenGaps = [...checked.plan.gaps.values()].filter((gap) => selection.has(gap.key));
+    const gaps = chosenGaps.length;
+    const privateGaps = chosenGaps.filter((gap) => gap.private).length;
+    const total = entriesAndPhotos(rows.count, gaps);
     const audience = others === 0 ? t('import.confirm.alone') : others === 1 ? t('import.confirm.one') : t('import.confirm.many', { count: others });
-    const secret = rows.privateCount ? ` ${t('import.confirm.private', { count: entries(rows.privateCount) })}` : '';
+    const secret = rows.privateCount || privateGaps ? ` ${t('import.confirm.private', { count: entriesAndPhotos(rows.privateCount, privateGaps) })}` : '';
     // Im persönlichen Haushalt steht nichts auf „Nur für mich“, gesehen hat es trotzdem niemand sonst
-    const wasMine = !household.personal && file?.content.householdId === personalHouseholdId(userId) && rows.count > rows.privateCount;
+    const wasMine = !household.personal && file?.content.householdId === personalHouseholdId(userId) && (rows.count > rows.privateCount || gaps > 0);
     return (
       <div className="flex flex-col gap-4">
         <TargetName household={household} />
@@ -141,8 +142,8 @@ function ImportFlow() {
             <Button variant="outline" disabled={busy} onClick={() => leave(() => setChecked(null))}>
               {t('import.back')}
             </Button>
-            <Button className="flex-1" disabled={busy || !rows.count} onClick={() => (household.personal ? void run(save) : setAsking(true))}>
-              {busy ? t('import.working') : rows.count ? t('import.add', { count: amount }) : t('import.nothing')}
+            <Button className="flex-1" disabled={busy || !(rows.count || gaps)} onClick={() => (household.personal ? void run(save) : setAsking(true))}>
+              {busy ? t('import.working') : rows.count || gaps ? t('import.add', { count: total }) : t('import.nothing')}
             </Button>
           </div>
         </div>
@@ -150,8 +151,8 @@ function ImportFlow() {
           open={asking}
           onOpenChange={setAsking}
           title={t('import.confirm.title', { name: household.name })}
-          description={`${t(rows.count === 1 ? 'import.confirm.textOne' : 'import.confirm.text', { count: amount, name: household.name })} ${audience}${secret}${wasMine ? ` ${t('import.wasMine')}` : ''}`}
-          confirmLabel={t('import.add', { count: amount })}
+          description={`${t(rows.count + gaps === 1 ? 'import.confirm.textOne' : 'import.confirm.text', { count: total, name: household.name })} ${audience}${secret}${wasMine ? ` ${t('import.wasMine')}` : ''}`}
+          confirmLabel={t('import.add', { count: total })}
           onConfirm={() => void run(save)}
         />
       </div>
@@ -160,11 +161,11 @@ function ImportFlow() {
 
   return (
     <div className="flex flex-col gap-4">
-      {added ? <p role="status">{t('import.done', { count: entries(added.count), name: households.find((h) => h.id === added.householdId)?.name ?? '' })}</p> : null}
+      {added ? <p role="status">{t('import.done', { count: entriesAndPhotos(added.count, added.gaps), name: households.find((h) => h.id === added.householdId)?.name ?? '' })}</p> : null}
       <input
         ref={input}
         type="file"
-        accept=".json,application/json"
+        accept=".zip,.json,application/zip,application/x-zip-compressed,application/json"
         className="hidden"
         aria-label={t('import.choose')}
         onChange={(event) => {
@@ -179,7 +180,10 @@ function ImportFlow() {
             {file.content.exportedAt ? (
               <span className="block text-sm text-muted-foreground">{t('import.from', { time: formatDateTime(new Date(file.content.exportedAt)) })}</span>
             ) : null}
+            {file.content.photos.size ? <span className="block text-sm text-muted-foreground">{t('import.photosIn', { photos: photoCount(file.content.photos.size) })}</span> : null}
           </p>
+          {file.content.brokenPhotos ? <p className="text-sm text-destructive">{t('import.photosBroken', { photos: photoCount(file.content.brokenPhotos) })}</p> : null}
+          {file.content.photos.size || file.content.brokenPhotos ? null : <p className="text-sm text-muted-foreground">{t('import.noPhotos')}</p>}
           <fieldset className="flex flex-col gap-2">
             <legend className="pb-2 text-[15px] font-medium">{t('import.target')}</legend>
             {targets.map((h) => (
@@ -257,9 +261,9 @@ function LastImport({
 
   async function undo() {
     await syncOrStop();
-    const { removed, kept } = await undoImport(db, tables);
+    const { removed, kept, photosRemoved, photosKept } = await undoImport(db, tables);
     onUndone();
-    setResult(`${t('import.undo.done', { count: entries(removed) })}${kept ? ` ${t('import.undo.kept', { count: entries(kept) })}` : ''}`);
+    setResult(`${t('import.undo.done', { count: entriesAndPhotos(removed, photosRemoved) })}${photosKept ? ` ${t('import.undo.photosKept', { count: photosKept })}` : ''}${kept ? ` ${t('import.undo.kept', { count: entries(kept) })}` : ''}`);
     void syncNow();
   }
 
@@ -268,7 +272,7 @@ function LastImport({
       <p>
         <span className="block font-medium">{t('import.last')}</span>
         <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {t('import.last.text', { time: formatDateTime(new Date(last.at)), count: entries(last.count), name: household.name })}
+          {t('import.last.text', { time: formatDateTime(new Date(last.at)), count: entriesAndPhotos(last.count, last.gaps), name: household.name })}
         </span>
       </p>
       <Button variant="outline" disabled={busy} onClick={() => setAsking(true)}>

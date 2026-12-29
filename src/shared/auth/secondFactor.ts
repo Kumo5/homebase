@@ -17,7 +17,7 @@ type SessionLike = { access_token?: unknown; user?: object | null };
 type Tokens = { access_token: string; refresh_token: string };
 
 /** Zählt wie der Server (homebase_private.second_factor_ok): bestätigt, Ersatzcodes allein zählen nicht */
-function activeFactors(factors: unknown): Factor[] {
+export function activeFactors(factors: unknown): Factor[] {
   if (!Array.isArray(factors)) return [];
   return (factors as Factor[]).filter((f) => f?.status === 'verified' && f.factor_type !== 'recovery_code');
 }
@@ -71,7 +71,7 @@ export async function assertSecondFactor(client: SupabaseClient): Promise<void> 
 /**
  * Der Code passt nur zu einer der eingerichteten Authenticator-Apps, welche das ist, muss niemand wissen: alle probieren.
  */
-async function verifyWithAny(client: SupabaseClient, factors: Factor[], code: string): Promise<void> {
+export async function verifyWithAny(client: SupabaseClient, factors: Factor[], code: string): Promise<void> {
   for (const factor of factors.filter((f) => f.factor_type === 'totp')) {
     const { error } = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
     if (!error) return;
@@ -89,7 +89,7 @@ export type CodeStep = {
 };
 
 /** Übergibt die fertige Anmeldung an dieses Gerät. Ab hier gilt man als angemeldet (AuthProvider) */
-async function adopt({ access_token, refresh_token }: Tokens): Promise<void> {
+export async function adopt({ access_token, refresh_token }: Tokens): Promise<void> {
   const { error } = await getSupabase().auth.setSession({ access_token, refresh_token });
   if (error) throw readable(error);
 }

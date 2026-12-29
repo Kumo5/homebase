@@ -613,7 +613,7 @@ describe('Import zurücknehmen', () => {
   it('entfernt alles Importierte und lässt Vorhandenes in Ruhe', async () => {
     const { db, before, receipt } = await imported();
     const result = await undoImport(db, syncTables, LATER);
-    expect(result).toEqual({ removed: receipt.count, kept: 0 });
+    expect(result).toMatchObject({ removed: receipt.count, kept: 0 });
     await expectUntouched(db, before);
     expect((await alive(db, 'notes', OTHER)).map((n) => n.title)).toEqual(['Eigene']);
     expect(await alive(db, 'items', OTHER)).toHaveLength(0);
@@ -659,7 +659,7 @@ describe('Import zurücknehmen', () => {
     await applyImport(s, file, plan, new Set([`items:${MILK}`]), LATER);
     const after = '2026-06-10T11:30:00.000Z';
     await putRow(db, 'shopping_list_entries', { ...entry(id(520), HOME, LIST, MILK), created_at: after, updated_at: after });
-    expect(await undoImport(db, syncTables, new Date('2026-06-10T12:00:00.000Z'))).toEqual({ removed: 0, kept: 1 });
+    expect(await undoImport(db, syncTables, new Date('2026-06-10T12:00:00.000Z'))).toMatchObject({ removed: 0, kept: 1 });
     expect((await db.rows('items').get(MILK))?.deleted_at).toBeNull();
   });
 

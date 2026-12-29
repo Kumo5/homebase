@@ -2,7 +2,7 @@ import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import type { HomebaseDB } from './database';
 
 /**
- * JSON-Export (Phase 3c, Einstellungen): eine Sicherung der Daten des AKTIVEN Haushalts zum Mitnehmen.
+ * JSON-Export (Phase 3c, Einstellungen): eine Sicherung der Daten des AKTIVEN Haushalts zum Mitnehmen. Mit Fotos: shared/import/backup.
  * Funktioniert offline (liest nur die lokale Datenbank). Gelöschte Zeilen und interne Tabellen (_outbox …)
  * kommen nicht mit. Private Einträge nur auf ausdrücklichen Wunsch (docs/VISION.md 1a). Einlesen: shared/import.
  * Ausnahme bei Gelöschtem: vergessene Artikel, die noch auf einer Liste oder im Vorrat stehen. Ohne sie hätte der Eintrag
@@ -93,14 +93,13 @@ export async function hasPrivateRows(db: HomebaseDB, tables: readonly SyncTableC
 }
 
 /** Dateiname mit lokalem Datum: homebase-export-2026-12-14.json */
-export function exportFileName(now = new Date()): string {
+export function exportFileName(now = new Date(), ending: 'json' | 'zip' = 'json'): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `homebase-export-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  return `homebase-export-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.${ending}`;
 }
 
 /** Datei im Browser speichern (Download), ohne Server */
-export function downloadJson(fileName: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+export function downloadFile(fileName: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -108,5 +107,6 @@ export function downloadJson(fileName: string, data: unknown): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Safari liest große Dateien erst nach der Rückfrage
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

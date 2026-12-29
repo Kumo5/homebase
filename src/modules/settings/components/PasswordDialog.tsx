@@ -1,9 +1,10 @@
 import { useId, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { authErrorMessage } from '@/shared/auth/auth';
 import { changePassword } from '@/shared/auth/password';
 import { PASSWORD_MIN_LENGTH, changePasswordSchema, fieldErrors } from '@/shared/auth/schemas';
 import { t } from '@/shared/i18n';
-import { useUnsaved } from '@/shared/lib/unsaved';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -29,6 +30,8 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolea
   const [done, setDone] = useState<{ othersSignedOut: boolean } | null>(null);
   const [typed, setTyped] = useState(false);
   useUnsaved(done ? null : typed);
+  const leave = useLeaveUnsaved();
+  const navigate = useNavigate();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,6 +82,9 @@ function PasswordForm({ busy, setBusy }: { busy: boolean; setBusy: (busy: boolea
       {/* damit Passwort-Manager das richtige Konto vorschlagen */}
       <input type="text" name="username" autoComplete="username" value={email ?? ''} readOnly hidden />
       <FormField id={`${id}-current`} name="current" type="password" autoComplete="current-password" label={t('password.current')} error={errors.current} readOnly={busy} />
+      <Button type="button" variant="link" className="-mt-3 self-start px-0" disabled={busy} onClick={() => leave(() => void navigate('/passwort-vergessen'))}>
+        {t('forgot.link')}
+      </Button>
       <FormField
         id={`${id}-new`}
         name="password"

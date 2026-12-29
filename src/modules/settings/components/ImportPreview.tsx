@@ -11,7 +11,8 @@ const NOTES: Partial<Record<ImportState, TextKey>> = { deleted: 'import.state.de
 /** So viele Namen auf einmal; der Rest kommt auf Wunsch */
 const PAGE = 100;
 
-type Group = { key: string; rule: ImportRule; state: ImportState; units: ImportUnit[] };
+type Choice = Pick<ImportUnit, 'key' | 'title' | 'private' | 'photos'>;
+type Group = { key: string; rule: Pick<ImportRule, 'one' | 'many'>; note?: TextKey; units: Choice[] };
 type Area = { area: TextKey; groups: Group[]; there: number; blocked: ImportUnit[] };
 
 function groupByArea(plan: ImportPlan, rules: ImportRules): Area[] {
@@ -31,7 +32,7 @@ function groupByArea(plan: ImportPlan, rules: ImportRules): Area[] {
         const key = `${table}:${unit.state}`;
         let group = groups.get(key);
         if (!group) {
-          groups.set(key, (group = { key, rule, state: unit.state, units: [] }));
+          groups.set(key, (group = { key, rule, note: NOTES[unit.state], units: [] }));
           area.groups.push(group);
         }
         group.units.push(unit);
@@ -62,7 +63,18 @@ export function ImportPreview({
     return count;
   }, [plan, rules]);
 
-  function toggle(units: readonly ImportUnit[], on: boolean) {
+  const gaps = useMemo(() => {
+    const all = [...plan.gaps.values()];
+    const group = (lost: boolean): Group => ({
+      key: `gaps:${lost}`,
+      rule: { one: 'import.photo', many: 'import.photos' },
+      note: lost ? 'import.gaps.lost' : 'import.gaps.empty',
+      units: all.filter((gap) => gap.lost === lost).map((gap) => ({ ...gap, title: `${gap.title} (${t(rules[gap.table]!.one)})`, photos: 0 })),
+    });
+    return [group(false), group(true)].filter((g) => g.units.length);
+  }, [plan, rules]);
+
+  function toggle(units: readonly Choice[], on: boolean) {
     const next = new Set(selection);
     for (const u of units) if (on) next.add(u.key);
       else next.delete(u.key);
@@ -85,6 +97,16 @@ export function ImportPreview({
           </div>
         </section>
       ))}
+      {gaps.length ? (
+        <section aria-label={t('import.gaps')}>
+          <h3 className="font-semibold">{t('import.gaps')}</h3>
+          <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {gaps.map((group) => (
+              <GroupRow key={group.key} group={group} parts={parts} selection={selection} onToggle={toggle} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }
@@ -98,17 +120,19 @@ function GroupRow({
   group: Group;
   parts: ReadonlyMap<string, number>;
   selection: ReadonlySet<string>;
-  onToggle: (units: readonly ImportUnit[], on: boolean) => void;
+  onToggle: (units: readonly Choice[], on: boolean) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(PAGE);
-  const { units, rule, state } = group;
+  const { units, rule, note } = group;
   const chosen = units.filter((u) => selection.has(u.key)).length;
   const inside = units.reduce((sum, u) => sum + (parts.get(u.key) ?? 0), 0);
+  const photos = units.reduce((sum, u) => sum + u.photos, 0);
   const notes = [
-    NOTES[state] ? t(NOTES[state]) : null,
+    note ? t(note) : null,
     inside ? t('import.with', { count: entries(inside) }) : null,
+    photos ? t('import.photosIn', { photos: amount(photos, 'import.photo', 'import.photos') }) : null,
     chosen && chosen < units.length ? t('import.chosen', { count: chosen, total: units.length }) : null,
     group.key === 'items:new' && chosen < units.length ? t('import.itemsHint') : null,
   ].filter(Boolean);
@@ -123,9 +147,9 @@ function GroupRow({
         />
         <label htmlFor={id} className="flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col justify-center py-2">
           <span className="font-medium">{title}</span>
-          {notes.map((note) => (
-            <span key={note} className="text-sm text-muted-foreground">
-              {note}
+          {notes.map((line) => (
+            <span key={line} className="text-sm text-muted-foreground">
+              {line}
             </span>
           ))}
         </label>

@@ -44,6 +44,18 @@ export type PlaceContext = {
   exists(table: string, id: string): boolean;
 };
 
+/** Fotos einer Tabelle: welche in einer Zeile stehen und wie sie in eine neue kommen */
+export type PhotoRule = {
+  /** Alle Fotos (Pfade) einer Zeile, aus der Datei oder von hier */
+  paths(row: Record<string, unknown>): string[];
+  /** Felder der neuen Zeile mit Fotos. `next` = neuer Pfad eines Fotos der Datei; null = es fehlt dort und fällt weg */
+  fields(file: FileRow, next: (path: unknown) => string | null, ctx: ReadContext): Record<string, unknown>;
+  /** Wohin ein neues Foto gehört */
+  place(name: string, content: Record<string, unknown>, target: { householdId: string; userId: string }): string;
+  /** Vorhandene Zeilen ohne Foto dürfen auf Wunsch das aus der Datei bekommen (nicht bei Notizen) */
+  fillsGaps?: true;
+};
+
 export type ImportRule = {
   /** Bereich in der Vorschau (Name des Moduls) */
   area: TextKey;
@@ -77,6 +89,8 @@ export type ImportRule = {
   place?(content: Record<string, unknown>, ctx: PlaceContext): Record<string, unknown>;
   /** Vorlagen, die der Bereich beim ersten Öffnen anlegt. Fehlen sie noch, kommen sie mit, sonst legte er sie nie mehr an. */
   seed?(ctx: SeedContext, now: Date): SyncRow[];
+  /** Stehen Fotos in der Datei, kommen sie mit neuen Zeilen mit */
+  photos?: PhotoRule;
 };
 
 export type ImportRules = Record<string, ImportRule>;

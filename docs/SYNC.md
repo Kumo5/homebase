@@ -335,8 +335,7 @@ normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gi
   (offline weiter sichtbar). Fehlt es auch auf dem Server (Zeile kam vor der Datei), neuer Versuch nach 60 s.
 - **Anzeige „wartet“:** Sync-Symbol zählt Zeilen + wartende Bilder; Einstellungen → Daten & Export zeigt
   „x Bilder warten auf das Hochladen“. Beim Abmelden zählen wartende Bilder mit (Warnung, Abschnitt 8).
-- **Bekannte Grenzen (akzeptiert):** HEIC-Fotos kann Firefox nicht öffnen (Meldung erscheint), der JSON-Export
-  enthält keine Bilder, und in seltenen Fällen bleibt eine Datei auf dem Server liegen, die keine Zeile mehr nutzt
+- **Bekannte Grenzen (akzeptiert):** HEIC-Fotos kann Firefox nicht öffnen (Meldung erscheint), und in seltenen Fällen bleibt eine Datei auf dem Server liegen, die keine Zeile mehr nutzt
   (z. B. die App wird vor Ablauf der 7 Tage nie wieder geöffnet, oder eine gelöschte Zeile zeigt noch darauf).
   Bleibt ein Gerät länger als 7 Tage offline und bringt dann eine alte Fassung mit dem gelöschten Bild zurück,
   zeigt der Artikel kein Bild (Ersatzsymbol), bis jemand ein neues wählt.

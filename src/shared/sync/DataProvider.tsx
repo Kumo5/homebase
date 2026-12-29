@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLiveQuery } from 'dexie-react-hooks';
 import { notify } from '@/shared/ui/notify';
 import { isAccountGone, refreshSession, signOutThisDevice } from '@/shared/auth/auth';
+import { clearPendingReset } from '@/shared/auth/passwordReset';
 import { assertSecondFactor, isSecondFactorError, needsCode } from '@/shared/auth/secondFactor';
 import { readStoredUser } from '@/shared/auth/AuthProvider';
 import { markForWipe, setLoginNotice, wipeDevice } from '@/shared/auth/deviceCleanup';
@@ -211,6 +212,7 @@ export function DataProvider({
       stopVisibility?.();
       signals?.stop();
       markForWipe(userId);
+      clearPendingReset();
       // Erst abmelden (die Oberfläche wechselt zur Anmeldeseite und gibt die Datenbank frei),
       // dann die lokalen Daten dieses Kontos löschen.
       const signedOut = await signOutThisDevice();

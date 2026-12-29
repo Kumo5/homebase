@@ -31,7 +31,8 @@ export async function storeNewFile(db: HomebaseDB, path: string, image: Prepared
   notifyLocalChange();
 }
 
-function putNewFile(db: HomebaseDB, path: string, image: Pick<PreparedImage, 'data' | 'type'>, now: Date) {
+/** Wie storeNewFile, für Aufrufer mit eigener Transaktion */
+export function putNewFile(db: HomebaseDB, path: string, image: Pick<PreparedImage, 'data' | 'type'>, now: Date) {
   return db._files.put({
     path,
     data: image.data,

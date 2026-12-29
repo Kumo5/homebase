@@ -1,7 +1,8 @@
 import { SORT_STEP } from '@/shared/catalog/order';
 import { nameKey } from '@/shared/catalog/names';
 import type { SyncRow } from '@/shared/sync/types';
-import { Blocked, type PlaceContext } from './types';
+import type { FileFolder } from '@/shared/files/store';
+import { Blocked, type PhotoRule, type PlaceContext } from './types';
 
 /** Kleine Helfer zum Lesen fremder Zeilen: im Zweifel leer oder „lässt sich nicht übernehmen“, nie ein halber Wert */
 
@@ -33,12 +34,24 @@ export const uuid = (value: unknown): string | null => {
   return UUID.test(id) ? id : null;
 };
 
-/** Zeitpunkt aus der Datei, höchstens jetzt; unlesbar = null */
+const FIRST_TIME = Date.UTC(2000, 0, 2);
+/** Zeitpunkt aus der Datei, höchstens jetzt; unlesbar oder vor 2000 (nimmt die Datenbank nicht an) = null */
 export const pastTime = (value: unknown, now: Date): string | null => {
   const time = typeof value === 'string' ? Date.parse(value) : NaN;
-  if (Number.isNaN(time) || time < 0) return null;
+  if (Number.isNaN(time) || time < FIRST_TIME) return null;
   return new Date(Math.min(time, now.getTime())).toISOString();
 };
+
+/** Foto in `image_path`; `stamp` = Spalte mit dem Aufnahmezeitpunkt */
+export const imagePhoto = (folder: FileFolder, stamp?: string): PhotoRule => ({
+  paths: (row) => (typeof row.image_path === 'string' ? [row.image_path] : []),
+  fields(file, next, ctx) {
+    const path = next(file.image_path);
+    return path ? { image_path: path, ...(stamp ? { [stamp]: pastTime(file[stamp], ctx.now) } : {}) } : {};
+  },
+  place: (name, _content, { householdId }) => `${householdId}/${folder}/${name}`,
+  fillsGaps: true,
+});
 
 export const byName = (row: Record<string, unknown>): string => nameKey(String(row.name ?? ''));
 

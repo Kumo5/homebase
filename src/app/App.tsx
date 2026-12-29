@@ -20,6 +20,7 @@ const MorePage = lazy(() => import('./pages/MorePage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AuthPage = lazy(() => import('./auth/AuthPage'));
+const ForgotPasswordPage = lazy(() => import('./auth/ForgotPasswordPage'));
 const InviteEntryPage = lazy(() => import('./pages/InviteEntryPage'));
 const JoinHouseholdPage = lazy(() => import('./pages/JoinHouseholdPage'));
 
@@ -80,6 +81,7 @@ export function App() {
                 <Routes>
                   <Route path="/anmelden" element={<AuthPage key="login" mode="login" />} />
                   <Route path="/registrieren" element={<AuthPage key="register" mode="register" />} />
+                  <Route path="/passwort-vergessen" element={<ForgotPasswordPage />} />
                   <Route path="/einladung" element={<InviteEntryPage />} />
                   <Route element={<ProtectedApp />}>
                     {modules.map((m) => (

@@ -3,6 +3,7 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import { t } from '@/shared/i18n';
+import type { PreparedImage } from '@/shared/files/types';
 import type { ImportFile } from './file';
 import { uuid } from './read';
 import { Blocked, type BlockReason, type FileRow, type ImportRule, type ImportRules, type ReadContext } from './types';
@@ -42,6 +43,22 @@ export type ImportUnit = {
   /** in der Datei schon gelöscht, dort aber noch benutzt: kommt nur mit, wenn etwas darauf zeigt */
   onlyIfNeeded?: boolean;
   private: boolean;
+  /** so viele Fotos dazu stecken in der Datei */
+  photos: number;
+};
+
+/** Fehlendes Foto eines vorhandenen Eintrags, das in der Datei steckt */
+export type PhotoGap = {
+  /** `photo:…`, steht in derselben Auswahl wie die Einträge */
+  key: string;
+  table: string;
+  id: string;
+  title: string;
+  /** true: Der Eintrag nennt genau dieses Foto, aber die Datei ist verloren. false: Der Eintrag hat kein Foto */
+  lost: boolean;
+  /** Pfad in der Datei */
+  path: string;
+  private: boolean;
 };
 
 export type ImportPlan = {
@@ -53,6 +70,8 @@ export type ImportPlan = {
   current: ReadonlyMap<string, ReadonlyMap<string, SyncRow>>;
   /** Vorlagen, die im Ziel noch fehlen */
   seeds: ReadonlyMap<string, SyncRow[]>;
+  gaps: ReadonlyMap<string, PhotoGap>;
+  photos: ImportFile['photos'];
   read: ReadContext;
 };
 
@@ -105,6 +124,8 @@ export function planImport(
   current: ReadonlyMap<string, ReadonlyMap<string, SyncRow>>,
   target: Target,
   now: Date,
+  /** Fotos vorhandener Einträge, die es weder hier noch auf dem Server gibt (`lostPhotos`) */
+  lost: ReadonlySet<string> = new Set(),
 ): ImportPlan {
   const read = readContext(file, current.get('household_members')?.values() ?? [], target, now);
   const same = file.householdId === target.householdId.toLowerCase();
@@ -142,6 +163,7 @@ export function planImport(
         reason: 'broken',
         targetId: '',
         private: row.visibility === 'private',
+        photos: 0,
       };
       if (row.deleted_at) unit.onlyIfNeeded = true;
       // Teile (einzelne Tage einer Serie) nur zusammen mit einer neuen Elternzeile; geht die selbst nicht, steht sie schon da
@@ -154,8 +176,10 @@ export function planImport(
       // Umbenannte Artikel: In der Datei gilt der, der noch da ist
       const mergedInto = uuid(row.merged_into);
       const heir = row.deleted_at && mergedInto ? read.find(table.name, mergedInto) : undefined;
+      if (heir && !heir.deleted_at) unit.file = heir;
+      unit.photos = r.photos?.paths(unit.file).filter((path) => file.photos.has(path)).length ?? 0;
       try {
-        unit.content = r.read(heir && !heir.deleted_at ? heir : row, read);
+        unit.content = r.read(unit.file, read);
       } catch (error) {
         if (!(error instanceof Blocked)) throw error;
         unit.reason = error.reason;
@@ -239,7 +263,44 @@ export function planImport(
       return settle(like && likes.has(like) ? 'alike' : 'new', targetId);
     }
   }
-  return { householdId: target.householdId, units, twins, current, seeds, read };
+  const gaps = findGaps({ units, current, seeds, photos: file.photos }, tables, rules, lost);
+  return { householdId: target.householdId, units, twins, current, seeds, gaps, photos: file.photos, read };
+}
+
+/** Vorhandene Zeile oder Vorlage, die beim Import mit angelegt wird („Kühlschrank“ in einem frischen Haushalt) */
+const rowHere = (plan: Pick<ImportPlan, 'current' | 'seeds'>, table: string, id: string): SyncRow | undefined =>
+  plan.current.get(table)?.get(id) ?? plan.seeds.get(table)?.find((r) => r.id === id);
+
+function findGaps(
+  plan: Pick<ImportPlan, 'units' | 'current' | 'seeds' | 'photos'>,
+  tables: readonly SyncTableConfig[],
+  rules: ImportRules,
+  lost: ReadonlySet<string>,
+): Map<string, PhotoGap> {
+  const { units, current, photos } = plan;
+  const gaps = new Map<string, PhotoGap>();
+  if (!photos.size) return gaps;
+  const add = (gap: Omit<PhotoGap, 'key'>) => {
+    const key = `photo:${gap.lost ? gap.path : `${gap.table}:${gap.id}`}`;
+    if (!gaps.has(key)) gaps.set(key, { key, ...gap });
+  };
+  const titleOf = (row: SyncRow) => String(row.title ?? row.name ?? '');
+  for (const { name: table } of tables) {
+    const rule = rules[table]?.photos;
+    if (!rule) continue;
+    for (const u of units.values()) {
+      const row = u.table === table && u.state === 'there' && rule.fillsGaps ? rowHere(plan, table, u.targetId) : undefined;
+      const path = row && !row.deleted_at && !rule.paths(row).length ? rule.paths(u.file).find((p) => photos.has(p)) : undefined;
+      if (row && path) add({ table, id: row.id, title: titleOf(row), lost: false, path, private: false });
+    }
+    for (const row of current.get(table)?.values() ?? []) {
+      if (row.deleted_at) continue;
+      for (const path of rule.paths(row)) {
+        if (lost.has(path) && photos.has(path)) add({ table, id: row.id, title: titleOf(row), lost: true, path, private: row.visibility === 'private' });
+      }
+    }
+  }
+  return gaps;
 }
 
 function lookUp(plan: Pick<ImportPlan, 'units' | 'twins'>, table: SyncTableConfig, unit: ImportUnit, column: string): ImportUnit | undefined {
@@ -269,11 +330,28 @@ export const isChoice = (unit: ImportUnit): boolean =>
 export const defaultSelection = (plan: ImportPlan): Set<string> =>
   new Set([...plan.units.values()].filter((u) => isChoice(u) && u.state === 'new').map((u) => u.key));
 
+export type NewPhoto = { table: string; id: string; path: string; image: PreparedImage };
+
+/** Jedes Foto bekommt einen neuen Namen, wie ein frisch aufgenommenes. Steht es zweimal in derselben Zeile, bleibt es eines. */
+function renamePhotos(photos: ImportFile['photos'], place: (name: string) => string) {
+  const renamed = new Map<string, { path: string; image: PreparedImage }>();
+  const next = (path: unknown): string | null => {
+    const image = typeof path === 'string' ? photos.get(path) : undefined;
+    if (!image) return null;
+    let entry = renamed.get(path as string);
+    if (!entry) renamed.set(path as string, (entry = { path: place(`${crypto.randomUUID()}.${image.ext}`), image }));
+    return entry.path;
+  };
+  return { renamed, next };
+}
+
 export type ImportRows = {
   /** neue Zeilen je Tabelle, in Upload-Reihenfolge */
   added: { table: string; rows: SyncRow[] }[];
   /** gelöschte Zeilen mit fester ID, die ausdrücklich wieder gewünscht sind */
   revived: { table: string; before: SyncRow; row: SyncRow }[];
+  /** Fotos der neuen Zeilen unter ihrem neuen Namen */
+  photos: NewPhoto[];
   /** so viele Einträge sieht man danach mehr (ohne Vorlagen und ohne Teile eines Termins) */
   count: number;
   privateCount: number;
@@ -288,6 +366,7 @@ export function keepSelection(before: ImportPlan, selection: ReadonlySet<string>
     const old = before.units.get(u.key);
     if (old && isChoice(old) && old.state === u.state ? selection.has(u.key) : preset.has(u.key)) result.add(u.key);
   }
+  for (const key of plan.gaps.keys()) if (selection.has(key)) result.add(key);
   return result;
 }
 
@@ -300,7 +379,7 @@ export function buildRows(
   target: Target,
   now: Date,
 ): ImportRows {
-  const { units, current, seeds, read } = plan;
+  const { units, current, seeds, read, photos } = plan;
   const chosen = new Set([...units.values()].filter((u) => isChoice(u) && selection.has(u.key)).map((u) => u.key));
   for (const u of units.values()) if (u.parent && u.state !== 'blocked' && u.state !== 'there' && chosen.has(u.parent)) chosen.add(u.key);
   const parentUnit = (cfg: SyncTableConfig, u: ImportUnit, column: string) => lookUp(plan, cfg, u, column);
@@ -314,9 +393,10 @@ export function buildRows(
     }
   }
 
-  const result: ImportRows = { added: [], revived: [], count: 0, privateCount: 0 };
+  const result: ImportRows = { added: [], revived: [], photos: [], count: 0, privateCount: 0 };
   const seedIds = new Map([...seeds].flatMap(([table, rows]) => rows.map((r) => [r.id, table] as const)));
   const wantedSeeds = new Set<string>();
+  for (const gap of plan.gaps.values()) if (selection.has(gap.key) && seedIds.has(gap.id)) wantedSeeds.add(gap.table);
   const exists = (table: string, id: string) => {
     const row = current.get(table)?.get(id) ?? seeds.get(table)?.find((r) => r.id === id);
     return Boolean(row && !row.deleted_at);
@@ -345,9 +425,20 @@ export function buildRows(
         const seeded = seedIds.get(String(content[column]));
         if (seeded) wantedSeeds.add(seeded);
       }
-      const { server_updated_at: _server, ...row } = fullRow(content, u.targetId, target, now);
+      // Ein wiederhergestellter Eintrag behält sein eigenes Foto
+      let withPhotos: Record<string, unknown> = {};
+      if (rule.photos && u.photos && !(u.dead && rule.photos.paths(u.dead).length)) {
+        const { renamed, next } = renamePhotos(photos, (name) => rule.photos!.place(name, content, target));
+        const fields = rule.photos.fields(u.file, next, read);
+        // Passt der Text mit den neuen Pfaden nicht mehr in die Zeile, kommt sie ohne Fotos
+        if (cfg.schema.safeParse(fullRow({ ...content, ...fields }, u.targetId, target, now)).success) {
+          withPhotos = fields;
+          for (const photo of renamed.values()) result.photos.push({ table: cfg.name, id: u.targetId, ...photo });
+        }
+      }
+      const { server_updated_at: _server, ...row } = fullRow({ ...content, ...withPhotos }, u.targetId, target, now);
       if (u.dead) {
-        const back: SyncRow = { ...u.dead, ...(rule.revive?.(content) ?? {}), deleted_at: null };
+        const back: SyncRow = { ...u.dead, ...(rule.revive?.(content) ?? {}), ...withPhotos, deleted_at: null };
         // Zeigt es auf inzwischen Gelöschtes (Geschäft, Kategorie), gilt der Verweis aus der Datei
         for (const [column, parentTable] of Object.entries(cfg.references ?? {})) {
           if (column === rule.needs || parentTable === 'household_members' || back[column] == null) continue;
@@ -375,5 +466,34 @@ export function buildRows(
   }
   const order = tables.map((cfg) => cfg.name);
   result.added.sort((a, b) => order.indexOf(a.table) - order.indexOf(b.table));
+  return result;
+}
+
+export type FilledGaps = {
+  /** Vorhandene Zeilen, die ein Foto bekommen */
+  changed: { table: string; before: SyncRow; row: SyncRow; path: string }[];
+  files: { path: string; image: PreparedImage }[];
+};
+
+/** Angekreuzte Fotos für vorhandene Einträge. Außer dem Foto ändert sich an ihnen nichts. */
+export function fillGaps(plan: ImportPlan, rules: ImportRules, selection: ReadonlySet<string>, target: Target): FilledGaps {
+  const result: FilledGaps = { changed: [], files: [] };
+  for (const gap of plan.gaps.values()) {
+    if (!selection.has(gap.key)) continue;
+    const image = plan.photos.get(gap.path)!;
+    if (gap.lost) {
+      result.files.push({ path: gap.path, image });
+      continue;
+    }
+    const rule = rules[gap.table]!.photos!;
+    const before = rowHere(plan, gap.table, gap.id)!;
+    const unit = [...plan.units.values()].find((u) => u.table === gap.table && u.targetId === gap.id && rule.paths(u.file).includes(gap.path))!;
+    const { renamed, next } = renamePhotos(plan.photos, (name) => rule.place(name, before, target));
+    const row: SyncRow = { ...before, ...rule.fields(unit.file, next, plan.read) };
+    for (const photo of renamed.values()) {
+      result.files.push(photo);
+      result.changed.push({ table: gap.table, before, row, path: photo.path });
+    }
+  }
   return result;
 }

@@ -1,5 +1,5 @@
 import type { ImportRules } from '@/shared/import/types';
-import { atEnd, byName, icon, pastTime, quantity, text, textOrNull } from '@/shared/import/read';
+import { atEnd, byName, icon, imagePhoto, pastTime, quantity, text, textOrNull } from '@/shared/import/read';
 import { itemId, presetCategoryId } from './ids';
 import { cleanName, ITEM_NAME_MAX, nameKey } from './names';
 import { categoryPresetRows, CATEGORY_NAME_MAX } from './repository';
@@ -8,7 +8,7 @@ const STORE_NAME_MAX = 50;
 const whole = (value: unknown, min: number, max: number): number | null =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : null;
 
-/** Import des gemeinsamen Katalogs. Fotos kommen nie mit. */
+/** Import des gemeinsamen Katalogs */
 export const catalogImportRules: ImportRules = {
   categories: {
     area: 'module.shopping',
@@ -19,6 +19,7 @@ export const catalogImportRules: ImportRules = {
     sameName: byName,
     place: atEnd,
     seed: categoryPresetRows,
+    photos: imagePhoto('einkauf'),
   },
   stores: {
     area: 'module.shopping',
@@ -54,6 +55,7 @@ export const catalogImportRules: ImportRules = {
     },
     fixedId: (refs, householdId) => itemId(householdId, String(refs.name_key)),
     revive: () => ({ merged_into: null }),
+    photos: imagePhoto('einkauf'),
     place(content, { read, isNew, exists }) {
       const rest = presetCategoryId(read.householdId, 'sonstiges');
       return {

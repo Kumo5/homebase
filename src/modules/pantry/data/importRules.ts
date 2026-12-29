@@ -1,5 +1,5 @@
 import { formatQuantity } from '@/shared/catalog/units';
-import { atEnd, byName, icon, pastTime, quantity, text, textOrNull } from '@/shared/import/read';
+import { atEnd, byName, icon, imagePhoto, pastTime, quantity, text, textOrNull } from '@/shared/import/read';
 import { Blocked, type ImportRules } from '@/shared/import/types';
 import { isDayBetween, MIN_DAY } from '@/shared/lib/days';
 import { localDateOf } from './expiry';
@@ -31,6 +31,7 @@ export const importRules: ImportRules = {
     sameName: byName,
     place: atEnd,
     seed: locationPresetRows,
+    photos: imagePhoto('vorrat', 'image_taken_at'),
   },
   pantry_stock: {
     area: 'module.pantry',

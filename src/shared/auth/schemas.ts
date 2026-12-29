@@ -16,6 +16,8 @@ export const loginSchema = z.object({
   password: z.string().min(1, t('validation.required')),
 });
 
+export const emailSchema = z.object({ email });
+
 export const registerSchema = z
   .object({
     email,
@@ -30,13 +32,20 @@ export const registerSchema = z
 /** Der Server nimmt höchstens 72 Byte (Umlaute zählen doppelt) */
 const PASSWORD_MAX_BYTES = 72;
 
+const newPassword = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, t('validation.passwordMin', { min: PASSWORD_MIN_LENGTH }))
+  .refine((v) => new TextEncoder().encode(v).length <= PASSWORD_MAX_BYTES, t('validation.passwordMax'));
+
+/** Neues Passwort nach „Passwort vergessen?“ */
+export const newPasswordSchema = z
+  .object({ password: newPassword, passwordRepeat: z.string().min(1, t('validation.required')) })
+  .refine((v) => v.password === v.passwordRepeat, { message: t('validation.passwordMismatch'), path: ['passwordRepeat'] });
+
 export const changePasswordSchema = z
   .object({
     current: z.string().min(1, t('validation.required')),
-    password: z
-      .string()
-      .min(PASSWORD_MIN_LENGTH, t('validation.passwordMin', { min: PASSWORD_MIN_LENGTH }))
-      .refine((v) => new TextEncoder().encode(v).length <= PASSWORD_MAX_BYTES, t('validation.passwordMax')),
+    password: newPassword,
     passwordRepeat: z.string().min(1, t('validation.required')),
   })
   .refine((v) => v.password === v.passwordRepeat, { message: t('validation.passwordMismatch'), path: ['passwordRepeat'] })
@@ -48,6 +57,14 @@ export const codeSchema = z.object({
     .string()
     .transform((v) => v.replace(/\s/g, ''))
     .pipe(z.string().regex(/^\d{6}$/, t('twoFactor.codeFormat'))),
+});
+
+/** Code aus der E-Mail. Die Länge stellt man in Supabase ein (6 bis 10 Ziffern) */
+export const resetCodeSchema = z.object({
+  code: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ''))
+    .pipe(z.string().regex(/^\d{6,10}$/, t('forgot.codeFormat'))),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
