@@ -1,13 +1,10 @@
 import { Plus } from 'lucide-react';
+import { CategoryBadge, TaskItem, type CategoryRow, type CleaningArea, type CompletionRow, type TaskView } from '@/modules/tasks/api';
 import { t } from '@/shared/i18n';
 import { dayLabel, toDay } from '@/shared/lib/days';
 import { Button } from '@/shared/ui/button';
-import type { CategoryRow, CompletionRow } from '../data/tables';
-import type { CleaningArea, TaskView } from '../data/views';
-import { CategoryBadge } from './categoryStyle';
-import { TaskItem } from './TaskItem';
 
-/** Putzplan (`?ansicht=putzplan`): je Bereich, was ansteht, wer dran ist und wann zuletzt geputzt wurde */
+/** Ansicht „Bereiche“ (`?ansicht=bereiche`): je Raum, was ansteht, wer dran ist und wann zuletzt geputzt wurde */
 export function CleaningPlan({
   areas,
   today,

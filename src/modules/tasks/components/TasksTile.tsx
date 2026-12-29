@@ -11,14 +11,14 @@ import { HomeTile, HomeTileSkeleton, TileAction, TileDot, TileFrame, TileLink, T
 import { notify } from '@/shared/ui/notify';
 import { useTasks } from '../data/hooks';
 import { completeTask } from '../data/repository';
-import { isCleaning, tileAhead, tileTasks, type TaskView } from '../data/views';
+import { inTab, tileAhead, tileTasks, type TaskView } from '../data/views';
 import { tasksCheckbox } from './TaskItem';
 
 /**
  * Kachel „Aufgaben“ (Regel in docs/DESIGN.md): fällige Aufgaben, die mir oder niemandem zugeteilt sind,
  * direkt abhakbar, Tipp öffnet sie. Roter Punkt = überfällig, keine Zahlen. Eigenes Privates trägt ein Schloss;
- * Privates der anderen kommt gar nicht erst auf dieses Gerät. Jede Zeile öffnet den Reiter, in dem die Aufgabe steht;
- * die Überschrift den zuletzt benutzten. Breit zeigt daneben die nächsten sieben Tage, Groß dazu Putzplan und Aufgaben ohne Datum.
+ * Privates der anderen kommt gar nicht erst auf dieses Gerät. Putzaufgaben stehen in der
+ * Kachel „Putzplan“. Breit zeigt daneben die nächsten sieben Tage, Groß dazu Aufgaben ohne Datum.
  */
 export default function TasksTile({ size }: TileProps) {
   const { db, userId, householdId, canWrite } = useData();
@@ -27,7 +27,7 @@ export default function TasksTile({ size }: TileProps) {
   if (!data) return <HomeTileSkeleton size={size} />;
 
   const linkTo = (task: TaskView) =>
-    `/aufgaben?ansicht=${isCleaning(task) ? 'putzplan' : !task.due_on ? 'alle' : task.due_on > today ? 'demnaechst' : 'heute'}${canWrite ? `&aufgabe=${task.id}` : ''}`;
+    `/aufgaben?ansicht=${!task.due_on || task.due_on > today ? 'alle' : 'heute'}${canWrite ? `&aufgabe=${task.id}` : ''}`;
 
   function complete(task: TaskView) {
     completeTask(db, { userId, householdId }, task.id, task.due_on).catch((error: unknown) => {
@@ -44,10 +44,10 @@ export default function TasksTile({ size }: TileProps) {
     footer: (
       <>
         <TileAction to="/aufgaben?ansicht=heute" className="text-muted-foreground">
-          {t('tasks.tab.todos')}
+          {t('tasks.view.heute')}
         </TileAction>
-        <TileAction to="/aufgaben?ansicht=putzplan" className="text-muted-foreground">
-          {t('tasks.plan.title')}
+        <TileAction to="/aufgaben?ansicht=alle" className="text-muted-foreground">
+          {t('tasks.view.alle')}
         </TileAction>
         {canWrite ? (
           <TileAction to="/aufgaben?ansicht=heute&neu=aufgabe" aria-label={t('tasks.tile.new')} className="ml-auto">
@@ -76,31 +76,30 @@ export default function TasksTile({ size }: TileProps) {
       </TileLink>
     </div>
   );
-  const area = (task: TaskView) => (isCleaning(task) ? task.category!.name : null);
-  const due = tileTasks(data.open, today);
+  const open = inTab(data.open, 'todos');
+  const due = tileTasks(open, today);
 
   if (size === 'small') {
     return (
       <HomeTile {...head} label={t('tasks.tile.due')} items={due} itemKey={(task) => task.id} empty={t('tasks.tile.none')} more="/aufgaben">
-        {(task) => line(task, area(task))}
+        {(task) => line(task, null)}
       </HomeTile>
     );
   }
 
-  const { week, plan, undated } = tileAhead(data.open, today, size === 'large');
+  const { week, undated } = tileAhead(open, today, size === 'large');
   const section = (title: string, to: string, items: TaskView[], empty: string, sub: (task: TaskView) => string | null) => (room: TileRoom) => (
     <TileSection title={title} to={to} more={to} room={room} items={items} itemKey={(task) => task.id} empty={empty}>
       {(task) => line(task, sub(task))}
     </TileSection>
   );
-  const day = (task: TaskView) => [task.due_on && dayLabel(task.due_on, today), area(task)].filter(Boolean).join(', ') || null;
+  const day = (task: TaskView) => task.due_on && dayLabel(task.due_on, today);
   return (
     <TileFrame {...head} size={size}>
       <TileSections size={size}>
         {[
-          section(t('tasks.tile.today'), '/aufgaben?ansicht=heute', due, t('tasks.tile.none'), area),
-          section(t('tasks.tile.week'), '/aufgaben?ansicht=demnaechst', week, t('tasks.tile.noneWeek'), day),
-          section(t('tasks.tile.plan'), '/aufgaben?ansicht=putzplan', plan, t('tasks.tile.nonePlan'), day),
+          section(t('tasks.tile.today'), '/aufgaben?ansicht=heute', due, t('tasks.tile.none'), () => null),
+          section(t('tasks.tile.week'), '/aufgaben?ansicht=alle', week, t('tasks.tile.noneWeek'), day),
           section(t('tasks.tile.undated'), '/aufgaben?ansicht=alle', undated, t('tasks.tile.noneUndated'), () => null),
         ]}
       </TileSections>

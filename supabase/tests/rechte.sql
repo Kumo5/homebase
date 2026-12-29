@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0024)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0025)
 -- Spielt die Testnutzer A bis O durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -43,7 +43,7 @@ begin
   foreach tbl in array array['household_members', 'household_invitations', 'categories', 'stores', 'items', 'shopping_lists',
     'shopping_list_entries', 'shopping_priorities', 'storage_locations', 'pantry_stock', 'pantry_minimums',
     'tasks', 'task_completions', 'task_categories', 'notes', 'calendar_events', 'calendar_event_changes', 'finance_entries',
-    'recipes', 'recipe_ingredients', 'meal_plan_entries'] loop
+    'recipes', 'recipe_ingredients', 'meal_plan_entries', 'cleaning_duty'] loop
     execute format('select md5(coalesce(string_agg(x::text, ''|'' order by x.id), '''')) from homebase.%I x where x.household_id <> all ($1)', tbl)
       into teil using ohne;
     alles := alles || jsonb_build_object(tbl, teil);
@@ -3682,6 +3682,160 @@ begin
   execute 'reset role';
 end $$;
 
-select 'Alle 400 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0025: Wochendienst. Eigene Testnutzer P (Eigentümerin), Q (Mitglied), R (Gast) und S (fremd)
+-- -----------------------------------------------------------------------------------------------------
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', ('77777777-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'test-dienst-' || n || '@homebase.invalid', '{}', '{}', now(), now() from generate_series(1, 4) n;
+
+do $$
+declare
+  p  uuid := '77777777-0000-4000-8000-000000000001';
+  q  uuid := '77777777-0000-4000-8000-000000000002';
+  r  uuid := '77777777-0000-4000-8000-000000000003';
+  s  uuid := '77777777-0000-4000-8000-000000000004';
+  h  uuid := gen_random_uuid();
+  hs uuid := gen_random_uuid();   -- Haushalt von S
+  mp uuid; mq uuid; mr uuid; ms uuid;
+  cq text; cr text;
+  n  int;
+  v  jsonb;
+begin
+  perform pg_temp.als(p);
+  perform homebase.create_household(h, 'Dienst');
+  select id into mp from homebase.household_members where household_id = h and user_id = p;
+  cq := homebase.create_invitation(h, 'member', 7, null) ->> 'code';
+  cr := homebase.create_invitation(h, 'guest', 7, null) ->> 'code';
+  perform pg_temp.als(q);
+  perform homebase.accept_invitation(cq, 'Kim');
+  perform pg_temp.als(r);
+  perform homebase.accept_invitation(cr, 'Robin');
+  perform pg_temp.als(s);
+  perform homebase.create_household(hs, 'Fremd');
+  select id into ms from homebase.household_members where household_id = hs and user_id = s;
+  execute 'reset role';
+  select id into mq from homebase.household_members where household_id = h and user_id = q;
+  select id into mr from homebase.household_members where household_id = h and user_id = r;
+
+  -- Anlegen: ein Mitglied darf, doppelte und fremde Mitgliedschaften fallen weg, die Reihenfolge bleibt
+  perform pg_temp.als(q);
+  begin
+    insert into homebase.cleaning_duty (id, household_id, members, starts_on, created_by) values (h, h, array[mq, mp], '2026-12-28', p);
+    raise exception 'FEHLER: 401a niemand legt etwas im Namen anderer an';
+  exception when insufficient_privilege then null;
+  end;
+  insert into homebase.cleaning_duty (id, household_id, members, starts_on) values (h, h, array[mq, ms, mp, mq], '2026-12-28');
+  perform pg_temp.pruefe((select members = array[mq, mp] and active and created_by = q from homebase.cleaning_duty where id = h),
+    '401 ein Mitglied schaltet den Wochendienst ein; Fremde und Doppelte fallen weg, die Reihenfolge bleibt');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from signale where topic = 'homebase:household:' || h and payload ->> 't' = 'cleaning_duty') = 1,
+    '402 die Änderung meldet sich bei den anderen Geräten');
+
+  perform pg_temp.als(p);
+  update homebase.cleaning_duty set members = array[mp, mq], household_id = hs, created_by = p, updated_at = pg_temp.z('2100-01-02') where id = h;
+  perform pg_temp.pruefe((select members = array[mp, mq] and household_id = h and created_by = q from homebase.cleaning_duty where id = h),
+    '403 andere Mitglieder dürfen ändern, Haushalt und Ersteller stehen fest');
+  -- So lädt die App hoch: Upsert auf die vorhandene Zeile, auch wenn jemand anderes sie angelegt hat
+  insert into homebase.cleaning_duty (id, household_id, active, members, starts_on, updated_at) values (h, h, true, array[mp, mq], '2026-12-21', pg_temp.z('2100-01-02') + interval '1 millisecond')
+    on conflict (id) do update set active = excluded.active, members = excluded.members, starts_on = excluded.starts_on, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select starts_on = '2026-12-21' and created_by = q from homebase.cleaning_duty where id = h), '403a auch der Upload eines anderen Mitglieds kommt an');
+  update homebase.cleaning_duty set active = false, updated_at = pg_temp.z('2100-01-01') where id = h;
+  perform pg_temp.pruefe((select active from homebase.cleaning_duty where id = h), '404 ältere Änderungen verlieren');
+
+  -- Unpassendes
+  begin
+    insert into homebase.cleaning_duty (id, household_id, members, starts_on) values (gen_random_uuid(), h, array[mp, mq], '2026-12-28');
+    raise exception 'FEHLER: 405 nur eine Zeile je Haushalt';
+  exception when check_violation then null;
+  end;
+  begin
+    update homebase.cleaning_duty set starts_on = '2026-12-29', updated_at = pg_temp.z('2100-01-03') where id = h;
+    raise exception 'FEHLER: 406 die Woche beginnt am Montag';
+  exception when check_violation then null;
+  end;
+  begin
+    update homebase.cleaning_duty set members = array[ms], updated_at = pg_temp.z('2100-01-03') where id = h;
+    raise exception 'FEHLER: 407 ohne jemanden aus dem Haushalt geht es nicht';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from homebase.cleaning_duty where id = h;
+    raise exception 'FEHLER: 408 endgültig löschen darf niemand';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Gast: sehen ja, ändern nein
+  perform pg_temp.als(r);
+  update homebase.cleaning_duty set active = false, updated_at = pg_temp.z('2100-01-04') where id = h;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select active from homebase.cleaning_duty where id = h), '409 ein Gast sieht den Wochendienst, ändert ihn aber nicht');
+
+  -- Fremde
+  perform pg_temp.als(s);
+  update homebase.cleaning_duty set active = false, updated_at = pg_temp.z('2100-01-04') where id = h;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and not exists (select 1 from homebase.cleaning_duty), '410 Fremde sehen und ändern nichts');
+  begin
+    insert into homebase.cleaning_duty (id, household_id, members, starts_on) values (h, h, array[mp], '2026-12-28')
+      on conflict (id) do update set active = false, updated_at = excluded.updated_at;
+    raise exception 'FEHLER: 411 Fremde schreiben nicht in den Haushalt';
+  exception when insufficient_privilege or check_violation then null;
+  end;
+
+  -- Gast kann auch nichts anlegen (im Haushalt von S gibt es noch keine Zeile)
+  execute 'reset role';
+  insert into homebase.household_members (id, household_id, user_id, role, created_by) values (gen_random_uuid(), hs, r, 'guest', s);
+  perform pg_temp.als(r);
+  begin
+    insert into homebase.cleaning_duty (id, household_id, members, starts_on) values (hs, hs, array[ms], '2026-12-28');
+    raise exception 'FEHLER: 412 ein Gast schaltet den Wochendienst nicht ein';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Ohne Anmeldung
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+  begin
+    perform 1 from homebase.cleaning_duty;
+    raise exception 'FEHLER: 413 nicht angemeldete Besucher lesen nichts';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Zweiter Faktor
+  execute 'reset role';
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    values (gen_random_uuid(), p, 'Test-Handy', 'totp', 'verified', now(), now(), 'nur-ein-test');
+  perform pg_temp.als_aal(p, 'aal1');
+  begin
+    perform 1 from homebase.cleaning_duty;
+    raise exception 'FEHLER: 414 ohne den zweiten Faktor bleibt auch der Wochendienst zu';
+  exception when sqlstate 'PT401' then null;
+  end;
+  perform pg_temp.als_aal(p, 'aal2');
+  perform pg_temp.pruefe((select count(*) from homebase.cleaning_duty) = 1, '415 mit zweitem Faktor wie gewohnt');
+
+  -- Austritt: Der Platz bleibt stehen, damit sich die Wochen der anderen nicht verschieben
+  perform pg_temp.als(q);
+  perform homebase.leave_household(h);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.cleaning_duty), '416 wer ausgetreten ist, sieht den Wochendienst nicht mehr');
+  perform pg_temp.als_aal(p, 'aal2');
+  update homebase.cleaning_duty set active = true, updated_at = pg_temp.z('2100-01-05') where id = h;
+  perform pg_temp.pruefe((select members = array[mp, mq] from homebase.cleaning_duty where id = h), '417 der Platz einer ausgetretenen Person bleibt stehen');
+
+  -- Konto löschen: Die Einstellung bleibt und geht an die Eigentümerin über, alle anderen Haushalte bleiben gleich
+  execute 'reset role';
+  v := pg_temp.abdruck(array[h], q);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform homebase_private.delete_account(q);
+  perform pg_temp.pruefe(not exists (select 1 from auth.users where id = q)
+      and (select created_by = p and members = array[mp, mq] and active from homebase.cleaning_duty where id = h),
+    '418 Konto gelöscht: Der Wochendienst bleibt und gehört der Eigentümerin');
+  perform pg_temp.pruefe(v = pg_temp.abdruck(array[h], q), '419 dabei ändert sich in keinem anderen Haushalt etwas');
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+select 'Alle 419 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

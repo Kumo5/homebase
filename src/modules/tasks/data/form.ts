@@ -10,6 +10,7 @@ import {
   type Weekday,
 } from '@/shared/recurrence/recurrence';
 import type { TaskInput } from './repository';
+import type { TaskView } from './views';
 
 /**
  * Felder des Bearbeiten-Blatts, wie sie auf dem Bildschirm stehen. Bei Wiederholungen ergibt sich der Termin aus dem
@@ -211,5 +212,30 @@ export function inputFromForm(form: TaskForm): TaskInput {
     // Bewusst null (nicht weglassen): Sonst bliebe „ab Erledigung“ auf dem Server stehen, wenn jemand Tage wählt
     repeat_mode: rule && form.afterDone ? 'after_done' : null,
     rotation: rotating ? form.rotation : null,
+  };
+}
+
+/** Steht unter „Mehr“ schon etwas? Dann ist es im Blatt gleich offen. „Ab Erledigung“ ist im Putzplan das Übliche und zählt dort nicht. */
+export function hasMore(form: TaskForm, cleaning: boolean): boolean {
+  const repeats = form.freq !== '' && (Number(form.interval) !== 1 || form.until !== '' || form.afterDone !== cleaning);
+  return repeats || Boolean((form.dueOn && form.dueTime) || form.notes.trim() || (!cleaning && form.categoryId));
+}
+
+/** Stand einer Aufgabe fürs Blatt */
+export function toInput(task: TaskView, active: ReadonlySet<string>): TaskInput {
+  const rotation = (task.rotation ?? []).filter((id) => active.has(id));
+  return {
+    title: task.title,
+    notes: task.notes,
+    due_on: task.due_on,
+    due_time: task.due_time?.slice(0, 5) ?? null,
+    recurrence: task.recurrence,
+    // Wer nicht mehr dabei ist, zählt als „niemand“. Der Wochendienst steht nie in der Aufgabe.
+    assigned_to: task.onDuty ? null : (task.assignee?.id ?? null),
+    visibility: task.visibility,
+    category_id: task.category?.id ?? null,
+    repeat_mode: task.repeat_mode ?? null,
+    // Nur wer noch dabei ist; bleibt höchstens einer übrig, ist es keine Runde mehr
+    rotation: rotation.length > 1 ? rotation : null,
   };
 }

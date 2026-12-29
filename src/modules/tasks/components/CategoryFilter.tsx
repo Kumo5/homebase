@@ -25,7 +25,7 @@ function Chip({ active, onClick, icon, children }: { active: boolean; onClick: (
 }
 
 /**
- * Filter-Zeile der To-dos: „Nur meine“, dann alle, jede Kategorie, ohne Kategorie (Bereiche stehen im Putzplan).
+ * Filter-Zeile der Aufgaben: „Nur meine“, dann alle, jede Kategorie, ohne Kategorie (Bereiche stehen im Putzplan).
  * Scrollt waagrecht wie im Einkauf, damit auf 360 px nichts umbricht.
  */
 export function CategoryFilter({

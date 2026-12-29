@@ -4,10 +4,12 @@ import { householdMembers, type HouseholdMember } from '@/shared/household/house
 import type { HomebaseDB } from '@/shared/db/database';
 import { reportError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { useToday } from '@/shared/lib/useToday';
 import { useData } from '@/shared/sync/DataProvider';
 import { activeCategories, ensureCategoryPresets } from './categories';
-import type { CategoryRow, CompletionRow, TaskRow } from './tables';
-import { openTasks, toTaskViews, type TaskTab, type TaskView } from './views';
+import { dutyOn } from './duty';
+import type { CategoryRow, CompletionRow, DutyRow, TaskRow } from './tables';
+import { assignableMembers, openTasks, toTaskViews, type TaskView } from './views';
 
 export type TasksData = {
   views: TaskView[];
@@ -21,18 +23,24 @@ export type TasksData = {
   /** Konto → Anzeigename (für „Angelegt von“) */
   creators: Map<string, string>;
   myMembershipId: string | null;
+  /** Wochendienst, wie er gespeichert ist (auch ausgeschaltet) */
+  duty: DutyRow | null;
+  /** wer diese Woche Dienst hat; null = Wochendienst aus */
+  onDuty: HouseholdMember | null;
 };
 
 /** Alles für Seite und Kachel, live und nur aus dem aktiven Haushalt (docs/VISION.md 1a) */
 export function useTasks(): TasksData | undefined {
   const { db, userId, householdId } = useData();
+  const today = useToday();
   const raw = useLiveQuery(async () => {
     const inHousehold = (table: string) => db.rows(table).where('household_id').equals(householdId).toArray();
-    const [tasks, completions, memberships, categories, members] = await Promise.all([
+    const [tasks, completions, memberships, categories, duty, members] = await Promise.all([
       inHousehold('tasks'),
       inHousehold('task_completions'),
       inHousehold('household_members'),
       inHousehold('task_categories'),
+      db.rows('cleaning_duty').get(householdId),
       householdMembers(db, householdId, userId),
     ]);
     return {
@@ -42,6 +50,7 @@ export function useTasks(): TasksData | undefined {
       categories: activeCategories(categories as CategoryRow[]),
       memberships,
       members,
+      duty: (duty as DutyRow | undefined) ?? null,
     };
   }, [db, userId, householdId]);
 
@@ -56,7 +65,9 @@ export function useTasks(): TasksData | undefined {
     const creators = new Map<string, string>();
     for (const m of raw.memberships) if (typeof m.user_id === 'string') creators.set(m.user_id, names.get(m.id)!);
     for (const m of raw.members) if (m.isMe && m.name) names.set(m.id, m.name);
-    const views = toTaskViews(raw.tasks, raw.completions, raw.members, userId, raw.categories);
+    const views = toTaskViews(raw.tasks, raw.completions, raw.members, userId, raw.categories, { duty: raw.duty, today });
+    const assignable = assignableMembers(raw.members);
+    const onDuty = dutyOn(raw.duty, today, new Set(assignable.map((m) => m.id)));
     return {
       views,
       open: openTasks(views),
@@ -66,8 +77,10 @@ export function useTasks(): TasksData | undefined {
       names,
       creators,
       myMembershipId: raw.members.find((m) => m.isMe)?.id ?? null,
+      duty: raw.duty,
+      onDuty: assignable.find((m) => m.id === onDuty) ?? null,
     };
-  }, [raw, householdId, userId]);
+  }, [raw, householdId, userId, today]);
 }
 
 /** Läuft je Datenbank, Haushalt nur einmal, auch wenn die Seite mehrfach geöffnet wird (wie im Vorrat) */
@@ -96,25 +109,6 @@ export function useCategorySetup(): void {
       reportError(error, 'Kategorien vorbereiten');
     });
   }, [db, userId, householdId, syncNow, canWrite]);
-}
-
-const TAB_KEY = 'homebase.tasks.tab';
-
-/** Zuletzt gewählter Reiter, je Gerät gemerkt. Gilt, wenn die Adresse keine Ansicht nennt (Startseite, Seitenleiste). */
-export function lastTab(): TaskTab {
-  try {
-    return localStorage.getItem(TAB_KEY) === 'putzplan' ? 'putzplan' : 'todos';
-  } catch {
-    return 'todos';
-  }
-}
-
-export function rememberTab(tab: TaskTab): void {
-  try {
-    localStorage.setItem(TAB_KEY, tab);
-  } catch {
-    // privater Modus: dann beginnt die Seite mit den To-dos
-  }
 }
 
 const key = (householdId: string) => `homebase.tasks.mine.${householdId}`;

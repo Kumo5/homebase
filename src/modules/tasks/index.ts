@@ -3,7 +3,7 @@ import { ListTodo } from 'lucide-react';
 import type { ModuleManifest } from '@/shared/modules/types';
 import { tasksTables } from './data/tables';
 
-/** Aufgaben (Phase 5a). Putzplan (5b) baut auf denselben Tabellen auf. */
+/** Aufgaben. Der Putzplan (modules/cleaning) ist ein eigener Bereich auf denselben Tabellen, angemeldet werden sie hier. */
 export const tasksModule: ModuleManifest = {
   id: 'tasks',
   title: 'module.tasks',

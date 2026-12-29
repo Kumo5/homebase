@@ -26,7 +26,7 @@ function run(task: Promise<unknown>, context: string) {
   });
 }
 
-/** Kategorien (`?ansicht=kategorien`) oder Putzplan-Bereiche (`?ansicht=bereiche`) verwalten, gilt für den ganzen Haushalt */
+/** Kategorien (`?ansicht=kategorien`) oder Putzplan-Bereiche (`/putzplan?ansicht=verwalten`) verwalten, gilt für den ganzen Haushalt */
 export function CategoryManager({
   areas,
   categories,

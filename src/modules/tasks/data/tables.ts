@@ -4,7 +4,7 @@ import { parseRecurrence } from '@/shared/recurrence/recurrence';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import { COLOR_NAMES } from '@/shared/ui/colors';
 
-/** Tabellen der Aufgaben (Migrationen 0016_aufgaben und 0017_aufgaben_kategorien_putzplan). Die Regeln hier sind dieselben wie in der Datenbank. */
+/** Tabellen der Aufgaben (Migrationen 0016_aufgaben, 0017_aufgaben_kategorien_putzplan und 0025_wochendienst). Die Regeln hier sind dieselben wie in der Datenbank. */
 
 const timestamp = z.string().min(1);
 const base = {
@@ -88,6 +88,17 @@ export const categorySchema = z.looseObject({
   cleaning_area: z.boolean(),
 });
 
+/** Wochendienst im Putzplan (0025): eine Zeile je Haushalt, die ID ist die des Haushalts */
+export const dutySchema = z.looseObject({
+  ...base,
+  active: z.boolean(),
+  /** Mitgliedschaften in ihrer Reihenfolge */
+  members: z.array(z.uuid()).min(1).max(ROTATION_MAX),
+  /** Montag der Woche, in der die erste Person dran ist */
+  starts_on: day,
+});
+
+export type DutyRow = z.infer<typeof dutySchema>;
 export type TaskRow = z.infer<typeof taskSchema>;
 export type CategoryRow = z.infer<typeof categorySchema>;
 export type CompletionRow = z.infer<typeof completionSchema>;
@@ -114,5 +125,11 @@ export const tasksTables: SyncTableConfig[] = [
     scope: 'household',
     indexes: ['household_id', 'task_id'],
     references: { task_id: 'tasks', completed_by: 'household_members', assigned_to: 'household_members' },
+  },
+  {
+    name: 'cleaning_duty',
+    schema: dutySchema as z.ZodType<SyncRow>,
+    scope: 'household',
+    indexes: ['household_id'],
   },
 ];

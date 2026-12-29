@@ -15,7 +15,7 @@ import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { GestureZone, type Gestures } from '@/shared/ui/gesture-zone';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
-import { calendarTasks, completeTask, taskAddress, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
+import { calendarTasks, completeTask, isCleaning, taskAddress, CLEANING_MODULE_ID, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
 import { calendarMoney, FINANCE_MODULE_ID, financeAddress, hasCalendarDay, moneyLines, useFinance, type MoneyEntry, type MoneyLine } from '@/modules/finance/api';
 import { holidayOn } from '@/shared/lib/holidays';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
@@ -117,7 +117,9 @@ function CalendarContent() {
   // Aufgaben: nur gerechnet, nie kopiert. Ist der Bereich auf diesem Gerät ausgeblendet, fehlen sie auch hier.
   const tasksData = useTasks();
   const hiddenModules = useHiddenModules().hidden;
-  const tasksAvailable = !hiddenModules.has(TASKS_MODULE_ID);
+  const todosHidden = hiddenModules.has(TASKS_MODULE_ID);
+  const choresHidden = hiddenModules.has(CLEANING_MODULE_ID);
+  const tasksAvailable = !todosHidden || !choresHidden;
   const [tasksOn, setTasksOn] = useState(showsTasks);
   const visibleTasks = tasksAvailable && tasksOn ? tasksData : undefined;
   const tasksIn = useMemo(() => {
@@ -128,6 +130,7 @@ function CalendarContent() {
       const days = new Map<string, TaskEntry[]>();
       if (visibleTasks) {
         for (const entry of calendarTasks(visibleTasks, from, to, today)) {
+          if (isCleaning(entry.task) ? choresHidden : todosHidden) continue;
           if (person && !taskMatches(entry, person)) continue;
           const list = days.get(entry.day);
           if (list) list.push(entry);
@@ -137,7 +140,7 @@ function CalendarContent() {
       cache.set(from + to, days);
       return days;
     };
-  }, [visibleTasks, person, today]);
+  }, [visibleTasks, person, today, todosHidden, choresHidden]);
   // Abbuchungen und Fristen: ebenso nur gerechnet. Gäste bekommen aus useFinance nichts.
   const finance = useFinance();
   const moneyAvailable = canWrite && !hiddenModules.has(FINANCE_MODULE_ID);

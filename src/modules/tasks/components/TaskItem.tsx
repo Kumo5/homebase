@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/utils';
 import { describeRecurrence, parseRecurrence, type Recurrence } from '@/shared/recurrence/recurrence';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { colorClasses } from '@/shared/ui/colors';
-import type { DoneView, TaskView } from '../data/views';
+import { doneDay, type DoneView, type TaskView } from '../data/views';
 import { categoryIcon } from './categoryStyle';
 
 /** Kästchen in der Akzentfarbe der Aufgaben (docs/DESIGN.md) */
@@ -166,9 +166,11 @@ export function TaskItem({
 
 const timeFormat = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
-export function DoneItem({ done, readOnly, onReopen }: { done: DoneView; readOnly: boolean; onReopen: (done: DoneView) => void }) {
+/** `today`: Der Tag gehört dazu, wenn die Überschrift ihn nicht nennt */
+export function DoneItem({ done, today, readOnly, onReopen }: { done: DoneView; today?: string; readOnly: boolean; onReopen: (done: DoneView) => void }) {
   const { completion, task } = done;
-  const time = timeFormat.format(new Date(completion.completed_at));
+  const at = timeFormat.format(new Date(completion.completed_at));
+  const time = today ? `${dayLabel(doneDay(done), today)}, ${at}` : at;
   return (
     <li data-motion={completion.id} data-motion-from={task.id} className="flex min-h-12 items-center gap-4 px-4 py-2">
       {done.canReopen && !readOnly ? (

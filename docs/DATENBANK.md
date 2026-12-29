@@ -310,6 +310,7 @@ Seit `0021` (304–323): Finanzplaner, dabei „Gäste sehen nichts“ (Probelau
 dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `supabase/notfall/0022_zuruecksetzen.sql` stellt den alten Stand genau her.
 `0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün, danach angewendet.
 `0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`. Probelauf 2026-12-28: 400/400 grün, danach angewendet.
+`0025` (401–419): Wochendienst. Probelauf 2026-12-30 in zwei Teilen (bis 395 und 388–419), alles grün; noch nicht angewendet.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -400,6 +401,10 @@ Seit `0017` hat `tasks` außerdem `category_id` (höchstens eine), `repeat_mode`
 Rhythmus) und `rotation` (Mitgliedschaften in Reihenfolge, mindestens 2, nur gemeinsam und wiederkehrend). `tasks_guard` bringt Unpassendes
 selbst in Ordnung, statt den Upload abzulehnen: ohne Wiederholung kein Modus und keine Runde, bei „ab Erledigung“ keine festen Tage,
 bei privaten Aufgaben keine Runde. Beim Einspringen zählt der Termin für die eingeteilte Person, danach ist die nächste dran.
+
+**Wochendienst (`0025_wochendienst`, geschrieben am 2026-12-30, noch nicht angewendet):** `cleaning_duty` mit genau einer Zeile je Haushalt (`id` = `household_id`): `active`,
+`members uuid[]` (1–50 Mitgliedschaften in Reihenfolge), `starts_on` (ein Montag). `cleaning_duty_guard` lässt nur Mitgliedschaften des eigenen Haushalts stehen. Lesen dürfen alle im Haushalt,
+anlegen und ändern alle außer Gästen, löschen niemand. `delete_account` übergibt die Zeile wie andere gemeinsame. Rückweg: `supabase/notfall/0025_zuruecksetzen.sql`.
 
 Gemeinsam → privat: Die App löscht die gemeinsame Zeile mit `moved_to_private = true` und legt eine private Kopie mit
 neuer ID an. Der Server (`tasks_guard`) hält die markierte Zeile endgültig gelöscht, unabhängig von Reihenfolge und Zeit

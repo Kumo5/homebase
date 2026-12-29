@@ -1,7 +1,8 @@
 import type { HouseholdMember } from '@/shared/household/households';
 import { addDays, daysBetween, toDay } from '@/shared/lib/days';
-import { effectiveDue, liveCompletions, nextInRotation } from './due';
-import type { CategoryRow, CompletionRow, TaskRow } from './tables';
+import { effectiveDue, liveCompletions, nextInRotation, type ActiveMembers } from './due';
+import { dutyOn, mondayOf } from './duty';
+import type { CategoryRow, CompletionRow, DutyRow, TaskRow } from './tables';
 
 /** Ansichten der Aufgaben: reine Berechnungen aus den lokalen Zeilen (ohne Datenbank, gut testbar) */
 
@@ -24,6 +25,8 @@ export function earliestDue(task: Pick<TaskRow, 'id' | 'due_on'> | null, complet
 export type TaskView = TaskRow & {
   /** zuständig; null = niemand (auch wenn die Person nicht mehr dabei oder nur noch Gast ist) */
   assignee: HouseholdMember | null;
+  /** Niemand eingetragen, `assignee` kommt aus dem Wochendienst. Wird nie in die Aufgabe gespeichert. */
+  onDuty: boolean;
   /** mir zugeteilt oder nur für mich */
   mine: boolean;
   /** reihum: wer danach dran ist; null = nicht reihum (oder nur noch eine Person übrig) */
@@ -50,6 +53,14 @@ export function assignableMembers(members: readonly HouseholdMember[]): Househol
   return members.filter((m) => !m.former && m.role !== 'guest');
 }
 
+/** Wochendienst des Haushalts und der heutige Tag */
+export type DutyNow = { duty: DutyRow | null; today: string };
+
+/** Wer hat für einen Termin Wochendienst? Überfälliges und Undatiertes gehört der Person, die jetzt dran ist. */
+export function dutyFor({ duty, today }: DutyNow, dueOn: string | null, active: ActiveMembers): string | null {
+  return dutyOn(duty, dueOn && dueOn > today ? dueOn : today, active);
+}
+
 /** Sichtbare Aufgaben. Fremdes Privates kommt nie vom Server; der Filter hier ist nur die zweite Sicherung. */
 export function toTaskViews(
   tasks: readonly TaskRow[],
@@ -58,6 +69,7 @@ export function toTaskViews(
   userId: string,
   /** nicht gelöschte Kategorien */
   categories: readonly CategoryRow[] = [],
+  week: DutyNow | null = null,
 ): TaskView[] {
   const live = liveCompletions(completions);
   const byId = new Map(assignableMembers(members).map((m) => [m.id, m]));
@@ -67,15 +79,19 @@ export function toTaskViews(
     .filter((t) => !t.deleted_at && !t.moved_to_private && (t.visibility === 'household' || t.created_by === userId))
     .map((t) => {
       const now = effectiveDue(t, live, active);
-      const assignee = (now.assigned_to && byId.get(now.assigned_to)) || null;
-      const next = t.rotation && assignee ? nextInRotation(t.rotation, assignee.id, active) : null;
+      const category = (t.category_id && categoryById.get(t.category_id)) || null;
+      const entered = (now.assigned_to && byId.get(now.assigned_to)) || null;
+      const onDuty = !entered && week && t.visibility === 'household' && category?.cleaning_area ? dutyFor(week, now.due_on, active) : null;
+      const assignee = entered ?? (onDuty ? byId.get(onDuty)! : null);
+      const next = t.rotation && entered ? nextInRotation(t.rotation, entered.id, active) : null;
       return {
         ...t,
         ...now,
         assignee,
+        onDuty: Boolean(onDuty),
         mine: t.visibility === 'private' || Boolean(assignee?.isMe),
         nextUp: next && next !== assignee?.id ? byId.get(next)! : null,
-        category: (t.category_id && categoryById.get(t.category_id)) || null,
+        category,
       };
     });
 }
@@ -94,7 +110,7 @@ export function compareTasks(a: TaskRow, b: TaskRow): number {
   );
 }
 
-export const TASK_VIEWS = ['heute', 'demnaechst', 'alle', 'erledigt'] as const;
+export const TASK_VIEWS = ['heute', 'alle', 'erledigt'] as const;
 export type TaskViewName = (typeof TASK_VIEWS)[number];
 
 export type GroupKey = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later' | 'undated';
@@ -111,7 +127,6 @@ export function groupKeyOf(dueOn: string | null, today: string): GroupKey {
 
 const GROUPS: Record<Exclude<TaskViewName, 'erledigt'>, GroupKey[]> = {
   heute: ['overdue', 'today'],
-  demnaechst: ['tomorrow', 'week', 'later'],
   alle: ['overdue', 'today', 'tomorrow', 'week', 'later', 'undated'],
 };
 
@@ -131,7 +146,7 @@ export function matchesSearch(task: TaskView, search: string): boolean {
   return contains(`${task.title}\n${task.notes ?? ''}\n${isCleaning(task) ? task.category!.name : ''}`, search);
 }
 
-/** Die zwei Reiter der Seite: Was zu einem Putzplan-Bereich gehört, steht nur im Putzplan */
+/** Zwei Bereiche der App teilen sich die Tabellen: Was zu einem Raum gehört, steht nur im Putzplan */
 export type TaskTab = 'todos' | 'putzplan';
 
 export function isCleaning(task: Pick<TaskView, 'category'>): boolean {
@@ -140,7 +155,9 @@ export function isCleaning(task: Pick<TaskView, 'category'>): boolean {
 
 export const tabOf = (task: Pick<TaskView, 'category'>): TaskTab => (isCleaning(task) ? 'putzplan' : 'todos');
 
-/** Treffer eines Reiters: Offenes nach Termin, dazu Erledigtes (je Aufgabe nur das letzte Häkchen) */
+export const inTab = (tasks: readonly TaskView[], tab: TaskTab) => tasks.filter((task) => tabOf(task) === tab);
+
+/** Treffer eines Bereichs: Offenes nach Termin, dazu Erledigtes (je Aufgabe nur das letzte Häkchen) */
 export function searchTab(views: readonly TaskView[], done: readonly DoneView[], tab: TaskTab, search: string) {
   const hit = (task: TaskView) => tabOf(task) === tab && matchesSearch(task, search);
   return {
@@ -234,13 +251,22 @@ export function tileTasks(open: readonly TaskView[], today: string): TaskView[] 
   return open.filter((t) => t.due_on && t.due_on <= today && (t.mine || !t.assignee)).sort(compareTasks);
 }
 
-/** Was die größeren Kacheln neben „Heute“ zeigen: wie die kleine nur, was mir oder niemandem zugeteilt ist. Nichts steht doppelt. */
+/** Was die größeren Kacheln neben „Heute“ zeigen: wie die kleine nur, was mir oder niemandem zugeteilt ist */
 export function tileAhead(open: readonly TaskView[], today: string, large: boolean) {
   const rest = open.filter((t) => (t.mine || !t.assignee) && (!t.due_on || t.due_on > today)).sort(compareTasks);
   return {
-    week: rest.filter((t) => t.due_on && t.due_on <= addDays(today, 7) && !(large && isCleaning(t))),
-    // Groß: der ganze Putzplan nach heute, auch was erst später dran ist
-    plan: large ? rest.filter(isCleaning) : [],
-    undated: large ? rest.filter((t) => !t.due_on && !isCleaning(t)) : [],
+    week: rest.filter((t) => t.due_on && t.due_on <= addDays(today, 7)),
+    undated: large ? rest.filter((t) => !t.due_on) : [],
+  };
+}
+
+/** „Diese Woche“ im Putzplan: Überfälliges, dann bis Sonntag, was alle angeht; `mine` = davon meins oder niemandes (Zahl am Symbol, „noch 2 offen“) */
+export function cleaningWeek(open: readonly TaskView[], today: string) {
+  const sunday = addDays(mondayOf(today), 6);
+  const week = inTab(open, 'putzplan').filter((t) => t.due_on && t.due_on <= sunday).sort(compareTasks);
+  return {
+    overdue: week.filter((t) => t.due_on! < today),
+    rest: week.filter((t) => t.due_on! >= today),
+    mine: week.filter((t) => t.mine || !t.assignee),
   };
 }

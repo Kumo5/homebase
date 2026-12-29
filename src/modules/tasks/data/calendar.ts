@@ -1,8 +1,8 @@
 import type { HouseholdMember } from '@/shared/household/households';
 import { addDays } from '@/shared/lib/days';
 import { liveCompletions, upcomingDue } from './due';
-import type { CompletionRow } from './tables';
-import { assignableMembers, compareTasks, type TaskView } from './views';
+import type { CompletionRow, DutyRow } from './tables';
+import { assignableMembers, compareTasks, dutyFor, type TaskView } from './views';
 
 /** Eine Aufgabe an einem Tag des Kalenders. Nie eine Kopie in der Datenbank, nur gerechnet. */
 export type TaskEntry = {
@@ -20,7 +20,7 @@ export const PREVIEW_DAYS = 366;
 
 /** Offene Aufgaben mit Termin in [from, to]. Überfälliges steht bei heute, spätere Wiederholungen sind Vorschau. */
 export function calendarTasks(
-  { open, members, completions }: { open: readonly TaskView[]; members: readonly HouseholdMember[]; completions: readonly CompletionRow[] },
+  { open, members, completions, duty = null }: { open: readonly TaskView[]; members: readonly HouseholdMember[]; completions: readonly CompletionRow[]; duty?: DutyRow | null },
   from: string,
   to: string,
   today: string,
@@ -36,7 +36,9 @@ export function calendarTasks(
     const day = overdue ? today : task.due_on;
     if (day >= from && day <= to) entries.push({ key: task.id, day, task, preview: false, overdue });
     for (const next of upcomingDue(task, live, active, today, from, to < horizon ? to : horizon)) {
-      const assignee = (next.assigned_to && byId.get(next.assigned_to)) || null;
+      // Wochendienst: jede Woche eine andere Person
+      const person = task.onDuty ? dutyFor({ duty, today }, next.due_on, active) : next.assigned_to;
+      const assignee = (person && byId.get(person)) || null;
       entries.push({
         key: `${task.id}:${next.due_on}`,
         day: next.due_on,

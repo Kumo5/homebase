@@ -822,7 +822,7 @@ Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
 - **Nötig:** eine Migration nur für die Ordner-Regeln (keine neue Tabelle, das Foto steht als Verweis im Text), Rechte-Test „privat bleibt
   privat“ auch für Dateien. Vorhandene Notizen und Bilder bleiben unverändert. Ältere App-Versionen zeigen solche Notizen im einfachen Textfeld.
 
-### 6.9 Aufgaben und Putzplan (Block C im Fahrplan; **Vorschlag vom 2026-12-29, noch nicht bestätigt**; Vorschau `docs/vorschau-aufgaben-putzplan.html`)
+### 6.9 Aufgaben und Putzplan (Block C im Fahrplan; **bestätigt am 2026-12-30 mit allen vier Empfehlungen, umgesetzt am 2026-12-30**; Vorschau `docs/vorschau-aufgaben-putzplan.html`)
 Keine neuen Pakete, keine Serverfunktion. Nur der Wochendienst braucht die Datenbank (Migration `0025`, eine neue Tabelle; SQL wird vorher gezeigt, mit Probelauf und Rückweg).
 Vorhandene Aufgaben, Bereiche, Häkchen und Einteilungen werden nicht umgeschrieben.
 
@@ -848,7 +848,7 @@ Vorhandene Aufgaben, Bereiche, Häkchen und Einteilungen werden nicht umgeschrie
 
 **Bewusst weggelassen:** einzelne Woche tauschen, Wechsel alle zwei Wochen, Punkte oder Statistik, Erinnerungen (Block H), Umgestaltung des Aussehens (Phase 2).
 
-**Fragen (Empfehlung zuerst)**
+**Fragen (beantwortet am 2026-12-30: überall gilt die Empfehlung, sie steht zuerst)**
 1. Wochendienst wie in Teil 3 · oder nur das vorhandene „Reihum“ je Aufgabe (dann ohne Datenbank-Änderung).
 2. Überfälliges aus der Vorwoche: geht auf die neue Person über · oder bleibt bei der Person, die dran war.
 3. Putzplan in „Aufgaben → Heute“: eine Zeile · oder die Putzaufgaben mitten in der Liste · oder gar nicht.
@@ -952,6 +952,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Idee: Eine feste Farbe pro Bereich, einheitlich in Symbol, Widget und Kopfzeile.
 - Idee: Einheitliche leere Zustände mit kurzem Hinweis, was man hier tun kann.
 - Idee: Große Schrift und Dunkelmodus überall sauber prüfen.
+- Das Widget „Putzplan“ gefällt dem Nutzer noch nicht (Rückmeldung 2026-12-30): beim Design gemeinsam ansehen.
 - Regel „Luft zum Atmen“ aus DESIGN.md gilt überall.
 
 ### 7.3 Regeln (unverändert)

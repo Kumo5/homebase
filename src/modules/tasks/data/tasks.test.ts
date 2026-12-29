@@ -416,12 +416,8 @@ describe('Aufgaben: Regeln und Ansichten', () => {
     await make({ title: 'in 8 Tagen', due_on: '2026-12-30' });
     const all = toTaskViews((await db.rows('tasks').toArray()) as TaskRow[], [], members, ME);
     const titles = (large: boolean) => Object.values(tileAhead(all, '2026-12-22', large)).map((list) => list.map((t) => t.title));
-    expect(titles(false)).toEqual([['morgen'], [], []]);
-    expect(titles(true)).toEqual([['morgen'], [], ['irgendwann']]);
-    // Putzaufgaben stehen in Groß nur im Putzplan, auch spätere
-    const bath = { cleaning_area: true, name: 'Bad' } as CategoryRow;
-    const cleaning = all.map((t) => ({ ...t, category: bath }));
-    expect(Object.values(tileAhead(cleaning, '2026-12-22', true)).map((l) => l.map((t) => t.title))).toEqual([[], ['morgen', 'in 8 Tagen', 'irgendwann'], []]);
+    expect(titles(false)).toEqual([['morgen'], []]);
+    expect(titles(true)).toEqual([['morgen'], ['irgendwann']]);
 
     const withGuest = [members[0]!, member(OTHER_MEMBERSHIP, { role: 'guest' })];
     expect(assignableMembers(withGuest)).toHaveLength(1);
@@ -825,6 +821,6 @@ it('Reiter und Suche: Putzaufgaben nur im Putzplan, gesucht wird in Titel, Notiz
   expect(cleaningPlan([], await completions(db), [bad], all)[0]).toMatchObject({ tasks: [], last: { task_id: wc.id } });
   // Der Name einer normalen Kategorie zählt nicht, danach filtert man
   expect(titles('todos', 'geld')).toEqual([[], []]);
-  // Bereich gelöscht: Die Aufgabe steht wieder bei den To-dos
+  // Bereich gelöscht: Die Aufgabe steht wieder bei den Aufgaben
   expect(tabOf(toTaskViews(views, done, people(), ME, [])[0]!)).toBe('todos');
 });

@@ -11,6 +11,7 @@ export type ModuleAccent =
   | 'shopping'
   | 'pantry'
   | 'tasks'
+  | 'cleaning'
   | 'calendar'
   | 'finance'
   | 'notes'

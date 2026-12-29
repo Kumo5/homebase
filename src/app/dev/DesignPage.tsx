@@ -11,6 +11,7 @@ import {
   Trash2,
   UtensilsCrossed,
   ScrollText,
+  SprayCan,
   Plus,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -37,6 +38,7 @@ const accents: { accent: ModuleAccent; label: string; icon: typeof ShoppingCart 
   { accent: 'finance', label: 'Finanzen', icon: Landmark },
   { accent: 'notes', label: 'Notizen', icon: NotebookPen },
   { accent: 'recipes', label: 'Rezepte', icon: UtensilsCrossed },
+  { accent: 'cleaning', label: 'Putzplan', icon: SprayCan },
   { accent: 'contracts', label: 'Verträge', icon: ScrollText },
   { accent: 'documents', label: 'Dokumente', icon: FileText },
 ];

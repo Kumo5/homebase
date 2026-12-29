@@ -115,7 +115,7 @@ Schreibweise, gedämpfte Farbe.
   und keine Einblend-Animationen beim Scrollen. `prefers-reduced-motion` wird respektiert (dann keine Bewegung); Bewegung per
   Code deshalb immer über `animate` in `shared/lib/motion.ts` oder `ListMotion`.
   - **Einheitlich** (seit 2026-12-24): Blätter und Fenster öffnen in 220 ms und schließen in 150 ms, Menüs 150/100 ms, alle mit `ease-soft`.
-    Bereiche und die Reiter „To-dos | Putzplan“ blenden 160 ms über (`useFadeOnChange`).
+    Bereiche und Ansichten blenden 160 ms über (`useFadeOnChange`).
   - **Listen** (Einkauf, Aufgaben, Vorrat) gleiten über `shared/ui/list-motion.tsx`: nur nach eigenen Handlungen (`arm()`), nie bei Änderungen
     anderer Personen, beim Suchen, Filtern oder Listenwechsel. Grenze: Trifft eine fremde Änderung binnen 0,8 s nach einer eigenen ein,
     gleitet sie mit. Ohne gezeichneten Haken bleiben die Startseiten-Kachel „Aufgaben“ und die Kästchen beim Schreiben einer Notiz.
@@ -238,17 +238,17 @@ niemandem zugeteilt sind, direkt abhakbar; Tipp auf den Titel öffnet das Blatt.
 Aufgaben-Kategorien (5b): Symbol in der Kategoriefarbe (`shared/ui/colors.ts`), immer mit Namen daneben, nie nur Farbe. Filter als
 runde Knöpfe wie im Einkauf („Nur meine“ zuerst): auf dem Handy eine waagrecht scrollende Zeile, ab `md` mit Umbruch. Bei Wiederholungen steht der Termin als
 kleine Zeile mit „Ändern“, nicht als Pflichtfeld.
-Aufgaben-Seite: zwei Reiter „To-dos | Putzplan“ (unterstrichen, größer als die Ansichten darunter), direkt darunter in jeder Ansicht die
-Suche (sobald es Aufgaben gibt). Oranger Punkt am anderen Reiter = dort ist heute etwas für mich oder niemanden fällig. Kategorien und Putzplan-Bereiche stehen
+Aufgaben und Putzplan (seit 2026-12-30 zwei Bereiche, Putzplan mit eigener Farbe `--mod-cleaning`): oben die Suche (sobald es etwas gibt), darunter der Umschalter
+der Ansichten. Im Blatt stehen zuerst Titel, Termin, Wiederholung, Person und „Nur für mich“, Seltenes unter „Mehr“. Kategorien und Putzplan-Bereiche stehen
 überall getrennt: in der Auswahl als zwei Abschnitte mit Überschrift und Trennlinie, in der Verwaltung auf zwei Seiten.
-Die Kachel zeigt Fälliges aus beiden Reitern (Putzaufgaben mit ihrem Bereich) und führt je Zeile in den passenden Reiter.
+Putzplan-Kachel (`cleaning/components/CleaningTile.tsx`): was bis Sonntag offen ist und mir oder niemandem zugeteilt ist, abhakbar; in Breit und Groß dazu, was danach kommt, und wer Wochendienst hat.
 Notizen-Kachel (`notes/components/NotesTile.tsx`, seit 5c): bis zu 5 angeheftete Notizen, Tipp öffnet sie, darunter „+ Neue Notiz“.
 Kalender-Kachel (`calendar/components/CalendarTile.tsx`, seit 6a): Termine von heute und morgen (max. 5) mit farbigem Streifen und Uhrzeit, Tipp öffnet
 die Einzelheiten, Schloss = nur für mich, darunter „+ Neuer Termin“. Die Terminfarbe ist nur Schmuck und trägt keine eigene Bedeutung.
 Rezepte-Kachel (`recipes/components/RecipesTile.tsx`, seit 2026-12-25): die drei auf diesem Gerät zuletzt angesehenen Rezepte, sonst die neuesten, darunter „+ Neues Rezept“.
 „Heute“-Kachel (`dashboard/components/Today.tsx`, anfangs aus): dieselben Zeilen wie die Karte am Handy, in Breit links Termine und rechts Aufgaben.
 Breit und Groß der übrigen (seit 2026-12-26): **Einkauf** zwei bzw. vier Listen mit ihren offenen Einträgen, ein Tipp öffnet die Liste, abgehakt wird dort. **Aufgaben** heute und die nächsten 7 Tage, in Groß dazu
-Putzplan und Aufgaben ohne Datum, nichts steht doppelt. **Vorrat** Lagerorte und „Läuft bald ab“, in Groß dazu „Nachkaufen“. **Notizen** drei bzw. sechs Zettel mit Textanfang. **Rezepte** drei bzw. sechs Karten mit Foto und Dauer.
+Aufgaben ohne Datum, nichts steht doppelt. **Vorrat** Lagerorte und „Läuft bald ab“, in Groß dazu „Nachkaufen“. **Notizen** drei bzw. sechs Zettel mit Textanfang. **Rezepte** drei bzw. sechs Karten mit Foto und Dauer.
 In der Vorrat-Liste trägt jede Zeile zusätzlich einen farbigen Rand links (rot/orange).
 
 ## 6. Sprache in der Oberfläche

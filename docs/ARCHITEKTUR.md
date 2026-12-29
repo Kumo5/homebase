@@ -227,18 +227,25 @@ die abgelaufen sind oder in höchstens 3 Tagen ablaufen; Link `/vorrat?posten=<i
 und Favoriten; Texte und Akzentfarbe als Props) und `shared/ui/sortable-manager.tsx` (Verwaltungsseite mit
 Reihenfolge per Griff). Einkauf und Vorrat benutzen beide; ein Modul importiert dafür nichts aus einem anderen.
 
-**Aufgaben (ab 5a, `src/modules/tasks/`):** `/aufgaben`, To-dos mit `?ansicht=heute|demnaechst|alle|erledigt`, ohne `ansicht` der zuletzt
-gewählte Reiter (je Gerät, `homebase.tasks.tab`), einmalig
-`?aufgabe=<id>` und `?neu=aufgabe` (Kachel). `data/repository.ts`: anlegen, ändern (`base` = Stand beim Öffnen, Unberührtes
+**Aufgaben (ab 5a, `src/modules/tasks/`):** `/aufgaben` mit `?ansicht=heute|alle|erledigt` (ohne = heute; `demnaechst` führt zu „Alle“), einmalig
+`?aufgabe=<id>` und `?neu=aufgabe` (Kachel), `?suche=<text>` (Startwert). `data/repository.ts`: anlegen, ändern (`base` = Stand beim Öffnen, Unberührtes
 bleibt), privat stellen als Umzug, abhaken (feste ID aus Aufgabe + Fälligkeit; Wiederkehrendes rückt auf den nächsten Termin
 nach heute). `data/due.ts`: wirksamer Termin (überspringt schon Abgehaktes, falls ein Gerät mit altem Stand die Zeile
 überschrieben hat; Anzeige, Kachel und Abhaken benutzen alle ihn). `data/views.ts`: Gruppen, Kachel, Erledigt. `data/form.ts`: Formular ↔ Regel. Filter „Nur meine“ je Gerät.
-**Kategorien und Putzplan (ab 5b):** zusätzlich `?ansicht=putzplan` (je Bereich: was ansteht, wer dran ist, zuletzt erledigt),
-`?ansicht=kategorien` und `?ansicht=bereiche` (Verwaltung) und `&kategorie=<id>|ohne` (Filter; Unbekanntes = alle). `data/categories.ts`: Vorlagen
+**Kategorien (ab 5b):** `?ansicht=kategorien` (Verwaltung) und in „Alle“ `&kategorie=<id>|ohne` (Filter, nur benutzte Kategorien; Unbekanntes = alle).
+Die alten Adressen `?ansicht=putzplan` und `?ansicht=bereiche` leiten in den Putzplan um. `data/categories.ts`: Vorlagen
 (feste IDs, Gäste legen nichts an, Gelöschtes zählt als vorhanden), anlegen, sortieren, löschen. `data/due.ts` liefert Termin
 **und** zuständige Person immer gemeinsam; wer etwas speichert oder abhakt, schreibt beides zusammen. Farbauswahl gemeinsam mit den
-Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`. Aufgaben mit einem Putzplan-Bereich stehen nur im Reiter Putzplan
-(`tabOf` in `data/views.ts`); die Suche (`searchTab`) durchsucht den ganzen Reiter: Titel, Notiz und Name des Bereichs.
+Einkaufs-Prioritäten in `shared/ui/colors.ts` und `color-picker.tsx`. Aufgaben mit einem Putzplan-Bereich stehen nur im Putzplan
+(`tabOf`/`inTab` in `data/views.ts`); die Suche (`searchTab`) durchsucht den ganzen Bereich: Titel, Notiz und Name der Kategorie.
+**Putzplan (eigener Bereich seit 2026-12-30, `src/modules/cleaning/`, `/putzplan`):** nur Oberfläche. Tabellen, Regeln, Blatt und Abhaken gehören weiter zu
+`tasks` und kommen über `tasks/api.ts` (`useTaskEditor` für beide Seiten). `?ansicht=woche` (Vorgabe: überfällig, bis Sonntag, diese Woche erledigt), `bereiche` (je Raum,
+mit Verlauf), `verwalten`; einmalig `?aufgabe=<id>`, `?neu=putzaufgabe`. Die Zahl am Symbol, Kachel, Widget, „Heute“ und die Zeile in Aufgaben → Heute zählen alle
+`cleaningWeek(…).mine` (mir oder niemandem zugeteilt); Aufgaben zählen keine Putzaufgaben mit. Der Kalender blendet beide Bereiche getrennt aus.
+**Wochendienst** (`tasks/data/duty.ts`, Tabelle `cleaning_duty`): Die Person der Woche ist `members[(Wochen seit starts_on) mod Anzahl]`, gewechselt wird montags; gespeichert wird sie nie,
+auch nicht beim Bearbeiten oder Abhaken einer Aufgabe. Sie gilt nur für gemeinsame Putzaufgaben ohne feste Person und ohne „reihum“ (`dutyFor` in `data/views.ts`). Künftiges zeigt die Person
+seiner Woche, Überfälliges die jetzige. Wer ausgetreten oder Gast ist, wird übersprungen (die nächste Person übernimmt), die Wochen der anderen bleiben. Speichern ohne geänderte Reihenfolge und Person behält
+`members` und `starts_on`. Import übernimmt den Wochendienst nicht (Mitgliedschaften gehören zum alten Haushalt).
 **Wiederholungen** liegen in `shared/recurrence/` (date-fns), Kalendertage in `shared/lib/days.ts` und `useToday.ts`.
 
 **Notizen (ab 5c, `src/modules/notes/`, `/notizen`):** Adressen `?notiz=<id>` (lesen), `&modus=bearbeiten`, `&modus=neu`

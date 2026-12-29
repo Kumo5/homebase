@@ -37,6 +37,7 @@
   --mod-finance: #3b7570;
   --mod-notes: #86704f;
   --mod-recipes: #7a5a3a;
+  --mod-cleaning: #75608a;
   --mod-contracts: #5b5f7a;
   --mod-documents: #6a6560;
   --mod-default: var(--primary);
@@ -93,6 +94,7 @@
   --mod-finance: color-mix(in oklab, #3b7570 55%, white);
   --mod-notes: color-mix(in oklab, #86704f 55%, white);
   --mod-recipes: color-mix(in oklab, #7a5a3a 55%, white);
+  --mod-cleaning: color-mix(in oklab, #75608a 55%, white);
   --mod-contracts: color-mix(in oklab, #5b5f7a 55%, white);
   --mod-documents: color-mix(in oklab, #6a6560 55%, white);
   --prio-rot: color-mix(in oklab, #b3372f 55%, white);
