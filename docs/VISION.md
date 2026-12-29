@@ -822,6 +822,41 @@ Link · Dateien wie PDF nur, wenn sinnvoll · keine sensiblen Dokumente.
 - **Nötig:** eine Migration nur für die Ordner-Regeln (keine neue Tabelle, das Foto steht als Verweis im Text), Rechte-Test „privat bleibt
   privat“ auch für Dateien. Vorhandene Notizen und Bilder bleiben unverändert. Ältere App-Versionen zeigen solche Notizen im einfachen Textfeld.
 
+### 6.9 Aufgaben und Putzplan (Block C im Fahrplan; **Vorschlag vom 2026-12-29, noch nicht bestätigt**; Vorschau `docs/vorschau-aufgaben-putzplan.html`)
+Keine neuen Pakete, keine Serverfunktion. Nur der Wochendienst braucht die Datenbank (Migration `0025`, eine neue Tabelle; SQL wird vorher gezeigt, mit Probelauf und Rückweg).
+Vorhandene Aufgaben, Bereiche, Häkchen und Einteilungen werden nicht umgeschrieben.
+
+**Teil 1: Aufgaben einfacher**
+- Der Bereich zeigt nur noch Aufgaben, ohne Reiter. Drei Ansichten: „Heute“ (überfällig und heute), „Alle“ (alles Offene nach Datum, auch „Demnächst“), „Erledigt“. Alte Adressen führen weiter ans Ziel.
+- Filter nach Kategorie nur in „Alle“ und nur mit Kategorien, die benutzt werden. „Meine“ bleibt überall, die Suche bleibt immer sichtbar (Wunsch vom 2026-12-22).
+- Blatt: zuerst Titel, Wann, Wiederholen, Wer, „Nur für mich“. Unter „Mehr“: Uhrzeit, Notiz, Kategorie und die Einzelheiten der Wiederholung. „Mehr“ ist von selbst offen, wenn dort etwas eingetragen ist.
+- Unten in „Heute“ steht eine Zeile zum Putzplan, wenn dort etwas für mich ansteht. Putzaufgaben stehen nicht zwischen den Aufgaben.
+
+**Teil 2: Putzplan als eigener Bereich** (`/putzplan`, eigenes Symbol, eigene Farbe)
+- „Diese Woche“ (überfällig, bis Sonntag, diese Woche erledigt) und „Bereiche“ (wie bisher je Raum, mit Verlauf). Räume verwaltet man dort.
+- Eigene Kachel (PC, alle Größen), eigenes Symbol mit Zahl, Widget und eine Zeile in der Karte „Heute“. Verschieben, entfernen und ausblenden wie jeder Bereich. Aufgaben zählen keine Putzaufgaben mehr mit.
+- Suche, „Neu“ und Kalender unterscheiden beides. Ist ein Bereich auf dem Gerät ausgeblendet, fehlt er auch im Kalender.
+- Dieselben Tabellen wie bisher (`tasks`, `task_categories`, `task_completions`), neuer Modulordner nur für die Oberfläche.
+
+**Teil 3: Wochendienst** (freiwillig, anfangs aus)
+- Eine Reihenfolge für den Haushalt, gewechselt wird montags. Die Person der Woche ergibt sich aus dem Kalender, niemand muss dafür etwas abhaken.
+- Gilt nur für gemeinsame Putzaufgaben, bei denen niemand eingetragen ist. Feste Personen und „Reihum“ je Aufgabe gehen vor. In den Aufgaben selbst wird dafür nichts gespeichert, Ausschalten stellt alles wieder her.
+- Künftige Putzaufgaben zeigen die Person ihrer Woche. Überfälliges gehört der Person, die jetzt dran ist (Frage 2).
+- Einspringen geht wie bisher: Jedes Mitglied kann abhaken. Gäste und Ausgetretene werden übersprungen, die Wochen der anderen verschieben sich dadurch nicht.
+- Einstellen dürfen alle Mitglieder außer Gästen. Neue Tabelle mit einer Zeile je Haushalt (Reihenfolge, Startwoche, an/aus), RLS und Realtime nach Vorlage, `LOCAL_DB_VERSION` 14.
+- Noch nicht aktualisierte Geräte zeigen diese Putzaufgaben bis zum Update ohne Person.
+
+**Bewusst weggelassen:** einzelne Woche tauschen, Wechsel alle zwei Wochen, Punkte oder Statistik, Erinnerungen (Block H), Umgestaltung des Aussehens (Phase 2).
+
+**Fragen (Empfehlung zuerst)**
+1. Wochendienst wie in Teil 3 · oder nur das vorhandene „Reihum“ je Aufgabe (dann ohne Datenbank-Änderung).
+2. Überfälliges aus der Vorwoche: geht auf die neue Person über · oder bleibt bei der Person, die dran war.
+3. Putzplan in „Aufgaben → Heute“: eine Zeile · oder die Putzaufgaben mitten in der Liste · oder gar nicht.
+4. Seltene Felder unter „Mehr“ · oder alles sichtbar wie bisher.
+
+**Tests:** Logik (Wochenwechsel, Jahreswechsel, Zeitumstellung, Ausgetretene, Gäste, fest und reihum vor Wochendienst, keine doppelte Zählung, alte Adressen, zwei Offline-Geräte), Rechte-Test für die neue Tabelle,
+Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll.
+
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
 **Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit

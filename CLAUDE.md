@@ -220,7 +220,7 @@ du eine neue Phase beginnst.
   **▶ Block J, erster Teil („Passwort vergessen“, Sicherung mit Fotos): umgesetzt und hochgeladen** (2026-12-29, Plan mit den drei Empfehlungen bestätigt, VISION 6.3d, Verhalten in ARCHITEKTUR.md „Import“ und §7).
   Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 13, 1125 Tests, Browser-Test (375, 820, 1280 px, auch offline und mit Zwei-Faktor) mit erfundenen Konten, Prüfagent (Befunde behoben).
   Postfach und E-Mail-Texte hat der Nutzer eingerichtet (EINRICHTUNG.md 2.6, Adresse und Passwort nie ins Repo oder in den Chat), mit Testkonto bestätigt (Code, neues Passwort, Hinweis-Mail, Sicherung mit Foto, Import, Zurücknehmen);
-  alle Mitglieder haben ihre Adresse geprüft. Offen beim Nutzer: ZIP-Datei auf dem iPad speichern und wieder auswählen. **Als Nächstes: Plan für Block C (Aufgaben und Putzplan).**
+  alle Mitglieder haben ihre Adresse geprüft. Offen beim Nutzer: ZIP-Datei auf dem iPad speichern und wieder auswählen. **Als Nächstes: Block C (Aufgaben und Putzplan), Vorschlag in VISION 6.9, wartet auf Antworten und Freigabe.**
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
