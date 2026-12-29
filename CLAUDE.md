@@ -222,7 +222,8 @@ du eine neue Phase beginnst.
   Postfach und E-Mail-Texte hat der Nutzer eingerichtet (EINRICHTUNG.md 2.6, Adresse und Passwort nie ins Repo oder in den Chat), mit Testkonto bestätigt (Code, neues Passwort, Hinweis-Mail, Sicherung mit Foto, Import, Zurücknehmen);
   alle Mitglieder haben ihre Adresse geprüft. Offen beim Nutzer: ZIP-Datei auf dem iPad speichern und wieder auswählen. 
   **▶ Block C (Aufgaben einfacher, Putzplan als eigener Bereich, Wochendienst): gebaut, noch nicht hochgeladen** (2026-12-30, Plan mit allen vier Empfehlungen bestätigt, VISION 6.9, Verhalten in ARCHITEKTUR.md „Putzplan“ und
-  „Wochendienst“). **`0025_wochendienst` noch nicht angewendet** (SQL dem Nutzer gezeigt, wartet auf OK; zuerst Migration, dann Push). Probelauf in zwei Teilen: Prüfungen bis 395 und 388 bis 419 grün, Rückweg `supabase/notfall/0025_zuruecksetzen.sql`.
+  „Wochendienst“). **`0025_wochendienst` angewendet** (2026-12-30; Probelauf in einem Durchgang **419/419**, Rückweg `supabase/notfall/0025_zuruecksetzen.sql` komplett geprobt: alter Stand exakt wiederhergestellt; Text byte-gleich mit der Datei,
+  alle Tabellen, Konten, Dateien und Regeln vorher und nachher gleich, Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 9× Unused Index). Offen: Hochladen, wartet auf Freigabe.
   Neues Modul `src/modules/cleaning/` (nur Oberfläche, Daten bleiben in `tasks`), `LOCAL_DB_VERSION` = 14, keine Pakete, 1138 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagenten (App-Befunde behoben).
   Das Putzplan-Widget gefällt dem Nutzer noch nicht: in Phase 2 ansehen (VISION 7.2).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
