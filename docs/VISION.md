@@ -379,6 +379,48 @@ Anzeigen geprüft, Veröffentlichung mit festgelegten Bausteinen und kleinsten R
 - **Einbetten in fremde Seiten:** Lässt sich bei GitHub Pages nicht ganz verhindern.
 - **Datensicherung:** Es gibt nur den eigenen Export, ohne Fotos. Deshalb erinnert die App monatlich daran.
 
+### 6.3d „Passwort vergessen“ und Sicherung mit Fotos (Block J, erster Teil; **Vorschlag vom 2026-12-29, noch nicht bestätigt**; Vorschau `docs/vorschau-sicherung.html`)
+Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleibt 13. Zwei Teile, ein Block, ein Hochladen. Ersetzt den Kurzplan „Teil 3“ in 6.3a.
+
+**Teil 1: Passwort vergessen**
+- Anmeldeseite → „Passwort vergessen?“ → E-Mail-Adresse → Code aus der E-Mail → (nur mit Zwei-Faktor: Code der Authenticator-App) → neues Passwort zweimal → angemeldet.
+- Alles läuft in einem vorläufigen Zugang (`createTemporaryClient`), wie beim Anmelden. Erst wenn das neue Passwort gilt, bekommt das Gerät die Anmeldung. Abbrechen ändert nichts.
+  Lokale Daten werden dabei nie gelöscht. Danach werden die anderen Geräte abgemeldet; klappt das nicht, sagt die App es.
+- Supabase: `resetPasswordForEmail`, `verifyOtp` (Art „recovery“), `updateUser`. Mit Zwei-Faktor verlangt auch der Server den zweiten Code, bevor er das Passwort ändert.
+- Die App zeigt immer denselben Text, egal ob es das Konto gibt; nur „keine Verbindung“ meldet sie. Neuer Code frühestens nach 60 Sekunden.
+  Folge: Ein gestörtes Postfach sieht man nicht. Deshalb steht auf der Code-Seite, an wen man sich wendet, wenn nichts ankommt.
+- Adresse und Zeitpunkt merkt sich das Gerät 15 Minuten, damit die Code-Seite noch da ist, wenn iOS die App beim Wechsel ins Postfach neu lädt. Der Code und das Passwort werden nie gespeichert.
+  Lädt die App erst nach dem eingetippten Code neu, ist der Code verbraucht: Die App merkt sich das und bittet um einen neuen. Nach Erfolg und beim Abmelden wird alles Gemerkte gelöscht.
+- Auch erreichbar, wenn man angemeldet ist (Einstellungen → Passwort ändern → „Passwort vergessen?“), nur für das eigene Konto. Sonst müsste man sich dafür abmelden und verlöre die lokalen Daten.
+- Der Versand läuft über ein eigenes Postfach (EINRICHTUNG.md). Es gilt für das ganze Projekt „meine-apps“. Adresse und Passwort des Postfachs stehen nur in Supabase, nie im Repo oder Chat.
+- Einstellungen in Supabase: Code 8-stellig, 15 Minuten gültig, höchstens 30 E-Mails pro Stunde, Vorlage „Reset password“ nur mit Code und ohne Link, Hinweis-Mail „Passwort geändert“ an.
+- **Vorher prüft jedes Mitglied seine Adresse** (Einstellungen → Konto): Eingeladene haben sie nur zweimal eingetippt, nie bestätigt. Künftig öffnet das Postfach zu dieser Adresse das Konto, außer mit Zwei-Faktor.
+- Auch die Vorlage „Magic link“ bekommt einen kurzen deutschen Text ohne Link: Diese E-Mail kann danach ebenfalls ausgelöst werden, die App nutzt sie nicht.
+- Bewusst in Kauf genommen: Mit einer bekannten Adresse lassen sich ungewollte E-Mails auslösen und das Kontingent von 30 pro Stunde aufbrauchen. Ein Konto öffnet das nicht.
+- Erst einrichten und mit einem Testkonto prüfen, dann hochladen: Ohne Postfach käme bei Mitgliedern keine E-Mail an.
+
+**Teil 2: Sicherung mit Fotos**
+- „Daten exportieren“ bekommt „Fotos mitnehmen“ (angehakt, mit Anzahl und Größe) und speichert dann eine ZIP-Datei: die bisherige JSON-Datei und dazu der Ordner `fotos`. Ohne Haken bleibt es die JSON-Datei.
+- Fotos: Artikel, Kategorien, Lagerorte, Rezepte, Notizen. Fotos privater Notizen nur mit „Auch meine privaten Einträge mitnehmen“. Weiter je Haushalt eine Datei, die monatliche Erinnerung bleibt.
+- Fotos, die nicht auf dem Gerät sind, lädt die App vorher nach. Fehlt danach noch eines, fragt sie: noch einmal, ohne diese sichern oder abbrechen. Nie eine unvollständige Sicherung ohne Hinweis.
+- Importieren nimmt beides an, alte JSON-Dateien bleiben lesbar. Neue Einträge kommen mit ihrem Foto. Jedes Foto bekommt einen neuen Dateinamen und wird wie ein neu aufgenommenes später hochgeladen.
+  „Import zurücknehmen“ leert an den entfernten Einträgen auch den Verweis auf das Foto, sonst bliebe die Datei für immer liegen.
+- Vorhandene Einträge und Fotos bleiben unverändert. Einzige Ausnahme, nur nach eigenem Ankreuzen, ist der nächste Punkt.
+- „Fehlende Fotos ergänzen“ (Frage 2): eigener Punkt in der Vorschau, nie angehakt, mit Namen der Einträge. Gilt für Artikel, Kategorien, Lagerorte und Rezepte, nicht für Notizen.
+  (a) Vorhandener Eintrag ohne Foto: bekommt das aus der Datei. (b) Eintrag mit Foto, dessen Datei verloren ging: Dieselbe Datei kommt zurück, der Eintrag selbst ändert sich nicht (geht auch bei Notizen).
+  Im gemeinsamen Haushalt sehen es alle; die Nachfrage vor dem Speichern nennt auch diese Fotos. Beim Zurücknehmen bleibt ein ergänztes Foto stehen, wenn der Eintrag inzwischen geändert wurde.
+- Die ZIP-Datei schreibt und liest eigener, kleiner Code (Fotos sind schon verkleinert, sie werden nur aneinandergehängt). Von Windows neu gepackte Dateien gehen auch (`DecompressionStream`).
+- Fremde Dateien werden geprüft: nur echte WebP/JPEG/PNG bis 2 MB, höchstens 1600 Pixel, nur Fotos, auf die ein Eintrag zeigt.
+- Grenze je Datei: 200 MB und 20.000 Einträge, für Export und Import gleich. Wird es mehr, sagt die App es vor dem Speichern und bietet die Sicherung ohne Fotos an. (Stand 2026-12-29: alle Fotos zusammen unter 1 MB.)
+- Nicht dabei: Mitglieder, Konten, Einstellungen. Verläufe stehen wie bisher in der Datei, werden aber nicht eingelesen.
+
+**Bewusst weggelassen:** CAPTCHA, Aufteilen auf mehrere Dateien, Passwort auf der ZIP-Datei, automatische Sicherung in eine Cloud, alle Haushalte in einer Datei, E-Mail-Adresse ändern, .ics-Import, Aufräumen verwaister Fotos.
+
+**Tests:** Logik (Code falsch, abgelaufen, Funkloch vor und nach dem Speichern, mit und ohne Zwei-Faktor; ZIP hin und zurück, kaputte und riesige Dateien, alte JSON-Datei, private Fotos, Gast,
+Zurücknehmen), Browser (375, 820, 1280 px, offline) mit erfundenen Konten auf dem Testserver, Prüfagent voll. Echter Versand nur mit einem Testkonto des Nutzers.
+
+**Offene Fragen:** 1. Postfach: eigene Gmail-Adresse (Empfehlung) oder eigene Internetadresse mit Mail-Dienst. 2. „Fehlende Fotos ergänzen“ einbauen (Empfehlung: ja). 3. Hinweis-Mail „Passwort geändert“ (Empfehlung: ja).
+
 ### 6.4 Rezepte und Essensplan (Phase 8)
 **Ziel:** Rezepte mit Zutaten, Mengen, Schritten, Portionen, Foto, Tags; Portionen umrechnen · Rezept aus kopiertem Text einfügen, Zutaten
 so gut wie möglich erkennen · Kochmodus (große Schrift, Bildschirm bleibt an, Schritte abhaken) · Wochenplan mit Mahlzeiten · Zutaten auf
@@ -861,8 +903,8 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Idee: Kurze Einführung für neue Mitglieder beim ersten Öffnen.
 
 #### J) Daten (vorgemerkt)
-- „Passwort vergessen“ mit eigenem Postfach.
-- Fotos im Export als vollständige Sicherung, .ics-Import, Aufräumen verwaister Fotos.
+- „Passwort vergessen“ mit eigenem Postfach und Sicherung mit Fotos: Plan in 6.3d.
+- .ics-Import, Aufräumen verwaister Fotos.
 
 ### 7.2 Phase 2: Aussehen (ganz zum Schluss)
 - Ganze App in UI und UX durchsehen: simpel, sofort verständlich, alles hat seinen Platz, greift organisch und logisch ineinander.
