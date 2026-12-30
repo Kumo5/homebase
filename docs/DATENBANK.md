@@ -286,7 +286,7 @@ anderen Haushalt, ohne Anmeldung kein Lesen, fremde Priorität nicht änderbar (
 Seit `0007` (Prüfungen 60–73): Bild am Artikel/an der Kategorie nur mit einem Pfad im eigenen Haushalt und in der
 festen Form (`<haushalt>/einkauf/<uuid>.webp|jpg|png`, falsche Form wird abgelehnt), Hochladen/Lesen/Löschen im
 Bucket nur im eigenen Haushalt, fremder Nutzer sieht und löscht keine Bilder, kein Überschreiben (keine
-Update-Policy), ohne Anmeldung keine Bilder (72), Bucket privat mit 2 MB und 3 Bildtypen (73).
+Update-Policy), ohne Anmeldung keine Bilder (72), Bucket privat, seit `0026` mit 5 MB und 5 Dateiarten (73).
 Seit `0008` (Prüfungen 74–85): Lagerort und Posten anlegen, Menge 0 und Datum vor 2000 werden abgelehnt, kein
 echtes Löschen, fremder Nutzer sieht/schreibt/ändert nichts im Vorrat, Fremdschlüssel auf fremde Artikel/Lagerorte
 scheitern, ein Posten wechselt nie den Haushalt, ohne Anmeldung kein Lesen (85).
@@ -311,7 +311,7 @@ dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `sup
 `0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün, danach angewendet.
 `0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`. Probelauf 2026-12-28: 400/400 grün, danach angewendet.
 `0025` (401–419): Wochendienst. Probelauf 2026-12-30 in einem Durchgang, 419/419 grün; angewendet am 2026-12-30.
-`0026` (420–440): Farben und Aufnahmen in Notizen. Probelauf 2026-12-30 in einem Durchgang, 440/440 grün; Notfall-SQL komplett geprobt, alter Stand exakt wiederhergestellt.
+`0026` (420–444): Farben und Aufnahmen in Notizen. Probelauf 2026-12-30 in einem Durchgang, **444/444** grün, am selben Tag angewendet; Notfall-SQL komplett geprobt, alter Stand exakt wiederhergestellt.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -416,7 +416,7 @@ Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch 
 (nur wer und wann, kein Text).
 
 ### Notizen (`0018_notizen`, angewendet am 2026-12-22)
-Seit `0026_notizen_farbe_aufnahmen` (noch nicht angewendet) gibt es `color`: leer, einer von sechs Namen oder `#rrggbb` in Kleinbuchstaben (`notes_farbe_gueltig`). Eine privat gestellte Notiz verliert auf dem Server auch die Farbe.
+Seit `0026_notizen_farbe_aufnahmen` gibt es `color`: leer, einer von sechs Namen oder `#rrggbb` in Kleinbuchstaben (`notes_farbe_gueltig`). Eine privat gestellte Notiz verliert auf dem Server auch die Farbe.
 Rückweg: `supabase/notfall/0026_zuruecksetzen.sql` (Farben gehen dabei verloren).
 | Tabelle | Zusätzliche Spalten |
 |---|---|
@@ -498,7 +498,7 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 - Spalten `items.image_path` und `categories.image_path` (leer = kein Bild bzw. Symbol). Prüfregel
   `…_bild_im_eigenen_haushalt`: der Pfad muss zum Haushalt der Zeile gehören (`coalesce(…, false)`, damit ein
   falsch geformter Pfad nicht durchrutscht).
-- Bucket-Limits: seit `0026` max. **5 MB** je Datei, erlaubte Typen: WebP, JPEG, PNG, dazu `audio/mp4` und `audio/webm` (nur in den Ordnern der Notizen, siehe `note_file_household`). Bilder hält die App weiter bei 2 MB. Bilder werden vorher im Browser auf
+- Bucket-Limits: seit `0026` max. **5 MB** je Datei, erlaubte Typen: WebP, JPEG, PNG, dazu `audio/mp4` und `audio/webm` (nur in den Ordnern der Notizen, siehe `note_file_household`). Bilder bleiben bei 2 MB: Die einschränkende Regel „homebase-files: Bilder bis 2 MB (zusätzlich)“ prüft nach dem Hochladen die echte Größe und lässt keine Upload-Links zu. Bilder werden vorher im Browser auf
   max. **800 px** verkleinert (WebP, in Safari JPEG) und sind meist nur 5–80 KB groß.
 - Free Plan: insgesamt 1 GB Speicher, deshalb sparsam. Ersetzte/entfernte Bilder löscht die App nach
   7 Tagen selbst, wenn keine Zeile mehr darauf zeigt (`docs/SYNC.md` Abschnitt 7a).

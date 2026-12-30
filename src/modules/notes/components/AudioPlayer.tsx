@@ -59,6 +59,12 @@ export function Player({ url, seconds, load, children }: { url: string | null; s
     }
   }
 
+  function measured(element: HTMLAudioElement) {
+    measuring.current = false;
+    element.currentTime = 0;
+    if (goOn.current) void play();
+  }
+
   async function toggle() {
     if (state === 'loading') return;
     if (state === 'playing') return audio.current?.pause();
@@ -136,13 +142,14 @@ export function Player({ url, seconds, load, children }: { url: string | null; s
             if (e.currentTarget.duration !== Infinity) return;
             measuring.current = true;
             goOn.current = !e.currentTarget.paused;
-            e.currentTarget.currentTime = 1e7;
+            const element = e.currentTarget;
+            element.currentTime = 1e7;
+            // Manche Safari-Versionen melden den Sprung ans Ende bei WebM nie: dann ohne Länge abspielen statt gar nicht
+            setTimeout(() => measuring.current && audio.current === element && measured(element), 1500);
           }}
           onTimeUpdate={(e) => {
             if (!measuring.current) return setAt(e.currentTarget.currentTime);
-            measuring.current = false;
-            e.currentTarget.currentTime = 0;
-            if (goOn.current) void play();
+            measured(e.currentTarget);
           }}
           onPlay={() => setState('playing')}
           onPause={() => setState('idle')}

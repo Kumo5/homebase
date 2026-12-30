@@ -73,6 +73,8 @@ $$;
 
 alter table homebase.notes drop column color;
 
+drop policy "homebase-files: Bilder bis 2 MB (zusätzlich)" on storage.objects;
+
 update storage.buckets
    set file_size_limit    = 2097152,
        allowed_mime_types = array['image/webp', 'image/jpeg', 'image/png']

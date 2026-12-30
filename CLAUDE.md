@@ -225,8 +225,9 @@ du eine neue Phase beginnst.
   „Wochendienst“). **`0025_wochendienst` angewendet** (2026-12-30; Probelauf in einem Durchgang **419/419**, Rückweg `supabase/notfall/0025_zuruecksetzen.sql` komplett geprobt: alter Stand exakt wiederhergestellt; Text byte-gleich mit der Datei,
   alle Tabellen, Konten, Dateien und Regeln vorher und nachher gleich, Advisors ohne neue Befundarten: Leaked Password, INFO invitation_attempts, 9× Unused Index). 
   **▶ Block D (Notizen: Zeichnen, Links, Farben, Aufnahmen, Menü beim langen Drücken): umgesetzt, noch NICHT hochgeladen** (2026-12-30, Plan mit allen vier Empfehlungen und drei Ergänzungen bestätigt, VISION 6.10,
-  Verhalten in ARCHITEKTUR.md „Notizen schreiben“, SYNC.md 7a, Farben in DESIGN.md). **`0026_notizen_farbe_aufnahmen` noch NICHT angewendet** (wartet auf OK; Probelauf in einem Durchgang **440/440**, Rückweg
-  `supabase/notfall/0026_zuruecksetzen.sql` komplett geprobt). **Reihenfolge: erst 0026 anwenden, dann hochladen**, sonst scheitert der Abgleich der Notizen. `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1161 Tests,
+  Verhalten in ARCHITEKTUR.md „Notizen schreiben“, SYNC.md 7a, Farben in DESIGN.md). **`0026_notizen_farbe_aufnahmen` angewendet** (2026-12-30; Probelauf in einem Durchgang **444/444**, Rückweg
+  `supabase/notfall/0026_zuruecksetzen.sql` komplett geprobt, Text byte-gleich mit der Datei, alle Tabellen, Konten, Dateien und bisherigen Regeln vorher und nachher gleich, Advisors ohne neue Befundarten: Leaked Password,
+  INFO invitation_attempts, 7× Unused Index). Bilder hält der Server selbst bei 2 MB, nur Aufnahmen dürfen bis 5 MB (Speicher-Regel in 0026). Aufnahmen überall zuerst als WebM/Opus (32 kbit/s). `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1161 Tests,
   Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). Echtes Mikrofon, Stift und langes Drücken testet der Nutzer. Danach Block G (VISION 7.4).
   Neues Modul `src/modules/cleaning/` (nur Oberfläche, Daten bleiben in `tasks`), `LOCAL_DB_VERSION` = 14, keine Pakete, 1138 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagenten (App-Befunde behoben).
   Das Putzplan-Widget gefällt dem Nutzer noch nicht: in Phase 2 ansehen (VISION 7.2).

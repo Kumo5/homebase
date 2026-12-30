@@ -129,9 +129,9 @@ describe('Zeichnen', () => {
 });
 
 describe('Aufnahmen', () => {
-  it('MP4 zuerst, sonst WebM; gespeichert ohne Zusatz in der Dateiart', () => {
-    expect(recordingType(() => true)).toContain('mp4a');
-    expect(recordingType((x) => x.includes('webm'))).toBe('audio/webm;codecs=opus');
+  it('das sparsame WebM zuerst, sonst MP4; gespeichert ohne Zusatz in der Dateiart', () => {
+    expect(recordingType(() => true)).toBe('audio/webm;codecs=opus');
+    expect(recordingType((x) => x.includes('mp4'))).toBe('audio/mp4;codecs=mp4a.40.2');
     expect(recordingType(() => false)).toBeNull();
     const data = new ArrayBuffer(1);
     expect(recordedFile(data, 'audio/webm;codecs=opus')).toMatchObject({ type: 'audio/webm', ext: 'webm' });

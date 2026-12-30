@@ -897,8 +897,8 @@ Vorhandene Notizen werden nicht umgeschrieben. Öffnen und Ansehen speichert wei
 2. „Eigene Farbe“ mit dem Farbkreis des Browsers. Gespeichert wird genau die gewählte Farbe, gezeigt wird sie nur als zarter Ton; der Kontrast ist für alle Farben in Hell und Dunkel mindestens 4,5 : 1 (Test).
    Bis zu sechs zuletzt benutzte eigene Farben stehen bereit (je Gerät). Der Server nimmt nur die sechs Namen und `#rrggbb`.
 3. „Aufnahme“ im Plus-Menü: Start, Pause, Stopp, Anhören, Einfügen; höchstens 5 Minuten, Sprachqualität. Baustein mit Abspielknopf, Stelle und Dauer, verschieben und entfernen wie ein Foto. Geladen wird erst beim
-   ersten Abspielen, danach liegt die Aufnahme auf dem Gerät. MP4 (AAC) zuerst, weil das überall läuft, sonst WebM (Opus, Firefox; Safari spielt es ab 17.4). Größe: 0,24 MB je Minute, unter Windows in Chrome
-   0,75 MB je Minute (gemessen). 1 GB reicht für rund 270 bis 800 Aufnahmen von 5 Minuten. Der Datei-Speicher nimmt dafür zusätzlich `audio/mp4` und `audio/webm` an, bis 5 MB je Datei.
+   ersten Abspielen, danach liegt die Aufnahme auf dem Gerät. WebM (Opus) zuerst, weil es sparsam ist (Wunsch 2026-12-30: rund 0,25 MB je Minute, auch in Chrome am PC; dort gemessen 0,24, auf Handy und iPad noch nicht),
+   sonst MP4 (AAC, ältere Safari). Safari spielt WebM ab 17.4, ältere iPhones und iPads können Aufnahmen aus Chrome nicht abspielen. 1 GB reicht für rund 800 Aufnahmen von 5 Minuten. Der Datei-Speicher nimmt dafür zusätzlich `audio/mp4` und `audio/webm` an, bis 5 MB je Datei; Bilder hält eine Regel auf dem Server bei 2 MB.
 
 **Kleine Entscheidungen beim Bauen:** Zeichnungen beginnen als „Mittel“ wie Fotos. Verschieben über „Nach oben“/„Nach unten“ in der Leiste am Bild. Beim Lesen steht die Farbe als Punkt mit Namen und als Linie, der Text bleibt
 auf ruhigem Grund. Ein Titel, der aus einer Zeile mit Link entsteht, blendet diese Zeile beim Lesen nicht mehr aus. Grenze: Auf einem bemalten Foto nimmt der Radierer nach dem Speichern nur neue Striche weg, für einen
@@ -1004,6 +1004,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Idee: Einheitliche leere Zustände mit kurzem Hinweis, was man hier tun kann.
 - Idee: Große Schrift und Dunkelmodus überall sauber prüfen.
 - Das Widget „Putzplan“ gefällt dem Nutzer noch nicht (Rückmeldung 2026-12-30): beim Design gemeinsam ansehen.
+- Notizen: Fotos, Zeichnungen und Aufnahmen per Ziehen verschieben statt nur mit „Nach oben“ und „Nach unten“ (Wunsch 2026-12-30).
 - Regel „Luft zum Atmen“ aus DESIGN.md gilt überall.
 
 ### 7.3 Regeln (unverändert)

@@ -3,10 +3,11 @@
 --   1) Notizen bekommen eine Spalte für die Farbe. Vorhandene Notizen bleiben ohne Farbe, keine Zeile wird geändert.
 --   2) Der Datei-Speicher nimmt zusätzlich zwei Audio-Formate an. Die Endungen m4a und webm gelten nur in den beiden Ordnern der
 --      Notizen, Dateiart und Größe für den ganzen Bucket (das geht in Supabase nicht je Ordner).
+--   3) Eine zusätzliche Speicher-Regel hält Bilder auf dem Server bei 2 MB, nur Aufnahmen dürfen bis 5 MB groß sein.
 --
 -- Geändert wird Bestehendes an drei Stellen: die Funktion notes_guard (kennt die Farbe), die Funktion note_file_household
 -- (kennt die Endungen m4a und webm) und die Einstellungen des Buckets homebase-files.
--- Nicht berührt: alle anderen Tabellen, alle vorhandenen Notizen, Konten und Dateien, alle Regeln (RLS), auch die des Speichers.
+-- Nicht berührt: alle anderen Tabellen, alle vorhandenen Notizen, Konten und Dateien, alle vorhandenen Regeln (RLS), auch die des Speichers.
 -- Dass Private privat bleiben und Gäste nur lesen, regeln weiter die vorhandenen Regeln aus 0019: Sie gelten je Ordner, nicht je Dateiart.
 -- =====================================================================================================
 
@@ -87,8 +88,24 @@ as $$
   end;
 $$;
 
--- 5 MB statt 2 MB: So passen 5 Minuten auch dann, wenn ein Gerät schlecht komprimiert. Bilder begrenzt die App weiter auf 2 MB.
+-- 5 MB statt 2 MB: So passen 5 Minuten auch dann, wenn ein Gerät schlecht komprimiert. Für Bilder gilt Abschnitt 3.
 update storage.buckets
    set file_size_limit    = 5242880,
        allowed_mime_types = array['image/webp', 'image/jpeg', 'image/png', 'audio/mp4', 'audio/webm']
  where id = 'homebase-files';
+
+
+-- 3) Über 2 MB nur Aufnahmen -----------------------------------------------------------------------------------
+-- Der Speicher fragt die Regeln zweimal: vor dem Hochladen (da steht „size“ noch nicht fest) und danach mit der echten Größe.
+-- Wer mit einem Upload-Link hochlädt, wird danach nicht mehr geprüft: Solche Links gibt es für diesen Bucket nicht (die App nutzt keine).
+create policy "homebase-files: Bilder bis 2 MB (zusätzlich)"
+  on storage.objects
+  as restrictive
+  for insert
+  to authenticated
+  with check (
+    bucket_id <> 'homebase-files'
+    or (not storage.allow_only_operation('storage.object.sign_upload_url')
+        and (metadata ->> 'size' is null
+             or (metadata ->> 'size')::bigint <= 2097152
+             or (name ~ '\.(m4a|webm)$' and coalesce(metadata ->> 'mimetype', '') like 'audio/%'))));

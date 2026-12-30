@@ -3984,9 +3984,41 @@ begin
   perform homebase_private.delete_account(q);
   perform pg_temp.pruefe((select color = '#112233' from homebase.notes where id = g) and v = pg_temp.abdruck(array[h], q),
     '440 danach hat die gemeinsame Notiz ihre Farbe noch, und kein anderer Haushalt ist verändert');
+
+  -- Größe: Bilder bis 2 MB, Aufnahmen bis zur Grenze des Buckets
+  perform pg_temp.als_aal(p, 'aal2');
+  insert into storage.objects (bucket_id, name, metadata) values
+    ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.webp', '{"size": 2097152, "mimetype": "image/webp"}'),
+    ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.m4a', '{"size": 5242880, "mimetype": "audio/mp4"}'),
+    ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.webm', '{"size": 5242880, "mimetype": "audio/webm"}'),
+    ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.webp', '{"contentLength": 2097900, "mimetype": "image/webp"}');
+  perform pg_temp.pruefe((select count(*) from storage.objects where name like h::text || '/%' and metadata is not null) = 4,
+    '441 Bilder bis 2 MB und Aufnahmen bis 5 MB gehen, die Prüfung vor dem Hochladen auch');
+  foreach f in array array['einkauf .webp image/webp', 'vorrat .jpg image/jpeg', 'rezepte .png image/png', 'notizen .webp image/webp',
+    'notizen .webp audio/webm', 'notizen .m4a image/png', 'notizen .webm '] loop
+    begin
+      insert into storage.objects (bucket_id, name, metadata) values ('homebase-files',
+        h::text || '/' || split_part(f, ' ', 1) || '/' || gen_random_uuid()::text || split_part(f, ' ', 2),
+        jsonb_build_object('size', 2097153, 'mimetype', nullif(split_part(f, ' ', 3), '')));
+      raise exception 'FEHLER: 442 über 2 MB nur Aufnahmen: %', f;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  perform set_config('storage.operation', 'storage.object.sign_upload_url', true);
+  begin
+    insert into storage.objects (bucket_id, name) values ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.webp');
+    raise exception 'FEHLER: 443 kein Upload-Link, der die Größe umgeht';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('storage.operation', 'storage.object.upload', true);
+  insert into storage.objects (bucket_id, name) values ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.webp');
+  perform set_config('storage.operation', '', true);
+  execute 'reset role';
+  perform pg_temp.pruefe((select permissive = 'RESTRICTIVE' and cmd = 'INSERT' from pg_policies
+    where schemaname = 'storage' and tablename = 'objects' and policyname = 'homebase-files: Bilder bis 2 MB (zusätzlich)'), '444 die Regel schränkt nur ein, sie erlaubt nichts');
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 440 Rechte-Tests bestanden' as ergebnis;
+select 'Alle 444 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
