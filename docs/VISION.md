@@ -857,6 +857,44 @@ Vorhandene Aufgaben, Bereiche, Häkchen und Einteilungen werden nicht umgeschrie
 **Tests:** Logik (Wochenwechsel, Jahreswechsel, Zeitumstellung, Ausgetretene, Gäste, fest und reihum vor Wochendienst, keine doppelte Zählung, alte Adressen, zwei Offline-Geräte), Rechte-Test für die neue Tabelle,
 Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll.
 
+### 6.10 Notizen: Zeichnen, Links, Farben (Block D im Fahrplan; **Vorschlag vom 2026-12-30, wartet auf Antworten und Freigabe**; Vorschau `docs/vorschau-notizen.html`)
+Keine neuen Pakete, keine Serverfunktion. Nur die Farbe braucht die Datenbank (Migration `0026`, eine neue Spalte; SQL wird vorher gezeigt, mit Probelauf und Rückweg).
+Vorhandene Notizen werden nicht umgeschrieben. Öffnen und Ansehen speichert weiterhin nie etwas.
+
+**Teil 1: Zeichnen**
+- Knopfreihe beim Schreiben in einer Zeile: Überschrift, Fett, Unterstreichen, Liste, Abhaken, Link, Plus. Hinter dem Plus: Zeichnung, Foto aufnehmen, Aus Galerie wählen, Tabelle.
+- Zeichenblatt im Vollbild, 3:4 hochkant, immer helles Papier (auch im dunklen Design): Stift, Textmarker, Radierer, drei Strichstärken, sechs Farben, Rückgängig und Wiederholen. Finger, Maus und Stift.
+  Sobald ein Stift benutzt wird, zeichnet der Finger nicht mehr mit (Handballen). Schließen mit Ungespeichertem fragt „Änderungen verwerfen?“.
+- Gespeichert wird die Zeichnung als Bild auf dem Weg der Notizfotos: eigene Zeile, drei Größen, Text daneben, Vollbild, offline, privater Ordner, Sicherung mit Fotos, höchstens 20 Bilder je Notiz.
+  Beschreibung „Zeichnung“ statt „Foto“, dadurch zeigen auch ältere Fassungen der App sie an.
+- „Weiterzeichnen“ in der Leiste am Bild: öffnet das Bild wieder als Blatt. Es entsteht eine neue Datei, die alte geht den üblichen Weg (nach 7 Tagen weg). Einzelne alte Striche lassen sich wegradieren,
+  aber nicht verschieben (Frage 1).
+- „Auf Foto zeichnen“ in derselben Leiste (Frage 2).
+
+**Teil 2: Links**
+- Knopf „Link“: Adresse und freiwilliger Text. Markierter Text wird übernommen, fehlendes `https://` ergänzt. Erlaubt sind nur `http` und `https`. Gespeichert wird übliches Markdown.
+- Beim Schreiben sehen Links und Adressen wie Links aus (nur Anzeige). Ein Tipp zeigt „Öffnen“, „Ändern“, „Entfernen“.
+- Beim Lesen: Steht ein Link allein in einer Zeile, wird er eine große Fläche mit Text und Name der Webseite, YouTube mit eigenem Zeichen (Frage 3). Mitten im Text bleibt er unterstrichen.
+- Kein eingebettetes Video, kein Vorschaubild und kein automatisch geholter Titel: Sonst erführe der Anbieter schon beim Ansehen, wer die Notiz liest.
+
+**Teil 3: Farben**
+- Sechs Farben oder keine, wählbar beim Schreiben unter dem Text. Vorhandene Notizen haben keine Farbe. Gemeinsame Notizen: alle sehen dieselbe Farbe, Gäste ändern sie nicht.
+- Sichtbar in der Übersicht (Frage 4), beim Lesen und in Kachel und Widget. Der Name der Farbe wird vorgelesen. Kontrast in Hell und Dunkel geprüft.
+- Datenbank: Spalte `color` an `notes`, leer erlaubt, nur die sechs Namen gültig. Rechte und Regeln der Tabelle bleiben. Farbe geht in Sicherung, Import und die private Kopie mit. Haben zwei gleichzeitig nur die Farbe
+  geändert, gilt die neuere, ohne „andere Fassung“. Beim Bauen prüfen: Geräte ohne Update und ältere lokale Zeilen dürfen eine Farbe nie leeren.
+
+**Schon da:** Abhak-Listen (seit 5c), hier ist nichts zu tun.
+**Bewusst weggelassen:** einzelne Striche verschieben, Formen und Lineal, Text im Zeichenblatt, Handschrift erkennen, Filter nach Farbe, eigene Farben, Umgestaltung der Übersicht (Phase 2).
+
+**Fragen (Empfehlung zuerst)**
+1. Zeichnung als Bild, weiterzeichnen und radieren geht · oder jeder Strich einzeln gespeichert und verschiebbar (deutlich aufwendiger, ältere Geräte sähen die Zeichnung nicht).
+2. Auf Fotos zeichnen: Das bemalte Bild kommt unter das Foto, das Original bleibt · oder es ersetzt das Foto · oder gar nicht.
+3. Link allein in einer Zeile als große Fläche, auch in vorhandenen Notizen (nur Anzeige) · oder überall nur unterstrichen.
+4. Farbe in der Übersicht: ganze Karte zart gefärbt (A) · oder Streifen am Rand (B).
+
+**Tests:** Logik (Lesen und Schreiben von Links und Zeichnungen Zeichen für Zeichen, vorhandene Notizen unverändert, Fotowege privat/gemeinsam, gleichzeitige Änderungen mit Farbe, alte Zeilen ohne Farbe), Rechte-Test für die neue Spalte,
+Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll. Stift am iPad und Zeichnen mit dem Finger testet der Nutzer.
+
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
 **Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit
