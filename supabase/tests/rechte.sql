@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0025)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0027)
 -- Spielt die Testnutzer A bis O durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -4019,6 +4019,125 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 444 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0027: Rezepte von einem Link holen und Video-Link. Eigene Testnutzer P (Eigentümerin), Q (Mitglied), R (Gast) und S (fremd)
+-- -----------------------------------------------------------------------------------------------------
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', ('27272727-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'test-import-' || n || '@homebase.invalid', '{}', '{}', now(), now() from generate_series(1, 4) n;
+
+do $$
+declare
+  p  uuid := '27272727-0000-4000-8000-000000000001';
+  q  uuid := '27272727-0000-4000-8000-000000000002';
+  r  uuid := '27272727-0000-4000-8000-000000000003';
+  s  uuid := '27272727-0000-4000-8000-000000000004';
+  h  uuid := gen_random_uuid();
+  h2 uuid := gen_random_uuid();
+  h3 uuid := gen_random_uuid();
+  g  uuid := gen_random_uuid();
+  cq text; cr text; f text; u uuid;
+  v  jsonb;
+begin
+  perform pg_temp.als(p);
+  perform homebase.create_household(h, 'Kueche');
+  perform homebase.create_household(h2, 'Weg');
+  perform homebase.create_household(h3, 'Zweiter');
+  cq := homebase.create_invitation(h, 'member', 7, null) ->> 'code';
+  cr := homebase.create_invitation(h, 'guest', 7, null) ->> 'code';
+  perform pg_temp.als(q);
+  perform homebase.accept_invitation(cq, 'Kim');
+  perform pg_temp.als(r);
+  perform homebase.accept_invitation(cr, 'Robin');
+
+  -- Video-Link
+  perform pg_temp.als(p);
+  insert into homebase.recipes (id, household_id, title, servings, video_url) values (g, h, 'Lasagne', 4, 'https://youtu.be/beispiel');
+  perform pg_temp.als(q);
+  update homebase.recipes set video_url = 'https://youtu.be/anders', updated_at = pg_temp.z('2100-01-02') where id = g;
+  perform pg_temp.als(r);
+  perform pg_temp.pruefe((select video_url from homebase.recipes where id = g) = 'https://youtu.be/anders', '445 Mitglieder ändern den Video-Link, Gäste sehen ihn');
+  update homebase.recipes set video_url = null, updated_at = pg_temp.z('2100-01-03') where id = g;
+  perform pg_temp.als(s);
+  perform pg_temp.pruefe(not exists (select 1 from homebase.recipes where id = g), '446 Fremde sehen ihn nicht');
+  perform pg_temp.als(p);
+  perform pg_temp.pruefe((select video_url from homebase.recipes where id = g) = 'https://youtu.be/anders', '447 Gäste ändern ihn nicht');
+  foreach f in array array['javascript:alert(1)', 'data:text/html,x', 'youtu.be/x', '', 'https://' || repeat('x', 1000)] loop
+    begin
+      update homebase.recipes set video_url = f, updated_at = pg_temp.z('2100-01-04') where id = g;
+      raise exception 'FEHLER: 448 nur http/https bis 1000 Zeichen: %', left(f, 20);
+    exception when check_violation then null;
+    end;
+  end loop;
+
+  -- Erlauben und zählen: nur der Server
+  begin
+    perform homebase.begin_recipe_import(h, p);
+    raise exception 'FEHLER: 449 angemeldet nicht direkt aufrufbar';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+  begin
+    perform homebase.begin_recipe_import(h, p);
+    raise exception 'FEHLER: 450 ohne Anmeldung auch nicht';
+  exception when insufficient_privilege then null;
+  end;
+
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+  perform pg_temp.pruefe(homebase.begin_recipe_import(h, p) and homebase.begin_recipe_import(h, q), '451 Eigentümer und Mitglieder dürfen');
+  foreach u in array array[r, s, gen_random_uuid(), null] loop
+    begin
+      perform homebase.begin_recipe_import(h, u);
+      raise exception 'FEHLER: 452 Gäste, Fremde und Unbekannte dürfen nicht';
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.invitation_attempts where key in ('import:' || r::text, 'import:' || s::text)), '453 Abgelehntes wird nicht gezählt');
+
+  perform pg_temp.als(p);
+  perform homebase.delete_household(h2);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    perform homebase.begin_recipe_import(h2, p);
+    raise exception 'FEHLER: 454 in einem gelöschten Haushalt nicht';
+  exception when insufficient_privilege then null;
+  end;
+
+  for i in 2..20 loop
+    perform pg_temp.pruefe(homebase.begin_recipe_import(h, p), '455 bis zum 20. in einer Stunde geht es');
+  end loop;
+  perform pg_temp.pruefe(not homebase.begin_recipe_import(h, p) and (select count(*) from homebase_private.invitation_attempts where key = 'import:' || p::text) = 20,
+    '456 der 21. in einer Stunde nicht, und er zählt nicht mit');
+  perform pg_temp.pruefe(not homebase.begin_recipe_import(h3, p), '457 die Grenze gilt je Person, nicht je Haushalt');
+  perform pg_temp.pruefe(homebase.begin_recipe_import(h, q), '458 andere Personen sind davon nicht betroffen');
+
+  update homebase_private.invitation_attempts set at = now() - interval '2 hours' where key = 'import:' || p::text;
+  perform pg_temp.pruefe(homebase.begin_recipe_import(h, p), '459 nach einer Stunde geht es wieder');
+  insert into homebase_private.invitation_attempts (key, failed, at) select 'import:' || p::text, false, now() - interval '3 hours' from generate_series(1, 39);
+  perform pg_temp.pruefe(not homebase.begin_recipe_import(h, p), '460 höchstens 60 am Tag');
+  update homebase_private.invitation_attempts set at = now() - interval '25 hours' where key = 'import:' || p::text;
+  perform pg_temp.pruefe(homebase.begin_recipe_import(h, p) and (select count(*) from homebase_private.invitation_attempts where key = 'import:' || p::text) = 1,
+    '461 am nächsten Tag wieder, Älteres als ein Tag ist gelöscht');
+
+  -- Einladungen zählen getrennt
+  insert into homebase_private.invitation_attempts (key, failed) select 'import:' || s::text, true from generate_series(1, 200);
+  perform pg_temp.pruefe(not homebase_private.too_many_attempts('user:' || s::text, true), '462 Importe sperren keine Einladung');
+
+  -- Konto löschen
+  v := pg_temp.abdruck(array[h], q);
+  perform homebase_private.delete_account(q);
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.invitation_attempts where key = 'import:' || q::text)
+    and exists (select 1 from homebase_private.invitation_attempts where key = 'import:' || p::text), '463 beim Konto-Löschen gehen nur die eigenen Zähler mit');
+  perform pg_temp.pruefe((select video_url from homebase.recipes where id = g) = 'https://youtu.be/anders' and v = pg_temp.abdruck(array[h], q),
+    '464 das Rezept bleibt samt Video, und kein anderer Haushalt ist verändert');
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+select 'Alle 464 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
