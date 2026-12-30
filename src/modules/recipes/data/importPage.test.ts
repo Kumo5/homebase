@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { findRecipe, isPublicAddress, isPublicName, loadPage, readLink, type Net } from '../../../../supabase/functions/homebase-import-recipe/page.ts';
 
 const html = (data: unknown) => `<html><script type="application/ld+json">${JSON.stringify(data)}</script></html>`;
@@ -32,7 +32,7 @@ describe('Link prüfen', () => {
 });
 
 describe('interne Adressen', () => {
-  it.each(['http://localhost/', 'http://127.0.0.1/', 'http://2130706433/', 'http://0x7f.1/', 'http://0177.0.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://[::ffff:10.0.0.1]/', 'http://drucker/', 'http://nas.local/', 'http://nas.fritz.home/', 'http://metadata.google.internal/', 'http://localhost./', 'http://x.localhost/', 'http://8.8.8.8/'])(
+  it.each(['http://localhost/', 'http://127.0.0.1/', 'http://2130706433/', 'http://0x7f.1/', 'http://0177.0.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://[::ffff:10.0.0.1]/', 'http://drucker/', 'http://nas.local/', 'http://nas.fritz.home/', 'http://metadata.google.internal/', 'http://localhost./', 'http://localhost../', 'http://a.local../', 'http://x.localhost/', 'http://8.8.8.8/'])(
     'ruft %s nie ab',
     async (link) => {
       const n = net({});
@@ -71,6 +71,12 @@ describe('Abruf', () => {
     for (const to of ['file:///etc/passwd', 'https://b.de:22/', 'https://x:y@b.de/', '']) {
       await expect(loadPage(readLink('https://a.de/'), net({ 'https://a.de/': () => moved(to || 'http://:') }))).rejects.toThrow('unreachable');
     }
+  });
+  it('hört nach der Zeit auf, auch wenn die Namensauflösung hängt', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => { const c = new AbortController(); setTimeout(() => c.abort(), 20); return c.signal; });
+    await expect(loadPage(readLink('https://a.de/'), { ...net({}), resolve: () => new Promise(() => undefined) })).rejects.toThrow('unreachable');
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    timeout.mockRestore();
   });
   it('folgt höchstens drei Weiterleitungen, auch ohne Rechnernamen', async () => {
     const n = net({ 'https://a.de/0': () => moved('/1'), 'https://a.de/1': () => moved('/2'), 'https://a.de/2': () => moved('/3'), 'https://a.de/3': () => page('da') });
@@ -135,6 +141,20 @@ describe('Rezept finden', () => {
     const recipe = findRecipe(`<SCRIPT id=x type=application/ld+json>{"@type":"http://schema.org/Recipe","name":"Suppe","prepTime":"PT15M","cookTime":"PT20M","recipeYield":"für 4 Personen","recipeIngredient":"1 Zwiebel\\n2 Karotten","recipeInstructions":"Schneiden.<br>Kochen
 und essen."}</SCRIPT>`);
     expect(recipe).toEqual({ title: 'Suppe', servings: 4, minutes: 35, ingredients: ['1 Zwiebel', '2 Karotten'], steps: ['Schneiden.', 'Kochen und essen.'] });
+  });
+  it('kommt mit üblichen Eigenheiten zurecht', () => {
+    const one = (more: object) => findRecipe(html({ '@type': 'Recipe', name: 'x', recipeIngredient: ['1 Ei'], ...more }));
+    expect(one({ recipeIngredient: ['1 Kartoffel\u00adsalat', '2 Kar&shy;toffeln', 'Ei \ud800 &#xd800;', '1 👨‍👩‍👧'] }).ingredients).toEqual(['1 Kartoffelsalat', '2 Kartoffeln', 'Ei', '1 👨‍👩‍👧']);
+    expect(one({ recipeIngredient: [], ingredients: ['2 Eier'] }).ingredients).toEqual(['2 Eier']);
+    expect(one({ recipeInstructions: [{ text: 'Rühren.', itemListElement: [] }] }).steps).toEqual(['Rühren.']);
+    expect(one({ recipeInstructions: [[{ text: 'Eins.' }, { text: 'Zwei.' }]] }).steps).toEqual(['Eins.', 'Zwei.']);
+    expect(one({ recipeYield: { value: { toString: 1, valueOf: 1 } } }).servings).toBeNull();
+    expect(one({ recipeYield: { value: 6 } }).servings).toBe(6);
+    for (const [time, minutes] of [['P0Y0M0DT0H35M0.000S', 35], ['PT3600S', 60], ['PT1.5H', 90], ['P1D', 1440], ['bald', null]] as const) expect(one({ totalTime: time }).minutes).toBe(minutes);
+    const json = '{"@type":"Recipe","name":"x","recipeIngredient":["1 Ei"]}';
+    for (const [type, text] of [['application/ld&#x2B;json', json], ['application/ld+json', `//<![CDATA[\n${json}\n//]]>`], ['application/ld+json', `<!-- ${json} -->`], ['application/ld+json', `${json};`]]) {
+      expect(findRecipe(`<script type="${type}">${text}</script>`).ingredients).toEqual(['1 Ei']);
+    }
   });
   it('überspringt kaputte Blöcke und Rezepte ohne Zutaten', () => {
     const teaser = html({ '@type': 'Recipe', name: 'Nur ein Hinweis', recipeInstructions: 'Lies weiter.' });

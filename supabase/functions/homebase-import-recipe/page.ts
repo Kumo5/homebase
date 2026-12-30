@@ -51,7 +51,7 @@ const INTERNAL_NAME = /(?:^|\.)(?:localhost|local|localdomain|internal|intranet|
 
 /** Ein öffentlicher Name mit Punkt. IP-Adressen nie, auch nicht als Zahl: „http://2130706433“ macht URL() zu 127.0.0.1 */
 export function isPublicName(hostname: string): boolean {
-  const name = hostname.toLowerCase().replace(/\.$/, '');
+  const name = hostname.toLowerCase().replace(/\.+$/, '');
   return name.includes('.') && !/[:[\]]/.test(name) && !/(?:^|\.)\d+$/.test(name) && !INTERNAL_NAME.test(name);
 }
 
@@ -94,7 +94,7 @@ export async function loadPage(link: URL, net: Net): Promise<string> {
   try {
     for (let hop = 0; hop <= REDIRECTS_MAX; hop++) {
       if (!isPublicName(url.hostname)) throw new ImportProblem('unreachable');
-      const addresses = await net.resolve(url.hostname, signal);
+      const addresses = await Promise.race([net.resolve(url.hostname, signal), aborted(signal)]);
       if (!addresses.length || !addresses.every(isPublicAddress)) throw new ImportProblem('unreachable');
       // shortcut: fetch löst den Namen noch einmal auf, zieht er genau dazwischen um, greift die Prüfung nicht. Zurück kämen
       // auch dann nur Rezeptfelder. Schließen, sobald sich bei Supabase an die geprüfte Adresse binden lässt.
@@ -127,6 +127,10 @@ export async function loadPage(link: URL, net: Net): Promise<string> {
     throw error instanceof ImportProblem ? error : new ImportProblem('unreachable');
   }
 }
+
+/** Wirft, sobald die Zeit um ist, auch wenn die Namensauflösung selbst nicht darauf achtet */
+const aborted = (signal: AbortSignal): Promise<never> =>
+  new Promise((_, reject) => signal.addEventListener('abort', () => reject(new ImportProblem('unreachable')), { once: true }));
 
 /** Gezählt wird nach dem Entpacken: Eine winzige gepackte Seite darf nicht riesig werden */
 async function readLimited(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
@@ -201,8 +205,15 @@ function* jsonBlocks(html: string): Generator<unknown> {
     const end = close.exec(html);
     if (!end) return;
     open.lastIndex = end.index + 1;
-    if (!/type\s*=\s*["']?application\/ld\+json/i.test(html.slice(match.index, Math.min(start, match.index + 1000)))) continue;
-    const text = html.slice(start + 1, end.index);
+    if (!/type\s*=\s*["']?application\/ld(?:\+|&#x2b;|&#43;|&plus;)json/i.test(html.slice(match.index, Math.min(start, match.index + 1000)))) continue;
+    // Manche Seiten packen das JSON in CDATA oder einen Kommentar oder hängen ein Semikolon an
+    const text = html
+      .slice(start + 1, end.index)
+      .replace(/^\s*(?:\/\/|\/\*)?\s*(?:<!\[CDATA\[|<!--)(?:\s*\*\/)?/, '')
+      .trimEnd()
+      .replace(/(?:\/\/|\/\*)?\s?(?:\]\]>|-->)(?:\*\/)?$/, '')
+      .trimEnd()
+      .replace(/;$/, '');
     try {
       yield JSON.parse(text);
     } catch {
@@ -217,7 +228,8 @@ function* jsonBlocks(html: string): Generator<unknown> {
 }
 
 function readRecipe(node: Json): ImportedRecipe {
-  const ingredients = list(node.recipeIngredient ?? node.ingredients)
+  const listed = list(node.recipeIngredient);
+  const ingredients = (listed.length ? listed : list(node.ingredients))
     .slice(0, INGREDIENTS_MAX)
     .flatMap((value) => (typeof value === 'string' ? lines(value.slice(0, 5000)) : []))
     .slice(0, INGREDIENTS_MAX)
@@ -243,9 +255,10 @@ function readSteps(value: unknown, into: string[], depth: number): void {
   for (const item of list(value)) {
     if (into.length >= STEPS_MAX || depth > 4) return;
     if (typeof item === 'string') into.push(...lines(item.slice(0, STEPS_TOTAL_MAX * 2)));
+    else if (Array.isArray(item)) readSteps(item, into, depth + 1);
     else if (isObject(item)) {
       // Abschnitt („Für den Teig“) mit eigenen Schritten: Sein Name wird eine eigene Zeile
-      if (item.itemListElement) {
+      if (list(item.itemListElement).length) {
         if (typeof item.name === 'string') into.push(...lines(item.name.slice(0, 500)));
         readSteps(item.itemListElement, into, depth + 1);
       } else readSteps(typeof item.text === 'string' && item.text.trim() ? item.text : typeof item.name === 'string' ? item.name : item.item, into, depth + 1);
@@ -255,7 +268,9 @@ function readSteps(value: unknown, into: string[], depth: number): void {
 
 function readServings(value: unknown): number | null {
   for (const item of list(value).slice(0, 10)) {
-    const n = Number(/\d{1,6}/.exec(String(isObject(item) ? item.value : item).slice(0, 200))?.[0]);
+    const plain = isObject(item) ? item.value : item;
+    if (typeof plain !== 'string' && typeof plain !== 'number') continue;
+    const n = Number(/\d{1,6}/.exec(String(plain).slice(0, 200))?.[0]);
     if (n >= 1 && n <= 100) return n;
   }
   return null;
@@ -264,8 +279,8 @@ function readServings(value: unknown): number | null {
 /** „PT1H30M“; ohne Gesamtzeit zählt Vorbereitung plus Kochen */
 function readMinutes(node: Json): number | null {
   const minutes = (value: unknown): number => {
-    const m = typeof value === 'string' ? /^P(?:(\d{1,4})D)?(?:T(?:(\d{1,5})H)?(?:(\d{1,6})M)?(?:[\d.]{1,12}S)?)?$/i.exec(value.trim().slice(0, 60)) : null;
-    return m ? Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
+    const m = typeof value === 'string' ? /^P(?:0+Y)?(?:0+M)?(?:(\d{1,4})D)?(?:T(?:(\d{1,5}(?:\.\d{1,4})?)H)?(?:(\d{1,6}(?:\.\d{1,4})?)M)?(?:(\d{1,8}(?:\.\d{1,9})?)S)?)?$/i.exec(value.trim().slice(0, 60)) : null;
+    return m ? Math.round(Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) + Number(m[4] ?? 0) / 60) : 0;
   };
   const total = minutes(node.totalTime) || minutes(node.prepTime) + minutes(node.cookTime);
   return total >= 1 && total <= 10_000 ? total : null;
@@ -274,7 +289,7 @@ function readMinutes(node: Json): number | null {
 const ENTITIES: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß',
   frac12: '½', frac14: '¼', frac34: '¾', deg: '°', ndash: '–', mdash: '—', hellip: '…', eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç',
-  rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bdquo: '„', times: '×',
+  rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bdquo: '„', times: '×', shy: '', frasl: '/', icirc: 'î', ecirc: 'ê', acirc: 'â', ntilde: 'ñ', Eacute: 'É',
 };
 
 /** Reiner Text ohne HTML, je Zeile ein Eintrag, ohne Steuerzeichen */
@@ -285,10 +300,12 @@ function lines(value: string): string[] {
       const code = dec ? Number(dec) : parseInt(hex!, 16);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
     })
+    // Weiche Trennstriche und unsichtbare Zeichen verschwinden ganz: „Kartoffel­salat“ ist ein Wort. Halbe Zeichen lehnt Postgres ab
+    .replace(/[\u00ad\u200b\u2060\ufeff]|\p{Surrogate}/gu, '')
     .replace(/<(?:br|\/p|\/li|\/div|\/h\d)\b[^<>]*>/gi, '\n')
     .replace(/<\/?[a-z!][^<>]*>/gi, '')
     .split(/[\n\r]+/)
-    .map((line) => line.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim())
+    .map((line) => line.replace(/[\s\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim())
     .filter(Boolean);
 }
 
