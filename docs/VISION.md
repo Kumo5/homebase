@@ -504,21 +504,31 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
 - Bestehendes ändert sich nur an drei Stellen (leere Spalte an `items`, Fotoordner, „Konto löschen“). Keine Pakete. `LOCAL_DB_VERSION` wird 13.
 
-#### 6.4a Block B: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, Fragen beantwortet; Vorschau `docs/vorschau-block-b.html`, dort ist YouTube noch alt)
-**Im Fahrplan jetzt Block G** (nicht mehr „Block B“). **Antworten des Nutzers (2026-12-28):** kein Auslesen von YouTube und keine YouTube-API, nur ein Video-Link. Vorrat erst nach dem
-Einkauf reservieren: ja. Keine Fotos von Webseiten. Vor dem Bauen kommt eine angepasste Vorschau.
+#### 6.4a Block G: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, angepasst am 2026-12-30, vier Fragen offen; Vorschau `docs/vorschau-rezepte-2.html`)
+**Hieß früher „Block B“.** **Antworten des Nutzers (2026-12-28):** kein Auslesen von YouTube und keine YouTube-API, nur ein Video-Link. Vorrat erst nach dem
+Einkauf reservieren: ja. Keine Fotos von Webseiten.
+
+**Offene Fragen (2026-12-30, jeweils mit Empfehlung):**
+1. Video-Link: eigenes Feld „Video“ neben der Quelle (empfohlen) oder die Quelle mitbenutzen? Mit eigenem Feld kann ein Rezept von einer Webseite zusätzlich ein Video haben.
+2. „Vom Vorrat abziehen“ und „Was kann ich kochen?“ nur zeigen, wenn etwas nicht Abgelaufenes im Vorrat steht (empfohlen, weil der Vorrat wahrscheinlich kaum benutzt wird, 7.1 F), oder immer?
+3. Alles in einem Block mit einem Hochladen und einer Checkliste (empfohlen) oder in zwei Schritten: erst Import und Wochenplan, dann Kochen?
+4. Sicherung einlesen: Geplante Gerichte kommen heute beim Import bewusst nicht mit. Ab jetzt die offenen mit einem Tag ab heute mitnehmen (empfohlen, nie überschreibend und zurücknehmbar wie der übrige
+   Import) oder den Wochenplan weiter weglassen?
+
+Der Text unten beschreibt die Empfehlungen.
 
 Gilt zusätzlich zu 6.4. Die Mengenregel oben bleibt Zeile für Zeile gleich. **Ersetzt** aus 6.4 „Kein Abruf von Webseiten“ (Wunsch 2026-12-28).
-Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 13. Neu: `0025_rezept_import` (außer dem noch offenen Video-Link nur Funktionen: Zählen und
-Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktion `homebase-import-recipe`.
+Keine neue Tabelle, keine Pakete, `LOCAL_DB_VERSION` bleibt 14. Neu: Migration `0027` (eine leere Spalte `recipes.video_url` für den Video-Link, Funktionen zum Zählen und
+Erlauben des Imports, dazu eine Zeile in „Konto löschen“, ausgehend vom Stand `0025`), Rückweg in `supabase/notfall/` und Serverfunktion `homebase-import-recipe`. Vorhandene Rezepte bleiben unverändert.
 
 **Teil 1: Rezept-Import**
 - „Neues Rezept“ bekommt „Von einem Link“. Danach dasselbe Formular wie bei „Aus Text einfügen“: prüfen, anpassen, speichern. Vorher entsteht nichts. Der Link wird Quelle (ein YouTube-Link wird stattdessen Video-Link).
 - **Webseite:** nur strukturierte Rezeptdaten (JSON-LD, schema.org `Recipe`), kein Raten aus dem Seitentext, keine KI. Die Serverfunktion gibt nur Titel, Portionen,
   Zeit, Zutatenzeilen und Schritte zurück, nie die Seite. Jede Zutatenzeile läuft durch die vorhandene Erkennung in der App. Das Foto kommt nicht mit (Urheberrecht).
 - **YouTube:** erkannt an der Adresse (youtube.com, youtu.be, Shorts). Es wird nichts abgerufen. Ein geteilter oder eingefügter YouTube-Link öffnet ein neues Rezept mit diesem Link als Video, den Rest trägt
-  man selbst ein oder nimmt „Aus Text einfügen“. Jedes Rezept kann einen Video-Link haben, am Rezept steht dann „Video ansehen“. Offen bis zum Bau: eigene Spalte für den Video-Link neben der Quelle
-  (kleine DB-Änderung) oder die vorhandene Quelle.
+  man selbst ein oder nimmt „Aus Text einfügen“. Jedes Rezept kann einen Video-Link haben, am Rezept steht dann „Video ansehen“. Er öffnet YouTube; in HOMEBASE wird nichts davon geladen, wie bei den
+  Links in Notizen. Das Feld nimmt jede http/https-Adresse, von selbst erkannt wird
+  nur YouTube. YouTube-Links, die schon als Quelle gespeichert sind, bleiben dort. Der Video-Link kommt mit in Export und Import. Der Rückweg der Migration würde Video-Links löschen, das steht dort als Warnung.
 - **Geht es nicht** (keine Rezeptdaten, Seite sperrt Abrufe, offline, Grenze erreicht): klarer Grund, der Link bleibt stehen, „Aus Text einfügen“ übernimmt ihn als Quelle.
 - **Teilen-Menü (Android, installierte App):** `share_target` mit GET. Die App nimmt den Link aus allen drei Feldern (Android legt ihn in „text“), entfernt ihn aus der Adresse und öffnet
   den Import ausgefüllt. **Geholt wird erst nach einem Tipp**, damit keine fremde Adresse einen Abruf auslöst. Ohne Link geht der Text an „Aus Text einfügen“. Nicht angemeldet: bleibt
@@ -528,9 +538,10 @@ Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktio
   Stunde und 60 je Tag und Person. Gezählt wird in der Datenbank **vor** dem Abruf, gleichzeitige Aufrufe nacheinander, in der vorhandenen Tabelle der Einladungsversuche mit eigenem
   Schlüssel `import:<person>` und eigenen Grenzen. Einträge älter als ein Tag löscht der nächste Aufruf, „Konto löschen“ entfernt sie sofort. Nur http/https auf den Standardports, ohne Zugangsdaten in der Adresse. Keine IP-Adressen, kein localhost, keine internen Namen;
   alle aufgelösten Adressen (IPv4 und IPv6, auch IPv4 in IPv6, Link-Local, 100.64/10) müssen öffentlich sein. Höchstens 3 Weiterleitungen, jede neu geprüft. 10 Sekunden für alles, 3 MB entpackt, nur HTML. Keine Cookies und keine Daten der Person.
-  Zurückgegebene Felder haben Längengrenzen. In den Protokollen stehen nur feste Fehlercodes, nie Adressen oder Inhalte.
+  Zurückgegebene Felder haben Längengrenzen, auch die Zahl der Zutaten und Schritte ist begrenzt. Der Link kommt per POST, nie in der Adresse. „Interne Adresse“ und „nicht auflösbar“ melden nach außen dasselbe. In den Protokollen stehen nur feste Fehlercodes, nie Adressen oder Inhalte.
   Restlücke: Zwischen Prüfung und Abruf könnte eine Adresse umziehen; weil nur erkannte Rezeptfelder zurückkommen, ist der Nutzen für Angreifer gering.
-- Vor dem Veröffentlichen klären: ob `Deno.resolveDns` bei Supabase läuft (nicht dokumentiert). Sonst Auflösung über einen öffentlichen DNS-Dienst per HTTPS. Der erführe dann den Namen der Webseite, mehr nicht. Ohne Auflösung kein Abruf.
+- `Deno.resolveDns` steht im öffentlichen Quelltext der Supabase-Laufzeit (geprüft 2026-12-30), ist aber nicht dokumentiert. Deshalb **als Erstes** eine kleine Testfunktion ohne Zugriff auf Daten,
+  vorher gezeigt und danach wieder entfernt. Läuft es nicht, wird vor dem Bau des Imports über einen fremden DNS-Dienst entschieden. Ohne Auflösung kein Abruf.
 
 **Teil 2: Wochenplan**
 - Rezepte bekommen zwei Reiter: „Rezepte | Wochenplan“. Die Woche beginnt am Montag, vor und zurück blättern. Je Tag die geplanten Gerichte in der Reihenfolge Frühstück, Mittagessen,
@@ -542,8 +553,10 @@ Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktio
 - **Wer Anspruch auf Vorrat und Liste hat (Ergänzung zur Rechnung in 6.4):** Als andere Gerichte zählen nur solche, deren Einkauf schon erledigt ist (Knopf am Rezept oder Einkauf für die
   Woche, auch wenn nichts fehlte). Nur geplante beanspruchen noch nichts. Sonst fehlten nach dem Eintragen dieselben 500 g gleich noch einmal, und ein zweiter Tipp trüge sie doppelt ein.
   Bisher Vorgemerktes hat den Anspruch immer schon, für Teil 1 ändert sich also nichts. Technisch: `listed_at` heißt „Einkauf erledigt“ und wird auch gesetzt, wenn nichts fehlte;
-  Vorgemerktes ohne Tag gilt immer als erledigt und behält das beim Verschieben. Mehr Portionen heben die Erledigung auf, bis der Rest eingetragen ist.
+  Vorgemerktes ohne Tag gilt immer als erledigt und behält das beim Verschieben. Bei Gerichten mit Tag heben mehr Portionen die Erledigung auf, bis der Rest eingetragen ist.
   Grenze: Lässt man eine Zutat bewusst weg, fehlt sie bei einem anderen Gericht weiter in der Anzeige. Zusammen wird nie mehr eingetragen, als alle Gerichte brauchen.
+- **Am Rezept zwei Knöpfe:** „Einplanen“ fragt nach Tag, Mahlzeit und Portionen und beansprucht noch nichts vom Vorrat. „Fehlendes auf die Liste“ bleibt wie heute (merkt ohne Tag vor, wenn das
+  Rezept noch nicht geplant ist, sonst gilt es für die nächste offene Planung).
 - **Einkauf für die Woche:** alle offenen Gerichte der gezeigten Woche ab heute. Bedarf je Artikel zusammen, Gerichte außerhalb der Woche zählen als andere, gerundet wird
   einmal am Ende. „Bitte prüfen“ ist nicht ausgewählt. Vor dem Eintragen steht die ganze Liste da, abwählbar. Ein „Rückgängig“ für alles. Zweimal tippen trägt nichts doppelt ein, auch nicht Rezeptseite und Woche
   nacheinander in beiden Richtungen (Tests, auch mit demselben Rezept zweimal). Notizen schreibt die Woche je Gericht wie die Rezeptseite, damit sie sich ersetzen statt doppeln.
@@ -552,20 +565,20 @@ Erlauben des Imports, dazu eine Zeile in „Konto löschen“) und Serverfunktio
   Antippen öffnet das Rezept, freier Text den Wochenplan. Verschoben wird nur im Wochenplan.
 
 **Teil 3: Kochen**
-- **Kochmodus** (`&modus=kochen`): ein Schritt groß, Weiter, Zurück, Schritt abhaken, Zutaten für die gewählten Portionen jederzeit aufklappbar. Der Bildschirm bleibt an, solange die
+- **Kochmodus** (`&modus=kochen`): ein Schritt groß, „Erledigt“ hakt ihn ab und zeigt den nächsten, „Zurück“ den vorigen, Zutaten für die gewählten Portionen jederzeit aufklappbar. Der Bildschirm bleibt an, solange die
   Seite sichtbar ist (iPhone und iPad ab 18.4, sonst Hinweis). Der Stand bleibt auf dem Gerät, bis „Fertig“ oder nach einem Tag. Gäste dürfen ihn nutzen, ohne „Gekocht“.
-- **Vom Vorrat abziehen:** nach „Gekocht“ oder „Fertig“ ein Blatt mit Vorher und Nachher je Artikel, abwählbar, „Abziehen“ oder „Nichts abziehen“. Das Gericht gilt schon mit dem Tipp auf „Gekocht“ als
+- **Vom Vorrat abziehen:** nur, wenn etwas davon im Vorrat steht; sonst ist mit „Gekocht“ alles erledigt. Nach „Gekocht“ oder „Fertig“ kommt ein Blatt mit Vorher und Nachher je Artikel, abwählbar, „Abziehen“ oder „Nichts abziehen“. Das Gericht gilt schon mit dem Tipp auf „Gekocht“ als
   gekocht; Schließen heißt „Nichts abziehen“. Kochmodus und Blatt gehören fest zu einer Planung. Ist sie inzwischen gekocht (zweites Gerät, zweiter Tipp), wird nicht noch einmal
   abgezogen, sondern gefragt; ebenso, wenn die nächste Planung erst an einem anderen Tag ist oder das Rezept heute schon gekocht wurde.
   Gerechnet wird nur innerhalb derselben Art; zuerst der Posten, der am frühesten abläuft, dann der älteste; Abgelaufenes nie. Reicht der Vorrat nicht, wird genommen, was da ist.
   „Haben wir immer da“ mit messbarer Menge wird abgezogen, wenn es im Vorrat steht. Küchenmaße, „etwas“ und nicht Vergleichbares stehen unter „Bitte selbst anpassen“. Fällt etwas unter den Mindestbestand, kommt es wie sonst auf die Liste.
   Gerechnet wird beim Tipp mit dem Stand in diesem Moment. Ein „Rückgängig“ stellt Vorrat, Liste und Gericht zurück. Nicht geplante Gerichte gehen genauso.
-- **„Was kann ich kochen?“:** Knopf über der Rezeptliste. Gerechnet für die Portionen des Rezepts mit dem, was zu Hause ist, ohne Abgelaufenes. Die Einkaufsliste zählt nicht als
+- **„Was kann ich kochen?“:** Knopf über der Rezeptliste, sobald etwas im Vorrat steht. Gerechnet für die Portionen des Rezepts mit dem, was zu Hause ist, ohne Abgelaufenes. Die Einkaufsliste zählt nicht als
   vorhanden. Was andere Gerichte beanspruchen (Regel oben), geht vom Vorrat ab, soweit es nicht schon auf der Liste steht; dann steht dabei, für welches Gericht. „Haben wir immer da“ gilt als vorhanden. Reihenfolge: alles da, dann nur zu prüfen, dann nach Zahl der fehlenden Zutaten. Innerhalb davon zuerst,
   was bald Ablaufendes verbraucht (3 Tage, wie im Vorrat). Rezepte ohne Zutaten stehen am Ende.
 
 **Später (Wunsch 2026-12-28):** Küchenwecker, Ziehen im Wochenplan, Wochenvorlagen. **Weggelassen:** Rezeptdaten im älteren Microdata-Format.
-**Reihenfolge:** alles bauen und testen → SQL mit Probelauf und Serverfunktion zeigen → nach OK: Migration, Serverfunktion, App. Prüfagent voll bei Datenbank, Rechten, Rechenregeln und Serverfunktion.
+**Reihenfolge:** Testfunktion für die Adressprüfung → alles bauen und testen → SQL mit Probelauf und Serverfunktion zeigen → nach OK: Migration, Serverfunktion, App. Prüfagent voll bei Datenbank, Rechten, Rechenregeln und Serverfunktion.
 
 ### 6.5 Push-Benachrichtigungen (Phase 11)
 **Ziel:** ganz abschaltbar und einzeln je Art (Aufgaben, Putzplan, Kalender, Vorrat, Fixkosten/Kündigungsfristen, Essensplan, Haushalt) ·
