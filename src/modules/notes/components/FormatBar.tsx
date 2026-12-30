@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Bold, Camera, Heading, ImageIcon, ImagePlus, List, ListChecks, Table, Underline, type LucideIcon } from 'lucide-react';
+import { Bold, Camera, Heading, ImageIcon, Link, List, ListChecks, Mic, PenLine, Plus, Table, Underline, type LucideIcon } from 'lucide-react';
 import { t, type TextKey } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
@@ -13,27 +13,39 @@ const FORMATS: { format: Format; icon: LucideIcon; label: TextKey }[] = [
   { format: 'check', icon: ListChecks, label: 'notes.format.check' },
 ];
 
+export type Insert = 'drawing' | 'camera' | 'gallery' | 'audio' | 'table';
+const INSERTS: { insert: Insert; icon: LucideIcon; label: TextKey }[] = [
+  { insert: 'drawing', icon: PenLine, label: 'notes.drawing' },
+  { insert: 'camera', icon: Camera, label: 'files.take' },
+  { insert: 'gallery', icon: ImageIcon, label: 'files.choose' },
+  { insert: 'audio', icon: Mic, label: 'notes.audio' },
+  { insert: 'table', icon: Table, label: 'notes.format.table' },
+];
+
 /** In einer Tabellenzelle geht nur Schrift */
 const INLINE: Format[] = ['bold', 'underline'];
 
 /**
  * Knöpfe über dem Text, bleiben beim Scrollen stehen. `active`: was an der Schreibstelle gerade gilt.
- * `onTable` fehlt im einfachen Textfeld; `onPhoto` ebenso; `tableBar` steht darunter, solange man in einer Tabelle schreibt.
+ * `onLink` und `onInsert` fehlen im einfachen Textfeld; `tableBar` und `linkBar` stehen darunter, solange man in einer Tabelle oder einem Link schreibt.
  */
 export function FormatBar({
   active,
   onFormat,
-  onTable,
-  onPhoto,
-  photoBusy,
+  onLink,
+  onInsert,
+  busy,
   tableBar,
+  linkBar,
 }: {
-  active?: Record<Format, boolean>;
+  active?: Record<Format, boolean> & { code: boolean };
   onFormat: (format: Format) => void;
-  onTable?: () => void;
-  onPhoto?: (from: 'camera' | 'gallery') => void;
-  photoBusy?: boolean;
+  onLink?: () => void;
+  onInsert?: (what: Insert) => void;
+  /** Ein Foto wird gerade vorbereitet */
+  busy?: boolean;
   tableBar?: ReactNode;
+  linkBar?: ReactNode;
 }) {
   const keepFocus = (e: { preventDefault(): void }) => e.preventDefault();
   return (
@@ -57,42 +69,43 @@ export function FormatBar({
             <Icon />
           </Button>
         ))}
-        {onTable ? (
+        {onLink ? (
           <Button
             type="button"
-            variant={tableBar ? 'default' : 'outline'}
+            variant={linkBar ? 'default' : 'outline'}
             size="icon"
-            aria-label={t('notes.format.table')}
-            title={t('notes.format.table')}
-            aria-pressed={Boolean(tableBar)}
+            aria-label={t('notes.link')}
+            title={t('notes.link')}
+            aria-pressed={Boolean(linkBar)}
             onPointerDown={keepFocus}
             onMouseDown={keepFocus}
-            onClick={onTable}
+            disabled={active?.code}
+            onClick={onLink}
           >
-            <Table />
+            <Link />
           </Button>
         ) : null}
-        {onPhoto ? (
+        {onInsert ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="icon" aria-label={t('notes.format.photo')} title={t('notes.format.photo')} disabled={photoBusy}>
-                <ImagePlus />
+              <Button type="button" variant="outline" size="icon" aria-label={t('notes.format.more')} title={t('notes.format.more')} disabled={busy}>
+                <Plus />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onPhoto('camera')}>
-                <Camera aria-hidden />
-                {t('files.take')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onPhoto('gallery')}>
-                <ImageIcon aria-hidden />
-                {t('files.choose')}
-              </DropdownMenuItem>
+            {/* Der Fokus gehört danach dem Text oder dem Fenster, das aufgeht */}
+            <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+              {INSERTS.map(({ insert, icon: Icon, label }) => (
+                <DropdownMenuItem key={insert} onSelect={() => onInsert(insert)}>
+                  <Icon aria-hidden />
+                  {t(label)}
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
       </div>
       {tableBar}
+      {linkBar}
     </div>
   );
 }

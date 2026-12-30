@@ -1,5 +1,8 @@
 import { IMAGE_MAX_BYTES } from './resizeImage';
-import type { PreparedImage } from './types';
+import type { PreparedFile, PreparedImage } from './types';
+
+/** Grenze des Buckets seit 0026; Bilder bleiben bei IMAGE_MAX_BYTES */
+export const AUDIO_MAX_BYTES = 5 * 1024 * 1024;
 
 /** So groß ist kein Foto der App (Notizen: 1600, alles andere 800) */
 const MAX_SIDE = 1600;
@@ -37,6 +40,21 @@ function identify(data: Uint8Array): Found | null {
   }
   return null;
 }
+
+/** Aufnahme: MP4 („ftyp“) oder WebM (EBML). Beides wird nur als Ton abgespielt, nie als Seite geöffnet. */
+function checkAudio(data: Uint8Array<ArrayBuffer>): PreparedFile | null {
+  if (data.length < 12 || data.length > AUDIO_MAX_BYTES) return null;
+  const found =
+    text(data, 4, 4) === 'ftyp'
+      ? ({ type: 'audio/mp4', ext: 'm4a' } as const)
+      : data[0] === 0x1a && data[1] === 0x45 && data[2] === 0xdf && data[3] === 0xa3
+        ? ({ type: 'audio/webm', ext: 'webm' } as const)
+        : null;
+  return found && { data: data.slice().buffer, ...found };
+}
+
+/** Foto oder Aufnahme aus einer Sicherung. Die Endung sagt, was es sein soll: Ein Ton hinter einem Artikelfoto kommt nicht durch. */
+export const checkFile = (path: string, data: Uint8Array<ArrayBuffer>): PreparedFile | null => (/\.(?:m4a|webm)$/.test(path) ? checkAudio(data) : checkPhoto(data));
 
 /** Foto aus einer fremden Datei: Art und Größe stehen im Inhalt, dem Namen glaubt die App nicht. null = kein brauchbares Foto */
 export function checkPhoto(data: Uint8Array<ArrayBuffer>): PreparedImage | null {

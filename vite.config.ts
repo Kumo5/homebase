@@ -97,5 +97,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     include: ['src/**/*.test.ts', 'csp.test.ts'],
     environment: 'node',
+    // Der Kontrast-Test der Notizfarben liest die echten Farbwerte
+    css: { include: [/tokens\.css/] },
   },
 }));

@@ -1,15 +1,17 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Maximize2, Trash2 } from 'lucide-react';
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { ArrowDown, ArrowUp, Maximize2, PenLine, Trash2 } from 'lucide-react';
+import { NodeViewWrapper, useEditorState, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { ImageViewer } from '@/shared/files/ImageViewer';
 import { useImage } from '@/shared/files/useImage';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
-import { notify } from '@/shared/ui/notify';
-import { isSmallPhoto, PHOTO_SIZES, photoLook, withPhotoLook, type PhotoLook, type PhotoSide } from '../data/photoText';
-import { Photo } from '../rich/photo';
+import { isAudioPath, isDrawing, isSmallPhoto, PHOTO_SIZES, photoLook, withPhotoLook, type PhotoLook, type PhotoSide } from '../data/photoText';
+import { movePhoto, Photo } from '../rich/photo';
+import { NoteAudio } from './AudioPlayer';
+import { useDraw } from './noteFiles';
 import { PhotoImage, photoPlace } from './NotePhoto';
+import { undoRemoval } from './undoRemoval';
 
 const SIZES = [
   { width: PHOTO_SIZES.small, sign: 'S', text: 'notes.photo.size.small' },
@@ -22,16 +24,18 @@ const SIDES = [
 ] as const;
 
 /** Knopf der Leiste: unauffällig, aber groß genug zum Treffen */
-function BarButton({ label, pressed, className, onClick, children }: { label: string; pressed?: boolean; className?: string; onClick: () => void; children: ReactNode }) {
+function BarButton({ label, pressed, disabled, className, onClick, children }: { label: string; pressed?: boolean; disabled?: boolean; className?: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
       aria-pressed={pressed}
+      // aria-disabled statt disabled: Der Fokus bleibt auf dem Knopf, wenn es nicht weiter geht
+      aria-disabled={disabled}
       title={label}
       onClick={onClick}
       className={cn(
-        'flex h-11 min-w-11 flex-1 items-center justify-center rounded-lg text-sm font-semibold transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&_svg]:size-[18px]',
+        'flex h-11 min-w-11 flex-1 items-center justify-center rounded-lg text-sm font-semibold transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset aria-disabled:opacity-40 [&_svg]:size-[18px]',
         pressed && 'bg-mod-notes/20',
         className,
       )}
@@ -41,11 +45,59 @@ function BarButton({ label, pressed, className, onClick, children }: { label: st
   );
 }
 
+/** Foto oder Aufnahme mit dem Baustein darüber oder darunter tauschen */
+function MoveButtons({ editor, getPos }: Pick<NodeViewProps, 'editor' | 'getPos'>) {
+  const step = (by: -1 | 1) => {
+    const at = getPos();
+    return at === undefined ? null : movePhoto(editor.state, at, by);
+  };
+  const free = useEditorState({ editor, selector: () => ({ up: step(-1) !== null, down: step(1) !== null }) });
+  const buttons = [
+    { by: -1, can: free.up, label: t('notes.photo.up'), icon: ArrowUp },
+    { by: 1, can: free.down, label: t('notes.photo.down'), icon: ArrowDown },
+  ] as const;
+  return buttons.map(({ by, can, label, icon: Icon }) => (
+    <BarButton
+      key={by}
+      label={label}
+      disabled={!can}
+      onClick={() => {
+        const tr = step(by);
+        if (tr) editor.view.dispatch(tr);
+      }}
+    >
+      <Icon aria-hidden />
+    </BarButton>
+  ));
+}
+
+/** Aufnahme im Textfeld: abspielen, verschieben, entfernen */
+function AudioView({ node, editor, getPos, deleteNode, selected }: NodeViewProps) {
+  return (
+    <NodeViewWrapper className={cn('clear-both my-2 max-w-md rounded-2xl', selected && 'ring-3 ring-ring')}>
+      <NoteAudio path={node.attrs.path as string} alt={node.attrs.alt as string}>
+        <div role="toolbar" aria-label={t('notes.audio.toolbar')} className="flex border-t border-border pt-1">
+          <MoveButtons editor={editor} getPos={getPos} />
+          <BarButton
+            label={t('notes.audio.remove')}
+            onClick={() => {
+              deleteNode();
+              undoRemoval(editor, t('notes.audio.removed'));
+            }}
+          >
+            <Trash2 aria-hidden />
+          </BarButton>
+        </div>
+      </NoteAudio>
+    </NodeViewWrapper>
+  );
+}
+
 /**
  * Foto im Textfeld. Ein Tipp zeigt eine schmale Leiste: Größe, Seite, Vollbild, Entfernen. Das ist bewusst keine Auswahl im
  * Editor: Einfügen oder die Löschtaste träfen sonst das Foto, und am Handy ginge die Tastatur auf.
  */
-function PhotoView({ node, editor, selected, deleteNode, updateAttributes }: NodeViewProps) {
+function PhotoView({ node, editor, selected, getPos, deleteNode, updateAttributes }: NodeViewProps) {
   const path = node.attrs.path as string;
   const alt = node.attrs.alt as string;
   const look = photoLook(alt);
@@ -55,6 +107,8 @@ function PhotoView({ node, editor, selected, deleteNode, updateAttributes }: Nod
   const [open, setOpen] = useState(false);
   const viewer = useHistoryOverlay(`edit-photo-${useId()}-${path}`);
   const url = useImage(path);
+  const draw = useDraw();
+  const own = isDrawing(alt);
   /** Der Platzhalter eines noch nicht geladenen Fotos braucht Platz für seinen Text */
   const shown = url ? width : null;
 
@@ -85,13 +139,7 @@ function PhotoView({ node, editor, selected, deleteNode, updateAttributes }: Nod
 
   function remove() {
     deleteNode();
-    const after = editor.state.doc;
-    notify.undo(t('notes.photo.removed'), () => {
-      if (editor.isDestroyed) return;
-      // Nach weiteren Änderungen nähme „Rückgängig“ etwas anderes zurück
-      if (editor.state.doc.eq(after)) editor.commands.undo();
-      else notify.important(t('notes.table.undoLate'));
-    });
+    undoRemoval(editor, t('notes.photo.removed'));
   }
 
   return (
@@ -118,7 +166,7 @@ function PhotoView({ node, editor, selected, deleteNode, updateAttributes }: Nod
             aria-label={t('notes.photo.toolbar')}
             // So breit wie nötig, höchstens wie das Textfeld (100cqw)
             className={cn(
-              'absolute top-full mt-1.5 flex w-[min(100cqw-1.125rem,20.5rem)] animate-in scroll-mt-24 scroll-mb-28 flex-wrap items-center rounded-xl border border-border bg-popover text-popover-foreground shadow-float duration-150 fade-in-0 zoom-in-95',
+              'absolute top-full mt-1.5 flex w-[min(100cqw-1.125rem,15.5rem)] animate-in scroll-mt-24 scroll-mb-28 flex-wrap items-center rounded-xl border border-border bg-popover text-popover-foreground shadow-float duration-150 fade-in-0 zoom-in-95',
               side !== 'rechts' || !shown ? 'left-0' : isSmallPhoto(shown) ? 'right-0' : 'left-0 @xl:right-0 @xl:left-auto',
             )}
           >
@@ -134,6 +182,14 @@ function PhotoView({ node, editor, selected, deleteNode, updateAttributes }: Nod
                   </BarButton>
                 ))
               : null}
+            {/* Zweite Reihe: was man mit dem Bild tun kann */}
+            <span aria-hidden className="w-full border-t border-border" />
+            <MoveButtons editor={editor} getPos={getPos} />
+            {url ? (
+              <BarButton label={t(own ? 'notes.photo.resume' : 'notes.photo.paint')} onClick={() => draw({ url, path, alt: alt || t('notes.photo'), getPos })}>
+                <PenLine aria-hidden />
+              </BarButton>
+            ) : null}
             <BarButton label={t('notes.photo.view')} onClick={viewer.show}>
               <Maximize2 aria-hidden />
             </BarButton>
@@ -157,5 +213,5 @@ const SideIcon = ({ side }: { side: PhotoSide }) => (
 );
 
 export const PhotoWithView = Photo.extend({
-  addNodeView: () => ReactNodeViewRenderer(PhotoView, { stopEvent: () => true }),
+  addNodeView: () => ReactNodeViewRenderer((props: NodeViewProps) => (isAudioPath(props.node.attrs.path as string) ? <AudioView {...props} /> : <PhotoView {...props} />), { stopEvent: () => true }),
 });

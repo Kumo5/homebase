@@ -21,6 +21,8 @@ export function contentSecurityPolicy(html: string, supabaseUrl: string | undefi
     ["script-src 'self'", ...hashes].join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
+    // Aufnahmen in Notizen: nur aus dem Gerät, nie von einer fremden Adresse
+    "media-src blob:",
     "font-src 'self'",
     ["connect-src 'self'", ...(server ? [server, server.replace(/^http/, 'ws')] : [])].join(' '),
     "manifest-src 'self'",

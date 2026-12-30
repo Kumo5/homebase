@@ -857,7 +857,7 @@ Vorhandene Aufgaben, Bereiche, Häkchen und Einteilungen werden nicht umgeschrie
 **Tests:** Logik (Wochenwechsel, Jahreswechsel, Zeitumstellung, Ausgetretene, Gäste, fest und reihum vor Wochendienst, keine doppelte Zählung, alte Adressen, zwei Offline-Geräte), Rechte-Test für die neue Tabelle,
 Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll.
 
-### 6.10 Notizen: Zeichnen, Links, Farben (Block D im Fahrplan; **Vorschlag vom 2026-12-30, wartet auf Antworten und Freigabe**; Vorschau `docs/vorschau-notizen.html`)
+### 6.10 Notizen: Zeichnen, Links, Farben (Block D im Fahrplan; **Plan bestätigt am 2026-12-30** mit allen vier Empfehlungen und drei Ergänzungen, siehe unten; Vorschau `docs/vorschau-notizen.html`)
 Keine neuen Pakete, keine Serverfunktion. Nur die Farbe braucht die Datenbank (Migration `0026`, eine neue Spalte; SQL wird vorher gezeigt, mit Probelauf und Rückweg).
 Vorhandene Notizen werden nicht umgeschrieben. Öffnen und Ansehen speichert weiterhin nie etwas.
 
@@ -884,13 +884,26 @@ Vorhandene Notizen werden nicht umgeschrieben. Öffnen und Ansehen speichert wei
   geändert, gilt die neuere, ohne „andere Fassung“. Beim Bauen prüfen: Geräte ohne Update und ältere lokale Zeilen dürfen eine Farbe nie leeren.
 
 **Schon da:** Abhak-Listen (seit 5c), hier ist nichts zu tun.
-**Bewusst weggelassen:** einzelne Striche verschieben, Formen und Lineal, Text im Zeichenblatt, Handschrift erkennen, Filter nach Farbe, eigene Farben, Umgestaltung der Übersicht (Phase 2).
+**Bewusst weggelassen:** einzelne Striche verschieben, Formen und Lineal, Text im Zeichenblatt, Handschrift erkennen, Filter nach Farbe, Umgestaltung der Übersicht (Phase 2).
 
 **Fragen (Empfehlung zuerst)**
 1. Zeichnung als Bild, weiterzeichnen und radieren geht · oder jeder Strich einzeln gespeichert und verschiebbar (deutlich aufwendiger, ältere Geräte sähen die Zeichnung nicht).
 2. Auf Fotos zeichnen: Das bemalte Bild kommt unter das Foto, das Original bleibt · oder es ersetzt das Foto · oder gar nicht.
 3. Link allein in einer Zeile als große Fläche, auch in vorhandenen Notizen (nur Anzeige) · oder überall nur unterstrichen.
 4. Farbe in der Übersicht: ganze Karte zart gefärbt (A) · oder Streifen am Rand (B).
+
+**Ergänzungen des Nutzers (2026-12-30), umgesetzt:**
+1. Langes Drücken auf eine Notiz in der Übersicht (am PC auch Rechtsklick): Menü mit Farbe ändern, Anheften/Lösen, Löschen (mit Rückgängig). Scrollen und Antippen bleiben, wie sie sind.
+2. „Eigene Farbe“ mit dem Farbkreis des Browsers. Gespeichert wird genau die gewählte Farbe, gezeigt wird sie nur als zarter Ton; der Kontrast ist für alle Farben in Hell und Dunkel mindestens 4,5 : 1 (Test).
+   Bis zu sechs zuletzt benutzte eigene Farben stehen bereit (je Gerät). Der Server nimmt nur die sechs Namen und `#rrggbb`.
+3. „Aufnahme“ im Plus-Menü: Start, Pause, Stopp, Anhören, Einfügen; höchstens 5 Minuten, Sprachqualität. Baustein mit Abspielknopf, Stelle und Dauer, verschieben und entfernen wie ein Foto. Geladen wird erst beim
+   ersten Abspielen, danach liegt die Aufnahme auf dem Gerät. MP4 (AAC) zuerst, weil das überall läuft, sonst WebM (Opus, Firefox; Safari spielt es ab 17.4). Größe: 0,24 MB je Minute, unter Windows in Chrome
+   0,75 MB je Minute (gemessen). 1 GB reicht für rund 270 bis 800 Aufnahmen von 5 Minuten. Der Datei-Speicher nimmt dafür zusätzlich `audio/mp4` und `audio/webm` an, bis 5 MB je Datei.
+
+**Kleine Entscheidungen beim Bauen:** Zeichnungen beginnen als „Mittel“ wie Fotos. Verschieben über „Nach oben“/„Nach unten“ in der Leiste am Bild. Beim Lesen steht die Farbe als Punkt mit Namen und als Linie, der Text bleibt
+auf ruhigem Grund. Ein Titel, der aus einer Zeile mit Link entsteht, blendet diese Zeile beim Lesen nicht mehr aus. Grenze: Auf einem bemalten Foto nimmt der Radierer nach dem Speichern nur neue Striche weg, für einen
+neuen Anfang bleibt das Original. Löscht jemand anders die Notiz genau in der halben Sekunde, bevor frisch Getipptes gespeichert ist, während schon ein Zeichenblatt offen ist, geht das Blatt verloren.
+Ändern zwei Geräte gleichzeitig dieselbe Notiz und eines hat noch die alte App-Fassung, kann die Farbe verloren gehen.
 
 **Tests:** Logik (Lesen und Schreiben von Links und Zeichnungen Zeichen für Zeichen, vorhandene Notizen unverändert, Fotowege privat/gemeinsam, gleichzeitige Änderungen mit Farbe, alte Zeilen ohne Farbe), Rechte-Test für die neue Spalte,
 Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll. Stift am iPad und Zeichnen mit dem Finger testet der Nutzer.
@@ -942,7 +955,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Der Putzplan wird ein eigener Bereich mit eigenem Symbol, zur Startseite hinzufügbar und entfernbar.
 - Idee: Putzplan reihum zwischen Mitgliedern (wer ist diese Woche dran), anzeigen in „Heute“.
 
-#### D) Notizen
+#### D) Notizen (Plan und Umsetzung in 6.10)
 - Zeichnen in Notizen, gut kombinierbar mit Text und Bildern. Ist dafür ein neues Paket nötig, vorher fragen.
 - Links zu Webseiten und YouTube einfügen, gut erkennbar und antippbar.
 - Jede Notiz bekommt eine Farbe, die in der Übersicht sichtbar ist.

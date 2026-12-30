@@ -5,7 +5,7 @@ import { useImage } from '@/shared/files/useImage';
 import { t } from '@/shared/i18n';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
-import { isSmallPhoto, photoLook, type PhotoLook } from '../data/photoText';
+import { isDrawing, isSmallPhoto, photoLook, type PhotoLook } from '../data/photoText';
 
 const frame = 'max-h-[70dvh] max-w-full rounded-xl';
 
@@ -21,7 +21,7 @@ export function photoPlace({ width, side }: PhotoLook): string {
 
 /** Foto oder Platzhalter, solange es noch nicht auf diesem Gerät ist */
 export function PhotoImage({ url, alt, sized }: { url: string | null; alt: string; /** füllt die gewählte Breite; sonst höchstens 70 % der Bildschirmhöhe */ sized: boolean }) {
-  if (url) return <img src={url} alt={alt} draggable={false} className={cn('block', sized ? 'h-auto w-full rounded-xl' : frame)} />;
+  if (url) return <img src={url} alt={alt} draggable={false} className={cn('block', sized ? 'h-auto w-full rounded-xl' : frame, isDrawing(alt) && 'border border-border')} />;
   return (
     <span className="flex min-h-28 w-full items-center gap-3 rounded-xl border border-dashed border-border bg-muted px-4 py-3 text-left text-[15px] leading-normal text-muted-foreground">
       <ImageIcon aria-hidden className="size-6 shrink-0" />

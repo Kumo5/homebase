@@ -1,5 +1,6 @@
 import { text } from '@/shared/import/read';
 import type { FileRow, ImportRules } from '@/shared/import/types';
+import { isNoteColor } from './colors';
 import { cleanTags } from './content';
 import { NOTE_TITLE_MAX } from './limits';
 import { isPhotoLine, photoHome, photoPaths, replacePhotos } from './photoText';
@@ -29,6 +30,7 @@ export const importRules: ImportRules = {
       body_md: bodyOf(row, () => null),
       tags: cleanTags(Array.isArray(row.tags) ? row.tags.filter((tag): tag is string => typeof tag === 'string') : []),
       pinned: row.pinned === true,
+      color: isNoteColor(row.color) ? row.color : null,
       visibility: row.visibility,
       moved_to_private: false,
     }),

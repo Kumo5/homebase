@@ -3,7 +3,7 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { HOMEBASE_ID_NAMESPACE } from '@/shared/household/ids';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
 import { t } from '@/shared/i18n';
-import type { PreparedImage } from '@/shared/files/types';
+import type { PreparedFile } from '@/shared/files/types';
 import type { ImportFile } from './file';
 import { uuid } from './read';
 import { Blocked, type BlockReason, type FileRow, type ImportRule, type ImportRules, type ReadContext } from './types';
@@ -330,11 +330,11 @@ export const isChoice = (unit: ImportUnit): boolean =>
 export const defaultSelection = (plan: ImportPlan): Set<string> =>
   new Set([...plan.units.values()].filter((u) => isChoice(u) && u.state === 'new').map((u) => u.key));
 
-export type NewPhoto = { table: string; id: string; path: string; image: PreparedImage };
+export type NewPhoto = { table: string; id: string; path: string; image: PreparedFile };
 
 /** Jedes Foto bekommt einen neuen Namen, wie ein frisch aufgenommenes. Steht es zweimal in derselben Zeile, bleibt es eines. */
 function renamePhotos(photos: ImportFile['photos'], place: (name: string) => string) {
-  const renamed = new Map<string, { path: string; image: PreparedImage }>();
+  const renamed = new Map<string, { path: string; image: PreparedFile }>();
   const next = (path: unknown): string | null => {
     const image = typeof path === 'string' ? photos.get(path) : undefined;
     if (!image) return null;
@@ -472,7 +472,7 @@ export function buildRows(
 export type FilledGaps = {
   /** Vorhandene Zeilen, die ein Foto bekommen */
   changed: { table: string; before: SyncRow; row: SyncRow; path: string }[];
-  files: { path: string; image: PreparedImage }[];
+  files: { path: string; image: PreparedFile }[];
 };
 
 /** Angekreuzte Fotos für vorhandene Einträge. Außer dem Foto ändert sich an ihnen nichts. */

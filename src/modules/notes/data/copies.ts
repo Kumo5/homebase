@@ -31,6 +31,8 @@ export async function onNoteCollision(db: HomebaseDB, mineRow: SyncRow, serverRo
     await dropPhotos(db, lost.body_md, '');
     return verdict;
   }
+  // Von der Farbe weiß dieses Gerät noch gar nichts (Zeile von vor 0026): Dann darf es sie auch nicht löschen
+  if (!mineLoses && mine.color === undefined && server!.color) await db.rows('notes').update(mine.id, { color: server!.color });
   // (auch wenn der Gewinner gelöscht ist: Wer nur abgehakt oder angeheftet hat, hat nichts Neues geschrieben)
   if (winner && sameText(lost, winner)) return verdict;
   const copy = await keepCopy(db, lost, mineLoses ? 'mine' : 'theirs');
@@ -93,6 +95,7 @@ export async function keepCopy(db: HomebaseDB, lost: NoteRow, kind: CopyKind, { 
     body_md: await housePhotos(db, { householdId: lost.household_id, userId: db.userId, visibility }, lost.body_md),
     tags: lost.tags,
   };
+  const color = lost.color ?? null;
   const mark = (await db._meta.get(metaKey(kind, lost.id)))?.value as CopyMark | undefined;
   const previous = mark ? ((await db.rows('notes').get(mark.id)) as NoteRow | undefined) : undefined;
   let copy: NoteRow;
@@ -100,12 +103,12 @@ export async function keepCopy(db: HomebaseDB, lost: NoteRow, kind: CopyKind, { 
   const untouched = previous && !previous.deleted_at && compareTs(previous.updated_at, mark!.updatedAt) === 0;
   if (untouched && grewFrom({ ...previous, title: mark!.title }, lost)) {
     const tags = cleanTags([...content.tags, ...previous.tags]);
-    copy = (await updateRow(db, 'notes', previous.id, { ...content, tags })) as NoteRow;
+    copy = (await updateRow(db, 'notes', previous.id, { ...content, tags, color })) as NoteRow;
   } else {
     copy = (await createRow(
       db,
       'notes',
-      { ...content, pinned: false, visibility, moved_to_private: false },
+      { ...content, color, pinned: false, visibility, moved_to_private: false },
       { userId: db.userId, householdId: lost.household_id },
     )) as NoteRow;
     if (!silent) notify.important(t('notes.copy.kept', { title: lost.title }));

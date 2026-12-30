@@ -1,20 +1,23 @@
-import { lazy, Suspense, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Lock, Plus, Trash2, Users, X, type LucideIcon } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t, type TextKey } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { prepareImage } from '@/shared/files/resizeImage';
+import type { PreparedFile } from '@/shared/files/types';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { Label } from '@/shared/ui/label';
+import { notify } from '@/shared/ui/notify';
 import { cleanTags, deriveTitle } from '../data/content';
 import { defaultVisibility } from '../data/copies';
 import { showError, useNoteDraft, type SaveState } from '../data/hooks';
 import { loadPhotos, storePhoto } from '../data/photos';
-import { newPhotoAlt, PHOTO_MAX_SIDE, photoLine } from '../data/photoText';
+import { photoLine } from '../data/photoText';
 import { canMakePrivate, setVisibility, type Visibility } from '../data/repository';
 import { NOTE_BODY_MAX, NOTE_TITLE_MAX, TAG_MAX, TAGS_MAX, type NoteRow } from '../data/tables';
+
+import { NoteColors } from './NoteColors';
 
 /** Erst mit dem Öffnen geladen: Der Editor ist groß, die Übersicht braucht ihn nicht */
 const RichTextField = lazy(() => import('./RichTextField'));
@@ -68,17 +71,22 @@ export function NoteEditor({
     if ((await editor.flush()) && !editor.movedAway()) onDone(!editor.leavesNothing());
   }
 
-  async function addPhoto(file: File): Promise<string> {
-    const image = await prepareImage(file, PHOTO_MAX_SIDE);
-    return storePhoto(db, { userId, householdId, visibility: visibility.current }, image);
-  }
+  const store = useCallback(
+    (file: PreparedFile) => storePhoto(db, { userId, householdId, visibility: visibility.current }, file),
+    [db, userId, householdId],
+  );
 
   /** Mit der Zurück-Taste gegangen, bevor das Foto fertig war: Es kommt ans Ende der Notiz */
-  function addLatePhoto(path: string) {
-    const text = editor.current().body_md;
-    const body_md = `${text}${text.trim() ? '\n\n' : ''}${photoLine(path, newPhotoAlt(t('notes.photo')))}`;
-    if ([...body_md].length <= NOTE_BODY_MAX) editor.change({ body_md });
-  }
+  const { current } = editor;
+  const addLatePhoto = useCallback(
+    (path: string, alt: string) => {
+      const text = current().body_md;
+      const body_md = `${text}${text.trim() ? '\n\n' : ''}${photoLine(path, alt)}`;
+      if ([...body_md].length <= NOTE_BODY_MAX) change({ body_md });
+      else notify.error(t('notes.save.tooLong'));
+    },
+    [current, change],
+  );
 
   async function changeVisibility(next: Visibility) {
     try {
@@ -167,13 +175,20 @@ export function NoteEditor({
             value={draft.body_md}
             onChange={(body_md) => change({ body_md })}
             autoFocus={!note}
-            onAddPhoto={addPhoto}
+            onStore={store}
             onPreparing={(work) => {
-              photos.current = work;
+              photos.current = Promise.all([photos.current, work]).then(() => undefined);
             }}
             onLatePhoto={addLatePhoto}
           />
         </Suspense>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <p id={`${bodyId}-color`} className="text-[15px] font-medium">
+          {t('notes.color')}
+        </p>
+        <NoteColors labelId={`${bodyId}-color`} value={editor.color} onChange={editor.chooseColor} />
       </div>
 
       <TagField tags={draft.tags} known={knownTags} onChange={(tags) => change({ tags })} />

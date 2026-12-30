@@ -17,6 +17,8 @@ export type WidgetItem = {
   private?: string | false;
   /** Text für Bildschirmleser zum roten Punkt */
   urgent?: string | false;
+  /** Punkt vor dem Text in einer selbst gewählten Farbe (Notizen), mit Text für Bildschirmleser */
+  dot?: { color: string; label: string } | null;
 };
 
 /** So viele werden höchstens gezeichnet, mehr passt in kein Widget (Groß am iPad hat rund 440 px Höhe) */
@@ -143,6 +145,12 @@ function WidgetRow({ item, lines = MAX_LINES }: { item: WidgetItem; lines?: numb
   return (
     <>
       <span className="flex items-start gap-2">
+        {item.dot ? (
+          <>
+            <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.dot.color }} />
+            <span className="sr-only">{item.dot.label}</span>
+          </>
+        ) : null}
         <span className="line-clamp-4 min-w-0 flex-1 leading-[22px] [overflow-wrap:anywhere]" style={{ WebkitLineClamp: lines }}>
           {item.text}
         </span>

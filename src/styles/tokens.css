@@ -51,6 +51,7 @@
   --prio-lila: #77508f;
   --prio-grau: #5e6760;
   --on-accent: #ffffff;
+  --tint-muted: #414943; /* zweite Schriftfarbe auf gefärbten Notizkarten (notes/data/extras.test.ts) */
 
   /* Form */
   --radius: 12px;
@@ -105,6 +106,7 @@
   --prio-lila: color-mix(in oklab, #77508f 55%, white);
   --prio-grau: #9aa49c;
   --on-accent: #161816;
+  --tint-muted: #c6cdc6;
 
   --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
   --overlay: rgb(0 0 0 / 0.55);

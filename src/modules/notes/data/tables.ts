@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SyncRow, SyncTableConfig } from '@/shared/sync/types';
+import { isNoteColor } from './colors';
 import { onNoteCollision } from './copies';
 import { NOTE_BODY_MAX, NOTE_TITLE_MAX } from './limits';
 
@@ -22,6 +23,8 @@ const content = {
   /** gilt für alle, die die Notiz sehen */
   pinned: z.boolean(),
   visibility: z.enum(['household', 'private']),
+  /** Name oder #rrggbb (0026); fehlt in Zeilen, die vor der Farbe auf dieses Gerät kamen */
+  color: z.string().nullish(),
   /** Rest einer gemeinsamen Notiz, die jemand privat gestellt hat (bleibt endgültig gelöscht, docs/SYNC.md 4b) */
   moved_to_private: z.boolean(),
   deleted_at: timestamp.nullable(),
@@ -43,7 +46,7 @@ export const noteSchema = z
   .refine(movedIsDeleted);
 
 /** Prüft eine Notiz vor dem lokalen Speichern: So bleibt nichts im Gerät hängen, was der Server ablehnen würde. */
-export const noteWriteSchema = z.looseObject(content).refine(movedIsDeleted);
+export const noteWriteSchema = z.looseObject({ ...content, color: z.string().refine(isNoteColor).nullish() }).refine(movedIsDeleted);
 
 export type NoteRow = z.infer<typeof noteSchema>;
 

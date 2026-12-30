@@ -2,20 +2,13 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
-import { notify } from '@/shared/ui/notify';
 import { removeFromTable } from '../rich/table';
+import { undoRemoval } from './undoRemoval';
 
 /** Zeilen und Spalten; erscheint nur, solange man in einer Tabelle schreibt */
 export function TableBar({ editor }: { editor: Editor }) {
   function remove(what: 'row' | 'column' | 'table') {
-    if (!removeFromTable(editor, what)) return;
-    const after = editor.state.doc;
-    notify.undo(t(`notes.table.removed.${what}`), () => {
-      if (editor.isDestroyed) return;
-      // Nach weiteren Änderungen nähme „Rückgängig“ etwas anderes zurück
-      if (editor.state.doc.eq(after)) editor.commands.undo();
-      else notify.important(t('notes.table.undoLate'));
-    });
+    if (removeFromTable(editor, what)) undoRemoval(editor, t(`notes.table.removed.${what}`));
   }
   const actions = [
     { key: 'addRow', icon: Plus, text: 'notes.table.row', run: () => editor.chain().focus().addRowAfter().run() },

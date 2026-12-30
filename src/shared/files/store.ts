@@ -2,7 +2,7 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { notifyLocalChange, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
 import type { SyncRow } from '@/shared/sync/types';
-import type { ImageDraft, PreparedImage } from './types';
+import type { ImageDraft, PreparedFile, PreparedImage } from './types';
 
 /**
  * Lokale Seite der Dateien: neue Bilder ablegen, Löschungen vormerken, Bild an einer Zeile setzen.
@@ -26,13 +26,13 @@ export function newFilePath(householdId: string, folder: FileFolder, ext: Prepar
 }
 
 /** Neue Datei lokal ablegen und zum Hochladen vormerken */
-export async function storeNewFile(db: HomebaseDB, path: string, image: PreparedImage, now = new Date()): Promise<void> {
+export async function storeNewFile(db: HomebaseDB, path: string, image: PreparedFile, now = new Date()): Promise<void> {
   await putNewFile(db, path, image, now);
   notifyLocalChange();
 }
 
 /** Wie storeNewFile, für Aufrufer mit eigener Transaktion */
-export function putNewFile(db: HomebaseDB, path: string, image: Pick<PreparedImage, 'data' | 'type'>, now: Date) {
+export function putNewFile(db: HomebaseDB, path: string, image: Pick<PreparedFile, 'data' | 'type'>, now: Date) {
   return db._files.put({
     path,
     data: image.data,

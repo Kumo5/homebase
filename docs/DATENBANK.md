@@ -311,6 +311,7 @@ dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `sup
 `0023` (350–387): Rezepte, Zutaten, Essensplan, Fotos beim Haushalt-Löschen. Probelauf 2026-12-25: 387/387 grün, danach angewendet.
 `0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`. Probelauf 2026-12-28: 400/400 grün, danach angewendet.
 `0025` (401–419): Wochendienst. Probelauf 2026-12-30 in einem Durchgang, 419/419 grün; angewendet am 2026-12-30.
+`0026` (420–440): Farben und Aufnahmen in Notizen. Probelauf 2026-12-30 in einem Durchgang, 440/440 grün; Notfall-SQL komplett geprobt, alter Stand exakt wiederhergestellt.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -415,6 +416,8 @@ Hakt jemand eine inzwischen gemeinsame Aufgabe an einem Gerät ab, das sie noch 
 (nur wer und wann, kein Text).
 
 ### Notizen (`0018_notizen`, angewendet am 2026-12-22)
+Seit `0026_notizen_farbe_aufnahmen` (noch nicht angewendet) gibt es `color`: leer, einer von sechs Namen oder `#rrggbb` in Kleinbuchstaben (`notes_farbe_gueltig`). Eine privat gestellte Notiz verliert auf dem Server auch die Farbe.
+Rückweg: `supabase/notfall/0026_zuruecksetzen.sql` (Farben gehen dabei verloren).
 | Tabelle | Zusätzliche Spalten |
 |---|---|
 | `notes` | `title` (1–200 Zeichen), `body_md` (Markdown, höchstens 50.000), `tags text[]` (höchstens 10 zu je 30; der Server entfernt Leere und Doppelte), `pinned` (gilt für alle, die die Notiz sehen), `visibility`, `moved_to_private` |
@@ -495,7 +498,7 @@ Die „offline verfügbar“-Markierung ist eine rein lokale Einstellung je Ger�
 - Spalten `items.image_path` und `categories.image_path` (leer = kein Bild bzw. Symbol). Prüfregel
   `…_bild_im_eigenen_haushalt`: der Pfad muss zum Haushalt der Zeile gehören (`coalesce(…, false)`, damit ein
   falsch geformter Pfad nicht durchrutscht).
-- Bucket-Limits: max. **2 MB** je Datei, erlaubte Typen: WebP, JPEG, PNG. Bilder werden vorher im Browser auf
+- Bucket-Limits: seit `0026` max. **5 MB** je Datei, erlaubte Typen: WebP, JPEG, PNG, dazu `audio/mp4` und `audio/webm` (nur in den Ordnern der Notizen, siehe `note_file_household`). Bilder hält die App weiter bei 2 MB. Bilder werden vorher im Browser auf
   max. **800 px** verkleinert (WebP, in Safari JPEG) und sind meist nur 5–80 KB groß.
 - Free Plan: insgesamt 1 GB Speicher, deshalb sparsam. Ersetzte/entfernte Bilder löscht die App nach
   7 Tagen selbst, wenn keine Zeile mehr darauf zeigt (`docs/SYNC.md` Abschnitt 7a).

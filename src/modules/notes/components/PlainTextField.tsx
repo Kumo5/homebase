@@ -1,4 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type ChangeEvent, type Ref } from 'react';
+import type { PreparedFile } from '@/shared/files/types';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -12,12 +13,12 @@ export type BodyFieldProps = {
   value: string;
   onChange: (value: string) => void;
   autoFocus: boolean;
-  /** legt ein Foto auf dem Gerät ab und nennt seinen Pfad (nur im gestalteten Textfeld) */
-  onAddPhoto: (file: File) => Promise<string>;
+  /** legt ein Foto, eine Zeichnung oder eine Aufnahme auf dem Gerät ab und nennt den Pfad (nur im gestalteten Textfeld) */
+  onStore: (file: PreparedFile) => Promise<string>;
   /** Läuft, bis die gewählten Fotos im Text stehen; so lange warten „Fertig“, Umstellen und Löschen */
   onPreparing: (work: Promise<void>) => void;
   /** Der Editor war schon zu, als das Foto fertig war */
-  onLatePhoto: (path: string) => void;
+  onLatePhoto: (path: string, alt: string) => void;
   /** Fokus von außen (Eingabetaste im Titel) */
   ref?: Ref<{ focus: () => void }>;
 };

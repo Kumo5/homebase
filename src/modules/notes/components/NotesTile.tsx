@@ -5,7 +5,9 @@ import type { TileProps } from '@/shared/modules/types';
 import { HomeTile, HomeTileSkeleton, TileAction, TileCard, TileCards, TileFrame, TileLink, TileLock, TileNote, TileText } from '@/shared/ui/home-tile';
 import { useNotes } from '../data/hooks';
 import { cn } from '@/shared/lib/utils';
+import { noteTint, rawColor } from '../data/colors';
 import { preview, tileNotes } from '../data/views';
+import { colorName, NoteDot } from './NoteColors';
 
 /** Kachel „Notizen“ (Regel in docs/DESIGN.md): Angeheftetes, Tipp öffnet es. Privates trägt ein Schloss. Breit und Groß zeigen auch den Anfang des Textes. */
 export default function NotesTile({ size }: TileProps) {
@@ -43,9 +45,10 @@ export default function NotesTile({ size }: TileProps) {
         {notes.length ? (
           <TileCards size={size} label={t('notes.tile.pinned')} items={notes} itemKey={(note) => note.id}>
             {(note) => (
-              <TileCard to={`/notizen?notiz=${note.id}`} className="gap-2 p-4">
+              <TileCard to={`/notizen?notiz=${note.id}`} style={noteTint(note.color).style} className={cn('gap-2 p-4', noteTint(note.color).className)}>
                 <span className="flex items-start gap-2">
                   <span className="line-clamp-2 min-w-0 flex-1 leading-[22px] font-semibold [overflow-wrap:anywhere]">{note.title}</span>
+                  {rawColor(note.color) ? <span className="sr-only">, {t('notes.color.is', { color: colorName(note.color!) })}</span> : null}
                   {note.visibility === 'private' ? <TileLock label={t('notes.private')} /> : null}
                 </span>
                 <span className={cn('text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]', size === 'large' ? 'line-clamp-8' : 'line-clamp-5')}>{preview(note)}</span>
@@ -63,6 +66,7 @@ export default function NotesTile({ size }: TileProps) {
     <HomeTile {...head} label={t('notes.tile.pinned')} items={notes} itemKey={(note) => note.id} empty={t('notes.tile.none')} more="/notizen">
       {(note) => (
         <TileLink to={`/notizen?notiz=${note.id}`}>
+          <NoteDot color={note.color} />
           <TileText>{note.title}</TileText>
           {note.visibility === 'private' ? <TileLock label={t('notes.private')} /> : null}
         </TileLink>

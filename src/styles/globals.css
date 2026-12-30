@@ -198,3 +198,15 @@
     display: none;
   }
 }
+
+/* Gefärbte Notiz (notes/data/colors.ts): Fläche und Rand als Töne für beide Designs, die Schrift darauf etwas kräftiger */
+.note-tint {
+  background-color: var(--tint-light);
+  border-color: var(--edge-light);
+  --muted-foreground: var(--tint-muted);
+  --mod-notes: var(--tint-muted);
+}
+.dark .note-tint {
+  background-color: var(--tint-dark);
+  border-color: var(--edge-dark);
+}

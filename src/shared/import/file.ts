@@ -1,8 +1,7 @@
 import { EXPORT_FORMAT, EXPORT_VERSION } from '@/shared/db/exportData';
 import { AppError } from '@/shared/errors/errors';
-import { checkPhoto } from '@/shared/files/photoCheck';
-import { IMAGE_MAX_BYTES } from '@/shared/files/resizeImage';
-import type { PreparedImage } from '@/shared/files/types';
+import { AUDIO_MAX_BYTES, checkFile } from '@/shared/files/photoCheck';
+import type { PreparedFile } from '@/shared/files/types';
 import { openZip, type ZipEntry } from '@/shared/lib/zip';
 import { uuid } from './read';
 import type { FileRow } from './types';
@@ -20,7 +19,7 @@ export type ImportFile = {
   householdId: string;
   tables: ReadonlyMap<string, FileRow[]>;
   /** Pfad → Foto; leer bei einer JSON-Datei */
-  photos: ReadonlyMap<string, PreparedImage>;
+  photos: ReadonlyMap<string, PreparedFile>;
   /** Fotos in der Datei, die sich nicht lesen lassen */
   brokenPhotos: number;
 };
@@ -87,10 +86,10 @@ export async function readBackup(file: Blob): Promise<ImportFile> {
   const folder = texts[0]!.name.replace(/[^/]*$/, '') + PHOTO_FOLDER + '/';
   const found = entries.flatMap((entry): [string, ZipEntry][] => (entry.name.startsWith(folder) && !entry.name.endsWith('/') ? [[entry.name.slice(folder.length), entry]] : []));
   if (found.reduce((sum, [, entry]) => sum + entry.size, 0) > MAX_PHOTO_BYTES) throw new AppError('import.error.tooBig');
-  const photos = new Map<string, PreparedImage>();
+  const photos = new Map<string, PreparedFile>();
   let brokenPhotos = 0;
   for (const [path, entry] of found) {
-    const photo = await entry.read(IMAGE_MAX_BYTES).then(checkPhoto, () => null);
+    const photo = await entry.read(AUDIO_MAX_BYTES).then((bytes) => checkFile(path, bytes), () => null);
     if (photo) photos.set(path, photo);
     else brokenPhotos++;
   }

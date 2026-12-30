@@ -2,7 +2,7 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { AppError } from '@/shared/errors/errors';
 import type { FileSync } from '@/shared/files/fileSync';
 import { cancelFileDelete, copyFile, holdFile, releaseFile, scheduleFileDelete, storeNewFile } from '@/shared/files/store';
-import type { PreparedImage } from '@/shared/files/types';
+import type { PreparedFile } from '@/shared/files/types';
 import { photoHome, photoPaths, replacePhotos } from './photoText';
 import { NOTE_BODY_MAX } from './limits';
 
@@ -16,7 +16,7 @@ export type PhotoPlace = { householdId: string; userId: string; visibility: 'pri
  * Neues Foto ablegen, sofort sichtbar und später hochgeladen. Bis die Notiz damit gespeichert ist, gilt es als
  * ungebraucht und verschwände nach der üblichen Wartezeit wieder.
  */
-export async function storePhoto(db: HomebaseDB, place: PhotoPlace, image: PreparedImage, now = new Date()): Promise<string> {
+export async function storePhoto(db: HomebaseDB, place: PhotoPlace, image: PreparedFile, now = new Date()): Promise<string> {
   const path = photoHome(`${crypto.randomUUID()}.${image.ext}`, place);
   await db.transaction('rw', [db._files, db._file_deletes], async () => {
     await scheduleFileDelete(db, path, now.getTime());

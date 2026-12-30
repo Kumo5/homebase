@@ -44,7 +44,8 @@ export const pastTime = (value: unknown, now: Date): string | null => {
 
 /** Foto in `image_path`; `stamp` = Spalte mit dem Aufnahmezeitpunkt */
 export const imagePhoto = (folder: FileFolder, stamp?: string): PhotoRule => ({
-  paths: (row) => (typeof row.image_path === 'string' ? [row.image_path] : []),
+  // Aufnahmen gibt es nur in Notizen
+  paths: (row) => (typeof row.image_path === 'string' && !/\.(?:m4a|webm)$/.test(row.image_path) ? [row.image_path] : []),
   fields(file, next, ctx) {
     const path = next(file.image_path);
     return path ? { image_path: path, ...(stamp ? { [stamp]: pastTime(file[stamp], ctx.now) } : {}) } : {};

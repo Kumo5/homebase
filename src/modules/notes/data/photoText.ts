@@ -1,15 +1,19 @@
+import { t } from '@/shared/i18n';
+
 /**
  * Fotos im Text einer Notiz: jedes steht als `![Foto](datei:<pfad>)` allein auf einer Zeile. Andere Bilder (`https:` …) sind
  * keine Fotos der App und werden nie geladen. Pfade wie in Migration 0019:
  *   <haushalt>/notizen/<uuid>.<endung>           Fotos gemeinsamer Notizen
  *   <haushalt>/privat/<person>/<uuid>.<endung>   Fotos privater Notizen
+ * Zeichnungen und Aufnahmen (0026, Endung m4a oder webm) gehen denselben Weg, nur mit anderer Beschreibung:
+ * `![Zeichnung, 100 Prozent](datei:…)`, `![Aufnahme, 83 Sekunden](datei:…)`.
  */
 export const PHOTOS_MAX = 20;
 /** Größer als die Artikelfotos: Schrift auf dem Foto soll lesbar bleiben */
 export const PHOTO_MAX_SIDE = 1600;
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const PATH = `${ID}/(?:notizen|privat/${ID})/${ID}\\.(?:webp|jpg|png)`;
+const PATH = `${ID}/(?:notizen|privat/${ID})/${ID}\\.(?:webp|jpg|png|m4a|webm)`;
 const LINK = new RegExp(`\\]\\(datei:(${PATH})\\)`, 'g');
 const ADDRESS = new RegExp(`^datei:(${PATH})$`);
 const LINE = new RegExp(`^[ \\t]*!\\[[^\\]\\n]*\\]\\(datei:${PATH}\\)[ \\t]*$`);
@@ -18,6 +22,8 @@ export const isPhotoPath = (path: unknown): path is string => typeof path === 's
 
 /** Pfad aus der Adresse eines Bildes; null = kein Foto der App */
 export const photoFromAddress = (address: unknown): string | null => (typeof address === 'string' && ADDRESS.exec(address)?.[1]) || null;
+
+export const isAudioPath = (path: string) => /\.(?:m4a|webm)$/.test(path);
 
 /** Wofür das Foto steht. Mehr als Buchstaben, Ziffern und einfache Satzzeichen gibt es darin nicht. */
 export const isPlainAlt = (alt: string) => /^[\p{L}\p{N} .,-]*$/u.test(alt);
@@ -51,6 +57,13 @@ export const withPhotoLook = (alt: string, { width, side }: PhotoLook): string =
 /** So kommen neue Fotos in die Notiz: wie nach einem Tipp auf „Mittel“ */
 export const newPhotoAlt = (label: string): string => withPhotoLook(label, { width: PHOTO_SIZES.medium, side: 'links' });
 
+/** Selbst gezeichnet: Weiterzeichnen ersetzt das Bild. Auf einem gewöhnlichen Foto entsteht dagegen ein zweites. */
+export const isDrawing = (alt: string): boolean => [t('notes.drawing'), t('notes.painted')].includes(photoLook(alt).label);
+
+/** Die Dauer steht im Text: So ist sie bekannt, ohne die Aufnahme zu laden */
+export const audioAlt = (seconds: number): string => `${t('notes.audio')}, ${Math.max(1, Math.round(seconds))} Sekunden`;
+export const audioSeconds = (alt: string): number => Number(/, (\d{1,4}) Sekunden$/.exec(alt)?.[1] ?? 0);
+
 /** Kleine Fotos haben überall Text neben sich, mittlere nur, wo genug Platz ist */
 export const isSmallPhoto = (width: number) => width < 40;
 
@@ -59,6 +72,19 @@ export const hasSidePhoto = (body: string) => /, (?:links|rechts), (?:[2-4]\d|50
 
 export const photoLine = (path: string, alt: string) => `![${alt}](datei:${path})`;
 export const isPhotoLine = (line: string) => LINE.test(line);
+
+/** Beschreibung beim Kopieren innerhalb der App: nur, was die App selbst vergibt */
+export function cleanAlt(path: string, alt: string): string {
+  if (isAudioPath(path)) return audioAlt(audioSeconds(alt));
+  return withPhotoLook(isDrawing(alt) ? photoLook(alt).label : t('notes.photo'), photoLook(alt));
+}
+
+/** Wie eine Notiz heißt, die nur aus einem Foto, einer Zeichnung oder einer Aufnahme besteht; null = nichts davon */
+export function pictureTitle(body: string): string | null {
+  const [, alt = '', path] = new RegExp(`!\\[([^\\]\\n]*)\\]\\(datei:(${PATH})\\)`).exec(body) ?? [];
+  if (!path) return null;
+  return isAudioPath(path) ? t('notes.audio') : isDrawing(alt) ? photoLook(alt).label : t('notes.photo');
+}
 
 /** Alle Fotos im Text, jedes einmal */
 export const photoPaths = (body: string): string[] => [...new Set([...body.matchAll(LINK)].map((m) => m[1]!))];

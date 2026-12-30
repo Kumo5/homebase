@@ -45,8 +45,11 @@ export type FileTransport = {
   remove(path: string): Promise<void>;
 };
 
+/** Datei, bereit zum Speichern: Bild oder Aufnahme (nur in Notizen, 0026) */
+export type PreparedFile = { data: ArrayBuffer; type: string; ext: 'webp' | 'jpg' | 'png' | 'm4a' | 'webm' };
+
 /** Verkleinertes Bild, bereit zum Speichern */
-export type PreparedImage = { data: ArrayBuffer; type: string; ext: 'webp' | 'jpg' | 'png' };
+export type PreparedImage = PreparedFile & { ext: 'webp' | 'jpg' | 'png' };
 
 /**
  * Was ein Dialog mit dem Bild vorhat (erst beim Speichern ausgeführt):

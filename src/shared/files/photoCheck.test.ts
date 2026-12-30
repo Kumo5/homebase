@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { checkPhoto } from './photoCheck';
+import { AUDIO_MAX_BYTES, checkFile, checkPhoto } from './photoCheck';
 
 const bytes = (...parts: (string | number[])[]) => new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
 /** kleinstes Byte zuerst / größtes zuerst */
@@ -34,4 +34,18 @@ it('lehnt zu Großes, Fremdes und Abgeschnittenes ab', () => {
   const heavy = new Uint8Array(2 * 1024 * 1024 + 1);
   heavy.set(webp(10, 10));
   expect(checkPhoto(heavy)).toBeNull();
+});
+
+it('Aufnahmen: Inhalt und Endung müssen zusammenpassen', () => {
+  const mp4 = bytes([0, 0, 0, 24], 'ftypmp42', [0, 0]);
+  const webm = bytes([0x1a, 0x45, 0xdf, 0xa3], [0, 0, 0, 0, 0, 0, 0, 0]);
+  expect(checkFile('a.m4a', mp4)).toMatchObject({ type: 'audio/mp4', ext: 'm4a' });
+  expect(checkFile('a.webm', webm)).toMatchObject({ type: 'audio/webm', ext: 'webm' });
+  expect(checkFile('a.webp', mp4)).toBeNull();
+  expect(checkFile('a.m4a', png(10, 10))).toBeNull();
+  expect(checkFile('a.m4a', bytes('<html><script>'))).toBeNull();
+  expect(checkFile('a.webp', webp(10, 10))).toMatchObject({ ext: 'webp' });
+  const big = new Uint8Array(AUDIO_MAX_BYTES + 1);
+  big.set(webm);
+  expect(checkFile('a.webm', big)).toBeNull();
 });

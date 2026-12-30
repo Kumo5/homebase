@@ -110,6 +110,8 @@ export function plainText(body: string, unescape = true): string {
 export function withoutTitleLine(title: string, body: string): string {
   const [line] = /[^\n]*\S[^\n]*/.exec(body) ?? [];
   if (!line || ITEM.test(line) || /^\s*[`~|>]/.test(line) || (plainText(line) !== title && plainText(line, false) !== title)) return body;
+  // Ein Link muss zum Antippen stehen bleiben
+  if (/\]\(|https?:\/\/|www\./i.test(line)) return body;
   // Die Zeile darunter macht sie zur Überschrift oder zum Tabellenkopf: dann lieber doppelt als kaputt
   if (/^[\s|:=-]*[=-][\s|:=-]*$/.test(body.slice(body.indexOf(line) + line.length + 1).split('\n')[0]!)) return body;
   return body.replace(line, () => ' '.repeat(line.length));
@@ -202,4 +204,46 @@ export function continueList(text: string, caret: number): Edit | null {
   const mark = number ? `${Number(number[1]) + 1}${number[2]}` : item[2]!;
   const prefix = `${item[1]}${mark} ${item[4] === undefined ? '' : '[ ] '}`;
   return { text: text.slice(0, caret) + prefix + text.slice(caret), start: caret + prefix.length, end: caret + prefix.length };
+}
+
+/**
+ * Steht ein Link allein in einer Zeile, bekommt er eine eigene Fläche (LinkCard). Nur in gewöhnlichen Absätzen: In Listen, Zitaten
+ * und Tabellen bleibt er ein Link im Text.
+ */
+export function rehypeLinkCards() {
+  const isSpace = (node: HtmlNode) => node.type === 'text' && !node.value?.trim();
+  const cardOf = (line: HtmlNode[]): HtmlNode | null => {
+    const [only, ...more] = line.filter((node) => !isSpace(node));
+    const href = only?.tagName === 'a' && !more.length ? (only.properties as { href?: unknown } | undefined)?.href : null;
+    // Ein Foto als Link hätte keinen Text
+    if (typeof href !== 'string' || !/^https?:\/\//i.test(href) || !hasText(only!)) return null;
+    return { ...only!, properties: { ...only!.properties, dataCard: 'true' } };
+  };
+  const hasText = (node: HtmlNode): boolean => (node.type === 'text' ? Boolean(node.value?.trim()) : (node.children ?? []).some(hasText));
+  return (tree: HtmlNode) => {
+    tree.children = tree.children?.flatMap((block) => {
+      if (block.tagName !== 'p') return [block];
+      const lines: HtmlNode[][] = [[]];
+      for (const node of block.children ?? []) {
+        if (node.tagName === 'br') lines.push([]);
+        else lines.at(-1)!.push(node);
+      }
+      if (!lines.some(cardOf)) return [block];
+      const result: HtmlNode[] = [];
+      let text: HtmlNode[] = [];
+      const close = () => {
+        if (text.some((node) => node.tagName !== 'br' && !isSpace(node))) result.push({ ...block, children: text });
+        text = [];
+      };
+      for (const line of lines) {
+        const card = cardOf(line);
+        if (card) {
+          close();
+          result.push(card);
+        } else text.push(...(text.length ? [{ type: 'element', tagName: 'br', properties: {}, children: [] }] : []), ...line);
+      }
+      close();
+      return result;
+    });
+  };
 }

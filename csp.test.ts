@@ -25,6 +25,7 @@ describe('Content-Security-Policy', () => {
   it('Fotos über blob: und data:, kein eval, sonst alles zu', () => {
     const policy = contentSecurityPolicy(html, undefined);
     expect(part(policy, 'img-src')).toBe("img-src 'self' blob: data:");
+    expect(part(policy, 'media-src')).toBe('media-src blob:');
     expect(policy).toContain("default-src 'none'");
     expect(policy).not.toContain('unsafe-eval');
   });

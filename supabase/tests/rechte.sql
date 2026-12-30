@@ -184,11 +184,11 @@ declare
   falsch jsonb;                       -- unbrauchbare Stufen (0021)
 begin
   -- ---------------------------------------------------------------- Bucket (0007), noch mit Admin-Rechten geprüft
-  perform pg_temp.pruefe((select not public and file_size_limit = 2097152
-      and allowed_mime_types @> array['image/webp', 'image/jpeg', 'image/png']
-      and cardinality(allowed_mime_types) = 3
+  perform pg_temp.pruefe((select not public and file_size_limit = 5242880
+      and allowed_mime_types @> array['image/webp', 'image/jpeg', 'image/png', 'audio/mp4', 'audio/webm']
+      and cardinality(allowed_mime_types) = 5
       from storage.buckets where id = 'homebase-files'),
-    '73 Bucket homebase-files ist privat, höchstens 2 MB, nur WebP/JPEG/PNG');
+    '73 Bucket homebase-files ist privat, höchstens 5 MB, nur WebP/JPEG/PNG und seit 0026 MP4-/WebM-Audio');
 
   -- ---------------------------------------------------------------- A richtet sich ein (Erststart)
   perform pg_temp.als(a);
@@ -3836,6 +3836,157 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 419 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0026: Farben und Aufnahmen in Notizen. Eigene Testnutzer P (Eigentümerin), Q (Mitglied), R (Gast) und S (fremd)
+-- -----------------------------------------------------------------------------------------------------
+reset role;
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', ('88888888-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'test-klang-' || n || '@homebase.invalid', '{}', '{}', now(), now() from generate_series(1, 4) n;
+
+do $$
+declare
+  p  uuid := '88888888-0000-4000-8000-000000000001';
+  q  uuid := '88888888-0000-4000-8000-000000000002';
+  r  uuid := '88888888-0000-4000-8000-000000000003';
+  s  uuid := '88888888-0000-4000-8000-000000000004';
+  h  uuid := gen_random_uuid();
+  g  uuid := gen_random_uuid();   -- gemeinsame Notiz von P
+  x  uuid := gen_random_uuid();   -- private Notiz von P
+  m  uuid := gen_random_uuid();   -- Notiz, die P vor dem ersten Hochladen privat gestellt hat
+  gg text; gw text; pp text; pq text;  -- gemeinsame Aufnahmen (m4a, webm), private von P und Q
+  cq text; cr text;
+  f  text;
+  n  int;
+  v  jsonb;
+begin
+  perform pg_temp.als(p);
+  perform homebase.create_household(h, 'Klang');
+  cq := homebase.create_invitation(h, 'member', 7, null) ->> 'code';
+  cr := homebase.create_invitation(h, 'guest', 7, null) ->> 'code';
+  perform pg_temp.als(q);
+  perform homebase.accept_invitation(cq, 'Kim');
+  perform pg_temp.als(r);
+  perform homebase.accept_invitation(cr, 'Robin');
+
+  -- ---------------------------------------------------------------- Farbe
+  perform pg_temp.als(p);
+  insert into homebase.notes (id, household_id, title, visibility) values (g, h, 'Gemeinsam', 'household'), (x, h, 'Privat', 'private');
+  perform pg_temp.pruefe((select count(*) from homebase.notes where id in (g, x) and color is null) = 2, '420 ohne Angabe hat eine Notiz keine Farbe');
+  foreach f in array array['rot', 'orange', 'gelb', 'gruen', 'blau', 'lila', '#1a2b3c', '#ffffff', null] loop
+    update homebase.notes set color = f, updated_at = updated_at + interval '1 second' where id = x;
+    perform pg_temp.pruefe((select color is not distinct from f from homebase.notes where id = x), '421 gültige Farbe wird gespeichert');
+  end loop;
+  foreach f in array array['', 'grau', 'Rot', '#fff', '#1A2B3C', '#12345g', '#1234567', '1a2b3c', '#1a2b3c' || chr(10), 'red;--', 'url(x)', 'var(--card)'] loop
+    begin
+      update homebase.notes set color = f, updated_at = updated_at + interval '1 second' where id = x;
+      raise exception 'FEHLER: 422 ungültige Farbe muss abgelehnt werden: %', f;
+    exception when check_violation then null;
+    end;
+  end loop;
+  update homebase.notes set color = 'blau', updated_at = pg_temp.z('2100-01-01') where id in (g, x);
+
+  -- Eine alte App kennt die Spalte nicht: Ihr Upload lässt die Farbe stehen
+  insert into homebase.notes (id, household_id, title, updated_at) values (g, h, 'Gemeinsam 2', pg_temp.z('2100-01-02'))
+    on conflict (id) do update set title = excluded.title, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe((select title = 'Gemeinsam 2' and color = 'blau' from homebase.notes where id = g), '423 ein Gerät mit alter App löscht keine Farbe');
+
+  -- Vor dem ersten Hochladen privat gestellt: Auch die Farbe erfährt niemand
+  insert into homebase.notes (id, household_id, title, color, moved_to_private, deleted_at) values (m, h, 'Geheim', 'rot', true, now());
+  perform pg_temp.pruefe((select color is null and title = '–' from homebase.notes where id = m), '424 eine gleich privat gestellte Notiz verrät ihre Farbe nicht');
+
+  perform pg_temp.als(q);
+  update homebase.notes set color = '#112233', updated_at = pg_temp.z('2100-01-03') where id in (g, x);
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 1 and (select color = '#112233' from homebase.notes where id = g) and not exists (select 1 from homebase.notes where id = x),
+    '425 Mitglieder färben gemeinsame Notizen, private sehen sie nicht');
+  perform pg_temp.als(r);
+  update homebase.notes set color = 'rot', updated_at = pg_temp.z('2100-01-04') where id = g;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0 and (select color = '#112233' from homebase.notes where id = g), '426 ein Gast sieht die Farbe, ändert sie aber nicht');
+
+  -- ---------------------------------------------------------------- Aufnahmen
+  gg := h::text || '/notizen/' || gen_random_uuid()::text || '.m4a';
+  gw := h::text || '/notizen/' || gen_random_uuid()::text || '.webm';
+  pp := h::text || '/privat/' || p::text || '/' || gen_random_uuid()::text || '.m4a';
+  pq := h::text || '/privat/' || q::text || '/' || gen_random_uuid()::text || '.webm';
+  perform pg_temp.als(p);
+  insert into storage.objects (bucket_id, name) values ('homebase-files', gg), ('homebase-files', gw), ('homebase-files', pp);
+  perform pg_temp.pruefe((select count(*) from storage.objects where name in (gg, gw, pp)) = 3, '427 Aufnahmen gehen in den gemeinsamen und den eigenen Ordner');
+  -- Überall sonst bleibt es bei Bildern, und andere Audio-Endungen gibt es nicht
+  foreach f in array array[
+    h::text || '/einkauf/' || gen_random_uuid()::text || '.m4a',
+    h::text || '/vorrat/' || gen_random_uuid()::text || '.webm',
+    h::text || '/rezepte/' || gen_random_uuid()::text || '.m4a',
+    h::text || '/notizen/' || gen_random_uuid()::text || '.mp3',
+    h::text || '/notizen/' || gen_random_uuid()::text || '.M4A',
+    h::text || '/notizen/' || gen_random_uuid()::text || '.m4a.html',
+    h::text || '/privat/' || q::text || '/' || gen_random_uuid()::text || '.m4a'] loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('homebase-files', f);
+      raise exception 'FEHLER: 428 Aufnahme am falschen Platz muss abgelehnt werden: %', f;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  update storage.objects set name = h::text || '/notizen/' || gen_random_uuid()::text || '.m4a' where name = pp;
+  get diagnostics n = row_count;
+  perform pg_temp.pruefe(n = 0, '429 eine private Aufnahme lässt sich nicht ins Gemeinsame verschieben');
+
+  perform pg_temp.als(q);
+  insert into storage.objects (bucket_id, name) values ('homebase-files', pq);
+  perform pg_temp.pruefe((select array_agg(name order by name) from storage.objects where name in (gg, gw, pp, pq))
+      = (select array_agg(y order by y) from unnest(array[gg, gw, pq]) y), '430 ein Mitglied hört Gemeinsames und Eigenes, nicht das Private anderer');
+  -- Der Speicher verbietet Löschen per SQL grundsätzlich; hier zählt, dass die Regel fremdes Privates gar nicht erst findet
+  perform pg_temp.pruefe(homebase_private.note_file_owner(pp) = p and homebase_private.note_file_owner(gg) is null, '431 wem eine Aufnahme gehört, steht im Pfad');
+
+  perform pg_temp.als(r);
+  perform pg_temp.pruefe((select count(*) from storage.objects where name in (gg, gw, pp, pq)) = 2, '432 ein Gast hört nur die gemeinsamen Aufnahmen');
+  foreach f in array array[h::text || '/notizen/', h::text || '/privat/' || r::text || '/'] loop
+    begin
+      insert into storage.objects (bucket_id, name) values ('homebase-files', f || gen_random_uuid()::text || '.m4a');
+      raise exception 'FEHLER: 433 ein Gast nimmt nichts auf: %', f;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+
+  perform pg_temp.als(s);
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where name in (gg, gw, pp, pq)) and not exists (select 1 from homebase.notes where household_id = h),
+    '434 Fremde sehen weder Aufnahmen noch Notizen');
+  begin
+    insert into storage.objects (bucket_id, name) values ('homebase-files', h::text || '/notizen/' || gen_random_uuid()::text || '.m4a');
+    raise exception 'FEHLER: 435 Fremde legen keine Aufnahme ab';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+  perform pg_temp.pruefe(not exists (select 1 from storage.objects where name in (gg, gw, pp, pq)), '436 ohne Anmeldung ist nichts zu hören');
+
+  -- Zweiter Faktor
+  execute 'reset role';
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    values (gen_random_uuid(), p, 'Test-Handy', 'totp', 'verified', now(), now(), 'nur-ein-test');
+  perform pg_temp.als_aal(p, 'aal1');
+  begin
+    n := (select count(*) from storage.objects where name in (gg, gw, pp));
+  exception when sqlstate 'PT401' then n := 0;
+  end;
+  perform pg_temp.pruefe(n = 0, '437 ohne den zweiten Faktor bleiben Aufnahmen zu');
+  perform pg_temp.als_aal(p, 'aal2');
+  perform pg_temp.pruefe((select count(*) from storage.objects where name in (gg, gw, pp)) = 3, '438 mit zweitem Faktor wie gewohnt');
+
+  -- Konto löschen: Die private Aufnahme steht auf der Löschliste, Gemeinsames bleibt mit seiner Farbe
+  execute 'reset role';
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  v := homebase_private.account_deletion_files(q);
+  perform pg_temp.pruefe(v ? pq and not v ? gg and not v ? gw and not v ? pp, '439 beim Konto-Löschen kommt nur die eigene private Aufnahme auf die Löschliste');
+  v := pg_temp.abdruck(array[h], q);
+  perform homebase_private.delete_account(q);
+  perform pg_temp.pruefe((select color = '#112233' from homebase.notes where id = g) and v = pg_temp.abdruck(array[h], q),
+    '440 danach hat die gemeinsame Notiz ihre Farbe noch, und kein anderer Haushalt ist verändert');
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+select 'Alle 440 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

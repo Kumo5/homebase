@@ -2,15 +2,19 @@ import { lazy, Suspense, useCallback } from 'react';
 import { Lock, Pencil, Pin, PinOff, Trash2, Users } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { dayLabel, localToday } from '@/shared/lib/days';
+import { cn } from '@/shared/lib/utils';
 import { useToday } from '@/shared/lib/useToday';
 import { useData } from '@/shared/sync/DataProvider';
 import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { PageHeader } from '@/shared/ui/page-header';
+import { rawColor } from '../data/colors';
 import { showError } from '../data/hooks';
 import { checkItem, setPinned } from '../data/repository';
 import { withoutTitleLine } from '../data/markdown';
 import type { NoteRow } from '../data/tables';
+
+import { colorName, NoteDot } from './NoteColors';
 
 const NoteBody = lazy(() => import('./NoteBody'));
 
@@ -47,6 +51,7 @@ export function NoteReader({
     [db, userId, householdId, id, source],
   );
   const isPrivate = note.visibility === 'private';
+  const color = rawColor(note.color);
 
   return (
     <article className="pc:max-w-3xl">
@@ -79,12 +84,18 @@ export function NoteReader({
           ) : undefined
         }
       />
-      <div role="group" aria-label={t('notes.meta')} className="mb-4 border-b border-border pb-3 text-sm text-muted-foreground">
+      <div role="group" aria-label={t('notes.meta')} className={cn('mb-4 border-b border-border pb-3 text-sm text-muted-foreground', color && 'border-b-4')} style={color ? { borderColor: color } : undefined}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {shared || isPrivate ? (
             <span className="inline-flex items-center gap-1.5">
               {isPrivate ? <Lock aria-hidden className="size-4" /> : <Users aria-hidden className="size-4" />}
               {t(isPrivate ? 'notes.private' : 'notes.shared')}
+            </span>
+          ) : null}
+          {color ? (
+            <span className="inline-flex items-center gap-1.5">
+              <NoteDot color={note.color} />
+              <span aria-hidden>{colorName(note.color!)}</span>
             </span>
           ) : null}
           <span>{t('notes.changed', { day: dayLabel(localToday(new Date(note.updated_at)), today) })}</span>

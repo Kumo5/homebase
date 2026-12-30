@@ -1,7 +1,7 @@
 import { t } from '@/shared/i18n';
 import { NOTE_BODY_MAX as BODY_MAX, NOTE_TITLE_MAX as TITLE_MAX } from './limits';
 import { plainText } from './markdown';
-import { ignoringFolders, photoPaths } from './photoText';
+import { ignoringFolders, pictureTitle } from './photoText';
 
 /** Das, was man beim Bearbeiten einer Notiz ändert */
 export type NoteContent = { title: string; body_md: string; tags: string[] };
@@ -33,7 +33,7 @@ export function cleanTags(tags: readonly string[]): string[] {
 /** Titel aus der ersten Textzeile, wenn man keinen eingibt */
 export function deriveTitle(body: string, unescape = true): string {
   const line = plainText(body, unescape).split('\n').find((l) => l.trim());
-  if (!line) return t(photoPaths(body).length ? 'notes.photo' : 'notes.untitled');
+  if (!line) return pictureTitle(body) ?? t('notes.untitled');
   const chars = [...line.trim()];
   return chars.length <= DERIVED_TITLE_MAX ? chars.join('') : `${chars.slice(0, DERIVED_TITLE_MAX - 1).join('').trimEnd()}…`;
 }

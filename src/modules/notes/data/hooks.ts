@@ -6,7 +6,7 @@ import { useData } from '@/shared/sync/DataProvider';
 import { compareTs } from '@/shared/sync/time';
 import { notify } from '@/shared/ui/notify';
 import { EMPTY_NOTE, hasChanges, isBlank, toDraft, type NoteContent } from './content';
-import { createNote, deleteNote, saveContent, type Visibility } from './repository';
+import { createNote, deleteNote, saveContent, setColor, type Visibility } from './repository';
 import type { NoteRow } from './tables';
 import { visibleNotes } from './views';
 
@@ -68,6 +68,7 @@ export function useNoteDraft({
   const { db, userId, householdId } = useData();
   const [draft, setDraft] = useState<NoteContent>(() => (note ? toDraft(note) : EMPTY_NOTE));
   const [visibility, setVisibility] = useState<Visibility>(note?.visibility ?? startVisibility);
+  const [color, showColor] = useState<string | null>(note?.color ?? null);
   const [state, setState] = useState<SaveState>('idle');
   /** Alles, was das Speichern außerhalb des Zeichnens braucht */
   const live = useRef({
@@ -77,6 +78,7 @@ export function useNoteDraft({
     /** Entwurf beim letzten Laden oder Speichern: Ohne Unterschied dazu wird nichts gespeichert */
     opened: draft,
     visibility,
+    color,
     /** gespeicherter Stand, auf dem der Entwurf beruht; null = noch nicht angelegt */
     base: note ? (note as NoteContent) : null,
     savedAt: note?.updated_at ?? '',
@@ -105,7 +107,7 @@ export function useNoteDraft({
       try {
         let saved: NoteRow;
         if (!l.base) {
-          saved = await createNote(db, ctx, { ...content, id: l.id, visibility: l.visibility });
+          saved = await createNote(db, ctx, { ...content, id: l.id, visibility: l.visibility, color: l.color });
         } else {
           const result = await saveContent(db, ctx, l.id, content, l.base);
           saved = result.note;
@@ -170,6 +172,22 @@ export function useNoteDraft({
     setVisibility(next);
   }, []);
 
+  /** Gilt sofort; bei einer noch leeren Notiz mit dem ersten Speichern. Wartet, falls die Notiz gerade erst angelegt wird. */
+  const chooseColor = useCallback(
+    (next: string | null) => {
+      const l = live.current;
+      l.color = next;
+      showColor(next);
+      l.queue = l.queue.then(async (ok) => {
+        // Gelöscht oder umgezogen, während es wartete
+        if (!l.base || l.stopped) return ok;
+        await setColor(db, { userId, householdId }, l.id, next).catch((error: unknown) => showError(error, 'Farbe der Notiz'));
+        return ok;
+      });
+    },
+    [db, userId, householdId],
+  );
+
   // Neue Fassung von außen
   useEffect(() => {
     const l = live.current;
@@ -214,5 +232,7 @@ export function useNoteDraft({
     state,
     visibility: note?.visibility ?? visibility,
     chooseVisibility,
+    color: note ? (note.color ?? null) : color,
+    chooseColor,
   };
 }

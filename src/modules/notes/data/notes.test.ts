@@ -10,7 +10,7 @@ import { cleanContent, cleanTags, deriveTitle, sameText } from './content';
 import { defaultVisibility } from './copies';
 import { applyFormat, continueList, isTooComplex, plainText, setCheck, withoutTitleLine } from './markdown';
 import { loadNote } from '../rich/editor';
-import { checkItem, createNote, deleteNote, restoreNote, saveContent, setPinned, setVisibility } from './repository';
+import { checkItem, createNote, deleteNote, restoreNote, saveContent, setColor, setPinned, setVisibility } from './repository';
 import { noteWriteSchema, notesTables, type NoteRow } from './tables';
 import { activeNotes, allTags, preview, searchNotes, tileNotes } from './views';
 
@@ -115,6 +115,42 @@ describe('Notizen: gleichzeitig geändert', () => {
     expect(await live(a.db)).toHaveLength(2);
     await b.engine.sync();
     expect((await get(b.db, id)).body_md).toBe('von A');
+  });
+
+  it('Farbe: die neuere gilt ohne „andere Fassung“, eine Kopie behält ihre', async () => {
+    const { a, b, id } = await sharedNote();
+    await setColor(a.db, a.ctx, id, 'rot', later(1));
+    await setColor(b.db, b.ctx, id, '#123abc', later(2));
+    await b.engine.sync();
+    await a.engine.sync();
+    expect((await get(a.db, id)).color).toBe('#123abc');
+    expect(await live(a.db)).toHaveLength(1);
+    // Privat stellen und wieder auseinanderlaufen: Die Farbe geht mit
+    await saveContent(a.db, a.ctx, id, text('von A'), text('Anfang'), later(3));
+    await saveContent(b.db, b.ctx, id, text('von B'), text('Anfang'), later(4));
+    await b.engine.sync();
+    await a.engine.sync();
+    expect((await live(a.db)).find((n) => n.id !== id)).toMatchObject({ body_md: 'von A', color: '#123abc' });
+    const moved = await setVisibility(a.db, a.ctx, id, 'private', text('von B'), later(5));
+    expect(moved).toMatchObject({ visibility: 'private', color: '#123abc' });
+    await expect(setColor(a.db, a.ctx, moved.id, 'grau')).rejects.toThrow();
+  });
+
+  it('eine Zeile von vor der Farbe leert die Farbe der anderen nie', async () => {
+    const { server, a, b, id } = await sharedNote();
+    // So liegt sie auf einem Gerät, das vor dem Update zuletzt geladen hat
+    const { color: _color, ...old } = await get(a.db, id);
+    await a.db.rows('notes').put(old as unknown as SyncRow);
+    await setColor(b.db, b.ctx, id, 'blau', later(1));
+    await b.engine.sync();
+    await saveContent(a.db, a.ctx, id, text('mehr'), text('Anfang'), later(2));
+    await a.engine.sync();
+    expect(server.table('notes').get(id)).toMatchObject({ body_md: 'mehr', color: 'blau' });
+    // Eine bewusst entfernte Farbe bleibt entfernt
+    await b.engine.sync();
+    await setColor(b.db, b.ctx, id, null, later(3));
+    await b.engine.sync();
+    expect(server.table('notes').get(id)?.color).toBeNull();
   });
 
   it('nacheinander weiterschreiben ist kein Zusammenstoß, auch nicht auf demselben Gerät', async () => {
@@ -426,6 +462,7 @@ describe('Notizen: Inhalt', () => {
     expect(withoutTitleLine('Titel', 'Titel\n====\nText')).toContain('Titel');
     expect(withoutTitleLine('Anders', body)).toBe(body);
     expect(withoutTitleLine('Zelt', '- [ ] Zelt')).toBe('- [ ] Zelt');
+    for (const link of ['https://beispiel.de/x', '[Karte](https://beispiel.de/x)', 'Karte: www.beispiel.de']) expect(withoutTitleLine(deriveTitle(link), link)).toBe(link);
   });
 
   it('Eingabetaste führt Listen weiter und beendet sie im leeren Punkt', () => {

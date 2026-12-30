@@ -331,6 +331,10 @@ normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gi
   2. **keine** lokale Zeile mehr auf den Pfad zeigt (z. B. zeigt nach einem Umbenennen der neue Artikel auf dasselbe Foto),
   3. auf dem Server keine Zeile (auch keine gelöschte) mehr darauf zeigt (ein anderes Gerät hat das Bild zurückgebracht).
   Sonst wird die Vormerkung gestrichen und die Datei bleibt. Erst dann Server und lokale Kopie weg.
+- **Aufnahmen und Zeichnungen in Notizen (Block D):** gehen denselben Weg wie Notizfotos, auch privater Ordner, Sicherung und Löschen. Aufnahmen (`.m4a`, `.webm`) werden nie von selbst geladen, erst beim ersten
+  Abspielen (`useImage(path, true)`), danach liegen sie in `_files`. Die Adresse zum Abspielen bleibt gleich, wenn nur der Vermerk „hochgeladen“ dazukommt.
+- **Farbe der Notiz:** reist in der Zeile mit. Haben zwei gleichzeitig nur die Farbe geändert, gilt die neuere ohne „andere Fassung“. Kennt eine lokale Zeile von vor dem Update `color` noch gar nicht (`undefined`),
+  übernimmt `copies.ts` die vom Server, statt sie zu leeren.
 - **Anzeigen:** fehlt ein Bild auf dem Gerät, wird es beim ersten Anzeigen geladen und in `_files` behalten
   (offline weiter sichtbar). Fehlt es auch auf dem Server (Zeile kam vor der Datei), neuer Versuch nach 60 s.
 - **Anzeige „wartet“:** Sync-Symbol zählt Zeilen + wartende Bilder; Einstellungen → Daten & Export zeigt

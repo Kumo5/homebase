@@ -5,11 +5,12 @@ import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, CellSelection, ta
 import { describe, expect, it } from 'vitest';
 import { cleanContent, deriveTitle, hasChanges, toDraft } from '../data/content';
 import { plainText, withoutTitleLine } from '../data/markdown';
-import { hasSidePhoto, isPhotoLine, photoLook, photoPaths, withPhotoLook, type PhotoSide } from '../data/photoText';
+import { audioAlt, audioSeconds, cleanAlt, hasSidePhoto, isPhotoLine, newPhotoAlt, photoLook, photoPaths, withPhotoLook, type PhotoSide } from '../data/photoText';
 import { isUntouched, loadNote, pastedContent } from './editor';
 import { parseNote } from './parse';
 import { extensions } from './schema';
-import { countPhotos, insertPhotos, selectPhotoAbove } from './photo';
+import { linkAt, linkStart, removeLink, setLink } from './link';
+import { countPhotos, insertPhotos, movePhoto, placeDrawing, selectPhotoAbove } from './photo';
 import { fixHeaders, insertTable, removalAt, tableAt } from './table';
 import { createWriter, outline } from './write';
 
@@ -51,6 +52,8 @@ const [A, B] = [`![Foto](datei:${PATH_A})`, `![Foto](datei:${PATH_B})`];
 /** Neue Fotos kommen in der Größe „Mittel“ */
 const asNew = (photo: string) => photo.replace('Foto', 'Foto, links, 50 Prozent');
 const [NEW_A, NEW_B] = [asNew(A), asNew(B)];
+
+const photo = (path: string) => ({ path, alt: newPhotoAlt('Foto') });
 
 const NOTES = [
   'Eine Zeile',
@@ -312,7 +315,7 @@ describe('Fotos', () => {
     const put = (text: string, where: string, list = [PATH_A]) => {
       const { doc, write } = load(text);
       const state = at(doc, where);
-      const next = state.apply(insertPhotos(state, list));
+      const next = state.apply(insertPhotos(state, list.map(photo)));
       next.doc.check();
       expect(next.selection.$from.parent.type.name).toBe('paragraph');
       const out = write(next.doc);
@@ -324,11 +327,11 @@ describe('Fotos', () => {
     expect(put('| a |\n|-|\n| b |', 'b', [PATH_A, PATH_B])).toBe(`| a |\n|-|\n| b |\n\n${NEW_A}\n\n${NEW_B}`);
     const { doc, write } = load('');
     const state = EditorState.create({ doc });
-    expect(write(state.apply(insertPhotos(state, [PATH_A])).doc)).toBe(NEW_A);
+    expect(write(state.apply(insertPhotos(state, [photo(PATH_A)])).doc)).toBe(NEW_A);
     // nie im Text gewesen: ans Ende
     const long = load('eins\nzwei');
     const start = EditorState.create({ doc: long.doc });
-    expect(long.write(start.apply(insertPhotos(start, [PATH_A], true)).doc)).toBe(`eins\nzwei\n\n${NEW_A}`);
+    expect(long.write(start.apply(insertPhotos(start, [photo(PATH_A)], true)).doc)).toBe(`eins\nzwei\n\n${NEW_A}`);
     // Vorhandene Fotos behalten dabei ihre Größe, der Titel bleibt schlicht
     expect(put(`${B}\n\neins`, 'eins')).toBe(`${B}\n\neins\n\n${NEW_A}`);
     expect(deriveTitle(NEW_A)).toBe('Foto');
@@ -501,4 +504,124 @@ describe('Zufällige Änderungen', () => {
       }
     }
   }, 60_000);
+});
+
+describe('Links beim Schreiben', () => {
+  const cursor = (text: string, where: string, end = '') => {
+    const note = load(text);
+    const from = where ? find(note.doc, where) : 1;
+    return { ...note, state: EditorState.create({ doc: note.doc, selection: TextSelection.create(note.doc, from, from + end.length) }) };
+  };
+  const link = (text: string, where: string, end: string, href: string, words: string) => {
+    const { state, write } = cursor(text, where, end);
+    const next = state.apply(setLink(state, linkStart(state), href, words));
+    next.doc.check();
+    return write(next.doc);
+  };
+
+  it('einfügen, der Rest bleibt Zeichen für Zeichen', () => {
+    expect(link('* a\n\nReservierung hier, danke', 'hier', 'hier', 'https://beispiel.de/tisch', 'hier')).toBe('* a\n\nReservierung [hier](https://beispiel.de/tisch), danke');
+    expect(link('eins **fett** zwei', 'fett', 'fett', 'https://beispiel.de/', 'fett')).toBe('eins [**fett**](https://beispiel.de/) zwei');
+    // ohne Text steht die Adresse da, die Leseansicht verlinkt sie selbst
+    expect(link('', '', '', 'https://beispiel.de/', '')).toBe('https://beispiel.de/');
+    expect(link('| a |\n|-|\n| wort |', 'wort', 'wort', 'https://beispiel.de/', 'zur Seite')).toBe('| a |\n|-|\n| [zur Seite](https://beispiel.de/) |');
+  });
+
+  it('am Ende eines Code-Blocks kommt er in eine Zeile darunter', () => {
+    const { doc, write } = load('```\nx = 1\n```');
+    const state = EditorState.create({ doc, selection: TextSelection.atEnd(doc) });
+    expect(write(state.apply(setLink(state, linkStart(state), 'https://beispiel.de/', 'da')).doc)).toBe('```\nx = 1\n```\n\n[da](https://beispiel.de/)');
+    const marked = EditorState.create({ doc, selection: TextSelection.create(doc, 1, 2) });
+    expect(write(marked.apply(setLink(marked, linkStart(marked), 'https://beispiel.de/', 'x')).doc)).toBe('```\nx = 1\n```\n\n[x](https://beispiel.de/)');
+  });
+
+  it('was dasteht, kommt mit denselben Links zurück', () => {
+    for (const words of ['[a] * b', 'x_y_z', 'www.andere.de', 'a|b', '`code`', '1. Punkt']) {
+      const out = link('vorher X nachher', 'X', 'X', 'https://beispiel.de/a%28b%29?x=1&y=2', words);
+      const back = cursor(out, words.slice(0, 1) === '[' ? 'a]' : words);
+      const found: string[] = [];
+      back.doc.descendants((n) => void n.marks.forEach((m) => m.type.name === 'link' && found.push(`${n.text} ${m.attrs.href.replace(/[()]/g, (c: string) => (c === '(' ? '%28' : '%29'))}`)));
+      expect(found).toEqual([`${words} https://beispiel.de/a%28b%29?x=1&y=2`]);
+    }
+  });
+
+  it('ändern und entfernen, auch bloße Adressen', () => {
+    const text = 'Siehe [die Karte](https://beispiel.de/karte) und www.beispiel.de/plan, ja';
+    const inLink = cursor(text, 'Karte').state;
+    expect(linkAt(inLink)).toMatchObject({ href: 'https://beispiel.de/karte', text: 'die Karte', plain: false });
+    expect(linkStart(inLink)).toMatchObject({ href: 'https://beispiel.de/karte', text: 'die Karte' });
+    const { write } = cursor(text, 'Karte');
+    expect(write(inLink.apply(removeLink(inLink, linkAt(inLink)!)).doc)).toBe('Siehe die Karte und www.beispiel.de/plan, ja');
+    const inAddress = cursor(text, 'beispiel.de/plan');
+    const found = linkAt(inAddress.state)!;
+    expect(found).toMatchObject({ href: 'https://www.beispiel.de/plan', text: 'www.beispiel.de/plan', plain: true });
+    expect(inAddress.write(inAddress.state.apply(removeLink(inAddress.state, found)).doc)).toBe('Siehe [die Karte](https://beispiel.de/karte) und , ja');
+    // am Rand schreibt man weiter, in Code ist es keiner
+    expect(linkAt(cursor(text, 'Siehe').state)).toBeNull();
+    expect(linkAt(cursor('`www.beispiel.de`', 'beispiel').state)).toBeNull();
+  });
+});
+
+describe('Zeichnungen und Aufnahmen', () => {
+  const SOUND = PATH_A.replace('.webp', '.m4a');
+  const AUDIO = `![Aufnahme, 83 Sekunden](datei:${SOUND})`;
+  const DRAWN = asNew(A).replace('Foto', 'Zeichnung');
+
+  it('stehen wie Fotos im Text und kommen unverändert zurück', () => {
+    for (const text of [`eins\n\n${AUDIO}\n\nzwei`, `${DRAWN}\n\nText`, `${AUDIO}\n\n${AUDIO.replace('m4a', 'webm')}`]) {
+      expect(loadNote(text)).not.toBeNull();
+      expect(rewrite(text)).toBe(text);
+    }
+    expect(countPhotos(read(`${AUDIO}\n\n${DRAWN}`))).toBe(2);
+    expect(audioAlt(83.4)).toBe('Aufnahme, 83 Sekunden');
+    expect(audioSeconds(audioAlt(300))).toBe(300);
+    expect(audioSeconds('Foto')).toBe(0);
+    expect(deriveTitle(AUDIO)).toBe('Aufnahme');
+    expect(deriveTitle(DRAWN)).toBe('Zeichnung');
+    expect(plainText(`a\n\n${AUDIO}`).trim()).toBe('a');
+    // Beim Kopieren bleibt nur, was die App selbst vergibt
+    expect(cleanAlt(PATH_A, 'Zeichnung, links, 50 Prozent')).toBe('Zeichnung, links, 50 Prozent');
+    expect(cleanAlt(PATH_A, 'Urlaub')).toBe('Foto');
+    expect(cleanAlt(SOUND, 'Aufnahme, 12 Sekunden')).toBe('Aufnahme, 12 Sekunden');
+  });
+
+  it('Zeichnung ersetzt, bemaltes Foto kommt darunter; steht das Bild nicht mehr da, sagt es Bescheid', () => {
+    const run = (text: string, over: string, alt: string) => {
+      const { doc, write } = load(text);
+      const state = EditorState.create({ doc });
+      let at = 0;
+      doc.forEach((node, offset) => void (node.type.name === 'photo' && (at = offset)));
+      const tr = placeDrawing(state, at, over, { path: PATH_B, alt });
+      return tr && write(state.apply(tr).doc);
+    };
+    expect(run(`eins\n\n${DRAWN}\n\nzwei`, PATH_A, 'egal')).toBe(`eins\n\n${DRAWN.replace(PATH_A, PATH_B)}\n\nzwei`);
+    expect(run(`eins\n\n${A}\n\nzwei`, PATH_A, 'Bemaltes Foto')).toBe(`eins\n\n${A}\n\n![Bemaltes Foto](datei:${PATH_B})\n\nzwei`);
+    expect(run(`eins\n\n${A}`, PATH_B, 'x')).toBeNull();
+    // an der gemerkten Stelle (letztes Bild) steht inzwischen ein anderes
+    expect(run(`${DRAWN}\n\neins\n\n![Foto](datei:${PATH_B})`, PATH_A, 'egal')).toBe(`${DRAWN.replace(PATH_A, PATH_B)}\n\neins\n\n![Foto](datei:${PATH_B})`);
+  });
+
+  it('verschieben tauscht mit dem Baustein daneben, alles andere bleibt Zeichen für Zeichen', () => {
+    const { doc, write } = load(`# Titel\n\n* a\n* b\n\n${AUDIO}\n\nEnde *kursiv*`);
+    const at = (d: Node) => {
+      let pos = -1;
+      d.forEach((node, offset) => void (node.type.name === 'photo' && (pos = offset)));
+      return pos;
+    };
+    let state = EditorState.create({ doc });
+    const go = (by: -1 | 1) => {
+      const tr = movePhoto(state, at(state.doc), by);
+      if (!tr) return null;
+      state = state.apply(tr);
+      state.doc.check();
+      return write(state.doc);
+    };
+    expect(go(1)).toBe(`# Titel\n\n* a\n* b\n\nEnde *kursiv*\n\n${AUDIO}`);
+    expect(go(1)).toBeNull();
+    let last: string | null = null;
+    for (let next = go(-1); next !== null; next = go(-1)) last = next;
+    expect(last!.startsWith(AUDIO)).toBe(true);
+    expect(last).toContain('* a\n* b');
+    expect(last).toContain('Ende *kursiv*');
+  });
 });

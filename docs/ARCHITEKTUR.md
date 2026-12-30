@@ -341,6 +341,12 @@ wird weiter Markdown in `body_md`. `parse.ts` liest mit demselben Baustein wie d
   Textfeld (`PlainTextField`). Dasselbe gilt, falls beim Einlesen auch nur ein Zeichen fehlen würde.
 - Bekannte Grenzen: Leerzeichen am Zeilenanfang werden nicht gespeichert (die Leseansicht zeigte sie nie); in einem Textblock mit rund
   1000 Zeilen ohne eine einzige Leerzeile wird das Tippen träge. Abhak-Listen sind davon nicht betroffen.
+- **Links (Block D):** `rich/link.ts` (Knopf, Leiste „Öffnen, Ändern, Entfernen“; bloße Adressen werden nur eingefärbt), `data/links.ts` (nur http/https, keine Zugangsdaten in der Adresse). Beim Lesen macht `rehypeLinkCards`
+  aus einem Link, der allein in seiner Zeile steht, eine große Fläche (`LinkCard`). Von der Seite wird nichts geladen.
+- **Zeichnen (Block D):** `DrawingDialog` mit `data/drawing.ts`. Zeichnungen sind PNG mit der Beschreibung „Zeichnung“, bemalte Fotos „Bemaltes Foto“; beides sind gewöhnliche Notizfotos, ältere Fassungen zeigen sie an.
+- **Aufnahmen (Block D):** `RecordDialog` (MediaRecorder, Mikrofon geht beim Schließen immer aus), `AudioPlayer`, `data/recording.ts` (Format, Höchstdauer, Höchstgröße). Im Text `![Aufnahme, 83 Sekunden](datei:….m4a)`, im Editor
+  derselbe Baustein wie ein Foto, zählt mit in die 20 je Notiz.
+- **Verschieben:** `movePhoto` tauscht Foto, Zeichnung oder Aufnahme mit dem Baustein darüber oder darunter.
 - Tests: `rich.test.ts` (Öffnen, lange Notizen und Abhak-Listen, zufällige Änderungen; mehr davon mit `FUZZ_FROM`/`FUZZ_COUNT`).
 
 **Export (ab 3c):** Einstellungen → „Daten exportieren“ (`shared/db/exportData.ts`). Liest aus der lokalen

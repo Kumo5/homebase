@@ -65,6 +65,12 @@ Dunkel = wie oben aufgehellt (55 %), „grau“ hat im Dunkelmodus einen eigenen
 Priorität nie nur über Farbe: immer Symbol + Name (Bildschirmleser: „Priorität: Dringend“). Wichtige Einträge
 (vor „Normal“) bekommen zusätzlich einen farbigen Rand links; „Normal“ zeigt nichts, damit die Liste ruhig bleibt.
 
+### Notizfarben (Block D, 2026-12-30)
+Ausnahme von „nur Tokens“: Die sechs Farben stehen in `notes/data/colors.ts`, weil auch frei gewählte dazukommen. `noteTint` mischt sie zart in die Karte (hell 17 %, dunkel 20 %), dafür gibt es die Klasse `note-tint` und
+eine kräftigere zweite Schriftfarbe `--tint-muted`. `extras.test.ts` prüft den Kontrast (≥ 4,5 : 1) für über 700 Farben in beiden Designs. Farbe nie allein: Der Name wird vorgelesen und beim Lesen angezeigt.
+
+**Langes Drücken** öffnet in der Notizen-Übersicht dasselbe kleine Menü wie auf der Startseite (`useHoldDrag`, am PC auch Rechtsklick). Alles darin muss auch auf dem gewöhnlichen Weg gehen.
+
 ### Kontrast (WCAG AA geprüft, Phase 0)
 Text auf Hintergrund 14 : 1 · Nebentext 4,6 : 1 · weiß auf `primary` 5,9 : 1 · Akzente mit weißer Schrift
 ≥ 4,7 : 1 · Dunkelmodus Text 14 : 1, Nebentext 6,7 : 1. Neue Farben werden vor der Verwendung genauso geprüft.

@@ -39,14 +39,14 @@ export function canMakePrivate(note: Pick<NoteRow, 'created_by'>, userId: string
 export function createNote(
   db: HomebaseDB,
   ctx: NoteContext,
-  input: NoteContent & { visibility: Visibility; id?: string; pinned?: boolean },
+  input: NoteContent & { visibility: Visibility; id?: string; pinned?: boolean; color?: string | null },
   now = new Date(),
 ): Promise<NoteRow> {
-  const { visibility, id, pinned = false, ...content } = input;
+  const { visibility, id, pinned = false, color = null, ...content } = input;
   return inTransaction(db, async () => {
     const clean = cleanContent(content);
     const body_md = await housePhotos(db, { ...ctx, visibility }, clean.body_md, now);
-    const data = { ...clean, body_md, pinned, visibility, moved_to_private: false };
+    const data = { ...clean, body_md, pinned, color, visibility, moved_to_private: false };
     noteWriteSchema.parse({ ...data, deleted_at: null });
     return (await createRow(db, 'notes', id ? { ...data, id } : data, ctx, now)) as NoteRow;
   });
@@ -107,6 +107,16 @@ export function setPinned(db: HomebaseDB, ctx: NoteContext, id: string, pinned: 
   });
 }
 
+/** Farbe der Notiz; null = keine */
+export function setColor(db: HomebaseDB, ctx: NoteContext, id: string, color: string | null, now = new Date()): Promise<void> {
+  return inTransaction(db, async () => {
+    const note = await open(db, ctx, id);
+    if ((note.color ?? null) === color) return;
+    noteWriteSchema.parse({ ...note, color });
+    await updateRow(db, 'notes', id, { color }, now);
+  });
+}
+
 /**
  * „Nur für mich“ ↔ „Für alle“. Gemeinsam → privat ist ein Umzug: Die gemeinsame Zeile wird endgültig gelöscht und behält
  * den Inhalt, den die anderen schon kennen; der Entwurf steht nur in der privaten Kopie mit neuer ID (Rückgabe).
@@ -134,7 +144,7 @@ export function setVisibility(
     }
     if (!canMakePrivate(note, ctx.userId)) throw new AppError('notes.field.notCreator');
     await updateRow(db, 'notes', id, { deleted_at: now.toISOString(), moved_to_private: true }, now);
-    const moved = await createNote(db, ctx, { ...data, visibility, pinned: note.pinned }, now);
+    const moved = await createNote(db, ctx, { ...data, visibility, pinned: note.pinned, color: note.color }, now);
     await dropPhotos(db, note.body_md + data.body_md, moved.body_md, now, { holdUnsent: true });
     return moved;
   });

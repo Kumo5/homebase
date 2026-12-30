@@ -12,6 +12,7 @@ import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
+import { useNoteMenu } from '../components/NoteMenu';
 import { NoteEditor } from '../components/NoteEditor';
 import { NoteList } from '../components/NoteList';
 import { NoteReader } from '../components/NoteReader';
@@ -25,6 +26,8 @@ export default function NotesPage() {
   // Beim Haushaltswechsel beginnt die Seite frisch (Suche, offener Entwurf)
   return <NotesContent key={householdId} />;
 }
+
+const NO_NOTES: NoteRow[] = [];
 
 /**
  * Adressen: `?notiz=<id>` lesen, `&modus=bearbeiten` schreiben, `&modus=neu` neue Notiz (die ID steht dann schon fest),
@@ -50,6 +53,7 @@ function NotesContent() {
   }, [wantsNew, canWrite, setParams]);
 
   // Selbst gelöscht oder umgezogen: Führt die Zurück-Taste noch dorthin, geht es gleich in die Übersicht
+  const writing = useRef<string | null>(null);
   const retired = useRef(new Set<string>());
   const isRetired = Boolean(id && data && retired.current.has(id) && !data.notes.some((n) => n.id === id));
   useEffect(() => {
@@ -74,6 +78,9 @@ function NotesContent() {
     return () => window.removeEventListener('scroll', remember);
   }, [id]);
 
+  const menu = useNoteMenu(data?.notes ?? NO_NOTES, (note) => void remove(note));
+
+  if (!data || !mode) writing.current = null;
   if (!data || wantsNew || isRetired) return <LoadingScreen label={t('module.notes')} />;
 
   const toList = () => (from === 'liste' || from === 'suche' ? navigate(-1) : setParams({}, { replace: true }));
@@ -88,7 +95,7 @@ function NotesContent() {
       showError(error, 'Notiz löschen');
       return false;
     }
-    setParams({}, { replace: true });
+    if (id) setParams({}, { replace: true });
     notify.undo(t('notes.deleted', { title: note.title }), () => {
       restoreNote(db, note.id).catch((e: unknown) => showError(e, 'Notiz wiederherstellen'));
     });
@@ -97,7 +104,10 @@ function NotesContent() {
 
   if (id) {
     const note = data.notes.find((n) => n.id === id);
-    if (canWrite && (mode === 'neu' || (mode === 'bearbeiten' && note))) {
+    // Löscht jemand anders die Notiz, während hier geschrieben, gezeichnet oder aufgenommen wird, bleibt der Editor stehen (saveContent
+    // macht daraus dann eine eigene Notiz)
+    if (canWrite && (mode === 'neu' || (mode === 'bearbeiten' && (note || writing.current === id)))) {
+      writing.current = id;
       return (
         <NoteEditor
           key={id}
@@ -167,13 +177,14 @@ function NotesContent() {
           ) : undefined
         }
       />
+      {menu.element}
       <div className="flex pc:max-w-3xl flex-col gap-4">
         {!canWrite ? <ReadOnlyNotice householdName={household?.name ?? ''} /> : null}
         {data.notes.length ? <SearchField value={query} onChange={setQuery} /> : null}
         {tags.length && !search ? <TagFilter tags={tags} active={tag} onChange={(next) => setParams(next ? { stichwort: next } : {}, { replace: true })} /> : null}
 
-        {pinned.length ? <NoteList title={t('notes.group.pinned')} notes={pinned} today={today} /> : null}
-        {others.length ? <NoteList title={pinned.length ? t('notes.group.others') : null} notes={others} today={today} /> : null}
+        {pinned.length ? <NoteList title={t('notes.group.pinned')} notes={pinned} today={today} onMenu={canWrite ? menu.open : undefined} /> : null}
+        {others.length ? <NoteList title={pinned.length ? t('notes.group.others') : null} notes={others} today={today} onMenu={canWrite ? menu.open : undefined} /> : null}
 
         {!data.notes.length ? (
           <EmptyState

@@ -197,6 +197,27 @@ describe('Einlesen', () => {
     expect(file.brokenPhotos).toBe(0);
   });
 
+  it('Aufnahmen und Farben kommen mit, eine falsche Datei unter dem Namen einer Aufnahme nicht', async () => {
+    const db = await openDb();
+    const sound = path(`privat/${ME}`, 7).replace('.webp', '.m4a');
+    const fake = path('notizen', 8).replace('.webp', '.webm');
+    const m4a = new Uint8Array(40);
+    m4a.set(new TextEncoder().encode('....ftypmp42'));
+    m4a[30] = 77;
+    await db._files.put({ path: sound, data: m4a.slice().buffer, type: 'audio/mp4', upload: 0, attempts: 0, next_attempt_at: 0, created_at: OLD });
+    await putFile(db, fake, webp(9));
+    await updateRow(db, 'notes', SECRET, { body_md: `![Aufnahme, 12 Sekunden](datei:${sound})`, color: '#12ab34' }, NOW);
+    await updateRow(db, 'notes', NOTE, { body_md: `Text\n\n![Aufnahme, 3 Sekunden](datei:${fake})`, color: 'rot' }, NOW);
+    await importAll(db, await readBackup(await backup(db)), OTHER);
+    const secret = (await alive(db, 'notes', OTHER)).find((n) => n.title === 'Geschenk')!;
+    expect(secret).toMatchObject({ visibility: 'private', color: '#12ab34' });
+    const copy = /\(datei:(.*)\)/.exec(secret.body_md)![1]!;
+    expect(copy).toMatch(new RegExp(`^${OTHER}/privat/${ME}/.*\\.m4a$`));
+    expect(await db._files.get(copy)).toMatchObject({ type: 'audio/mp4', upload: 1 });
+    expect(await mark(db, copy)).toBe(77);
+    expect((await alive(db, 'notes', OTHER)).find((n) => n.title === 'Urlaub')).toMatchObject({ body_md: expect.stringMatching(/^Text\s*$/), color: 'rot' });
+  });
+
   it('ein Aufnahmedatum, das der Server ablehnt, kommt nicht mit', async () => {
     const db = await openDb();
     await updateRow(db, 'storage_locations', FRIDGE, { image_taken_at: '1980-01-01T00:00:00.000Z' }, NOW);

@@ -3,9 +3,11 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { t } from '@/shared/i18n';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { isTooComplex, rehypeUnderline } from '../data/markdown';
+import { isTooComplex, rehypeLinkCards, rehypeUnderline } from '../data/markdown';
 import { cn } from '@/shared/lib/utils';
-import { hasSidePhoto, photoFromAddress } from '../data/photoText';
+import { hasSidePhoto, isAudioPath, photoFromAddress } from '../data/photoText';
+import { NoteAudio } from './AudioPlayer';
+import { LinkCard } from './LinkCard';
 import { NotePhoto } from './NotePhoto';
 
 /**
@@ -62,8 +64,9 @@ const components: Components = {
   h3: ({ children }) => <h4>{children}</h4>,
   h4: ({ children }) => <h5>{children}</h5>,
   h5: ({ children }) => <h6>{children}</h6>,
-  a: ({ href, children, id }) => {
+  a: ({ node, href, children, id }) => {
     if (!href) return <span>{children}</span>;
+    if (node?.properties.dataCard) return <LinkCard href={href} text={ownText(node)} />;
     if (!href.startsWith('#')) {
       return (
         <a href={href} target="_blank" rel="noopener noreferrer">
@@ -87,6 +90,13 @@ const components: Components = {
   },
   img: ({ alt, src }) => {
     const photo = photoFromAddress(src);
+    if (photo && isAudioPath(photo)) {
+      return (
+        <span className="clear-both block max-w-md">
+          <NoteAudio path={photo} alt={alt ?? ''} />
+        </span>
+      );
+    }
     if (photo) return <NotePhoto path={photo} alt={alt || t('notes.photo')} />;
     return <span className="text-muted-foreground">[{t('notes.image', { alt: alt || t('notes.image.unnamed') })}]</span>;
   },
@@ -107,7 +117,7 @@ const components: Components = {
 };
 
 const plugins = [remarkGfm, remarkLineBreaks];
-const htmlPlugins = [rehypeUnderline];
+const htmlPlugins = [rehypeUnderline, rehypeLinkCards];
 const footnotes = { footnoteLabel: t('notes.footnotes'), footnoteBackLabel: t('notes.footnotes.back') };
 const safeUrl = (url: string, key: string) => (/^(?:https?:|mailto:|tel:|#)/i.test(url) || (key === 'src' && photoFromAddress(url)) ? url : '');
 
@@ -123,7 +133,7 @@ const prose = [
   'text-[17px] leading-relaxed [overflow-wrap:anywhere]',
   '[&_h2]:mt-3 [&_h2]:text-[21px] [&_h2]:leading-snug [&_h2]:font-bold [&_h3]:mt-2 [&_h3]:text-[19px] [&_h3]:leading-snug [&_h3]:font-bold',
   '[&_:is(h4,h5,h6)]:mt-1 [&_:is(h4,h5,h6)]:font-bold [&>:first-child]:mt-0',
-  '[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2',
+  '[&_a:not([data-link-card])]:font-medium [&_a:not([data-link-card])]:text-primary [&_a:not([data-link-card])]:underline [&_a:not([data-link-card])]:underline-offset-2',
   '[&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:py-0.5',
   '[&_.contains-task-list]:list-none [&_.contains-task-list]:pl-0',
   '[&_.task-list-item]:relative [&_.task-list-item]:min-h-11 [&_.task-list-item]:py-2 [&_.task-list-item]:pl-10',
