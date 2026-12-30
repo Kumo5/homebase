@@ -231,7 +231,7 @@ du eine neue Phase beginnst.
   Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). Echtes Mikrofon, Stift und langes Drücken testet der Nutzer.
   Neues Modul `src/modules/cleaning/` (nur Oberfläche, Daten bleiben in `tasks`), `LOCAL_DB_VERSION` = 14, keine Pakete, 1138 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagenten (App-Befunde behoben).
   Das Putzplan-Widget gefällt dem Nutzer noch nicht: in Phase 2 ansehen (VISION 7.2).
-  **▶ Block G (Rezepte: Import von einem Link, Wochenplan, Kochen): Plan angepasst** (2026-12-30, VISION 6.4a, Vorschau `docs/vorschau-rezepte-2.html`), wartet auf die Freigabe des Nutzers; vier Fragen offen. Vorher nichts bauen.
+  **▶ Block G (Rezepte: Import von einem Link, Wochenplan, Kochen): Plan angepasst** (2026-12-30, VISION 6.4a, Vorschau `docs/vorschau-rezepte-2.html`), **bestätigt mit allen vier Empfehlungen** (2026-12-30). Reihenfolge: Testfunktion zeigen, dann bauen, dann SQL und Serverfunktion zeigen; Hochladen erst nach Freigabe.
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
