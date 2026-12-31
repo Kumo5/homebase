@@ -6,10 +6,12 @@ import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { takeStock, undoTakeStock, type StockTaken } from '@/modules/pantry/api';
 import { topUpLists, undoTopUpLists, type ListTopUpResult } from '@/modules/shopping/api';
 import { amountText, inLargeUnit } from './amounts';
-import { activeMeals, loadKitchen, viewRecipe, type ItemCheck, type Kitchen } from './kitchen';
-import type { IngredientRow, MealRow, RecipeRow } from './tables';
+import { planTake } from './cook';
+import { activeMeals, dishes, isSettled, loadKitchen, mealOf, viewRecipe, viewWeek, type ItemCheck, type Kitchen } from './kitchen';
+import type { IngredientRow, MealRow, RecipeRow, Slot } from './tables';
 
 // ------------------------------------------------------------------------------------------------ Rezept speichern
 
@@ -22,7 +24,7 @@ export type IngredientInput = {
   note: string | null;
   section: string | null;
 };
-export type RecipeInput = Pick<RecipeRow, 'title' | 'servings' | 'minutes' | 'instructions' | 'source_url' | 'tags'> & { ingredients: IngredientInput[] };
+export type RecipeInput = Pick<RecipeRow, 'title' | 'servings' | 'minutes' | 'instructions' | 'source_url' | 'video_url' | 'tags'> & { ingredients: IngredientInput[] };
 
 const TABLES = ['recipes', 'recipe_ingredients', 'meal_plan_entries', 'items', 'categories', 'stores', 'household_members'];
 /** Beim Eintragen auf die Liste zusätzlich */
@@ -117,11 +119,39 @@ export const restoreRecipe = (db: HomebaseDB, id: string, now = new Date()) => r
 
 // ------------------------------------------------------------------------------------------------ Vormerken und einkaufen
 
+type MealPatch = Partial<Pick<MealRow, 'servings' | 'listed_at' | 'cooked_at' | 'deleted_at' | 'planned_on' | 'slot'>>;
+/** Zum Zurücknehmen: was vorher in den Planungen stand; null = neu entstanden */
+export type MealUndo = { id: string; before: MealPatch | null }[];
+
+export async function undoMeals(db: HomebaseDB, undo: MealUndo, now = new Date()) {
+  for (const { id, before } of undo) {
+    if (before) await updateRow(db, 'meal_plan_entries', id, before, now);
+    else await softDeleteRow(db, 'meal_plan_entries', id, now);
+  }
+}
+
+/** Planung ändern und merken, was vorher darin stand */
+async function changeMeal(db: HomebaseDB, meal: MealRow, patch: MealPatch, now: Date): Promise<MealUndo[number]> {
+  await updateRow(db, 'meal_plan_entries', meal.id, patch, now);
+  return { id: meal.id, before: Object.fromEntries(Object.keys(patch).map((key) => [key, meal[key] ?? null])) };
+}
+
+async function newMeal(db: HomebaseDB, ctx: HouseholdContext, values: Partial<MealRow>, now: Date): Promise<MealUndo[number]> {
+  const row = await createRow(
+    db,
+    'meal_plan_entries',
+    { recipe_id: null, title: null, servings: null, planned_on: null, slot: null, listed_at: null, cooked_at: null, ...values },
+    ctx,
+    now,
+  );
+  return { id: row.id, before: null };
+}
+
 export type ShopResult = {
   /** so viele Zutaten hat der Tipp auf die Liste gebracht oder dort erhöht */
   count: number;
   added: ListTopUpResult[];
-  meal: { id: string; before: Pick<MealRow, 'servings' | 'listed_at'> | null };
+  meals: MealUndo;
 };
 
 /** In der Notiz kurz, und ohne das Zeichen, das dort Teile trennt */
@@ -130,19 +160,28 @@ const noteTitle = (title: string) => {
   return plain.length > 50 ? `${plain.slice(0, 49).join('')}…` : plain.join('');
 };
 
-/** Fehlende Menge für die Liste; lässt sie sich nicht ausrechnen (zwei Arten von Mengen), steht der Bedarf in der Notiz */
-export function listAmount(check: ItemCheck, title: string) {
-  const { missing } = check.result;
-  const texts = missing ? [amountText(missing)] : check.measured.map(amountText);
-  return {
-    amount: missing ? inLargeUnit(missing) : null,
-    note: texts.length ? { owner: t('recipes.list.note', { title: noteTitle(title) }), text: texts.join(' + ') } : null,
-  };
+/** Gewähltes auf die Liste. Lässt sich die Menge nicht ausrechnen (zwei Arten von Mengen), steht der Bedarf je Gericht in der Notiz. */
+function putChecks(db: HomebaseDB, ctx: HouseholdContext, kitchen: Kitchen, checks: readonly ItemCheck[], picks: ReadonlySet<string>, listId: string | null, now: Date) {
+  // Artikel auf diesem Gerät (noch) nicht bekannt: lieber auslassen als „…“ auf die Liste schreiben
+  const wanted = checks.filter((c) => kitchen.items.has(c.itemId) && picks.has(c.itemId) && (c.result.state === 'need' || c.result.state === 'ask'));
+  return topUpLists(
+    db,
+    ctx,
+    wanted.map((c) => ({
+      itemId: c.itemId,
+      name: c.name,
+      amount: c.result.missing ? inLargeUnit(c.result.missing) : null,
+      notes: c.notes.map((n) => ({ owner: t('recipes.list.note', { title: noteTitle(n.title) }), text: n.amounts.map(amountText).join(' + ') })),
+    })),
+    listId,
+    now,
+  );
 }
 
 /**
- * Der Knopf am Rezept: gewählte Zutaten auf die Liste, Gericht vormerken. Gerechnet wird noch einmal mit dem Stand in diesem
- * Moment: Zweimal getippt oder inzwischen von jemand anderem eingetragen, kommt nichts doppelt dazu.
+ * „Fehlendes auf die Liste“ am Rezept: gewählte Zutaten eintragen, die nächste offene Planung gilt danach als eingekauft; ohne
+ * Planung wird das Gericht vorgemerkt. Gerechnet wird noch einmal mit dem Stand in diesem Moment: Zweimal getippt oder inzwischen
+ * von jemand anderem eingetragen, kommt nichts doppelt dazu.
  */
 export async function shopRecipe(
   db: HomebaseDB,
@@ -155,60 +194,141 @@ export async function shopRecipe(
     const kitchen = await loadKitchen(db, ctx.householdId);
     const recipe = kitchen.recipes.find((r) => r.id === input.recipeId);
     if (!recipe) throw new AppError('recipes.error.gone');
-    const wanted = viewRecipe(kitchen, recipe, input.servings, today).checks.filter(
-      // Artikel auf diesem Gerät (noch) nicht bekannt: lieber auslassen als „…“ auf die Liste schreiben
-      (c) => kitchen.items.has(c.itemId) && input.picks.has(c.itemId) && (c.result.state === 'need' || c.result.state === 'ask'),
-    );
-    const added = await topUpLists(
-      db,
-      ctx,
-      wanted.map((c) => ({ itemId: c.itemId, name: c.name, ...listAmount(c, recipe.title) })),
-      input.listId,
-      now,
-    );
     const known = mealOf(kitchen, recipe.id, today);
-    const listed = added.length ? { listed_at: now.toISOString() } : {};
-    if (known) {
-      await updateRow(db, 'meal_plan_entries', known.id, { servings: input.servings, ...listed }, now);
-      return { count: added.length, added, meal: { id: known.id, before: { servings: known.servings, listed_at: known.listed_at } } };
-    }
-    const meal = await createRow(
-      db,
-      'meal_plan_entries',
-      { recipe_id: recipe.id, title: null, servings: input.servings, planned_on: null, slot: null, listed_at: null, cooked_at: null, ...listed },
-      ctx,
-      now,
-    );
-    return { count: added.length, added, meal: { id: meal.id, before: null } };
+    const added = await putChecks(db, ctx, kitchen, viewRecipe(kitchen, recipe, input.servings, today).checks, input.picks, input.listId, now);
+    const values = { servings: input.servings, listed_at: now.toISOString() };
+    const meal = known ? await changeMeal(db, known, values, now) : await newMeal(db, ctx, { recipe_id: recipe.id, ...values }, now);
+    return { count: added.length, added, meals: [meal] };
+  });
+}
+
+/** „Einkauf für die Woche“: alles Gewählte auf einmal, danach gelten alle offenen Gerichte der Woche als eingekauft */
+export async function shopWeek(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  input: { monday: string; listId: string | null; picks: ReadonlySet<string> },
+  today: string,
+  now = new Date(),
+): Promise<ShopResult> {
+  return inTransaction(db, SHOP_TABLES, async () => {
+    const kitchen = await loadKitchen(db, ctx.householdId);
+    const week = viewWeek(kitchen, input.monday, today);
+    const added = await putChecks(db, ctx, kitchen, week.checks, input.picks, input.listId, now);
+    const meals: MealUndo = [];
+    for (const dish of week.dishes) if (!isSettled(dish)) meals.push(await changeMeal(db, dish, { listed_at: now.toISOString() }, now));
+    return { count: added.length, added, meals };
   });
 }
 
 export async function undoShopRecipe(db: HomebaseDB, result: ShopResult, now = new Date()) {
   await inTransaction(db, SHOP_TABLES, async () => {
     await undoTopUpLists(db, result.added, now);
-    const { id, before } = result.meal;
-    if (before) await updateRow(db, 'meal_plan_entries', id, before, now);
-    else await softDeleteRow(db, 'meal_plan_entries', id, now);
+    await undoMeals(db, result.meals, now);
   });
 }
 
-/** Vormerkung dieses Rezepts. Haben zwei Geräte es offline vorgemerkt, gilt für alle dieselbe: die älteste. */
-export function mealOf(kitchen: Kitchen, recipeId: string, today: string): MealRow | null {
-  return activeMeals(kitchen, today).find((m) => m.recipe_id === recipeId) ?? null;
+// ------------------------------------------------------------------------------------------------ Planen
+
+/** Doppelt offline Vorgemerktes ohne Tag gehört zusammen: Es wird immer gemeinsam verschoben oder beendet */
+function twinsOf(kitchen: Kitchen, meal: MealRow, today: string): MealRow[] {
+  if (meal.planned_on || meal.cooked_at || !meal.recipe_id) return [];
+  return activeMeals(kitchen, today).filter((m) => m.id !== meal.id && !m.planned_on && m.recipe_id === meal.recipe_id);
 }
 
-/** „Gekocht“ oder „Nicht mehr vorgemerkt“, auch für doppelte Vormerkungen. Rückgabe: die IDs für „Rückgängig“ */
-export async function endMeal(db: HomebaseDB, ctx: HouseholdContext, recipeId: string, how: 'cooked' | 'removed', today: string, now = new Date()): Promise<string[]> {
+export type MealPlan = { day: string; slot: Slot; servings: number | null };
+
+/** Tag, Mahlzeit und Portionen ändern. Vorgemerktes bleibt eingekauft, mehr Portionen heben das auf, bis der Rest eingetragen ist. */
+async function moveMeal(db: HomebaseDB, kitchen: Kitchen, meal: MealRow, plan: MealPlan, today: string, now: Date): Promise<MealUndo> {
+  const more = meal.recipe_id !== null && (plan.servings ?? 0) > (meal.servings ?? 0);
+  const listed_at = more ? null : isSettled(meal) ? (meal.listed_at ?? now.toISOString()) : null;
+  const undo = [await changeMeal(db, meal, { planned_on: plan.day, slot: plan.slot, servings: meal.recipe_id ? plan.servings : null, listed_at }, now)];
+  for (const twin of twinsOf(kitchen, meal, today)) undo.push(await changeMeal(db, twin, { deleted_at: now.toISOString() }, now));
+  return undo;
+}
+
+/** Neues Gericht einplanen. Ist das Rezept schon ohne Tag vorgemerkt, bekommt diese Vormerkung den Tag, es entsteht keine zweite. */
+export async function planMeal(db: HomebaseDB, ctx: HouseholdContext, what: { recipeId: string } | { title: string }, plan: MealPlan, today: string, now = new Date()): Promise<MealUndo> {
   return inTransaction(db, SHOP_TABLES, async () => {
-    const meals = activeMeals(await loadKitchen(db, ctx.householdId), today).filter((m) => m.recipe_id === recipeId);
-    const stamp = now.toISOString();
-    for (const m of meals) await updateRow(db, 'meal_plan_entries', m.id, how === 'cooked' ? { cooked_at: stamp } : { deleted_at: stamp }, now);
-    return meals.map((m) => m.id);
+    if ('title' in what) return [await newMeal(db, ctx, { title: cleanName(what.title), planned_on: plan.day, slot: plan.slot }, now)];
+    const kitchen = await loadKitchen(db, ctx.householdId);
+    if (!kitchen.recipes.some((r) => r.id === what.recipeId)) throw new AppError('recipes.error.gone');
+    const waiting = dishes(kitchen, today).find((m) => m.recipe.id === what.recipeId && !m.planned_on);
+    if (waiting) return moveMeal(db, kitchen, mealIn(kitchen, waiting.id), plan, today, now);
+    return [await newMeal(db, ctx, { recipe_id: what.recipeId, servings: plan.servings, planned_on: plan.day, slot: plan.slot }, now)];
   });
 }
 
-export async function undoEndMeal(db: HomebaseDB, ids: readonly string[], now = new Date()) {
-  for (const id of ids) await updateRow(db, 'meal_plan_entries', id, { cooked_at: null, deleted_at: null }, now);
+/** Die gespeicherte Zeile, ohne das angehängte Rezept */
+function mealIn(kitchen: Kitchen, id: string): MealRow {
+  const meal = kitchen.meals.find((m) => m.id === id);
+  if (!meal) throw new AppError('recipes.error.mealGone');
+  return meal;
+}
+
+export async function changePlan(db: HomebaseDB, ctx: HouseholdContext, mealId: string, plan: MealPlan, today: string, now = new Date()): Promise<MealUndo> {
+  return inTransaction(db, SHOP_TABLES, async () => {
+    const kitchen = await loadKitchen(db, ctx.householdId);
+    return moveMeal(db, kitchen, mealIn(kitchen, mealId), plan, today, now);
+  });
+}
+
+/** „Entfernen“ gilt nur für diese Planung. Was auf der Liste steht, bleibt. */
+export async function removeMeal(db: HomebaseDB, ctx: HouseholdContext, mealId: string, today: string, now = new Date()): Promise<MealUndo> {
+  return endMeal(db, ctx, mealId, { deleted_at: now.toISOString() }, today, now);
+}
+
+async function endMeal(db: HomebaseDB, ctx: HouseholdContext, mealId: string, patch: MealPatch, today: string, now: Date): Promise<MealUndo> {
+  return inTransaction(db, SHOP_TABLES, async () => {
+    const kitchen = await loadKitchen(db, ctx.householdId);
+    const meal = mealIn(kitchen, mealId);
+    const undo: MealUndo = [];
+    for (const m of [meal, ...twinsOf(kitchen, meal, today)]) undo.push(await changeMeal(db, m, patch, now));
+    return undo;
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ Kochen
+
+/**
+ * „Gekocht“. `mealId` null = nicht geplant: Es wird trotzdem vermerkt, damit ein zweites Mal am selben Tag nachgefragt wird.
+ * Rückgabe null: Diese Planung ist inzwischen schon gekocht oder entfernt (zweites Gerät, zweiter Tipp), nichts ist geändert.
+ */
+export async function cookMeal(db: HomebaseDB, ctx: HouseholdContext, input: { recipeId: string; servings: number; mealId: string | null }, today: string, now = new Date()): Promise<MealUndo | null> {
+  return inTransaction(db, SHOP_TABLES, async () => {
+    const cooked_at = now.toISOString();
+    if (!input.mealId) return [await newMeal(db, ctx, { recipe_id: input.recipeId, servings: input.servings, cooked_at }, now)];
+    const meal = (await db.rows('meal_plan_entries').get(input.mealId)) as MealRow | undefined;
+    if (!meal || meal.deleted_at || meal.cooked_at) return null;
+    return endMeal(db, ctx, meal.id, { cooked_at }, today, now);
+  });
+}
+
+/** „Doch nicht gekocht“ */
+export const uncookMeal = (db: HomebaseDB, mealId: string, now = new Date()) => updateRow(db, 'meal_plan_entries', mealId, { cooked_at: null }, now);
+
+/** Gewählte Artikel vom Vorrat abziehen, gerechnet mit dem Stand in diesem Moment. Was unter den Mindestbestand fällt, kommt auf die Liste. */
+export async function deductStock(
+  db: HomebaseDB,
+  ctx: HouseholdContext,
+  input: { recipeId: string; servings: number; picks: ReadonlySet<string> },
+  today: string,
+  now = new Date(),
+): Promise<StockTaken> {
+  return inTransaction(db, [...SHOP_TABLES, 'pantry_minimums', 'storage_locations'], async () => {
+    const kitchen = await loadKitchen(db, ctx.householdId);
+    const recipe = kitchen.recipes.find((r) => r.id === input.recipeId);
+    if (!recipe) throw new AppError('recipes.error.gone');
+    const takes = planTake(kitchen, { recipe, servings: input.servings }, today).items.filter((i) => input.picks.has(i.itemId));
+    return takeStock(db, ctx, takes.flatMap((i) => i.takes.map((take) => ({ ...take, itemId: i.itemId }))), now);
+  });
+}
+
+/** Vorrat, Liste und Gericht zurück */
+export async function undoCooking(db: HomebaseDB, meals: MealUndo, taken: StockTaken | null, now = new Date()) {
+  await inTransaction(db, [...SHOP_TABLES, 'pantry_minimums', 'storage_locations'], async () => {
+    if (taken) await undoTakeStock(db, taken, now);
+    await undoMeals(db, meals, now);
+  });
 }
 
 // ------------------------------------------------------------------------------------------------ Umbenennen

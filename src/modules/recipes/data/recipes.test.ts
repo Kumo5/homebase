@@ -10,17 +10,17 @@ import { addStock } from '@/modules/pantry/data/repository';
 import { addToList, createList, setChecked } from '@/modules/shopping/data/repository';
 import { shoppingTables, type ShoppingEntryRow } from '@/modules/shopping/data/tables';
 import { draftErrors, draftFromRecipe, draftFromText, inputFrom, parseQuantity } from './draft';
-import { activeMeals, loadKitchen, viewRecipe } from './kitchen';
+import { activeMeals, loadKitchen, mealOf, viewRecipe } from './kitchen';
 import { parseRecipe } from './parseRecipe';
 import {
+  cookMeal,
   deleteRecipe,
-  endMeal,
-  mealOf,
+  removeMeal,
   repairMergedIngredients,
   restoreRecipe,
   saveRecipe,
   shopRecipe,
-  undoEndMeal,
+  undoMeals,
   undoShopRecipe,
   type IngredientInput,
   type RecipeInput,
@@ -47,7 +47,7 @@ afterEach(async () => {
 
 type A = [number | null, string | null];
 const ing = (name: string, [quantity, unit]: A = [null, null], more: Partial<IngredientInput> = {}): IngredientInput => ({ id: null, name, quantity, unit, note: null, section: null, ...more });
-const recipe = (ingredients: IngredientInput[], more: Partial<RecipeInput> = {}): RecipeInput => ({ title: 'Probe', servings: 4, minutes: null, instructions: '', source_url: null, tags: [], ingredients, ...more });
+const recipe = (ingredients: IngredientInput[], more: Partial<RecipeInput> = {}): RecipeInput => ({ title: 'Probe', servings: 4, minutes: null, instructions: '', source_url: null, video_url: null, tags: [], ingredients, ...more });
 const typed = (name: string, [quantity, unit]: A) => ({ name, quantity, unit }) as never;
 
 async function entries(db: HomebaseDB) {
@@ -175,14 +175,18 @@ describe('Vorgemerktes', () => {
     expect(await active()).toBe(1);
     expect(await active('2027-01-08')).toBe(1);
     expect(await active('2027-01-09')).toBe(0);
-    const ids = await endMeal(db, ctx, 'r1', 'cooked', TODAY, LATER);
+    const mealId = mealOf(await loadKitchen(db, ctx.householdId), 'r1', TODAY)!.id;
+    const cook = () => cookMeal(db, ctx, { recipeId: 'r1', servings: 4, mealId }, TODAY, LATER);
+    const undo = await cook();
     expect(await active()).toBe(0);
-    await undoEndMeal(db, ids, LATER);
+    // Zweites Gerät, zweiter Tipp: nichts passiert
+    expect(await cook()).toBeNull();
+    await undoMeals(db, undo!, LATER);
     expect(await active()).toBe(1);
-    await endMeal(db, ctx, 'r1', 'removed', TODAY, LATER);
+    const removed = await removeMeal(db, ctx, mealId, TODAY, LATER);
     expect(await active()).toBe(0);
     expect(await entries(db)).toHaveLength(1);
-    await undoEndMeal(db, ids, LATER);
+    await undoMeals(db, removed, LATER);
     await deleteRecipe(db, 'r1', LATER);
     expect(await active()).toBe(0);
     await restoreRecipe(db, 'r1', LATER);

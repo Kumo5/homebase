@@ -1,11 +1,11 @@
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import type { ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
-import { daysBetween, localToday } from '@/shared/lib/days';
+import { addDays, daysBetween, localToday } from '@/shared/lib/days';
 import { isExpired, readStock, type StockRow } from '@/modules/pantry/api';
 import { readShopping, type ShoppingEntryRow, type ShoppingListRow } from '@/modules/shopping/api';
 import { check, isLoose, scale, summarize, type Amount, type CheckResult } from './amounts';
-import type { IngredientRow, MealRow, RecipeRow } from './tables';
+import { SLOTS, type IngredientRow, type MealRow, type RecipeRow } from './tables';
 
 /** Alles, was der Abgleich braucht, aus einem Haushalt. Rechnen geschieht ohne Datenbank, damit Anzeige und Eintragen dasselbe tun. */
 export type Kitchen = {
@@ -51,8 +51,10 @@ export async function loadKitchen(db: HomebaseDB, householdId: string): Promise<
   };
 }
 
+export type Dish = MealRow & { recipe: RecipeRow };
+
 /** Vorgemerkte Gerichte, die noch zählen: nicht gekocht, Rezept vorhanden, Tag nicht vorbei bzw. ohne Tag höchstens 14 Tage alt */
-export function activeMeals(kitchen: Pick<Kitchen, 'meals' | 'recipes'>, today: string): (MealRow & { recipe: RecipeRow })[] {
+export function activeMeals(kitchen: Pick<Kitchen, 'meals' | 'recipes'>, today: string): Dish[] {
   const recipes = new Map(kitchen.recipes.map((r) => [r.id, r]));
   return kitchen.meals
     .flatMap((meal) => {
@@ -64,6 +66,27 @@ export function activeMeals(kitchen: Pick<Kitchen, 'meals' | 'recipes'>, today: 
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || (a.id < b.id ? -1 : 1));
 }
 
+/** Dasselbe, aber doppelt offline Vorgemerktes ohne Tag nur einmal (das älteste). Geplantes mit Tag zählt jedes Mal einzeln. */
+export function dishes(kitchen: Pick<Kitchen, 'meals' | 'recipes'>, today: string): Dish[] {
+  const undated = new Set<string>();
+  return activeMeals(kitchen, today).filter((m) => {
+    if (m.planned_on) return true;
+    if (undated.has(m.recipe.id)) return false;
+    undated.add(m.recipe.id);
+    return true;
+  });
+}
+
+/**
+ * Einkauf erledigt? Nur dann beansprucht ein Gericht etwas von Vorrat und Listen, sonst stünden nach dem Eintragen dieselben 500 g
+ * gleich noch einmal als fehlend da. Vorgemerktes ohne Tag entsteht erst mit dem Einkauf und gilt immer als erledigt.
+ */
+export const isSettled = (meal: Pick<MealRow, 'planned_on' | 'listed_at'>): boolean => meal.planned_on === null || meal.listed_at !== null;
+
+/** Ein Rezept mit den Portionen, für die gerechnet wird */
+export type Portion = { recipe: RecipeRow; servings: number };
+export const portionOf = (dish: Dish): Portion => ({ recipe: dish.recipe, servings: dish.servings ?? dish.recipe.servings });
+
 export type ItemCheck = {
   itemId: string;
   name: string;
@@ -71,12 +94,73 @@ export type ItemCheck = {
   need: Amount[];
   /** Mengen, die sich rechnen lassen (für die Notiz und „Bitte prüfen“) */
   measured: Amount[];
+  /** Für welche der gewählten Gerichte (Titel) */
+  dishes: string[];
   stock: Amount[];
   expired: Amount[];
   listed: Amount[];
   others: { title: string; amounts: Amount[] }[];
   result: CheckResult;
+  /** Bedarf je Gericht, falls sich die Menge auf der Liste nicht eintragen lässt */
+  notes: { title: string; amounts: Amount[] }[];
 };
+
+const pick = ({ quantity, unit }: Amount): Amount => ({ quantity, unit });
+
+/** Was die Gerichte von einem Artikel brauchen */
+function amountsIn(kitchen: Kitchen, { recipe, servings }: Portion, itemId: string): Amount[] {
+  return (kitchen.ingredients.get(recipe.id) ?? [])
+    .filter((i) => resolveMergedItem(i.item_id, kitchen.items) === itemId)
+    .map((i) => scale(pick(i), servings, recipe.servings));
+}
+const measuredIn = (kitchen: Kitchen, portion: Portion, itemId: string) => amountsIn(kitchen, portion, itemId).filter((a) => !isLoose(a));
+
+/** Je Artikel einmal: Bedarf aller `own` zusammen gegen Vorrat, Listen und was `others` schon beanspruchen. Gerundet wird erst am Ende. */
+export function checkDishes(kitchen: Kitchen, own: readonly Portion[], others: readonly Portion[], today: string): ItemCheck[] {
+  const itemIds = new Set(own.flatMap((p) => (kitchen.ingredients.get(p.recipe.id) ?? []).map((i) => resolveMergedItem(i.item_id, kitchen.items))));
+  return [...itemIds].map((itemId) => {
+    const item = kitchen.items.get(itemId);
+    const of = <T extends { item_id: string }>(rows: readonly T[]) => rows.filter((r) => resolveMergedItem(r.item_id, kitchen.items) === itemId);
+    const amounts = own.flatMap((p) => amountsIn(kitchen, p, itemId));
+    const claims = others.flatMap((p) => {
+      const measured = measuredIn(kitchen, p, itemId);
+      return measured.length ? [{ title: p.recipe.title, amounts: summarize(measured) }] : [];
+    });
+    const claimed = others.flatMap((p) => measuredIn(kitchen, p, itemId));
+    const posts = of(kitchen.stock);
+    const stock = posts.filter((s) => !isExpired(s, today)).map(pick);
+    const listed = of(kitchen.entries).map(pick);
+    return {
+      itemId,
+      name: item?.name ?? '…',
+      need: summarize(amounts),
+      measured: summarize(amounts.filter((a) => !isLoose(a))),
+      dishes: [...new Set(own.filter((p) => amountsIn(kitchen, p, itemId).length).map((p) => p.recipe.title))],
+      stock,
+      expired: posts.filter((s) => isExpired(s, today)).map(pick),
+      listed,
+      others: claims,
+      result: check({ own: amounts, others: claimed, stock, listed, staple: item?.is_staple === true }),
+      notes: notesFor(kitchen, itemId, own, others, stock, listed),
+    };
+  });
+}
+
+/**
+ * Notiz je Titel, als wären die Gerichte nacheinander auf ihrer Rezeptseite eingetragen worden: So ersetzen sich die Notizen von
+ * Woche und Rezeptseite, statt sich zu verdoppeln. Ist dasselbe Rezept mehrmals geplant, steht der gemeinsame Bedarf darin.
+ */
+function notesFor(kitchen: Kitchen, itemId: string, own: readonly Portion[], others: readonly Portion[], stock: Amount[], listed: Amount[]): ItemCheck['notes'] {
+  const titles = [...new Set(own.map((p) => p.recipe.title))];
+  const claimed = others.filter((p) => !titles.includes(p.recipe.title)).flatMap((p) => measuredIn(kitchen, p, itemId));
+  return titles.flatMap((title) => {
+    const amounts = [...own, ...others].filter((p) => p.recipe.title === title).flatMap((p) => measuredIn(kitchen, p, itemId));
+    if (!amounts.length) return [];
+    const { state, missing } = check({ own: amounts, others: claimed, stock, listed, staple: false });
+    claimed.push(...amounts);
+    return state === 'have' ? [] : [{ title, amounts: missing ? [missing] : summarize(amounts) }];
+  });
+}
 
 export type RecipeView = {
   /** Zutaten in ihrer Reihenfolge, Mengen für die gewählten Portionen */
@@ -85,51 +169,37 @@ export type RecipeView = {
   checks: ItemCheck[];
 };
 
-export function viewRecipe(kitchen: Kitchen, recipe: RecipeRow, servings: number, today: string): RecipeView {
-  const resolve = (id: string) => resolveMergedItem(id, kitchen.items);
-  const own = kitchen.ingredients.get(recipe.id) ?? [];
-  // Das eigene Gericht zählt nie bei den anderen mit
-  // Haben zwei Geräte offline dasselbe Gericht ohne Tag vorgemerkt, zählt es einmal (wie mealOf: das älteste)
-  const undated = new Set<string>();
-  const meals = activeMeals(kitchen, today).filter((m) => {
-    if (m.recipe_id === recipe.id) return false;
-    if (m.planned_on) return true;
-    const first = !undated.has(m.recipe.id);
-    undated.add(m.recipe.id);
-    return first;
-  });
-  const of = <T extends { item_id: string }>(rows: readonly T[], itemId: string) => rows.filter((r) => resolve(r.item_id) === itemId);
+/** Die nächste offene Planung eines Rezepts: zuerst nach Tag und Mahlzeit, dann Vorgemerktes ohne Tag */
+export function mealOf(kitchen: Kitchen, recipeId: string, today: string): Dish | null {
+  return dishes(kitchen, today).filter((m) => m.recipe.id === recipeId).sort(byDay)[0] ?? null;
+}
 
-  const checks = new Map<string, ItemCheck>();
-  for (const { item_id } of own) {
-    const itemId = resolve(item_id);
-    if (checks.has(itemId)) continue;
-    const item = kitchen.items.get(itemId);
-    const amounts = of(own, itemId).map((i) => scale(pick(i), servings, recipe.servings));
-    const others = meals.flatMap((m) => {
-      const needed = of(kitchen.ingredients.get(m.recipe.id) ?? [], itemId).map((i) => scale(pick(i), m.servings ?? m.recipe.servings, m.recipe.servings));
-      const measured = needed.filter((a) => !isLoose(a));
-      return measured.length ? [{ title: m.recipe.title, amounts: measured }] : [];
-    });
-    const posts = of(kitchen.stock, itemId);
-    const stock = posts.filter((s) => !isExpired(s, today)).map(pick);
-    const listed = of(kitchen.entries, itemId).map(pick);
-    checks.set(itemId, {
-      itemId,
-      name: item?.name ?? '…',
-      need: summarize(amounts),
-      measured: summarize(amounts.filter((a) => !isLoose(a))),
-      stock,
-      expired: posts.filter((s) => isExpired(s, today)).map(pick),
-      listed,
-      others: others.map((o) => ({ ...o, amounts: summarize(o.amounts) })),
-      result: check({ own: amounts, others: others.flatMap((o) => o.amounts), stock, listed, staple: item?.is_staple === true }),
-    });
-  }
+/** Das eigene Gericht (die nächste offene Planung) zählt nie bei den anderen mit, weitere Planungen desselben Rezepts schon */
+export function viewRecipe(kitchen: Kitchen, recipe: RecipeRow, servings: number, today: string): RecipeView {
+  const meal = mealOf(kitchen, recipe.id, today);
+  const others = dishes(kitchen, today).filter((m) => m.id !== meal?.id && isSettled(m));
+  const checks = checkDishes(kitchen, [{ recipe, servings }], others.map(portionOf), today);
+  const byItem = new Map(checks.map((c) => [c.itemId, c]));
   return {
-    rows: own.map((row) => ({ row, amount: scale(pick(row), servings, recipe.servings), check: checks.get(resolve(row.item_id))! })),
-    checks: [...checks.values()],
+    rows: (kitchen.ingredients.get(recipe.id) ?? []).map((row) => ({
+      row,
+      amount: scale(pick(row), servings, recipe.servings),
+      check: byItem.get(resolveMergedItem(row.item_id, kitchen.items))!,
+    })),
+    checks,
   };
 }
 
-const pick = ({ quantity, unit }: Amount): Amount => ({ quantity, unit });
+// ------------------------------------------------------------------------------------------------ Woche
+
+export const byDay = (a: MealRow, b: MealRow): number =>
+  (a.planned_on ?? '9999').localeCompare(b.planned_on ?? '9999') || SLOTS.indexOf(a.slot ?? 'dinner') - SLOTS.indexOf(b.slot ?? 'dinner') || a.created_at.localeCompare(b.created_at) || (a.id < b.id ? -1 : 1);
+
+/** Einkauf für die Woche ab `monday`: alle offenen Gerichte ab heute zusammen, Gerichte außerhalb der Woche zählen als andere */
+export function viewWeek(kitchen: Kitchen, monday: string, today: string): { dishes: Dish[]; checks: ItemCheck[] } {
+  const all = dishes(kitchen, today);
+  const sunday = addDays(monday, 6);
+  const own = all.filter((m) => m.planned_on && m.planned_on >= monday && m.planned_on <= sunday).sort(byDay);
+  const others = all.filter((m) => !own.includes(m) && isSettled(m));
+  return { dishes: own, checks: checkDishes(kitchen, own.map(portionOf), others.map(portionOf), today) };
+}

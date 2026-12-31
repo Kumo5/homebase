@@ -169,10 +169,10 @@ export type ListTopUp = {
   /** null = nur der Artikel, wirklich ohne Menge */
   amount: ListAmount | null;
   /**
-   * Notiz, wenn sich die Menge nicht eintragen lässt (offener Eintrag in anderer Einheit). `owner` sagt, wofür („Für „Suppe“:“):
+   * Notizen, wenn sich die Menge nicht eintragen lässt (offener Eintrag in anderer Einheit). `owner` sagt, wofür („Für „Suppe“:“):
    * Eine frühere Notiz desselben Gerichts wird ersetzt, die anderer Gerichte und Selbstgeschriebenes bleiben.
    */
-  note: { owner: string; text: string } | null;
+  notes: readonly { owner: string; text: string }[];
 };
 
 type EntryAmount = Pick<ShoppingEntryRow, 'quantity' | 'unit' | 'note'>;
@@ -184,9 +184,15 @@ const ENTRY_QUANTITY_MAX = 100000;
 const amountOf = ({ quantity, unit, note }: ShoppingEntryRow): EntryAmount => ({ quantity, unit, note });
 
 const NOTE_SEPARATOR = ' · ';
-const noteText = (note: ListTopUp['note']) => (note ? `${note.owner} ${note.text}` : null);
+/** Notizen ersetzen oder anhängen; was nicht mehr in die Zeile passt, lässt sie, wie sie ist */
+const withNotes = (start: string, notes: ListTopUp['notes']): string =>
+  notes.reduce((note, { owner, text }) => {
+    const others = note.split(NOTE_SEPARATOR).filter((part) => part && !part.startsWith(`${owner} `));
+    const next = [...others, `${owner} ${text}`].join(NOTE_SEPARATOR);
+    return [...next].length <= ENTRY_NOTE_MAX ? next : note;
+  }, start);
 
-function topUp(open: ShoppingEntryRow, amount: ListAmount | null, note: ListTopUp['note']): Partial<EntryAmount> {
+function topUp(open: ShoppingEntryRow, amount: ListAmount | null, notes: ListTopUp['notes']): Partial<EntryAmount> {
   if (amount && open.quantity == null) return { quantity: Math.min(amount.quantity, ENTRY_QUANTITY_MAX), unit: amount.unit };
   if (amount && open.quantity != null) {
     const mine = unitBase(open.unit);
@@ -196,10 +202,8 @@ function topUp(open: ShoppingEntryRow, amount: ListAmount | null, note: ListTopU
       return { quantity: Math.min(Math.round(sum * 1000) / 1000, ENTRY_QUANTITY_MAX) };
     }
   }
-  if (!note) return {};
-  const others = (open.note ?? '').split(NOTE_SEPARATOR).filter((part) => part && !part.startsWith(`${note.owner} `));
-  const joined = [...others, noteText(note)].join(NOTE_SEPARATOR);
-  return joined !== open.note && [...joined].length <= ENTRY_NOTE_MAX ? { note: joined } : {};
+  const joined = withNotes(open.note ?? '', notes);
+  return joined !== (open.note ?? '') ? { note: joined } : {};
 }
 
 /**
@@ -221,19 +225,19 @@ export async function topUpLists(
   const items = (await db.rows('items').where('household_id').equals(ctx.householdId).toArray()) as ItemRow[];
   const byId = new Map(items.map((i) => [i.id, i]));
   const results: ListTopUpResult[] = [];
-  for (const { itemId: id, name, amount, note } of wanted) {
+  for (const { itemId: id, name, amount, notes } of wanted) {
     const open = known.entries
       .filter((e) => !e.checked_at && resolveMergedItem(e.item_id, byId) === id)
       .sort((a, b) => order.indexOf(a.list_id) - order.indexOf(b.list_id))[0];
     if (open) {
-      const patch = topUp(open, amount, note);
+      const patch = topUp(open, amount, notes);
       if (!Object.keys(patch).length) continue;
       await updateEntry(db, open.id, patch, now);
       results.push({ entryId: open.id, before: amountOf(open), after: { ...amountOf(open), ...patch } });
       continue;
     }
     const input = { name, quantity: amount ? Math.min(amount.quantity, ENTRY_QUANTITY_MAX) : null, unit: (amount?.unit ?? null) as Unit | null };
-    const added = await addToList(db, ctx, list.id, input, now, { note: amount ? null : noteText(note) });
+    const added = await addToList(db, ctx, list.id, input, now, { note: amount ? null : withNotes('', notes) || null });
     if (added.status === 'added') results.push({ entryId: added.entry.id, before: null, after: amountOf(added.entry) });
   }
   return results;

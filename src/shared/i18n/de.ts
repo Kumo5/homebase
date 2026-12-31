@@ -2144,6 +2144,7 @@ export const de = {
   'recipes.new.continueHint': 'Angefangenes Rezept, noch nicht gespeichert',
   'recipes.new.untitled': 'ohne Titel',
   'recipes.check.info': 'Mehr zu {name}',
+  'recipes.error.mealGone': 'Dieses Gericht steht nicht mehr im Plan. Vielleicht hat es gerade jemand entfernt.',
   'recipes.error.gone': 'Dieses Rezept gibt es nicht mehr. Vielleicht hat es gerade jemand gelöscht.',
 } as const;
 

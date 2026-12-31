@@ -34,6 +34,8 @@ export const recipeSchema = z.looseObject({
   /** eine Zeile = ein Schritt */
   instructions: z.string().max(INSTRUCTIONS_MAX),
   source_url: z.string().max(URL_MAX).nullable(),
+  /** ab 0027; fehlt in älteren Zeilen auf dem Gerät */
+  video_url: z.string().max(URL_MAX).nullish(),
   tags: z.array(z.string()),
   image_path: z.string().max(200).nullable(),
 });
@@ -50,11 +52,15 @@ export const ingredientSchema = z.looseObject({
   sort_order: z.number().int(),
 });
 
-/** Essensplan. Teil 1 nutzt nur Vorgemerktes ohne Tag. */
+/** Mahlzeiten in ihrer Reihenfolge am Tag */
+export const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export type Slot = (typeof SLOTS)[number];
+
+/** Essensplan. Ohne Tag = nur vorgemerkt; `listed_at` heißt „Einkauf erledigt“, auch wenn nichts fehlte. */
 export const mealSchema = z.looseObject({
   ...base,
   planned_on: z.string().refine(isDay).nullable(),
-  slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).nullable(),
+  slot: z.enum(SLOTS).nullable(),
   recipe_id: z.uuid().nullable(),
   title: z.string().max(TITLE_MAX).nullable(),
   servings: z.number().int().min(1).max(SERVINGS_MAX).nullable(),
