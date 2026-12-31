@@ -4121,8 +4121,10 @@ begin
   insert into homebase_private.invitation_attempts (key, failed, at) select 'import:' || p::text, false, now() - interval '3 hours' from generate_series(1, 39);
   perform pg_temp.pruefe(not homebase.begin_recipe_import(h, p), '460 höchstens 60 am Tag');
   update homebase_private.invitation_attempts set at = now() - interval '25 hours' where key = 'import:' || p::text;
-  perform pg_temp.pruefe(homebase.begin_recipe_import(h, p) and (select count(*) from homebase_private.invitation_attempts where key = 'import:' || p::text) = 1,
-    '461 am nächsten Tag wieder, Älteres als ein Tag ist gelöscht');
+  -- Zwei Schritte: Im selben Befehl sähe die Zählung noch den Stand vor dem Aufruf
+  perform pg_temp.pruefe(homebase.begin_recipe_import(h, p), '461a am nächsten Tag geht es wieder');
+  perform pg_temp.pruefe((select count(*) from homebase_private.invitation_attempts where key = 'import:' || p::text) = 1,
+    '461b Älteres als ein Tag ist gelöscht');
 
   -- Einladungen zählen getrennt
   insert into homebase_private.invitation_attempts (key, failed) select 'import:' || s::text, true from generate_series(1, 200);
