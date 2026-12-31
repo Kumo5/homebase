@@ -231,7 +231,7 @@ du eine neue Phase beginnst.
   Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). Echtes Mikrofon, Stift und langes Drücken testet der Nutzer.
   Neues Modul `src/modules/cleaning/` (nur Oberfläche, Daten bleiben in `tasks`), `LOCAL_DB_VERSION` = 14, keine Pakete, 1138 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagenten (App-Befunde behoben).
   Das Putzplan-Widget gefällt dem Nutzer noch nicht: in Phase 2 ansehen (VISION 7.2).
-  **▶ Block G (Rezepte: Import von einem Link, Wochenplan, Kochen): umgesetzt, noch nicht hochgeladen** (2026-12-31; Plan mit allen vier Empfehlungen bestätigt, VISION 6.4a, Vorschau `docs/vorschau-rezepte-2.html`,
+  **▶ Block G (Rezepte: Import von einem Link, Wochenplan, Kochen): umgesetzt und hochgeladen** (2026-12-31, Checkliste Handy, iPad und PC beim Nutzer offen; Plan mit allen vier Empfehlungen bestätigt, VISION 6.4a, Vorschau `docs/vorschau-rezepte-2.html`,
   Verhalten in ARCHITEKTUR.md „Rezepte, Block G“). **`0027` angewendet** (Probelauf **464/464**, Rückweg `supabase/notfall/0027_zuruecksetzen.sql` geprobt, Vorher/Nachher gleich, Advisors ohne neue Befundarten:
   Leaked Password, INFO invitation_attempts, 7× Unused Index). Serverfunktion **`homebase-import-recipe` veröffentlicht** (Version 2, `verify_jwt` aus, prüft Anmeldung, zweiten Faktor und Schreibrecht selbst).
   `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1291 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Ein echter Import von einer echten Seite, Teilen-Menü und Bildschirm-an testet der Nutzer.
