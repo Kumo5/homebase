@@ -956,6 +956,51 @@ zeigen. Platzrechnung als reine Funktion mit Tests, am PC und auf Handy/iPad die
 
 **Haken:** Großes zeigt mehr für andere, die mit draufschauen (Notiztext, Beträge), nur nach eigener Wahl. Mit mehreren großen Widgets muss man scrollen. Bei 3 und 5 pro Reihe passen zwei mittlere nicht nebeneinander.
 
+### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan vom 2026-12-31, **noch nicht bestätigt**; Vorschau `docs/vorschau-push.html`)
+**Grundsatz:** Es kommt nichts, bis man es auf einem Gerät selbst einschaltet. Ist nichts los, kommt auch keine Meldung.
+
+**Was kommt an**
+
+| Art | Wann | Was drinsteht |
+|---|---|---|
+| Täglicher Überblick | einmal am Tag, Uhrzeit einstellbar (vorbelegt 7:00) | Termine von heute, fällige Aufgaben (meine und nicht zugeteilte), Putzplan (mein Dienst, meine Putzaufgaben), Vorrat (was heute in die 3-Tage-Frist kommt oder heute abläuft), „Heute gibt es …“, Kündigungsfristen (30 und 7 Tage vorher, ohne Beträge) |
+| Termin-Erinnerung | so lange vorher, wie im Termin gewählt | Titel, Uhrzeit, Ort |
+| Haushalt | gesammelt nach etwa 5 Minuten | Aufgabe mir zugeteilt, Termin mit mir neu oder verlegt, jemand ist beigetreten. Nie für eigene Aktionen |
+
+**Einstellungen** (Einstellungen → Benachrichtigungen, eigenes Blatt)
+- Je Gerät: ein oder aus, „Inhalte auf dem Sperrbildschirm“ (aus = nur „2 Termine, 3 Aufgaben“), „Testmeldung schicken“.
+- Je Person, gilt auf allen eigenen Geräten: Uhrzeit des Überblicks, Schalter je Art (Termine, Aufgaben, Putzplan, Vorrat, Essensplan, Finanzen, Haushalt), Ruhezeit (vorbelegt 22:00 bis 7:00), Haushalte einzeln abschaltbar.
+- Ruhezeit: Haushalts-Meldungen warten bis zu ihrem Ende. Termin-Erinnerungen kommen trotzdem (Empfehlung C). Der Überblick richtet sich nur nach seiner Uhrzeit.
+- Ein Tipp öffnet den Eintrag, beim Überblick die Startseite. Liegt der Eintrag in einem anderen Haushalt, wechselt die App dorthin.
+
+**Erinnerung am Termin:** neues Feld „Erinnerung“ (Keine, zum Beginn, 10 Minuten, 1 Stunde, 1 Tag vorher; bei ganztägigen am selben Tag um 8:00 oder am Vortag um 18:00). Sie bekommen die Beteiligten, ohne Beteiligte alle im
+Haushalt, private nur die eigene Person. Vorhandene Termine bleiben unverändert und haben keine Erinnerung, bis man eine wählt.
+
+**Privates und Rechte**
+- Die Datenbank selbst sucht für jede Person nur heraus, was diese Person auch in der App sehen darf (Mitgliedschaft, „Nur für mich“, Gäste ohne Finanzen). Dafür kommen eigene Prüfungen in den Rechte-Test.
+- Die Meldung ist vom Server bis zum Gerät verschlüsselt. Google, Apple und Mozilla stellen sie zu, können sie aber nicht lesen.
+- Abmelden, „Andere Geräte abmelden“, Austritt und Konto löschen beenden die Meldungen: Der Server schickt nur, solange die Anmeldung dieses Geräts noch gilt.
+- Verschickt wird nur an die bekannten Zustelldienste von Google, Apple, Mozilla und Microsoft, nie an eine andere Adresse.
+
+**Umsetzung**
+- **Migration `0028`:** Erweiterungen `pg_cron` (Zeitgeber) und `pg_net` (Aufruf der Serverfunktion), beide bei Supabase schon vorhanden und nur einzuschalten. Neue Tabellen `push_devices` und `push_settings` (nur die eigene Person, RLS) sowie im
+  gesperrten Schema eine Warteschlange und ein Merkzettel gegen doppelte Meldungen. Geändert: neue leere Spalte `reminder_minutes` an `calendar_events`; Trigger an `tasks`, `calendar_events` und `household_members`, die nur in die
+  Warteschlange schreiben und bei einem Fehler das Speichern nie aufhalten; `delete_account` kennt die neuen Tabellen. Vorhandene Zeilen bleiben unverändert.
+- **Serverfunktion `homebase-push`:** Alle 5 Minuten prüft die Datenbank, ob etwas fällig ist, und ruft sie nur dann auf. Sie nutzt dieselben Rechenregeln wie die App (Wiederholungen, abgehakte Termine, Putzdienst), beim Bauen aus dem App-Code
+  zusammengefasst, nicht nachgeschrieben. Die nötigen Schlüssel erzeugt der Server selbst und legt sie in den Supabase-Tresor. Niemand muss etwas eintragen oder kopieren.
+- **App:** Zusatz im Service Worker (Meldung zeigen, Tipp öffnet den Eintrag), `shared/push`, Blatt in den Einstellungen, Feld im Termin. Keine Pakete, `LOCAL_DB_VERSION` bleibt 14. Verschlüsselung mit Bordmitteln, geprüft am amtlichen Beispiel
+  aus RFC 8291.
+- **Reihenfolge (so bestätigt am 2026-12-23):** H1 = Grundlage, Testmeldung, täglicher Überblick, Ruhezeit. Handytest. Danach H2 = Termin-Erinnerungen und Haushalts-Meldungen. Die Migration kommt einmal für beides.
+- Voller Prüfagent (Datenbank, Rechte, Serverfunktion). Probelauf und Rückweg wie immer vor dem Anwenden.
+
+**Empfehlungen, zu bestätigen:** A) „Inhalte auf dem Sperrbildschirm“ anfangs aus. B) Erinnerung steht am Termin und gilt für alle Beteiligten, statt je Person eine eigene. C) Termin-Erinnerungen kommen auch in der Ruhezeit.
+D) Alle Arten sind nach dem Einschalten an, nur Finanzen aus.
+
+**Grenzen:** Braucht Internet; was nur offline eingetragen ist, kennt der Server nicht. Meldungen können etwa 5 Minuten später kommen, bei Samsung durch den Akku-Sparmodus auch mehr. iPad und iPhone nur mit der App auf dem Home-Bildschirm und
+ab iPadOS/iOS 16.4. Am PC nur, wenn der Browser läuft. Uhrzeiten gelten für Deutschland. Echte Meldungen kann nur der Nutzer auf seinen Geräten testen.
+
+**Bewusst weggelassen:** Meldungen zur Einkaufsliste, mehrere Erinnerungen je Termin, Überblick am Vorabend, Erinnerung zur Uhrzeit einer Aufgabe, Zahl am App-Symbol, Abhaken direkt in der Meldung.
+
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
 **Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit
@@ -1029,7 +1074,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Vorrat erst nach dem Einkauf reservieren, keine Fotos von Webseiten.
 - Später: Küchenwecker, Ziehen im Wochenplan, Wochenvorlagen.
 
-#### H) Push-Benachrichtigungen (früher „Block C“; Ziele in 6.5)
+#### H) Push-Benachrichtigungen (früher „Block C“; Ziele in 6.5, Plan in 6.12)
 - Je Art abschaltbar, täglicher Überblick, Ruhezeiten, Privates nur bei der eigenen Person.
 - Idee: Erinnerung an Kündigungsfristen.
 

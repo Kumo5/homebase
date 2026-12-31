@@ -238,7 +238,8 @@ du eine neue Phase beginnst.
   Vom Nutzer getestet (2026-12-31): Funktionen genau wie gewünscht. UI und UX der ganzen App sind noch nicht am Ziel, das kommt wie geplant in Phase 2.
   **▶ Block E (Startseite: Größe per Ziehen, feste Plätze): umgesetzt und hochgeladen** (2026-12-31, Checkliste Samsung, iPad und PC beim Nutzer offen; Plan mit allen drei Empfehlungen bestätigt, VISION 6.11, Vorschau `docs/vorschau-startseite-ziehen.html`,
   Verhalten in ARCHITEKTUR.md „Startseite“ und DESIGN.md §4). Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleibt 14, 1304 Tests, Browser-Test (320, 360, 375, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und
-  nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. **Danach: Block H.**
+  nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer.
+  **▶ Block H (Push-Benachrichtigungen): Plan und Vorschau gezeigt, wartet auf Freigabe** (2026-12-31, VISION 6.12, Vorschau `docs/vorschau-push.html`).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
