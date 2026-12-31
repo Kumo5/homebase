@@ -151,7 +151,8 @@ export async function putOnList(
 export async function undoPutOnList(db: HomebaseDB, result: PutOnListResult, now = new Date()) {
   const entry = (await db.rows('shopping_list_entries').get(result.entryId)) as ShoppingEntryRow | undefined;
   if (!entry || entry.deleted_at || entry.checked_at || entry.quantity !== result.quantity || entry.unit !== result.unit) return;
-  if (result.status === 'added') await removeEntry(db, result.entryId, now);
+  // Inzwischen hängt der Bedarf eines Gerichts daran: Der Eintrag bleibt
+  if (result.status === 'added' && !entry.note) await removeEntry(db, result.entryId, now);
   if (result.status === 'raised' && result.previous) await updateEntry(db, result.entryId, result.previous, now);
 }
 
@@ -175,8 +176,8 @@ export type ListTopUp = {
    * Eine frühere Notiz desselben Gerichts wird ersetzt, die anderer Gerichte und Selbstgeschriebenes bleiben.
    */
   notes: readonly { owner: string; text: string }[];
-  /** Wessen Bedarf in `amount` steckt: Kommt die Menge auf die Liste, fällt eine frühere Notiz dafür weg, sonst stünde er doppelt da */
-  owners?: readonly string[];
+  /** Kommt `amount` auf die Liste: Was wird aus einem Teil der bisherigen Notiz? null = fällt weg, sonst stünde der Bedarf doppelt da */
+  settle?: (notePart: string) => string | null;
 };
 
 type EntryAmount = Pick<ShoppingEntryRow, 'quantity' | 'unit' | 'note'>;
@@ -188,11 +189,10 @@ const ENTRY_QUANTITY_MAX = 100000;
 const amountOf = ({ quantity, unit, note }: ShoppingEntryRow): EntryAmount => ({ quantity, unit, note });
 
 export const NOTE_SEPARATOR = ' · ';
-const withoutNotes = (note: string | null, owners: readonly string[]): Partial<EntryAmount> => {
-  if (!note) return {};
-  const parts = note.split(NOTE_SEPARATOR);
-  const kept = parts.filter((part) => !owners.some((owner) => part.startsWith(`${owner} `)));
-  return kept.length === parts.length ? {} : { note: kept.join(NOTE_SEPARATOR) || null };
+const settleNotes = (note: string | null, settle: ListTopUp['settle']): Partial<EntryAmount> => {
+  if (!note || !settle) return {};
+  const next = note.split(NOTE_SEPARATOR).flatMap((part) => settle(part) ?? []).join(NOTE_SEPARATOR);
+  return next === note ? {} : { note: next || null };
 };
 /** Notizen ersetzen oder anhängen; was nicht mehr in die Zeile passt, lässt sie, wie sie ist */
 const withNotes = (start: string, notes: ListTopUp['notes']): string =>
@@ -202,14 +202,14 @@ const withNotes = (start: string, notes: ListTopUp['notes']): string =>
     return [...next].length <= ENTRY_NOTE_MAX ? next : note;
   }, start);
 
-function topUp(open: ShoppingEntryRow, { amount, notes, owners = [] }: ListTopUp): Partial<EntryAmount> {
-  if (amount && open.quantity == null) return { quantity: Math.min(amount.quantity, ENTRY_QUANTITY_MAX), unit: amount.unit, ...withoutNotes(open.note, owners) };
+function topUp(open: ShoppingEntryRow, { amount, notes, settle }: ListTopUp): Partial<EntryAmount> {
+  if (amount && open.quantity == null) return { quantity: Math.min(amount.quantity, ENTRY_QUANTITY_MAX), unit: amount.unit, ...settleNotes(open.note, settle) };
   if (amount && open.quantity != null) {
     const mine = unitBase(open.unit);
     const more = unitBase(amount.unit);
     if (mine.dim === more.dim) {
       const sum = open.quantity + (amount.quantity * more.factor) / mine.factor;
-      return { quantity: Math.min(Math.round(sum * 1000) / 1000, ENTRY_QUANTITY_MAX), ...withoutNotes(open.note, owners) };
+      return { quantity: Math.min(Math.round(sum * 1000) / 1000, ENTRY_QUANTITY_MAX), ...settleNotes(open.note, settle) };
     }
   }
   const joined = withNotes(open.note ?? '', notes);

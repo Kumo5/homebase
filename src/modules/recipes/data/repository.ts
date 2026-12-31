@@ -9,7 +9,7 @@ import { takeStock, undoTakeStock, type StockTaken } from '@/modules/pantry/api'
 import { topUpLists, undoTopUpLists, type ListTopUpResult } from '@/modules/shopping/api';
 import { inLargeUnit } from './amounts';
 import { planTake } from './cook';
-import { activeMeals, dishes, isSettled, loadKitchen, mealOf, viewRecipe, viewWeek, type ItemCheck, type Kitchen, noteOwner, noteText } from './kitchen';
+import { activeMeals, dishes, isSettled, loadKitchen, mealOf, viewRecipe, viewWeek, type ItemCheck, type Kitchen, noteOwner, noteText, settledNote } from './kitchen';
 import type { IngredientRow, MealRow, RecipeRow, Slot } from './tables';
 
 // ------------------------------------------------------------------------------------------------ Rezept speichern
@@ -178,7 +178,7 @@ function putChecks(db: HomebaseDB, ctx: HouseholdContext, kitchen: Kitchen, chec
       name: c.name,
       amount: c.result.missing ? inLargeUnit(c.result.missing) : null,
       notes: c.notes.map((n) => ({ owner: noteOwner(n.title), text: noteText(n.amounts) })),
-      owners: c.dishes.map(noteOwner),
+      settle: (part) => settledNote(c, part),
     })),
     listId,
     now,

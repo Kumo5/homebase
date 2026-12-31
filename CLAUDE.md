@@ -234,7 +234,7 @@ du eine neue Phase beginnst.
   **▶ Block G (Rezepte: Import von einem Link, Wochenplan, Kochen): umgesetzt, noch nicht hochgeladen** (2026-12-31; Plan mit allen vier Empfehlungen bestätigt, VISION 6.4a, Vorschau `docs/vorschau-rezepte-2.html`,
   Verhalten in ARCHITEKTUR.md „Rezepte, Block G“). **`0027` angewendet** (Probelauf **464/464**, Rückweg `supabase/notfall/0027_zuruecksetzen.sql` geprobt, Vorher/Nachher gleich, Advisors ohne neue Befundarten:
   Leaked Password, INFO invitation_attempts, 7× Unused Index). Serverfunktion **`homebase-import-recipe` veröffentlicht** (Version 2, `verify_jwt` aus, prüft Anmeldung, zweiten Faktor und Schreibrecht selbst).
-  `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1289 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Ein echter Import von einer echten Seite, Teilen-Menü und Bildschirm-an testet der Nutzer.
+  `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1291 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Ein echter Import von einer echten Seite, Teilen-Menü und Bildschirm-an testet der Nutzer.
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:

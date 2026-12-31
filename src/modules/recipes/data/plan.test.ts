@@ -390,4 +390,26 @@ describe('Nachbesserungen nach der Prüfung', () => {
     await undoShopRecipe(db, pressed, LATER);
     expect((await meals(db)).map((m) => [m.planned_on, m.listed_at])).toEqual([['2026-12-30', null]]);
   });
+
+  it('dasselbe Rezept zweimal, nur als Notiz auf der Liste: Der Rest bleibt in der Notiz, nichts fehlt', async () => {
+    const { db } = await start({ A: [['Zwiebeln', [100, 'g']]], B: [['Zwiebeln', [2, null]]] });
+    await put(db, 'A', '2026-12-30');
+    await put(db, 'A', '2027-01-01');
+    await put(db, 'B', '2026-12-31', 2, LATER);
+    await pressWeek(db);
+    expect(await entries(db)).toEqual([['Zwiebeln', null, null, 'Für „A“: 200 g · Für „B“: 2']]);
+    await press(db, 'A');
+    expect(await entries(db)).toEqual([['Zwiebeln', 100, 'g', 'Für „A“: 100 g · Für „B“: 2']]);
+    await press(db, 'A');
+    expect(await entries(db)).toEqual([['Zwiebeln', 200, 'g', 'Für „B“: 2']]);
+    expect((await press(db, 'A')).count).toBe(0);
+  });
+
+  it('liest auch Einheiten in der Mehrzahl, die es nur in Rezepten gibt', async () => {
+    const { db } = await start({ C: [['Thymian', [3, 'Zweig']], ['Thymian', [1, 'Bund']]], A: [['Thymian', [2, 'Zweig']]] });
+    await press(db, 'C');
+    await press(db, 'A');
+    expect((await press(db, 'A')).count).toBe(0);
+    expect(await entries(db)).toEqual([['Thymian', 2, 'Zweig', 'Für „C“: 3 Zweige + 1 Bund']]);
+  });
 });

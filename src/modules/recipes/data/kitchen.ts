@@ -1,6 +1,6 @@
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import type { ItemRow } from '@/shared/catalog/tables';
-import { unitBase, unitFromText, type UnitDimension } from '@/shared/catalog/units';
+import { unitBase, unitFromLabel, type UnitDimension } from '@/shared/catalog/units';
 import type { HomebaseDB } from '@/shared/db/database';
 import { t } from '@/shared/i18n';
 import { addDays, daysBetween, localToday } from '@/shared/lib/days';
@@ -177,8 +177,24 @@ function notedFor(title: string, notes: readonly string[]): Amount[] {
     .flatMap((note) => note.slice(owner.length).split(' + '))
     .flatMap((text) => {
       const [, number, unit] = /^([\d.]+(?:,\d+)?)\s*(.*)$/.exec(text.trim()) ?? [];
-      return number ? [{ quantity: Number(number.replaceAll('.', '').replace(',', '.')), unit: unit ? (unitFromText(unit) ?? unit) : null }] : [];
+      return number ? [{ quantity: Number(number.replaceAll('.', '').replace(',', '.')), unit: unit ? unitFromLabel(unit) : null }] : [];
     });
+}
+
+/**
+ * Die fehlende Menge kommt jetzt auf die Liste: Eine frühere Notiz dafür fällt weg. Ist dasselbe Rezept noch einmal geplant, steckt dessen
+ * Bedarf mit in der Notiz, dann bleibt der Rest stehen.
+ */
+export function settledNote({ dishes: titles, others, result: { missing } }: ItemCheck, part: string): string | null {
+  const title = titles.find((one) => part.startsWith(`${noteOwner(one)} `));
+  if (!title || !missing) return part;
+  if (!others.some((o) => o.title === title)) return null;
+  const { dim } = unitBase(missing.unit);
+  const rest = summarize(notedFor(title, [part])).flatMap(({ quantity, unit }) => {
+    const left = quantity! - (unitBase(unit).dim === dim ? missing.quantity : 0);
+    return left > 0.006 ? [{ quantity: left, unit }] : [];
+  });
+  return rest.length ? `${noteOwner(title)} ${noteText(rest)}` : null;
 }
 
 /**
@@ -203,7 +219,7 @@ function claimsOf(kitchen: Kitchen, itemId: string, others: readonly Portion[], 
       pool.set(dim, Math.max(0, there - quantity!));
       const left = quantity! - there;
       // In der Notiz steht die Menge gerundet
-      return left > (there ? quantity! * 0.01 : 0) ? [{ quantity: left, unit }] : [];
+      return left > (there ? Math.max(quantity! * 0.01, 0.006) : 0) ? [{ quantity: left, unit }] : [];
     });
     return amounts.length ? [{ title, amounts }] : [];
   });

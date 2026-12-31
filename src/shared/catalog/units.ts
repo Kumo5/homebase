@@ -49,6 +49,10 @@ const PLURAL = new Map<string, string>([
   ['Knolle', 'Knollen'],
 ]);
 
+const SINGULAR = new Map([...PLURAL].map(([one, many]) => [many, one]));
+/** Gegenstück zu unitLabel: „Zweige“ → „Zweig“; Unbekanntes bleibt */
+export const unitFromLabel = (label: string): string => SINGULAR.get(label) ?? label;
+
 /** Einheit passend zur Menge: genau 1 (und ohne Menge) Einzahl, sonst Mehrzahl („0,5 Packungen“, „2 Dosen“) */
 export function unitLabel(unit: string, quantity: number | null | undefined): string {
   return quantity != null && quantity !== 1 ? (PLURAL.get(unit) ?? unit) : unit;
