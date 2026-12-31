@@ -5,12 +5,11 @@ import type { ItemRow } from '@/shared/catalog/tables';
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, restoreRow, softDeleteRow, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
-import { t } from '@/shared/i18n';
 import { takeStock, undoTakeStock, type StockTaken } from '@/modules/pantry/api';
 import { topUpLists, undoTopUpLists, type ListTopUpResult } from '@/modules/shopping/api';
-import { amountText, inLargeUnit } from './amounts';
+import { inLargeUnit } from './amounts';
 import { planTake } from './cook';
-import { activeMeals, dishes, isSettled, loadKitchen, mealOf, viewRecipe, viewWeek, type ItemCheck, type Kitchen } from './kitchen';
+import { activeMeals, dishes, isSettled, loadKitchen, mealOf, viewRecipe, viewWeek, type ItemCheck, type Kitchen, noteOwner, noteText } from './kitchen';
 import type { IngredientRow, MealRow, RecipeRow, Slot } from './tables';
 
 // ------------------------------------------------------------------------------------------------ Rezept speichern
@@ -120,20 +119,32 @@ export const restoreRecipe = (db: HomebaseDB, id: string, now = new Date()) => r
 // ------------------------------------------------------------------------------------------------ Vormerken und einkaufen
 
 type MealPatch = Partial<Pick<MealRow, 'servings' | 'listed_at' | 'cooked_at' | 'deleted_at' | 'planned_on' | 'slot'>>;
-/** Zum Zurücknehmen: was vorher in den Planungen stand; null = neu entstanden */
-export type MealUndo = { id: string; before: MealPatch | null }[];
+/** Zum Zurücknehmen: was vorher in den Planungen stand (null = neu entstanden) und was danach */
+export type MealUndo = { id: string; before: MealPatch | null; after: MealPatch }[];
 
+/** Der Server schreibt Zeitpunkte anders als das Gerät („+00:00“ statt „Z“) */
+const sameValue = (a: unknown, b: unknown) => (a ?? null) === (b ?? null) || (typeof a === 'string' && typeof b === 'string' && Date.parse(a) === Date.parse(b));
+
+/** Was inzwischen jemand geändert hat (z. B. auf einen Tag gelegt), bleibt, wie es ist */
 export async function undoMeals(db: HomebaseDB, undo: MealUndo, now = new Date()) {
-  for (const { id, before } of undo) {
-    if (before) await updateRow(db, 'meal_plan_entries', id, before, now);
-    else await softDeleteRow(db, 'meal_plan_entries', id, now);
+  for (const { id, before, after } of undo) {
+    const row = await db.rows('meal_plan_entries').get(id);
+    if (!row) continue;
+    const same = (key: keyof MealPatch) => !(key in after) || sameValue(row[key], after[key]);
+    // Tag und Mahlzeit gehören zusammen: Einzeln zurückgenommen nähme die Datenbank das Gericht nicht an
+    const mine = (Object.keys(after) as (keyof MealPatch)[]).filter((key) => (key === 'planned_on' || key === 'slot' ? same('planned_on') && same('slot') : same(key)));
+    if (before) {
+      if (mine.length) await updateRow(db, 'meal_plan_entries', id, Object.fromEntries(mine.map((key) => [key, before[key]])), now);
+    } else if (mine.length === Object.keys(after).length) await softDeleteRow(db, 'meal_plan_entries', id, now);
+    // Eingeplant, während das Eintragen zurückgenommen wird: Das Gericht bleibt, sein Einkauf ist wieder offen
+    else if (mine.includes('listed_at') && after.listed_at) await updateRow(db, 'meal_plan_entries', id, { listed_at: null }, now);
   }
 }
 
 /** Planung ändern und merken, was vorher darin stand */
 async function changeMeal(db: HomebaseDB, meal: MealRow, patch: MealPatch, now: Date): Promise<MealUndo[number]> {
   await updateRow(db, 'meal_plan_entries', meal.id, patch, now);
-  return { id: meal.id, before: Object.fromEntries(Object.keys(patch).map((key) => [key, meal[key] ?? null])) };
+  return { id: meal.id, before: Object.fromEntries(Object.keys(patch).map((key) => [key, meal[key] ?? null])), after: patch };
 }
 
 async function newMeal(db: HomebaseDB, ctx: HouseholdContext, values: Partial<MealRow>, now: Date): Promise<MealUndo[number]> {
@@ -144,7 +155,8 @@ async function newMeal(db: HomebaseDB, ctx: HouseholdContext, values: Partial<Me
     ctx,
     now,
   );
-  return { id: row.id, before: null };
+  const { planned_on = null, slot = null, listed_at = null, cooked_at = null } = values;
+  return { id: row.id, before: null, after: { planned_on, slot, listed_at, cooked_at, deleted_at: null } };
 }
 
 export type ShopResult = {
@@ -152,12 +164,6 @@ export type ShopResult = {
   count: number;
   added: ListTopUpResult[];
   meals: MealUndo;
-};
-
-/** In der Notiz kurz, und ohne das Zeichen, das dort Teile trennt */
-const noteTitle = (title: string) => {
-  const plain = [...title.replace(/\s*·\s*/g, ' ')];
-  return plain.length > 50 ? `${plain.slice(0, 49).join('')}…` : plain.join('');
 };
 
 /** Gewähltes auf die Liste. Lässt sich die Menge nicht ausrechnen (zwei Arten von Mengen), steht der Bedarf je Gericht in der Notiz. */
@@ -171,7 +177,8 @@ function putChecks(db: HomebaseDB, ctx: HouseholdContext, kitchen: Kitchen, chec
       itemId: c.itemId,
       name: c.name,
       amount: c.result.missing ? inLargeUnit(c.result.missing) : null,
-      notes: c.notes.map((n) => ({ owner: t('recipes.list.note', { title: noteTitle(n.title) }), text: n.amounts.map(amountText).join(' + ') })),
+      notes: c.notes.map((n) => ({ owner: noteOwner(n.title), text: noteText(n.amounts) })),
+      owners: c.dishes.map(noteOwner),
     })),
     listId,
     now,

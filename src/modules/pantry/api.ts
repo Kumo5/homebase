@@ -29,7 +29,8 @@ export const isExpired = (stock: Pick<StockRow, 'expires_on'>, today: string): b
 export const isExpiringSoon = (stock: Pick<StockRow, 'expires_on'>, today: string): boolean => expiryState(stock.expires_on, today) === 'soon';
 
 export type StockTaken = {
-  previous: Pick<StockRow, 'id' | 'quantity'>[];
+  /** rest null = aufgebraucht */
+  previous: (Pick<StockRow, 'id' | 'quantity'> & { rest: number | null })[];
   /** dadurch unter den Mindestbestand gefallen und auf der Einkaufsliste */
   added: RestockAddition[];
 };
@@ -45,15 +46,20 @@ export async function takeStock(
     const previous: StockTaken['previous'] = [];
     for (const { id, quantity, unit } of takes) {
       const taken = await takeAmount(db, id, quantity, unit, now);
-      if (taken) previous.push({ id, quantity: taken.previous.quantity });
+      if (taken) previous.push({ id, quantity: taken.previous.quantity, rest: taken.status === 'usedUp' ? null : (taken.rest ?? null) });
     }
     return previous;
   }, now);
   return { previous: result, added };
 }
 
+/** Was inzwischen jemand am Posten geändert hat, bleibt, wie es ist */
 export async function undoTakeStock(db: HomebaseDB, { previous, added }: StockTaken, now = new Date()) {
   await undoRestockAdditions(db, added, now);
   // Rückwärts: Kam ein Posten zweimal dran, gilt sein erster Stand
-  await restoreStocks(db, [...previous].reverse(), now);
+  for (const { id, quantity, rest } of [...previous].reverse()) {
+    const row = (await db.rows('pantry_stock').get(id)) as StockRow | undefined;
+    const untouched = row && (rest === null ? row.deleted_at && row.outcome === 'aufgebraucht' : !row.deleted_at && row.quantity === rest);
+    if (untouched) await restoreStocks(db, [{ id, quantity }], now);
+  }
 }

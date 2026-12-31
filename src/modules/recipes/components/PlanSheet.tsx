@@ -1,10 +1,10 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Check, CookingPot, Search, Trash2, Undo2, UtensilsCrossed, X } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { t } from '@/shared/i18n';
 import { isDay } from '@/shared/lib/days';
-import { useUnsaved } from '@/shared/lib/unsaved';
+import { useLeaveUnsaved, useUnsaved } from '@/shared/lib/unsaved';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
 import { Button } from '@/shared/ui/button';
@@ -55,10 +55,25 @@ const MAX_PLAN_DAY = '2199-12-31';
 
 const footer = 'flex flex-wrap gap-2';
 
-function RecipeLink({ recipe }: { recipe: RecipeRow }) {
+function RecipeLink({ recipe, onClose }: { recipe: RecipeRow; onClose: () => void }) {
+  const leave = useLeaveUnsaved();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const to = `/rezepte?rezept=${recipe.id}`;
+  // Auf der Seite des Rezepts selbst führte es nirgendwohin
+  if (params.get('rezept') === recipe.id) return null;
   return (
     <Button asChild variant="outline">
-      <Link to={`/rezepte?rezept=${recipe.id}`} state={{ from: 'woche' }}>
+      <Link
+        to={to}
+        onClick={(event) => {
+          event.preventDefault();
+          leave(() => {
+            onClose();
+            void navigate(to, { state: { from: 'woche' } });
+          });
+        }}
+      >
         <UtensilsCrossed aria-hidden />
         {t('recipes.plan.open')}
       </Link>
@@ -97,7 +112,7 @@ function Cooked({ meal, recipe, today, onClose }: Props & { meal: MealRow; recip
         <SheetDescription>{t('recipes.plan.cooked')}</SheetDescription>
       </SheetHeader>
       <div className={cn(footer, 'px-4 pb-4')}>
-        {recipe ? <RecipeLink recipe={recipe} /> : null}
+        {recipe ? <RecipeLink recipe={recipe} onClose={onClose} /> : null}
         <Button
           variant="outline"
           onClick={() => {
@@ -130,6 +145,7 @@ function PlanForm({ target, kitchen, today, cook, onClose }: Props & { target: P
   }));
   const patch = (next: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...next }));
   useUnsaved(form);
+  const leave = useLeaveUnsaved();
   const [error, setError] = useState<'day' | 'dish' | null>(null);
   const [busy, setBusy] = useState(false);
   const recipe = kitchen.recipes.find((r) => r.id === form.recipeId) ?? null;
@@ -165,14 +181,16 @@ function PlanForm({ target, kitchen, today, cook, onClose }: Props & { target: P
       </SheetHeader>
       {meal ? (
         <div className={footer}>
-          {recipe ? <RecipeLink recipe={recipe} /> : null}
+          {recipe ? <RecipeLink recipe={recipe} onClose={onClose} /> : null}
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              onClose();
-              cook.start({ title, mealId: meal.id, ...(recipe ? { recipeId: recipe.id, servings: meal.servings ?? recipe.servings } : { recipeId: null }) });
-            }}
+            onClick={() =>
+              leave(() => {
+                onClose();
+                cook.start({ title, mealId: meal.id, ...(recipe ? { recipeId: recipe.id, servings: meal.servings ?? recipe.servings } : { recipeId: null }) });
+              })
+            }
           >
             <CookingPot aria-hidden />
             {t(recipe ? 'recipes.cooked' : 'recipes.plan.done')}
@@ -205,7 +223,7 @@ function PlanForm({ target, kitchen, today, cook, onClose }: Props & { target: P
           ) : null}
         </div>
       )}
-      <div role="group" aria-label={t('recipes.plan.slot')} className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-4">
+      <div role="group" aria-label={t('recipes.plan.slot')} className="grid grid-cols-2 gap-2 pc:grid-cols-4">
         {SLOTS.map((slot) => (
           <button
             key={slot}

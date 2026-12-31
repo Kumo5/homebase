@@ -140,7 +140,9 @@ export function RecipeDetail({
   const sourceUrl = recipe.source_url ? cleanUrl(recipe.source_url) : null;
   const videoUrl = recipe.video_url ? cleanUrl(recipe.video_url) : null;
   const startCooking = () => {
-    keepProgress(recipe.id, { step: readProgress(recipe.id)?.step ?? 0, servings, mealId: meal?.id ?? null });
+    // Beim Weiterkochen gelten Portionen und Planung von vorhin, außer hier wurde gerade etwas anderes gewählt
+    const before = readProgress(recipe.id);
+    keepProgress(recipe.id, before ? { ...before, servings: wanted ?? before.servings } : { step: 0, servings, mealId: meal?.id ?? null });
     onCook();
   };
   const info = view.checks.find((c) => c.itemId === infoId) ?? null;

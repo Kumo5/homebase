@@ -147,8 +147,10 @@ export async function putOnList(
   };
 }
 
-/** „Rückgängig“ nach putOnList: neu Eingetragenes entfernen, erhöhte Menge zurücksetzen, sonst nichts */
+/** „Rückgängig“ nach putOnList: neu Eingetragenes entfernen, erhöhte Menge zurücksetzen. Was inzwischen jemand geändert hat, bleibt. */
 export async function undoPutOnList(db: HomebaseDB, result: PutOnListResult, now = new Date()) {
+  const entry = (await db.rows('shopping_list_entries').get(result.entryId)) as ShoppingEntryRow | undefined;
+  if (!entry || entry.deleted_at || entry.checked_at || entry.quantity !== result.quantity || entry.unit !== result.unit) return;
   if (result.status === 'added') await removeEntry(db, result.entryId, now);
   if (result.status === 'raised' && result.previous) await updateEntry(db, result.entryId, result.previous, now);
 }
@@ -173,6 +175,8 @@ export type ListTopUp = {
    * Eine frühere Notiz desselben Gerichts wird ersetzt, die anderer Gerichte und Selbstgeschriebenes bleiben.
    */
   notes: readonly { owner: string; text: string }[];
+  /** Wessen Bedarf in `amount` steckt: Kommt die Menge auf die Liste, fällt eine frühere Notiz dafür weg, sonst stünde er doppelt da */
+  owners?: readonly string[];
 };
 
 type EntryAmount = Pick<ShoppingEntryRow, 'quantity' | 'unit' | 'note'>;
@@ -183,7 +187,13 @@ const ENTRY_NOTE_MAX = 200;
 const ENTRY_QUANTITY_MAX = 100000;
 const amountOf = ({ quantity, unit, note }: ShoppingEntryRow): EntryAmount => ({ quantity, unit, note });
 
-const NOTE_SEPARATOR = ' · ';
+export const NOTE_SEPARATOR = ' · ';
+const withoutNotes = (note: string | null, owners: readonly string[]): Partial<EntryAmount> => {
+  if (!note) return {};
+  const parts = note.split(NOTE_SEPARATOR);
+  const kept = parts.filter((part) => !owners.some((owner) => part.startsWith(`${owner} `)));
+  return kept.length === parts.length ? {} : { note: kept.join(NOTE_SEPARATOR) || null };
+};
 /** Notizen ersetzen oder anhängen; was nicht mehr in die Zeile passt, lässt sie, wie sie ist */
 const withNotes = (start: string, notes: ListTopUp['notes']): string =>
   notes.reduce((note, { owner, text }) => {
@@ -192,14 +202,14 @@ const withNotes = (start: string, notes: ListTopUp['notes']): string =>
     return [...next].length <= ENTRY_NOTE_MAX ? next : note;
   }, start);
 
-function topUp(open: ShoppingEntryRow, amount: ListAmount | null, notes: ListTopUp['notes']): Partial<EntryAmount> {
-  if (amount && open.quantity == null) return { quantity: Math.min(amount.quantity, ENTRY_QUANTITY_MAX), unit: amount.unit };
+function topUp(open: ShoppingEntryRow, { amount, notes, owners = [] }: ListTopUp): Partial<EntryAmount> {
+  if (amount && open.quantity == null) return { quantity: Math.min(amount.quantity, ENTRY_QUANTITY_MAX), unit: amount.unit, ...withoutNotes(open.note, owners) };
   if (amount && open.quantity != null) {
     const mine = unitBase(open.unit);
     const more = unitBase(amount.unit);
     if (mine.dim === more.dim) {
       const sum = open.quantity + (amount.quantity * more.factor) / mine.factor;
-      return { quantity: Math.min(Math.round(sum * 1000) / 1000, ENTRY_QUANTITY_MAX) };
+      return { quantity: Math.min(Math.round(sum * 1000) / 1000, ENTRY_QUANTITY_MAX), ...withoutNotes(open.note, owners) };
     }
   }
   const joined = withNotes(open.note ?? '', notes);
@@ -225,12 +235,13 @@ export async function topUpLists(
   const items = (await db.rows('items').where('household_id').equals(ctx.householdId).toArray()) as ItemRow[];
   const byId = new Map(items.map((i) => [i.id, i]));
   const results: ListTopUpResult[] = [];
-  for (const { itemId: id, name, amount, notes } of wanted) {
+  for (const want of wanted) {
+    const { itemId: id, name, amount, notes } = want;
     const open = known.entries
       .filter((e) => !e.checked_at && resolveMergedItem(e.item_id, byId) === id)
       .sort((a, b) => order.indexOf(a.list_id) - order.indexOf(b.list_id))[0];
     if (open) {
-      const patch = topUp(open, amount, notes);
+      const patch = topUp(open, want);
       if (!Object.keys(patch).length) continue;
       await updateEntry(db, open.id, patch, now);
       results.push({ entryId: open.id, before: amountOf(open), after: { ...amountOf(open), ...patch } });

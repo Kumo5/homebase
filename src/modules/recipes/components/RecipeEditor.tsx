@@ -258,7 +258,7 @@ export function RecipeEditor({
         onClose={() => setPasting(false)}
         onRead={(read) => {
           // Was schon im Formular steht, bleibt
-          patch({ ...read, title: draft.title || read.title, sourceUrl: draft.sourceUrl || read.sourceUrl, videoUrl: draft.videoUrl, tags: draft.tags });
+          patch({ ...read, title: draft.title || read.title, servings: draft.servings !== EMPTY_DRAFT.servings ? draft.servings : read.servings || draft.servings, minutes: draft.minutes || read.minutes, sourceUrl: draft.sourceUrl || read.sourceUrl, videoUrl: draft.videoUrl, tags: draft.tags });
           setPasting(false);
         }}
       />

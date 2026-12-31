@@ -106,6 +106,9 @@ describe('Anspruch auf Vorrat und Liste', () => {
     await press(db, 'A');
     await updateRow(db, 'meal_plan_entries', (await meals(db))[0]!.id, { listed_at: null }, NOW);
     const undo = await planMeal(db, ctx, { recipeId: 'A' }, plan('2026-12-30'), TODAY, LATER);
+    await undoMeals(db, undo, LATER);
+    expect((await meals(db))[0]).toMatchObject({ planned_on: null, slot: null });
+    await planMeal(db, ctx, { recipeId: 'A' }, plan('2026-12-30'), TODAY, LATER);
     // Es entsteht keine zweite Planung
     expect(await meals(db)).toHaveLength(1);
     const [meal] = await meals(db);
@@ -118,8 +121,9 @@ describe('Anspruch auf Vorrat und Liste', () => {
     await press(db, 'A', 4);
     expect(await entries(db)).toEqual([['Mehl', 1000, 'g', null]]);
     expect(isSettled((await meals(db))[0]!)).toBe(true);
+    // Inzwischen auf einen anderen Tag gelegt: Das alte „Rückgängig“ lässt Tag und Mahlzeit stehen
     await undoMeals(db, undo, LATER);
-    expect((await meals(db))[0]).toMatchObject({ planned_on: null, slot: null });
+    expect((await meals(db))[0]).toMatchObject({ planned_on: '2026-12-31', slot: 'dinner' });
   });
 
   it('doppelt offline Vorgemerktes wird zusammen verschoben und beendet', async () => {
@@ -340,5 +344,50 @@ describe('Was kann ich kochen?', () => {
     const none = await start({ B: [['Mehl', [500, 'g']]] });
     await addToList(none.db, ctx, none.list.id, typed('Mehl', [500, 'g']), LATER);
     expect(whatCanICook(await load(none.db), TODAY)[0]!.missing).toEqual(['Mehl']);
+  });
+});
+
+describe('Nachbesserungen nach der Prüfung', () => {
+  it('Bedarf, der nur als Notiz auf der Liste steht, kommt nicht noch einmal als Menge dazu', async () => {
+    const { db } = await start({ C: [['Zwiebeln', [2, null]], ['Zwiebeln', [100, 'g']]], A: [['Zwiebeln', [200, 'g']]] });
+    await press(db, 'C');
+    await press(db, 'A');
+    const listed = [['Zwiebeln', 200, 'g', 'Für „C“: 2 + 100 g']];
+    expect(await entries(db)).toEqual(listed);
+    expect((await press(db, 'A')).count).toBe(0);
+    expect(await entries(db)).toEqual(listed);
+  });
+
+  it('kommt die Menge auf die Liste, fällt die eigene Notiz weg, Rückgängig holt sie zurück', async () => {
+    const { db } = await start({ A: [['Zwiebeln', [2, null]]], B: [['Zwiebeln', [100, 'g']]] });
+    await put(db, 'A', TODAY);
+    await put(db, 'B', TODAY, 2, LATER);
+    await pressWeek(db);
+    const noted = [['Zwiebeln', null, null, 'Für „A“: 2 · Für „B“: 100 g']];
+    expect(await entries(db)).toEqual(noted);
+    const pressed = await press(db, 'A');
+    expect(await entries(db)).toEqual([['Zwiebeln', 2, null, 'Für „B“: 100 g']]);
+    await undoShopRecipe(db, pressed, LATER);
+    expect(await entries(db)).toEqual(noted);
+  });
+
+  it('Rückgängig nach dem Abziehen lässt stehen, was inzwischen jemand am Vorrat geändert hat', async () => {
+    const { db } = await start({ A: [['Mehl', [500, 'g']], ['Eier', [2, null]]] }, [['Mehl', [1000, 'g']], ['Eier', [2, null]]]);
+    const cooked = await cookMeal(db, ctx, { recipeId: 'A', servings: 2, mealId: null }, TODAY, LATER);
+    const kitchen = await load(db);
+    const picks = new Set(kitchen.stock.map((s) => s.item_id));
+    const mehl = kitchen.stock.find((s) => s.quantity === 1000)!.id;
+    const taken = await deductStock(db, ctx, { recipeId: 'A', servings: 2, picks }, TODAY, LATER);
+    await updateRow(db, 'pantry_stock', mehl, { quantity: 300 }, LATER);
+    await undoCooking(db, cooked!, taken, LATER);
+    expect(await stockOf(db)).toEqual([['Mehl', 300, 'g'], ['Eier', 2, null]]);
+  });
+
+  it('Rückgängig nach dem Vormerken löscht nicht, was inzwischen einen Tag hat', async () => {
+    const { db } = await start({ A: [['Mehl', [500, 'g']]] });
+    const pressed = await press(db, 'A');
+    await put(db, 'A', '2026-12-30');
+    await undoShopRecipe(db, pressed, LATER);
+    expect((await meals(db)).map((m) => [m.planned_on, m.listed_at])).toEqual([['2026-12-30', null]]);
   });
 });

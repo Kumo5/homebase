@@ -1,10 +1,12 @@
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import type { ItemRow } from '@/shared/catalog/tables';
+import { unitBase, unitFromText, type UnitDimension } from '@/shared/catalog/units';
 import type { HomebaseDB } from '@/shared/db/database';
+import { t } from '@/shared/i18n';
 import { addDays, daysBetween, localToday } from '@/shared/lib/days';
 import { isExpired, readStock, type StockRow } from '@/modules/pantry/api';
-import { readShopping, type ShoppingEntryRow, type ShoppingListRow } from '@/modules/shopping/api';
-import { check, isLoose, scale, summarize, type Amount, type CheckResult } from './amounts';
+import { NOTE_SEPARATOR, readShopping, type ShoppingEntryRow, type ShoppingListRow } from '@/modules/shopping/api';
+import { amountText, check, isLoose, scale, summarize, type Amount, type CheckResult } from './amounts';
 import { SLOTS, type IngredientRow, type MealRow, type RecipeRow } from './tables';
 
 /** Alles, was der Abgleich braucht, aus einem Haushalt. Rechnen geschieht ohne Datenbank, damit Anzeige und Eintragen dasselbe tun. */
@@ -122,14 +124,12 @@ export function checkDishes(kitchen: Kitchen, own: readonly Portion[], others: r
     const item = kitchen.items.get(itemId);
     const of = <T extends { item_id: string }>(rows: readonly T[]) => rows.filter((r) => resolveMergedItem(r.item_id, kitchen.items) === itemId);
     const amounts = own.flatMap((p) => amountsIn(kitchen, p, itemId));
-    const claims = others.flatMap((p) => {
-      const measured = measuredIn(kitchen, p, itemId);
-      return measured.length ? [{ title: p.recipe.title, amounts: summarize(measured) }] : [];
-    });
-    const claimed = others.flatMap((p) => measuredIn(kitchen, p, itemId));
+    const entries = of(kitchen.entries);
+    const claims = claimsOf(kitchen, itemId, others, entries, new Set(own.map((p) => p.recipe.title)));
+    const claimed = claims.flatMap((c) => c.amounts);
     const posts = of(kitchen.stock);
     const stock = posts.filter((s) => !isExpired(s, today)).map(pick);
-    const listed = of(kitchen.entries).map(pick);
+    const listed = entries.map(pick);
     return {
       itemId,
       name: item?.name ?? '…',
@@ -141,7 +141,7 @@ export function checkDishes(kitchen: Kitchen, own: readonly Portion[], others: r
       listed,
       others: claims,
       result: check({ own: amounts, others: claimed, stock, listed, staple: item?.is_staple === true }),
-      notes: notesFor(kitchen, itemId, own, others, stock, listed),
+      notes: notesFor(kitchen, itemId, own, others, claims, stock, listed),
     };
   });
 }
@@ -150,15 +150,62 @@ export function checkDishes(kitchen: Kitchen, own: readonly Portion[], others: r
  * Notiz je Titel, als wären die Gerichte nacheinander auf ihrer Rezeptseite eingetragen worden: So ersetzen sich die Notizen von
  * Woche und Rezeptseite, statt sich zu verdoppeln. Ist dasselbe Rezept mehrmals geplant, steht der gemeinsame Bedarf darin.
  */
-function notesFor(kitchen: Kitchen, itemId: string, own: readonly Portion[], others: readonly Portion[], stock: Amount[], listed: Amount[]): ItemCheck['notes'] {
+function notesFor(kitchen: Kitchen, itemId: string, own: readonly Portion[], others: readonly Portion[], claims: ItemCheck['others'], stock: Amount[], listed: Amount[]): ItemCheck['notes'] {
   const titles = [...new Set(own.map((p) => p.recipe.title))];
-  const claimed = others.filter((p) => !titles.includes(p.recipe.title)).flatMap((p) => measuredIn(kitchen, p, itemId));
+  const claimed = claims.filter((c) => !titles.includes(c.title)).flatMap((c) => c.amounts);
   return titles.flatMap((title) => {
     const amounts = [...own, ...others].filter((p) => p.recipe.title === title).flatMap((p) => measuredIn(kitchen, p, itemId));
     if (!amounts.length) return [];
     const { state, missing } = check({ own: amounts, others: claimed, stock, listed, staple: false });
     claimed.push(...amounts);
     return state === 'have' ? [] : [{ title, amounts: missing ? [missing] : summarize(amounts) }];
+  });
+}
+
+/** In der Notiz kurz, und ohne das Zeichen, das dort Teile trennt */
+export const noteOwner = (title: string): string => {
+  const plain = [...title.replace(/\s*·\s*/g, ' ')];
+  return t('recipes.list.note', { title: plain.length > 50 ? `${plain.slice(0, 49).join('')}…` : plain.join('') });
+};
+export const noteText = (amounts: readonly Amount[]): string => amounts.map(amountText).join(' + ');
+
+/** Mengen, die für ein Gericht nur als Notiz auf der Liste stehen (Gegenstück zu noteText) */
+function notedFor(title: string, notes: readonly string[]): Amount[] {
+  const owner = `${noteOwner(title)} `;
+  return notes
+    .filter((note) => note.startsWith(owner))
+    .flatMap((note) => note.slice(owner.length).split(' + '))
+    .flatMap((text) => {
+      const [, number, unit] = /^([\d.]+(?:,\d+)?)\s*(.*)$/.exec(text.trim()) ?? [];
+      return number ? [{ quantity: Number(number.replaceAll('.', '').replace(',', '.')), unit: unit ? (unitFromText(unit) ?? unit) : null }] : [];
+    });
+}
+
+/**
+ * Was andere Gerichte noch beanspruchen. Steht ihr Bedarf schon als Notiz auf der Liste, wird er mitgekauft und zählt hier nicht noch
+ * einmal, sonst käme er ein zweites Mal als Menge dazu.
+ */
+function claimsOf(kitchen: Kitchen, itemId: string, others: readonly Portion[], entries: readonly ShoppingEntryRow[], ownTitles: ReadonlySet<string>) {
+  const notes = entries.flatMap((e) => (e.note ?? '').split(NOTE_SEPARATOR));
+  const noted = new Map<string, Map<UnitDimension, number>>();
+  return others.flatMap((p) => {
+    const { title } = p.recipe;
+    const measured = summarize(measuredIn(kitchen, p, itemId));
+    if (!noted.has(title)) {
+      const pool = new Map<UnitDimension, number>();
+      if (!ownTitles.has(title)) for (const { quantity, unit } of summarize(notedFor(title, notes))) pool.set(unitBase(unit).dim, quantity!);
+      noted.set(title, pool);
+    }
+    const pool = noted.get(title)!;
+    const amounts = measured.flatMap(({ quantity, unit }) => {
+      const { dim } = unitBase(unit);
+      const there = pool.get(dim) ?? 0;
+      pool.set(dim, Math.max(0, there - quantity!));
+      const left = quantity! - there;
+      // In der Notiz steht die Menge gerundet
+      return left > (there ? quantity! * 0.01 : 0) ? [{ quantity: left, unit }] : [];
+    });
+    return amounts.length ? [{ title, amounts }] : [];
   });
 }
 

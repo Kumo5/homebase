@@ -51,6 +51,8 @@ export function createBackCloses(win: Win) {
       if (own) {
         own = false;
         win.clearTimeout(ownTimer);
+        // Ein Blatt, das schon während des Schritts aufging, gehört zur Seite, auf der man jetzt ist
+        if (now !== undefined) for (const entry of open) entry.idx = Math.min(entry.idx, now);
         return;
       }
       const top = open.at(-1);

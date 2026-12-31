@@ -80,6 +80,15 @@ describe('Zurück schließt zuerst das Blatt', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it('schließt ein Blatt, das noch vor dem eigenen Schritt aufging, auf der neuen Seite', () => {
+    const { win, back, userBack, at } = tab(3);
+    const seen: number[] = [];
+    back.add(() => seen.push(at()));
+    win.history.go(-1);
+    userBack();
+    expect(seen).toEqual([2]);
+  });
+
   it('rechnet mit, wenn der Start daruntergelegt wird', () => {
     const { back, userBack, push } = tab(0);
     const close = vi.fn();
