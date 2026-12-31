@@ -176,7 +176,7 @@ describe('Vorgemerktes', () => {
     expect(await active('2027-01-08')).toBe(1);
     expect(await active('2027-01-09')).toBe(0);
     const mealId = mealOf(await loadKitchen(db, ctx.householdId), 'r1', TODAY)!.id;
-    const cook = () => cookMeal(db, ctx, { recipeId: 'r1', servings: 4, mealId }, TODAY, LATER);
+    const cook = () => cookMeal(db, ctx, { mealId }, TODAY, LATER);
     const undo = await cook();
     expect(await active()).toBe(0);
     // Zweites Gerät, zweiter Tipp: nichts passiert

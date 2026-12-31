@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Check, CircleHelp, Clock, CookingPot, ExternalLink, Info, Minus, Package, Pencil, Plus, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { Check, CircleHelp, CirclePlay, Clock, CalendarDays, CalendarPlus, CookingPot, ExternalLink, Info, Package, Pencil, Play, ShoppingCart, Trash2, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { ImageViewer } from '@/shared/files/ImageViewer';
 import { useImage } from '@/shared/files/useImage';
 import { t } from '@/shared/i18n';
+import { siteName } from '@/shared/lib/links';
+import { dayLabel } from '@/shared/lib/days';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
@@ -14,15 +16,16 @@ import { PageHeader } from '@/shared/ui/page-header';
 import { inAddQueue, lastUsedListId } from '@/modules/shopping/api';
 import { amountText } from '../data/amounts';
 import { showError } from '../data/hooks';
-import { viewRecipe, type ItemCheck, type Kitchen } from '../data/kitchen';
-import { endMeal, mealOf, shopRecipe, undoEndMeal, undoShopRecipe } from '../data/repository';
-import { SERVINGS_MAX, type RecipeRow } from '../data/tables';
+import { keepProgress, readProgress } from '../data/cookProgress';
+import { isSettled, mealOf, viewRecipe, type ItemCheck, type Kitchen } from '../data/kitchen';
+import { removeMeal, shopRecipe, undoMeals, undoShopRecipe } from '../data/repository';
+import type { RecipeRow } from '../data/tables';
 import { cleanUrl, stepsOf } from '../data/text';
 import { ingredientCount, reason, servingsText } from './describe';
 import { IngredientInfo } from './IngredientInfo';
-
-const stepButton =
-  'flex size-11 shrink-0 items-center justify-center rounded-lg border border-input bg-card transition-colors hover:bg-muted disabled:opacity-50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
+import { PlanSheet, type PlanTarget } from './PlanSheet';
+import { Servings } from './Servings';
+import type { Cook } from './useCook';
 
 /** Ein Rezept lesen, für andere Portionen rechnen und Fehlendes auf die Einkaufsliste setzen. Ansehen speichert nichts. */
 export function RecipeDetail({
@@ -30,6 +33,8 @@ export function RecipeDetail({
   kitchen,
   today,
   notFirst,
+  cook,
+  onCook,
   onEdit,
   onDelete,
   onTag,
@@ -39,6 +44,9 @@ export function RecipeDetail({
   today: string;
   /** steht schon etwas über dem Kopf (Zurück-Knopf)? */
   notFirst: boolean;
+  cook: Cook;
+  /** Kochmodus öffnen */
+  onCook: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onTag: (tag: string) => void;
@@ -59,6 +67,7 @@ export function RecipeDetail({
     lastUsedListId(db, householdId).then((id) => setChosenList((current) => current ?? id), () => undefined);
   }, [db, householdId]);
   const [busy, setBusy] = useState(false);
+  const [planning, setPlanning] = useState<PlanTarget | null>(null);
 
   const view = useMemo(() => viewRecipe(kitchen, recipe, servings, today), [kitchen, recipe, servings, today]);
   const toggled = (set: ReadonlySet<string>, id: string, on: boolean) => {
@@ -71,17 +80,21 @@ export function RecipeDetail({
   const open = view.checks.filter((c) => c.result.state === 'ask' && !extra.has(c.itemId)).length;
   const listId = (kitchen.lists.find((l) => l.id === chosenList) ?? kitchen.lists[0])?.id ?? null;
   const changesServings = meal !== null && servings !== (meal.servings ?? recipe.servings);
-  const settled = meal !== null && !picks.length && !changesServings;
+  const settled = meal !== null && !picks.length && !changesServings && isSettled(meal);
   const allThere = view.checks.every((c) => c.result.state === 'have' || c.result.state === 'staple');
 
   const count = picks.length;
   const label = count
-    ? t(meal ? (count === 1 ? 'recipes.shop.addOne' : 'recipes.shop.addMany') : count === 1 ? 'recipes.shop.one' : 'recipes.shop.many', { count })
+    ? t(meal && isSettled(meal) ? (count === 1 ? 'recipes.shop.addOne' : 'recipes.shop.addMany') : count === 1 ? 'recipes.shop.one' : 'recipes.shop.many', { count })
     : !meal
       ? t('recipes.shop.nothing')
       : changesServings
         ? t('recipes.shop.change', { servings: servingsText(servings) })
-        : t(allThere ? 'recipes.shop.doneAll' : 'recipes.shop.done');
+        : !settled
+          ? t('recipes.shop.settle')
+          : meal.planned_on
+            ? t('recipes.shop.settled')
+            : t(allThere ? 'recipes.shop.doneAll' : 'recipes.shop.done');
 
   async function shop() {
     if (busy) return;
@@ -94,7 +107,7 @@ export function RecipeDetail({
       setWanted(null);
       const message = result.count
         ? t(result.count === 1 ? 'recipes.shop.added.one' : 'recipes.shop.added.many', { count: result.count })
-        : t('recipes.shop.planned', { title: recipe.title });
+        : t(meal?.planned_on ? 'recipes.week.shop.settled' : 'recipes.shop.planned', { title: recipe.title });
       notify.undo(message, () => {
         inAddQueue(() => undoShopRecipe(db, result)).catch((e: unknown) => showError(e, 'Vormerken rückgängig'));
       });
@@ -105,26 +118,31 @@ export function RecipeDetail({
     }
   }
 
-  async function end(how: 'cooked' | 'removed') {
+  async function remove(mealId: string) {
     try {
-      const ids = await endMeal(db, ctx, recipe.id, how, today);
+      const undo = await removeMeal(db, ctx, mealId, today);
       setWanted(null);
       setSkipped(new Set());
       notify.undo(
-        t(how === 'cooked' ? 'recipes.cooked.done' : 'recipes.unplan.done'),
+        meal?.planned_on ? t('recipes.plan.removed', { title: recipe.title }) : t('recipes.unplan.done'),
         () => {
-          undoEndMeal(db, ids).catch((e: unknown) => showError(e, 'Vormerkung wiederherstellen'));
+          undoMeals(db, undo).catch((e: unknown) => showError(e, 'Gericht wieder einplanen'));
         },
-        t(how === 'cooked' ? 'recipes.cooked.hint' : 'recipes.unplan.hint'),
+        t('recipes.unplan.hint'),
       );
     } catch (error) {
-      showError(error, 'Vormerkung beenden');
+      showError(error, 'Gericht entfernen');
     }
   }
 
   const steps = stepsOf(recipe.instructions);
   // Noch einmal prüfen: Den Link kann auch eine veränderte App gespeichert haben
   const sourceUrl = recipe.source_url ? cleanUrl(recipe.source_url) : null;
+  const videoUrl = recipe.video_url ? cleanUrl(recipe.video_url) : null;
+  const startCooking = () => {
+    keepProgress(recipe.id, { step: readProgress(recipe.id)?.step ?? 0, servings, mealId: meal?.id ?? null });
+    onCook();
+  };
   const info = view.checks.find((c) => c.itemId === infoId) ?? null;
   return (
     <article className="min-w-0 pc:max-w-3xl">
@@ -177,6 +195,22 @@ export function RecipeDetail({
           ))}
         </div>
 
+        {videoUrl ? (
+          <a
+            href={videoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-15 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <CirclePlay aria-hidden className="size-6 shrink-0 text-mod-recipes" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{t('recipes.video')}</span>
+              <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">{siteName(videoUrl)}</span>
+            </span>
+            <ExternalLink aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </a>
+        ) : null}
+
         {canWrite ? (
           <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
             <Button size="lg" disabled={busy || settled} onClick={() => void shop()} className="h-auto min-h-12 whitespace-normal">
@@ -199,42 +233,45 @@ export function RecipeDetail({
             ) : null}
             {open ? <p className="text-sm text-muted-foreground">{t(open === 1 ? 'recipes.shop.ask.one' : 'recipes.shop.ask.many', { count: open })}</p> : null}
             {meal && servings < (meal.servings ?? recipe.servings) ? <p className="text-sm text-muted-foreground">{t('recipes.shop.less')}</p> : null}
-            {meal ? (
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => void end('cooked')}>
-                  <CookingPot aria-hidden />
-                  {t('recipes.cooked')}
-                </Button>
-                <Button variant="ghost" onClick={() => void end('removed')}>
-                  <X aria-hidden />
-                  {t('recipes.unplan')}
-                </Button>
-              </div>
+            {meal?.planned_on ? (
+              <button
+                type="button"
+                onClick={() => setPlanning({ kind: 'meal', meal, recipe })}
+                className="flex min-h-11 items-center gap-3 rounded-lg px-1 text-left font-medium transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <CalendarDays aria-hidden className="size-5 shrink-0 text-mod-recipes" />
+                {t('recipes.plan.line', { day: dayLabel(meal.planned_on, today), slot: t(`recipes.slot.${meal.slot ?? 'dinner'}`) })}
+              </button>
             ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setPlanning({ kind: 'recipe', recipe, servings })}>
+                <CalendarPlus aria-hidden />
+                {t(meal?.planned_on ? 'recipes.plan.again' : 'recipes.plan.add')}
+              </Button>
+              <Button variant="outline" onClick={() => cook.start({ title: recipe.title, recipeId: recipe.id, servings, mealId: null, after: () => setWanted(null) })}>
+                <CookingPot aria-hidden />
+                {t('recipes.cooked')}
+              </Button>
+              {meal ? (
+                <Button variant="ghost" onClick={() => void remove(meal.id)}>
+                  <X aria-hidden />
+                  {t(meal.planned_on ? 'recipes.plan.remove' : 'recipes.unplan')}
+                </Button>
+              ) : null}
+            </div>
           </section>
+        ) : null}
+        {steps.length ? (
+          <Button size="lg" variant="outline" onClick={startCooking}>
+            <Play aria-hidden className="text-mod-recipes" />
+            {t(readProgress(recipe.id) ? 'recipes.cook.resume' : 'recipes.cook.start')}
+          </Button>
         ) : null}
 
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 className="text-[19px] font-semibold">{t('recipes.ingredients')}</h2>
-            <div className="flex items-center gap-2">
-              <button type="button" className={stepButton} disabled={servings <= 1} aria-label={t('recipes.servings.less')} onClick={() => setWanted(servings - 1)}>
-                <Minus aria-hidden className="size-5" />
-              </button>
-              <span aria-live="polite" className="inline-flex min-w-28 items-center justify-center gap-1.5 font-medium tabular-nums">
-                <Users aria-hidden className="size-4 text-muted-foreground" />
-                {servingsText(servings)}
-              </span>
-              <button
-                type="button"
-                className={stepButton}
-                disabled={servings >= SERVINGS_MAX}
-                aria-label={t('recipes.servings.more')}
-                onClick={() => setWanted(servings + 1)}
-              >
-                <Plus aria-hidden className="size-5" />
-              </button>
-            </div>
+            <Servings value={servings} onChange={setWanted} />
           </div>
           {view.rows.length ? (
             <ul className="rounded-2xl border border-border bg-card px-2 py-1">
@@ -278,6 +315,7 @@ export function RecipeDetail({
         ) : null}
       </div>
 
+      <PlanSheet target={planning} kitchen={kitchen} today={today} cook={cook} onClose={() => setPlanning(null)} />
       <IngredientInfo
         check={info}
         servings={servings}

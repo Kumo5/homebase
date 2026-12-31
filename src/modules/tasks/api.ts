@@ -11,7 +11,7 @@ export { SearchField, Section, ViewSwitch } from './components/TaskList';
 export { RotationFields } from './components/TaskSheet';
 export { showError, useTaskEditor } from './components/useTaskEditor';
 export { calendarTasks, type TaskEntry } from './data/calendar';
-export { dutyOn, dutyText, mondayOf, saveDuty, type DutyInput } from './data/duty';
+export { dutyOn, dutyText, saveDuty, type DutyInput } from './data/duty';
 export { useCategorySetup, useTasks, type TasksData } from './data/hooks';
 export { completeTask, EMPTY_TASK, type TaskInput } from './data/repository';
 export type { CategoryRow, CompletionRow } from './data/tables';

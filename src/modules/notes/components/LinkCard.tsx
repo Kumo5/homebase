@@ -1,5 +1,5 @@
 import { CirclePlay, ExternalLink, Globe } from 'lucide-react';
-import { isYouTube, siteName } from '../data/links';
+import { isYouTube, siteName } from '@/shared/lib/links';
 
 /** Link, der allein in einer Zeile steht. Nichts wird von der Seite geladen: Sonst erführe sie schon beim Ansehen, wer die Notiz liest. */
 export function LinkCard({ href, text }: { href: string; text: string }) {

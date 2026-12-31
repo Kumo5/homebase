@@ -223,6 +223,51 @@ describe('Import: nur hinzufügen', () => {
     expect((await alive(db, 'shopping_priorities', OTHER)).filter((c) => c.name === 'Normal')).toHaveLength(1);
   });
 
+  it('Wochenplan: nur offene Gerichte mit einem Tag ab heute, ohne Anspruch auf den Einkauf und zurücknehmbar', async () => {
+    const db = await openDb();
+    await fill(db);
+    await fillRecipe(db);
+    const meal = (n: number, data: Record<string, unknown>) =>
+      db.rows('meal_plan_entries').put(row(id(n), HOME, { recipe_id: RECIPE, title: null, servings: 2, planned_on: '2026-06-10', slot: 'dinner', listed_at: OLD, cooked_at: null, ...data }));
+    await meal(410, {});
+    await meal(411, { recipe_id: null, servings: null, title: 'Reste', planned_on: '2026-06-12', slot: 'lunch' });
+    await meal(412, { planned_on: '2026-06-09' });
+    await meal(413, { cooked_at: OLD });
+    await meal(414, { deleted_at: OLD });
+    await meal(415, { recipe_id: id(999) });
+    const before = await snapshot(db);
+    const s = await setup(db, OTHER);
+    const file = await exported(db);
+    const plan = await previewImport(s, file, NOW);
+    expect([...plan.units.values()].filter((u) => u.table === 'meal_plan_entries').map((u) => u.title)).toEqual(['Milchreis', 'Reste']);
+    await applyImport(s, file, plan, defaultSelection(plan), NOW);
+    await expectUntouched(db, before);
+    const [copy] = await alive(db, 'recipes', OTHER);
+    const got = (await alive(db, 'meal_plan_entries', OTHER)).sort((a, b) => String(a.planned_on).localeCompare(String(b.planned_on)));
+    expect(got).toMatchObject([
+      { recipe_id: copy!.id, title: null, servings: 2, planned_on: '2026-06-10', slot: 'dinner', listed_at: null },
+      { recipe_id: null, title: 'Reste', servings: null, planned_on: '2026-06-12', slot: 'lunch' },
+    ]);
+    // Noch einmal: nichts doppelt
+    const again = await previewImport(s, file, NOW);
+    expect(defaultSelection(again).size).toBe(0);
+    await undoImport(db, syncTables, LATER);
+    expect(await alive(db, 'meal_plan_entries', OTHER)).toHaveLength(0);
+  });
+
+  it('Wochenplan ohne sein Rezept: Der Name bleibt als freier Text', async () => {
+    const db = await openDb();
+    await fill(db);
+    await fillRecipe(db);
+    await db.rows('meal_plan_entries').put(row(id(410), HOME, { recipe_id: RECIPE, title: null, servings: 2, planned_on: '2026-06-10', slot: 'dinner', listed_at: null, cooked_at: null }));
+    const s = await setup(db, OTHER);
+    const file = await exported(db);
+    const plan = await previewImport(s, file, NOW);
+    await applyImport(s, file, plan, new Set([...defaultSelection(plan)].filter((key) => key.startsWith('meal_plan_entries'))), NOW);
+    expect(await alive(db, 'recipes', OTHER)).toHaveLength(0);
+    expect(await alive(db, 'meal_plan_entries', OTHER)).toMatchObject([{ recipe_id: null, title: 'Milchreis', servings: null }]);
+  });
+
   it('Rezepte: Zutaten hängen an den Artikeln des Ziels, Vorgemerktes kommt nicht mit, derselbe Titel wird erkannt', async () => {
     const db = await openDb();
     await fill(db);

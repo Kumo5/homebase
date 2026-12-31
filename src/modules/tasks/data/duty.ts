@@ -1,9 +1,8 @@
-import { startOfISOWeek } from 'date-fns';
 import type { HomebaseDB } from '@/shared/db/database';
 import { createRow, updateRow } from '@/shared/db/repository';
 import { AppError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
-import { addDays, daysBetween, toDate, toDay } from '@/shared/lib/days';
+import { addDays, daysBetween, mondayOf } from '@/shared/lib/days';
 import { nextInRotation, type ActiveMembers } from './due';
 import type { TaskContext } from './repository';
 import { ROTATION_MAX, type DutyRow } from './tables';
@@ -12,11 +11,6 @@ import { ROTATION_MAX, type DutyRow } from './tables';
  * Wochendienst (0025, docs/VISION.md 6.9): Eine Person ist von Montag bis Sonntag für die Putzaufgaben da, bei denen niemand eingetragen ist.
  * Wer das ist, wird nur gerechnet und nie in die Aufgaben geschrieben: Ausschalten stellt alles wieder her.
  */
-
-/** Montag der Woche, in der `day` liegt */
-export function mondayOf(day: string): string {
-  return toDay(startOfISOWeek(toDate(day)));
-}
 
 /**
  * Wer hat an `day` Dienst? Gezählt wird in Kalenderwochen ab `starts_on` durch die gespeicherte Reihenfolge. Ist die Person nicht (mehr) dabei

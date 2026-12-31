@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import type { Plugin } from 'vite';
 import { cspPlugin } from './csp.ts';
+import { SHARE_PARAMS } from './src/shared/pwa/shareParams.ts';
 
 // Die App läuft auf GitHub Pages unter https://kumo5.github.io/homebase/ –
 // deshalb liegt alles unter dem Unterpfad /homebase/ (auch lokal).
@@ -53,6 +54,8 @@ export default defineConfig(({ mode }) => ({
         display: 'standalone',
         // Handy nur hochkant (Wunsch vom 2026-12-26); Android sperrt damit das Drehen der installierten App
         orientation: 'portrait',
+        // Teilen-Menü am Android: Link oder Text öffnet den Rezept-Import (src/shared/pwa/shareTarget.ts)
+        share_target: { action: BASE, method: 'GET', params: SHARE_PARAMS },
         background_color: '#F3F4EF',
         // Farben müssen zu src/styles/tokens.css passen (Manifest kann keine CSS-Variablen lesen).
         // theme_color = Salbei (Titelleiste der installierten App am PC), background_color = Starthintergrund.

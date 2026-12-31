@@ -3,7 +3,7 @@ import css from '@/styles/tokens.css?raw';
 import { CARD, isNoteColor, NOTE_COLORS, noteTint, recentColors, RECENT_MAX, rememberColor } from './colors';
 import { addStroke, drawStroke, redo, strokeWidth, undo, type Sheet, type Stroke } from './drawing';
 import { importRules } from './importRules';
-import { addressesIn, cleanAddress, isYouTube, siteName } from './links';
+import { addressesIn, cleanAddress, isYouTube, siteName } from '@/shared/lib/links';
 import { rehypeLinkCards } from './markdown';
 import { AUDIO_BITS, AUDIO_MAX_SECONDS, AUDIO_STOP_BYTES, clock, recordedFile, recordingType } from './recording';
 

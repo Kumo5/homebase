@@ -23,14 +23,14 @@ function startForTasks(tasksIn: DayExtras['tasksIn'], today: string, from: strin
   return last ? addDays(last, -STEP_DAYS) : null;
 }
 
-/** Dasselbe für Abbuchungen und Fristen */
-function endForMoney(moneyDays: DayExtras['moneyDays'], to: string): string | null {
-  const next = to >= MAX_DAY ? undefined : moneyDays(addDays(to, 1), MAX_DAY)[0];
+/** Dasselbe für Abbuchungen, Fristen und Gerichte */
+function endForDays(daysIn: DayExtras['moneyDays'], to: string): string | null {
+  const next = to >= MAX_DAY ? undefined : daysIn(addDays(to, 1), MAX_DAY)[0];
   return next ? addDays(next, STEP_DAYS) : null;
 }
 
-function startForMoney(moneyDays: DayExtras['moneyDays'], from: string): string | null {
-  const last = from <= MIN_DAY ? undefined : moneyDays(MIN_DAY, addDays(from, -1)).at(-1);
+function startForDays(daysIn: DayExtras['moneyDays'], from: string): string | null {
+  const last = from <= MIN_DAY ? undefined : daysIn(MIN_DAY, addDays(from, -1)).at(-1);
   return last ? addDays(last, -STEP_DAYS) : null;
 }
 
@@ -51,9 +51,9 @@ export function AgendaView({
 }) {
   const events = useMemo(() => new Map(agenda(rows, from, to).map((entry) => [entry.day, entry.items])), [rows, from, to]);
   const tasks = extras.tasksIn(from, to);
-  // Tage mit Terminen, Aufgaben, Abbuchungen oder Feiertag; Feiertage nicht über jahrelange Lücken hinweg
+  // Tage mit Terminen, Aufgaben, Gerichten, Abbuchungen oder Feiertag; Feiertage nicht über jahrelange Lücken hinweg
   const days = useMemo(() => {
-    const found = new Set([...events.keys(), ...tasks.keys(), ...extras.moneyDays(from, to)]);
+    const found = new Set([...events.keys(), ...tasks.keys(), ...extras.moneyDays(from, to), ...extras.dishDays(from, to)]);
     const holidays = new Set<string>();
     for (const near of [from, ...found]) {
       for (let i = -STEP_DAYS; i <= STEP_DAYS; i++) {
@@ -63,8 +63,14 @@ export function AgendaView({
     }
     return [...new Set([...found, ...holidays])].sort();
   }, [events, tasks, extras, from, to]);
-  const nextEnd = useMemo(() => earliest(earliest(laterEnd(rows, to), endForTasks(extras.tasksIn, to)), endForMoney(extras.moneyDays, to)), [rows, extras.tasksIn, extras.moneyDays, to]);
-  const nextStart = useMemo(() => latest(latest(earlierStart(rows, from), startForTasks(extras.tasksIn, today, from)), startForMoney(extras.moneyDays, from)), [rows, extras.tasksIn, extras.moneyDays, today, from]);
+  const nextEnd = useMemo(
+    () => [endForTasks(extras.tasksIn, to), endForDays(extras.moneyDays, to), endForDays(extras.dishDays, to)].reduce(earliest, laterEnd(rows, to)),
+    [rows, extras.tasksIn, extras.moneyDays, extras.dishDays, to],
+  );
+  const nextStart = useMemo(
+    () => [startForTasks(extras.tasksIn, today, from), startForDays(extras.moneyDays, from), startForDays(extras.dishDays, from)].reduce(latest, earlierStart(rows, from)),
+    [rows, extras.tasksIn, extras.moneyDays, extras.dishDays, today, from],
+  );
   return (
     <div className="flex pc:max-w-3xl flex-col gap-4">
       {nextStart ? (

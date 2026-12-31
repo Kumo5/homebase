@@ -5,7 +5,7 @@ import { useUnsaved } from '@/shared/lib/unsaved';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
 import { Label } from '@/shared/ui/label';
-import { cleanAddress } from '../data/links';
+import { cleanAddress } from '@/shared/lib/links';
 
 export type LinkForm = { from: number; to: number; href: string; text: string };
 

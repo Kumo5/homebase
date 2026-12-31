@@ -1,7 +1,7 @@
 import type { HouseholdMember } from '@/shared/household/households';
-import { addDays, daysBetween, toDay } from '@/shared/lib/days';
+import { addDays, daysBetween, mondayOf, toDay } from '@/shared/lib/days';
 import { effectiveDue, liveCompletions, nextInRotation, type ActiveMembers } from './due';
-import { dutyOn, mondayOf } from './duty';
+import { dutyOn } from './duty';
 import type { CategoryRow, CompletionRow, DutyRow, TaskRow } from './tables';
 
 /** Ansichten der Aufgaben: reine Berechnungen aus den lokalen Zeilen (ohne Datenbank, gut testbar) */

@@ -147,6 +147,7 @@ export function planImport(
     const likes = new Set(rule.alike ? live.map((r) => rule.alike!(r)) : []);
 
     for (const row of file.tables.get(cfg.name) ?? []) {
+      if (rule.skip?.(row, read)) continue;
       const unit = planRow(row, cfg, rule);
       if (unit) units.set(unit.key, unit);
     }

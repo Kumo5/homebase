@@ -9,6 +9,7 @@ import { ModulesProvider, RoleModules } from '@/shared/modules/ModulesContext';
 import { SEARCH_PATH } from '@/shared/search/types';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
 import { RotateHint } from '@/shared/pwa/RotateHint';
+import { hasShared } from '@/shared/pwa/shareTarget';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
 import { DataProvider, useData } from '@/shared/sync/DataProvider';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
@@ -36,6 +37,15 @@ function PendingInviteRedirect() {
   return null;
 }
 
+/** Aus einer anderen App geteilt (Teilen-Menü am Android): weiter zum Rezept-Import, auch erst nach dem Anmelden */
+function SharedRedirect() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (hasShared()) navigate('/rezepte?neu=geteilt', { replace: true });
+  }, [navigate]);
+  return null;
+}
+
 function ModulesForRole({ children }: { children: ReactNode }) {
   return <RoleModules guest={!useData().canWrite}>{children}</RoleModules>;
 }
@@ -51,6 +61,7 @@ function ProtectedApp() {
     <RequireAuth>
       {(user) => (
         <DataProvider key={user.id} userId={user.id} email={user.email} tables={syncTables}>
+          <SharedRedirect />
           <PendingInviteRedirect />
           <ModulesForRole>
             <LayoutProvider>

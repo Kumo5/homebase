@@ -17,12 +17,13 @@ import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import { calendarTasks, completeTask, isCleaning, taskAddress, CLEANING_MODULE_ID, TASKS_MODULE_ID, useTasks, type TaskEntry } from '@/modules/tasks/api';
 import { calendarMoney, FINANCE_MODULE_ID, financeAddress, hasCalendarDay, moneyLines, useFinance, type MoneyEntry, type MoneyLine } from '@/modules/finance/api';
+import { dishAddress, RECIPES_MODULE_ID, useDishLines } from '@/modules/recipes/api';
 import { holidayOn } from '@/shared/lib/holidays';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { AgendaView } from '../components/AgendaView';
 import { EventDetails } from '../components/EventDetails';
 import { EventForm } from '../components/EventForm';
-import { NO_MONEY, NO_TASKS, type DayExtras } from '../components/DayExtras';
+import { NO_DISHES, NO_MONEY, NO_TASKS, type DayExtras } from '../components/DayExtras';
 import { fullDay, shortWhen } from '../components/describe';
 import type { Zoom } from '../components/CalendarMenu';
 import { MonthView } from '../components/MonthView';
@@ -31,7 +32,7 @@ import { CalendarHeader } from '../components/ViewBar';
 import { JumpDialog } from '../components/JumpDialog';
 import { ScopeDialog } from '../components/ScopeDialog';
 import { MoveZone } from '../components/MoveZone';
-import { eventMatches, moneyMatches, rememberMoney, rememberTasks, showsMoney, showsTasks, taskMatches } from '../data/filter';
+import { eventMatches, moneyMatches, rememberDishes, rememberMoney, rememberTasks, showsDishes, showsMoney, showsTasks, taskMatches } from '../data/filter';
 import { newEvent, newEventOn } from '../data/form';
 import {
   defaultMonthLevel,
@@ -165,6 +166,11 @@ function CalendarContent() {
       moneyDays: (from: string, to: string) => [...new Set(list(from, to).map((e) => e.day))],
     };
   }, [visibleMoney, person, today]);
+  // Geplante Gerichte, auch für Gäste und für jede gewählte Person
+  const dishLines = useDishLines();
+  const dishesAvailable = !hiddenModules.has(RECIPES_MODULE_ID);
+  const [dishesOn, setDishesOn] = useState(showsDishes);
+  const visibleDishes = dishesAvailable && dishesOn ? dishLines : undefined;
   const region = households.find((h) => h.id === householdId)?.region ?? null;
   const holiday = useCallback((d: string) => holidayOn(region, d), [region]);
   const extras = useMemo<DayExtras>(
@@ -172,6 +178,9 @@ function CalendarContent() {
       tasksIn,
       holiday,
       ...money,
+      dishes: (d) => visibleDishes?.get(d) ?? NO_DISHES,
+      dishDays: (from, to) => [...(visibleDishes?.keys() ?? [])].filter((d) => d >= from && d <= to).sort(),
+      onOpenDish: (line) => void navigate(dishAddress(line), { replace: isApp }),
       showPot: !finance?.personal,
       onOpenMoney: ({ row }) => void navigate(financeAddress(row.id), { replace: isApp }),
       ...(canWrite
@@ -183,7 +192,7 @@ function CalendarContent() {
           }
         : {}),
     }),
-    [tasksIn, holiday, money, finance?.personal, canWrite, db, userId, householdId, navigate, isApp],
+    [tasksIn, holiday, money, visibleDishes, finance?.personal, canWrite, db, userId, householdId, navigate, isApp],
   );
 
   // Ansicht und Tag stehen in der Adresse. Ohne Ansicht (Startseite, Seitenleiste) beginnt der Kalender immer mit dem Monat, ohne Tag heute.
@@ -301,7 +310,7 @@ function CalendarContent() {
   }, [rows, openId, openDay, wantsNew, canWrite, today, setParams]);
 
   // Auch auf Aufgaben und Finanzen warten, sonst blitzt in der Agenda kurz „Noch keine Termine“ auf
-  if (!data || !rows || (tasksAvailable && tasksOn && !tasksData) || (moneyAvailable && moneyOn && !finance)) return <LoadingScreen label={t('module.calendar')} />;
+  if (!data || !rows || (tasksAvailable && tasksOn && !tasksData) || (moneyAvailable && moneyOn && !finance) || (dishesAvailable && dishesOn && !dishLines)) return <LoadingScreen label={t('module.calendar')} />;
 
   const others = data.members.some((m) => !m.isMe);
   const active = new Set(data.members.map((m) => m.id));
@@ -407,7 +416,7 @@ function CalendarContent() {
 
   const hasMoney = Boolean(finance?.entries.some(hasCalendarDay));
   /** Weder Termine noch Aufgaben, Finanzen oder Feiertage: Einladung zum ersten Termin statt leerer Agenda */
-  const blank = !rows.events.length && !region && !visibleTasks?.open.some((task) => task.due_on) && !(visibleMoney && hasMoney);
+  const blank = !rows.events.length && !region && !visibleTasks?.open.some((task) => task.due_on) && !(visibleMoney && hasMoney) && !visibleDishes?.size;
   const viewProps: ViewProps = {
     rows,
     day,
@@ -460,6 +469,17 @@ function CalendarContent() {
                   onToggle: () => {
                     setMoneyOn(!moneyOn);
                     rememberMoney(!moneyOn);
+                  },
+                }
+              : null
+          }
+          dishes={
+            dishesAvailable && dishLines?.size && view !== 'jahr'
+              ? {
+                  shown: dishesOn,
+                  onToggle: () => {
+                    setDishesOn(!dishesOn);
+                    rememberDishes(!dishesOn);
                   },
                 }
               : null

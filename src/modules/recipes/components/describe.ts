@@ -1,4 +1,5 @@
-import { t } from '@/shared/i18n';
+import { LOCALE, t } from '@/shared/i18n';
+import { addDays, toDate } from '@/shared/lib/days';
 import { amountText, type Amount } from '../data/amounts';
 import type { ItemCheck } from '../data/kitchen';
 
@@ -41,3 +42,14 @@ export function reason(check: ItemCheck, chosen: { extra: boolean; skipped: bool
   if (check.expired.length) return t('recipes.check.expired', { amount: amountsText(check.expired) || t('recipes.info.noAmount') });
   return t('recipes.check.missing');
 }
+
+const long = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const short = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+
+/** „Dienstag, 29. Dezember“ */
+export const fullDay = (day: string) => long.format(toDate(day));
+/** „Di“ und „29.“ */
+export const dayParts = (day: string) => ({ weekday: weekday.format(toDate(day)).replace('.', ''), date: `${Number(day.slice(8))}.` });
+/** „28. Dez. bis 3. Jan.“ */
+export const weekRange = (monday: string) => t('recipes.week.range', { from: short.format(toDate(monday)), to: short.format(toDate(addDays(monday, 6))) });

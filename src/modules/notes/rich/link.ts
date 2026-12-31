@@ -2,7 +2,7 @@ import { Extension } from '@tiptap/react';
 import type { Mark, Node } from '@tiptap/pm/model';
 import { Plugin, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { addressesIn } from '../data/links';
+import { addressesIn } from '@/shared/lib/links';
 
 export type LinkRange = { from: number; to: number; href: string; text: string; /** eine Adresse im gewöhnlichen Text, erst die Leseansicht macht einen Link daraus */ plain: boolean };
 

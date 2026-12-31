@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { Check, Plus, Search, UtensilsCrossed, X } from 'lucide-react';
+import { Check, CookingPot, Plus, Search, UtensilsCrossed, X } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { resolveMergedItem } from '@/shared/catalog/repository';
 import { reportError } from '@/shared/errors/errors';
 import { t } from '@/shared/i18n';
+import { isDay, mondayOf } from '@/shared/lib/days';
 import { useIsWidePc } from '@/shared/lib/useMediaQuery';
 import { useToday } from '@/shared/lib/useToday';
 import { cn } from '@/shared/lib/utils';
 import { useData } from '@/shared/sync/DataProvider';
+import { takeShared } from '@/shared/pwa/shareTarget';
 import { BackButton } from '@/shared/ui/back-button';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -16,21 +18,40 @@ import { LoadingScreen } from '@/shared/ui/loading-screen';
 import { notify } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { ReadOnlyNotice } from '@/shared/ui/read-only-notice';
+import { CanCook } from '../components/CanCook';
+import { CookMode } from '../components/CookMode';
 import { NewRecipeSheet } from '../components/NewRecipeSheet';
 import { RecipeDetail } from '../components/RecipeDetail';
 import { RecipeEditor } from '../components/RecipeEditor';
 import { RecipeList } from '../components/RecipeList';
+import { useCook, type Cook } from '../components/useCook';
+import { WeekPlan } from '../components/WeekPlan';
+import { hasStock } from '../data/cook';
 import { draftKey, keepDraft, keptDraft, type RecipeDraft } from '../data/draft';
 import { showError, useKitchen } from '../data/hooks';
-import { activeMeals, type Kitchen } from '../data/kitchen';
+import { dishes, type Kitchen } from '../data/kitchen';
 import { deleteRecipe, restoreRecipe } from '../data/repository';
 import { rememberRecipe } from '../data/recent';
 import type { RecipeRow } from '../data/tables';
+import { stepsOf } from '../data/text';
 
 export default function RecipesPage() {
   const { householdId } = useData();
   // Beim Haushaltswechsel beginnt die Seite frisch
-  return <RecipesContent key={householdId} />;
+  return <Recipes key={householdId} />;
+}
+
+/** Hält „Gekocht“ mit seinen Blättern fest, während darin vom Kochmodus zum Rezept gewechselt wird */
+function Recipes() {
+  const kitchen = useKitchen();
+  const today = useToday();
+  const cook = useCook(kitchen, today);
+  return (
+    <>
+      <RecipesContent kitchen={kitchen} today={today} cook={cook} />
+      {cook.element}
+    </>
+  );
 }
 
 /** Titel, Zutaten und Stichwörter; jedes Wort muss vorkommen */
@@ -44,31 +65,38 @@ function searchRecipes(kitchen: Kitchen, query: string): RecipeRow[] {
 }
 
 /**
- * Adressen: `?rezept=<id>` lesen, `&modus=bearbeiten` ändern, `&modus=neu` neu (die ID steht dann schon fest),
- * `?stichwort=<tag>` Filter, einmalig `?neu=rezept` (Plus). Am PC ab 1024 px stehen Liste und Rezept nebeneinander.
+ * Adressen: `?rezept=<id>` lesen, `&modus=bearbeiten` ändern, `&modus=neu` neu (die ID steht dann schon fest), `&modus=kochen`,
+ * `?ansicht=woche` Wochenplan (`&woche=<Tag>`, sonst diese Woche),
+ * `?stichwort=<tag>` Filter, einmalig `?neu=rezept` (Plus) und `?neu=geteilt` (Teilen-Menü). Am PC ab 1024 px stehen Liste und Rezept nebeneinander.
  */
-function RecipesContent() {
+function RecipesContent({ kitchen, today, cook }: { kitchen: Kitchen | undefined; today: string; cook: Cook }) {
   const { db, userId, householdId, households, canWrite } = useData();
-  const kitchen = useKitchen();
-  const today = useToday();
   const wide = useIsWidePc();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from;
   const [query, setQuery] = useState('');
   const [starting, setStarting] = useState(false);
+  /** „Was kann ich kochen?“ statt der Liste */
+  const [cookable, setCookable] = useState(false);
 
   const id = params.get('rezept');
   const mode = params.get('modus');
-  const wantsNew = params.get('neu') === 'rezept';
+  const wantsNew = params.get('neu') !== null;
+  const wantsShared = params.get('neu') === 'geteilt';
+  const [shared, setShared] = useState<string | null>(null);
   const editing = canWrite && (mode === 'neu' || mode === 'bearbeiten');
   const newKey = draftKey({ userId, householdId }, null);
 
   useEffect(() => {
     if (!wantsNew) return;
-    if (canWrite) setStarting(true);
+    const text = wantsShared ? takeShared() : null;
+    if (canWrite && (text || !wantsShared)) {
+      setShared(text);
+      setStarting(true);
+    } else if (text) notify.important(t('recipes.share.guest'));
     setParams({}, { replace: true });
-  }, [wantsNew, canWrite, setParams]);
+  }, [wantsNew, wantsShared, canWrite, setParams]);
 
   // Selbst gelöscht: Führt die Zurück-Taste noch dorthin, geht es gleich in die Übersicht
   const retired = useRef(new Set<string>());
@@ -127,6 +155,19 @@ function RecipesContent() {
     );
   }
 
+  if (found && mode === 'kochen' && stepsOf(found.instructions).length) {
+    return (
+      <CookMode
+        key={found.id}
+        recipe={found}
+        kitchen={kitchen}
+        today={today}
+        cook={cook}
+        onClose={() => (from === 'lesen' ? void navigate(-1) : setParams({ rezept: found.id }, { replace: true }))}
+      />
+    );
+  }
+
   function start(draft: RecipeDraft | null) {
     keepDraft(newKey, draft ? { draft, image: { kind: 'keep' }, fresh: true } : null);
     openNew();
@@ -151,7 +192,9 @@ function RecipesContent() {
     });
   }
 
-  const meals = activeMeals(kitchen, today).filter((m, index, all) => all.findIndex((o) => o.recipe.id === m.recipe.id) === index);
+  const waiting = dishes(kitchen, today).filter((m) => !m.planned_on);
+  const canCook = kitchen.recipes.length > 0 && hasStock(kitchen, today);
+  const asksCookable = canCook && cookable;
   const tags = [...new Set(kitchen.recipes.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b, 'de'));
   const wantedTag = params.get('stichwort');
   const tag = tags.find((name) => name.toLowerCase() === wantedTag?.toLowerCase()) ?? null;
@@ -166,6 +209,8 @@ function RecipesContent() {
       kitchen={kitchen}
       today={today}
       notFirst={!wide}
+      cook={cook}
+      onCook={() => setParams({ rezept: found.id, modus: 'kochen' }, { state: { from: 'lesen' } })}
       onEdit={() => setParams({ rezept: found.id, modus: 'bearbeiten' }, { state: { from: 'lesen' } })}
       onDelete={() => void remove(found)}
       onTag={(next) => setParams({ stichwort: next, ...(wide ? { rezept: found.id } : {}) })}
@@ -179,26 +224,61 @@ function RecipesContent() {
   if (id && !wide) {
     return (
       <>
-        <BackButton onClick={() => (from === 'liste' || from === 'suche' ? void navigate(-1) : setParams({}, { replace: true }))}>
-          {t(from === 'suche' ? 'recipes.back.search' : 'recipes.back')}
+        <BackButton onClick={() => (from === 'liste' || from === 'suche' || from === 'woche' ? void navigate(-1) : setParams({}, { replace: true }))}>
+          {t(from === 'suche' ? 'recipes.back.search' : from === 'woche' ? 'recipes.tab.week' : 'recipes.back')}
         </BackButton>
         {detail}
       </>
     );
   }
 
-  const list = (
+  const guestNotice = !canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null;
+  const week = !id && params.get('ansicht') === 'woche';
+  const wantedWeek = params.get('woche');
+  const monday = mondayOf(isDay(wantedWeek) ? wantedWeek : today);
+  const showWeek = (next: string) => setParams({ ansicht: 'woche', ...(next === mondayOf(today) ? {} : { woche: next }) }, { replace: true });
+  const tabs = <Tabs week={week} onChange={(next) => (next ? showWeek(monday) : setParams({}, { replace: true }))} />;
+
+  if (week) {
+    return (
+      <>
+        <PageHeader title={t('module.recipes')} />
+        <div className="flex flex-col gap-4 pc:max-w-3xl">
+          {tabs}
+          {guestNotice}
+          <WeekPlan kitchen={kitchen} today={today} monday={monday} cook={cook} onWeek={showWeek} />
+        </div>
+      </>
+    );
+  }
+
+  const cookableList = (
     <div className="flex min-w-0 flex-col gap-4">
-      {!canWrite ? <ReadOnlyNotice householdName={households.find((h) => h.id === householdId)?.name ?? ''} /> : null}
+      <Button variant="outline" size="lg" onClick={() => setCookable(false)}>
+        <X aria-hidden />
+        {t('recipes.can.close')}
+      </Button>
+      <CanCook kitchen={kitchen} today={today} activeId={id} replace={wide} />
+    </div>
+  );
+  const list = asksCookable ? cookableList : (
+    <div className="flex min-w-0 flex-col gap-4">
+      {guestNotice}
+      {canCook && !search ? (
+        <Button variant="outline" size="lg" onClick={() => setCookable(true)}>
+          <CookingPot aria-hidden className="text-mod-recipes" />
+          {t('recipes.can')}
+        </Button>
+      ) : null}
       {kitchen.recipes.length ? <SearchField value={query} onChange={setQuery} /> : null}
       {tags.length && !search ? (
         <TagFilter tags={tags} active={tag} onChange={(next) => setParams({ ...(next ? { stichwort: next } : {}), ...(id ? { rezept: id } : {}) }, { replace: true })} />
       ) : null}
-      {meals.length && !search && !tag ? (
-        <RecipeList title={t('recipes.planned')} recipes={meals.map((m) => ({ recipe: m.recipe, servings: m.servings ?? m.recipe.servings }))} kitchen={kitchen} activeId={id} replace={wide} />
+      {waiting.length && !search && !tag ? (
+        <RecipeList title={t('recipes.planned')} recipes={waiting.map((m) => ({ recipe: m.recipe, servings: m.servings ?? m.recipe.servings }))} kitchen={kitchen} activeId={id} replace={wide} />
       ) : null}
       {listed.length ? (
-        <RecipeList title={meals.length && !search && !tag ? t('recipes.all') : null} recipes={listed.map((recipe) => ({ recipe }))} kitchen={kitchen} activeId={id} replace={wide} />
+        <RecipeList title={waiting.length && !search && !tag ? t('recipes.all') : null} recipes={listed.map((recipe) => ({ recipe }))} kitchen={kitchen} activeId={id} replace={wide} />
       ) : null}
       {!kitchen.recipes.length ? (
         <EmptyState icon={UtensilsCrossed} accent="recipes" title={t('recipes.first.title')} text={t(canWrite ? 'recipes.first.text' : 'guest.emptyText')} />
@@ -219,13 +299,19 @@ function RecipesContent() {
         title={t('module.recipes')}
         actions={
           canWrite ? (
-            <Button onClick={() => setStarting(true)}>
+            <Button
+              onClick={() => {
+                setShared(null);
+                setStarting(true);
+              }}
+            >
               <Plus />
               {t('recipes.new')}
             </Button>
           ) : undefined
         }
       />
+      <div className="pb-4 pc:max-w-3xl">{tabs}</div>
       {wide && kitchen.recipes.length ? (
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-8">
           {list}
@@ -234,8 +320,29 @@ function RecipesContent() {
       ) : (
         <div className="pc:max-w-3xl">{list}</div>
       )}
-      <NewRecipeSheet open={starting} onClose={() => setStarting(false)} unfinished={keptDraft(newKey)?.draft.title ?? null} onContinue={openNew} onStart={start} />
+      <NewRecipeSheet open={starting} onClose={() => setStarting(false)} shared={shared} unfinished={keptDraft(newKey)?.draft.title ?? null} onContinue={openNew} onStart={start} />
     </>
+  );
+}
+
+function Tabs({ week, onChange }: { week: boolean; onChange: (week: boolean) => void }) {
+  return (
+    <div role="group" aria-label={t('recipes.tab.label')} className="flex border-b border-border">
+      {[false, true].map((tab) => (
+        <button
+          key={String(tab)}
+          type="button"
+          aria-pressed={week === tab}
+          onClick={() => onChange(tab)}
+          className={cn(
+            'min-h-12 flex-1 rounded-t-lg border-b-3 px-3 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset pc:flex-none',
+            week === tab ? 'border-mod-recipes font-semibold' : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {t(tab ? 'recipes.tab.week' : 'recipes.tab.recipes')}
+        </button>
+      ))}
+    </div>
   );
 }
 

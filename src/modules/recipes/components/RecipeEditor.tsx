@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { UtensilsCrossed } from 'lucide-react';
+import { ClipboardPaste, UtensilsCrossed } from 'lucide-react';
 import { selectClass } from '@/shared/catalog/ItemFields';
 import { ImagePicker } from '@/shared/files/ImagePicker';
 import { showImageToast } from '@/shared/files/imageToast';
@@ -19,6 +19,7 @@ import type { Kitchen } from '../data/kitchen';
 import { saveRecipe } from '../data/repository';
 import { INSTRUCTIONS_MAX, TITLE_MAX, URL_MAX, type RecipeRow } from '../data/tables';
 import { IngredientEditor } from './IngredientEditor';
+import { PasteSheet } from './NewRecipeSheet';
 
 const KEEP: ImageDraft = { kind: 'keep' };
 
@@ -59,6 +60,7 @@ export function RecipeEditor({
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [pasting, setPasting] = useState(false);
 
   const items = [...kitchen.items.values()];
   const errors = checked ? draftErrors(draft, items) : {};
@@ -94,7 +96,7 @@ export function RecipeEditor({
     if (busy) return;
     const found = draftErrors(draft, items);
     setChecked(true);
-    const first = (['title', 'servings', 'minutes', 'sourceUrl'] as const).find((name) => found[name]);
+    const first = (['title', 'servings', 'minutes', 'sourceUrl', 'videoUrl'] as const).find((name) => found[name]);
     if (first) document.getElementById(`${formId}-${first}`)?.focus();
     if (Object.keys(found).length) return;
     setBusy(true);
@@ -141,6 +143,12 @@ export function RecipeEditor({
               {t('recipes.form.keptDrop')}
             </Button>
           </div>
+        ) : null}
+        {!exists && !draft.ingredients.length && !draft.instructions ? (
+          <Button type="button" variant="outline" className="self-start" onClick={() => setPasting(true)}>
+            <ClipboardPaste aria-hidden />
+            {t('recipes.new.paste')}
+          </Button>
         ) : null}
         <FormField
           id={`${formId}-title`}
@@ -218,6 +226,18 @@ export function RecipeEditor({
           onChange={(e) => patch({ sourceUrl: e.target.value })}
           error={errors.sourceUrl ? t('recipes.form.sourceBroken') : undefined}
         />
+        <FormField
+          id={`${formId}-videoUrl`}
+          label={t('recipes.form.video')}
+          hint={t('recipes.form.videoHint')}
+          type="url"
+          inputMode="url"
+          value={draft.videoUrl}
+          maxLength={URL_MAX}
+          autoComplete="off"
+          onChange={(e) => patch({ videoUrl: e.target.value })}
+          error={errors.videoUrl ? t('recipes.form.sourceBroken') : undefined}
+        />
 
         {errors.ingredients ? (
           <p role="alert" className="font-medium text-destructive">
@@ -233,6 +253,15 @@ export function RecipeEditor({
           </Button>
         </div>
       </div>
+      <PasteSheet
+        open={pasting}
+        onClose={() => setPasting(false)}
+        onRead={(read) => {
+          // Was schon im Formular steht, bleibt
+          patch({ ...read, title: draft.title || read.title, sourceUrl: draft.sourceUrl || read.sourceUrl, videoUrl: draft.videoUrl, tags: draft.tags });
+          setPasting(false);
+        }}
+      />
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}

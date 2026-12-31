@@ -27,6 +27,7 @@ export const moneyMatches = ({ row }: Pick<MoneyEntry, 'row'>, person: PersonFil
 
 const TASKS_KEY = 'homebase.calendar.tasks';
 const MONEY_KEY = 'homebase.calendar.finance';
+const DISHES_KEY = 'homebase.calendar.dishes';
 
 function shows(key: string): boolean {
   try {
@@ -50,3 +51,6 @@ export const rememberTasks = (show: boolean) => remember(TASKS_KEY, show);
 /** Abbuchungen und Kündigungsfristen zeigen? Ebenso */
 export const showsMoney = () => shows(MONEY_KEY);
 export const rememberMoney = (show: boolean) => remember(MONEY_KEY, show);
+/** Geplante Gerichte zeigen? Ebenso. Der Personenfilter blendet sie nie aus. */
+export const showsDishes = () => shows(DISHES_KEY);
+export const rememberDishes = (show: boolean) => remember(DISHES_KEY, show);

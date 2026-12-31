@@ -1,4 +1,4 @@
-import { addDays as addDaysTo, differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
+import { addDays as addDaysTo, differenceInCalendarDays, format, isValid, parseISO, startOfISOWeek } from 'date-fns';
 import { LOCALE, t } from '@/shared/i18n';
 
 /**
@@ -23,6 +23,11 @@ export function localToday(now = new Date()): string {
 
 export function addDays(day: string, amount: number): string {
   return toDay(addDaysTo(toDate(day), amount));
+}
+
+/** Montag der Woche, in der `day` liegt */
+export function mondayOf(day: string): string {
+  return toDay(startOfISOWeek(toDate(day)));
 }
 
 /** Tage von `from` bis `day`: morgen = 1, gestern = −1 */

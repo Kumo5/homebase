@@ -3,11 +3,12 @@ import { resolveMergedItem } from '@/shared/catalog/repository';
 import type { ItemRow } from '@/shared/catalog/tables';
 import type { ImageDraft } from '@/shared/files/types';
 import type { Kitchen } from './kitchen';
-import type { AmountQuestion, IngredientLine } from './parseIngredient';
+import type { FetchedRecipe } from '@/shared/household/fetchRecipe';
+import { parseIngredients, type AmountQuestion, type IngredientLine } from './parseIngredient';
 import type { ParsedRecipe } from './parseRecipe';
 import type { RecipeInput } from './repository';
 import { matchName } from './similar';
-import { MINUTES_MAX, SERVINGS_MAX, type RecipeRow } from './tables';
+import { INSTRUCTIONS_MAX, MINUTES_MAX, SERVINGS_MAX, TITLE_MAX, type RecipeRow } from './tables';
 import { cleanTags, cleanUrl } from './text';
 
 /** Zutat im Formular. Mengen stehen als Text da, solange getippt wird. */
@@ -30,13 +31,14 @@ export type RecipeDraft = {
   servings: string;
   minutes: string;
   sourceUrl: string;
+  videoUrl: string;
   instructions: string;
   /** mit Komma getrennt */
   tags: string;
   ingredients: DraftIngredient[];
 };
 
-export const EMPTY_DRAFT: RecipeDraft = { title: '', servings: '4', minutes: '', sourceUrl: '', instructions: '', tags: '', ingredients: [] };
+export const EMPTY_DRAFT: RecipeDraft = { title: '', servings: '4', minutes: '', sourceUrl: '', videoUrl: '', instructions: '', tags: '', ingredients: [] };
 
 export const numberText = (value: number | null): string => (value === null ? '' : String(Math.round(value * 1000) / 1000).replace('.', ','));
 
@@ -60,10 +62,23 @@ export function draftFromText(parsed: ParsedRecipe): RecipeDraft {
     servings: numberText(parsed.servings),
     minutes: numberText(parsed.minutes),
     sourceUrl: parsed.sourceUrl ?? '',
+    videoUrl: '',
     instructions: parsed.instructions,
     tags: '',
     ingredients: parsed.ingredients.map((i) => draftIngredient(i, i.section)),
   };
+}
+
+/** Von einer Webseite: Jede Zutatenzeile läuft durch dieselbe Erkennung wie eingefügter Text */
+export function draftFromPage(page: FetchedRecipe, url: string): RecipeDraft {
+  return draftFromText({
+    title: [...cleanName(page.title)].slice(0, TITLE_MAX).join(''),
+    servings: page.servings,
+    minutes: page.minutes,
+    sourceUrl: url,
+    ingredients: page.ingredients.flatMap((line) => parseIngredients(line).map((i) => ({ ...i, section: null }))),
+    instructions: [...page.steps.join('\n')].slice(0, INSTRUCTIONS_MAX).join(''),
+  });
 }
 
 export function draftFromRecipe(recipe: RecipeRow, kitchen: Kitchen): RecipeDraft {
@@ -72,6 +87,7 @@ export function draftFromRecipe(recipe: RecipeRow, kitchen: Kitchen): RecipeDraf
     servings: String(recipe.servings),
     minutes: numberText(recipe.minutes),
     sourceUrl: recipe.source_url ?? '',
+    videoUrl: recipe.video_url ?? '',
     instructions: recipe.instructions,
     tags: recipe.tags.join(', '),
     ingredients: (kitchen.ingredients.get(recipe.id) ?? []).map((row) => ({
@@ -103,7 +119,7 @@ const wholeNumber = (value: string, max: number): number | null => {
   return /^\d+$/.test(value.trim()) && n >= 1 && n <= max ? n : null;
 };
 
-export type DraftErrors = { title?: true; servings?: true; minutes?: true; sourceUrl?: true; ingredients?: 'open' | 'broken' };
+export type DraftErrors = { title?: true; servings?: true; minutes?: true; sourceUrl?: true; videoUrl?: true; ingredients?: 'open' | 'broken' };
 
 /** Offene Rückfrage an einer Zutat? Beides muss beantwortet sein, bevor gespeichert wird. */
 export function openQuestion(ingredient: DraftIngredient, items: readonly ItemRow[]): { kind: 'amount'; question: AmountQuestion } | { kind: 'name'; known: ItemRow } | null {
@@ -123,6 +139,7 @@ export function draftErrors(draft: RecipeDraft, items: readonly ItemRow[]): Draf
   if (!wholeNumber(draft.servings, SERVINGS_MAX)) errors.servings = true;
   if (draft.minutes.trim() && !wholeNumber(draft.minutes, MINUTES_MAX)) errors.minutes = true;
   if (draft.sourceUrl.trim() && !cleanUrl(draft.sourceUrl)) errors.sourceUrl = true;
+  if (draft.videoUrl.trim() && !cleanUrl(draft.videoUrl)) errors.videoUrl = true;
   if (draft.ingredients.some(isBroken)) errors.ingredients = 'broken';
   else if (draft.ingredients.some((i) => openQuestion(i, items))) errors.ingredients = 'open';
   return errors;
@@ -135,6 +152,7 @@ export function inputFrom(draft: RecipeDraft): RecipeInput {
     servings: wholeNumber(draft.servings, SERVINGS_MAX) ?? 1,
     minutes: wholeNumber(draft.minutes, MINUTES_MAX),
     source_url: cleanUrl(draft.sourceUrl),
+    video_url: cleanUrl(draft.videoUrl),
     instructions: draft.instructions.trim() ? draft.instructions : '',
     tags: cleanTags(draft.tags.split(',')),
     ingredients: draft.ingredients.map((i) => ({

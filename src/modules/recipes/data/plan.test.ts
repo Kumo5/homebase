@@ -58,16 +58,18 @@ const load = (db: HomebaseDB) => loadKitchen(db, ctx.householdId);
 const plan = (day: string, servings: number | null = 2, slot: MealPlan['slot'] = 'dinner'): MealPlan => ({ day, slot, servings });
 const put = (db: HomebaseDB, recipeId: string, day: string, servings = 2, now = NOW) => planMeal(db, ctx, { recipeId }, plan(day, servings), TODAY, now);
 
+/** Die Datenbank ordnet nach zufälliger ID */
+const byName = (a: unknown[], b: unknown[]) => String(b[0]).localeCompare(String(a[0]), 'de');
 async function names(db: HomebaseDB) {
   return new Map(((await db.rows('items').toArray()) as ItemRow[]).map((i) => [i.id, i.name]));
 }
 async function entries(db: HomebaseDB) {
   const items = await names(db);
-  return ((await db.rows('shopping_list_entries').toArray()) as ShoppingEntryRow[]).filter((e) => !e.deleted_at).map((e) => [items.get(e.item_id), e.quantity, e.unit, e.note]);
+  return ((await db.rows('shopping_list_entries').toArray()) as ShoppingEntryRow[]).filter((e) => !e.deleted_at).map((e) => [items.get(e.item_id), e.quantity, e.unit, e.note]).sort(byName);
 }
 async function stockOf(db: HomebaseDB) {
   const items = await names(db);
-  return ((await db.rows('pantry_stock').toArray()) as StockRow[]).filter((s) => !s.deleted_at).map((s) => [items.get(s.item_id), s.quantity, s.unit]);
+  return ((await db.rows('pantry_stock').toArray()) as StockRow[]).filter((s) => !s.deleted_at).map((s) => [items.get(s.item_id), s.quantity, s.unit]).sort(byName);
 }
 const meals = async (db: HomebaseDB) => ((await db.rows('meal_plan_entries').toArray()) as MealRow[]).filter((m) => !m.deleted_at);
 
@@ -141,7 +143,7 @@ describe('Anspruch auf Vorrat und Liste', () => {
     expect(mealOf(await load(db), 'A', TODAY)?.planned_on).toBe('2026-12-30');
     await press(db, 'A');
     expect(await entries(db)).toEqual([]);
-    await cookMeal(db, ctx, { recipeId: 'A', servings: 2, mealId: mealOf(await load(db), 'A', TODAY)!.id }, TODAY, LATER);
+    await cookMeal(db, ctx, { mealId: mealOf(await load(db), 'A', TODAY)!.id }, TODAY, LATER);
     expect(mealOf(await load(db), 'A', TODAY)?.planned_on).toBe('2026-12-31');
     expect((await meals(db)).filter((m) => m.cooked_at)).toHaveLength(1);
     // Mit Tag geht vor ohne Tag
@@ -263,7 +265,7 @@ describe('Vom Vorrat abziehen', () => {
     await setMinimum(db, ctx, mehl, { quantity: 1, unit: 'kg', targetListId: null }, NOW);
     const before = [await stockOf(db), await entries(db)];
     const mealId = (await meals(db))[0]!.id;
-    const cooked = await cookMeal(db, ctx, { recipeId: 'A', servings: 2, mealId }, TODAY, LATER);
+    const cooked = await cookMeal(db, ctx, { mealId }, TODAY, LATER);
     const picks = new Set(planTake(await load(db), await portion(db), TODAY).items.map((i) => i.itemId));
     const taken = await deductStock(db, ctx, { recipeId: 'A', servings: 2, picks }, TODAY, LATER);
     expect(await stockOf(db)).toEqual([['Mehl', 0.5, 'kg']]);
@@ -292,7 +294,7 @@ describe('Vom Vorrat abziehen', () => {
     const today = cookQuestion(await load(db), 'A', null, TODAY);
     expect([today.ask, today.meal?.planned_on]).toEqual([null, TODAY]);
     const mealId = today.meal!.id;
-    await cookMeal(db, ctx, { recipeId: 'A', servings: 2, mealId }, TODAY, LATER);
+    await cookMeal(db, ctx, { mealId }, TODAY, LATER);
     // Dieselbe Planung noch einmal, und das Rezept heute noch einmal: Die von Donnerstag bleibt stehen
     expect(cookQuestion(await load(db), 'A', mealId, TODAY)).toEqual({ ask: 'again', meal: null });
     expect(cookQuestion(await load(db), 'A', null, TODAY)).toEqual({ ask: 'again', meal: null });

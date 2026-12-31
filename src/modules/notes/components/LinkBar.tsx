@@ -2,7 +2,7 @@ import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import type { Editor } from '@tiptap/react';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
-import { cleanAddress, siteName } from '../data/links';
+import { cleanAddress, siteName } from '@/shared/lib/links';
 import { removeLink, type LinkRange } from '../rich/link';
 import { undoRemoval } from './undoRemoval';
 

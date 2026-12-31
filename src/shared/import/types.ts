@@ -67,6 +67,8 @@ export type ImportRule = {
    * behalten die ID aus der Datei, das Umrechnen macht der Plan; Mitglieder über `ctx.member`. Wirft `Blocked`.
    */
   read(row: FileRow, ctx: ReadContext): Record<string, unknown>;
+  /** Zeile gar nicht erst anzeigen (z. B. Vergangenes) */
+  skip?(row: FileRow, ctx: ReadContext): boolean;
   /** Name in der Vorschau; ohne Angabe `name` bzw. `title`. `nameOf` = Name einer anderen Zeile aus der Datei */
   title?(content: Record<string, unknown>, nameOf: (table: string, id: unknown) => string): string;
   /** Spalte, ohne deren Ziel die Zeile sinnlos ist (z. B. der Artikel). Wird bei Bedarf mit angelegt. */

@@ -12,7 +12,7 @@ import { HomeTile, HomeTileSkeleton, TileAction, TileFrame, TileLink, TileList, 
 import { useCalendar } from '../data/hooks';
 import { lastShownDay, tileDays, type CalendarRows, type Occurrence } from '../data/occurrences';
 import { monthGrid } from '../data/periods';
-import { NO_MONEY, NO_TASKS } from './DayExtras';
+import { NO_DISHES, NO_MONEY, NO_TASKS } from './DayExtras';
 import { fullDay, shortWhen, when } from './describe';
 import { DayDots, DayNumber, dayText, useDays, WeekdayRow } from './PeriodViews';
 
@@ -120,12 +120,12 @@ function TileMonth({ rows, today }: { rows: CalendarRows; today: string }) {
             <li key={day} className="min-w-0">
               <Link
                 to={dayAddress(day)}
-                aria-label={dayText(day, items, NO_TASKS, holiday, NO_MONEY)}
+                aria-label={dayText(day, items, NO_TASKS, holiday, NO_MONEY, NO_DISHES)}
                 aria-current={day === today ? 'date' : undefined}
                 className="flex h-full flex-col items-center justify-center gap-1 rounded-lg transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <DayNumber day={day} today={today} muted={day.slice(0, 7) !== today.slice(0, 7)} holiday={Boolean(holiday)} />
-                <DayDots items={items} tasks={NO_TASKS} money={NO_MONEY} />
+                <DayDots items={items} tasks={NO_TASKS} money={NO_MONEY} dishes={NO_DISHES} />
               </Link>
             </li>
           );

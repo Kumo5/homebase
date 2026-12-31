@@ -293,10 +293,10 @@ async function endMeal(db: HomebaseDB, ctx: HouseholdContext, mealId: string, pa
  * „Gekocht“. `mealId` null = nicht geplant: Es wird trotzdem vermerkt, damit ein zweites Mal am selben Tag nachgefragt wird.
  * Rückgabe null: Diese Planung ist inzwischen schon gekocht oder entfernt (zweites Gerät, zweiter Tipp), nichts ist geändert.
  */
-export async function cookMeal(db: HomebaseDB, ctx: HouseholdContext, input: { recipeId: string; servings: number; mealId: string | null }, today: string, now = new Date()): Promise<MealUndo | null> {
+export async function cookMeal(db: HomebaseDB, ctx: HouseholdContext, input: { mealId: string } | { mealId: null; recipeId: string; servings: number }, today: string, now = new Date()): Promise<MealUndo | null> {
   return inTransaction(db, SHOP_TABLES, async () => {
     const cooked_at = now.toISOString();
-    if (!input.mealId) return [await newMeal(db, ctx, { recipe_id: input.recipeId, servings: input.servings, cooked_at }, now)];
+    if (input.mealId === null) return [await newMeal(db, ctx, { recipe_id: input.recipeId, servings: input.servings, cooked_at }, now)];
     const meal = (await db.rows('meal_plan_entries').get(input.mealId)) as MealRow | undefined;
     if (!meal || meal.deleted_at || meal.cooked_at) return null;
     return endMeal(db, ctx, meal.id, { cooked_at }, today, now);

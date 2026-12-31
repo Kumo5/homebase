@@ -12,7 +12,6 @@ import {
   EMPTY_TASK,
   inTab,
   isCleaning,
-  mondayOf,
   SearchField,
   searchTab,
   Section,
@@ -25,7 +24,7 @@ import {
   type TaskView,
 } from '@/modules/tasks/api';
 import { t } from '@/shared/i18n';
-import { addDays, dayLabel } from '@/shared/lib/days';
+import { addDays, dayLabel, mondayOf } from '@/shared/lib/days';
 import { hasListBelow } from '@/shared/lib/homeEntry';
 import { useFadeOnChange } from '@/shared/lib/motion';
 import { useToday } from '@/shared/lib/useToday';

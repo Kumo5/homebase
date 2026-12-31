@@ -3,7 +3,7 @@ import { UtensilsCrossed } from 'lucide-react';
 import type { ModuleManifest } from '@/shared/modules/types';
 import { recipeTables } from './data/tables';
 
-/** Rezepte (Phase 8, Teil 1): Zutaten sind bekannte Artikel und werden mit Vorrat und Einkaufslisten abgeglichen. */
+/** Rezepte, Wochenplan und Kochen (Phase 8): Zutaten sind bekannte Artikel und werden mit Vorrat und Einkaufslisten abgeglichen. */
 export const recipesModule: ModuleManifest = {
   id: 'recipes',
   title: 'module.recipes',
@@ -17,6 +17,7 @@ export const recipesModule: ModuleManifest = {
   page: lazy(() => import('./pages/RecipesPage')),
   dashboardTile: lazy(() => import('./components/RecipesTile')),
   homeWidget: lazy(() => import('./components/RecipesWidget')),
+  todaySource: lazy(() => import('./components/RecipesToday')),
   tileSizes: ['small', 'wide', 'large'],
   search: () => import('./search').then((m) => m.search),
   quickAdd: { label: 'quickAdd.recipe', to: '/rezepte?neu=rezept' },

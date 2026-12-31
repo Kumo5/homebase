@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Square, SquareDashed } from 'lucide-react';
+import { Square, SquareDashed, UtensilsCrossed } from 'lucide-react';
 import { MoneyIcon, moneyName } from '@/modules/finance/api';
 import { t } from '@/shared/i18n';
 import { animate, calm } from '@/shared/lib/motion';
@@ -95,7 +95,8 @@ export function MonthView({
                 const tasks = tasksByDay.get(d) ?? NO_TASKS;
                 const holiday = extras.holiday(d);
                 const money = extras.money(d);
-                const total = items.length + tasks.length + money.length;
+                const dishes = extras.dishes(d);
+                const total = items.length + tasks.length + dishes.length + money.length;
                 const outside = !onlyWeek && d.slice(0, 7) !== month;
                 const selected = !big && d === day;
                 const extra = total > titles ? total - titles + 1 : 0;
@@ -105,7 +106,7 @@ export function MonthView({
                     key={d}
                     type="button"
                     data-day={d}
-                    aria-label={dayText(d, items, tasks, holiday, money)}
+                    aria-label={dayText(d, items, tasks, holiday, money, dishes)}
                     aria-current={d === today ? 'date' : undefined}
                     aria-pressed={big ? undefined : selected}
                     aria-haspopup={big ? 'dialog' : undefined}
@@ -128,7 +129,7 @@ export function MonthView({
                       ) : null}
                     </span>
                     {!titles ? (
-                      <DayDots items={items} tasks={tasks} money={money} />
+                      <DayDots items={items} tasks={tasks} money={money} dishes={dishes} />
                     ) : (
                       <span aria-hidden className={cn('flex min-w-0 flex-col gap-0.5 text-left', narrow ? 'text-[11px] leading-4' : 'text-xs')}>
                         {items.slice(0, space).map((item) => (
@@ -144,7 +145,13 @@ export function MonthView({
                             <span className={narrow ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{entry.task.title}</span>
                           </span>
                         ))}
-                        {money.slice(0, Math.max(0, space - items.length - tasks.length)).map((line) => (
+                        {dishes.slice(0, Math.max(0, space - items.length - tasks.length)).map((line) => (
+                          <span key={line.key} className={cn('flex items-center', narrow ? 'gap-0.5' : 'gap-1 px-1 py-0.5')}>
+                            <UtensilsCrossed className="size-3 shrink-0 text-mod-recipes" />
+                            <span className={narrow ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{line.title}</span>
+                          </span>
+                        ))}
+                        {money.slice(0, Math.max(0, space - items.length - tasks.length - dishes.length)).map((line) => (
                           <span key={line.key} className={cn('flex items-center', narrow ? 'gap-0.5' : 'gap-1 px-1 py-0.5')}>
                             <MoneyIcon line={line} className="size-3" />
                             <span className={narrow ? 'overflow-hidden whitespace-nowrap' : 'truncate'}>{moneyName(line)}</span>

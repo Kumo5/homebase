@@ -8,7 +8,7 @@ import type { RecipeRow } from '../data/tables';
 import { servingsText } from './describe';
 import { recipeFacts } from './RecipeDetail';
 
-export type ListedRecipe = { recipe: RecipeRow; servings?: number };
+export type ListedRecipe = { recipe: RecipeRow; servings?: number; /** statt Dauer und Zahl der Zutaten */ line?: string };
 
 export function RecipeList({
   title,
@@ -28,7 +28,7 @@ export function RecipeList({
     <section className="flex flex-col gap-2">
       {title ? <h2 className="px-1 text-sm font-semibold text-muted-foreground">{title}</h2> : null}
       <ul className="rounded-2xl border border-border bg-card px-2 py-1">
-        {recipes.map(({ recipe, servings }) => (
+        {recipes.map(({ recipe, servings, line }) => (
           <li key={recipe.id} className="border-border not-first:border-t">
             <Link
               to={`/rezepte?rezept=${recipe.id}`}
@@ -43,8 +43,8 @@ export function RecipeList({
               <Thumbnail path={recipe.image_path} className="size-10" fallback={<ModuleIcon icon={UtensilsCrossed} accent="recipes" />} />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium [overflow-wrap:anywhere]">{recipe.title}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {servings ? servingsText(servings) : recipeFacts(recipe, kitchen.ingredients.get(recipe.id)?.length ?? 0)}
+                <span className="block text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {line ? line : servings ? servingsText(servings) : recipeFacts(recipe, kitchen.ingredients.get(recipe.id)?.length ?? 0)}
                 </span>
               </span>
             </Link>
