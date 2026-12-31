@@ -245,7 +245,7 @@ function PlanForm({ target, kitchen, today, cook, onClose }: Props & { target: P
         {meal ? (
           <Button type="button" variant="ghost" onClick={() => void remove()}>
             <Trash2 aria-hidden />
-            {t('recipes.plan.remove')}
+            {t(meal.planned_on ? 'recipes.plan.remove' : 'recipes.unplan')}
           </Button>
         ) : null}
         <Button type="submit" disabled={busy} className="ml-auto">

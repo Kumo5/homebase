@@ -504,7 +504,7 @@ auf Wunsch Zutaten aus dem Vorrat ab · Essensplan im Kalender · Kachel „Heut
 - **Texterkennung** nur auf dem Gerät, ohne KI-Dienst; immer erst zum Korrigieren. Kein Abruf von Webseiten (Browser erlauben das der App nicht), nur Text und Link.
 - Bestehendes ändert sich nur an drei Stellen (leere Spalte an `items`, Fotoordner, „Konto löschen“). Keine Pakete. `LOCAL_DB_VERSION` wird 13.
 
-#### 6.4a Block G: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, angepasst und bestätigt am 2026-12-30; Vorschau `docs/vorschau-rezepte-2.html`)
+#### 6.4a Block G: Rezept-Import, Wochenplan, Kochen (Plan vom 2026-12-28, bestätigt am 2026-12-30, umgesetzt am 2026-12-31; Vorschau `docs/vorschau-rezepte-2.html`)
 **Hieß früher „Block B“.** **Antworten des Nutzers (2026-12-28):** kein Auslesen von YouTube und keine YouTube-API, nur ein Video-Link. Vorrat erst nach dem
 Einkauf reservieren: ja. Keine Fotos von Webseiten.
 

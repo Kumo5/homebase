@@ -312,6 +312,7 @@ dabei verglichen: Funktionen behalten Eigenschaften und Rechte, Notfall-SQL `sup
 `0024` (388–400): Einladungen Ausgeschiedener, Änderungszeit, Größe der Einstellungen. Zeiten aus der Zukunft laufen im Skript über `pg_temp.z`. Probelauf 2026-12-28: 400/400 grün, danach angewendet.
 `0025` (401–419): Wochendienst. Probelauf 2026-12-30 in einem Durchgang, 419/419 grün; angewendet am 2026-12-30.
 `0026` (420–444): Farben und Aufnahmen in Notizen. Probelauf 2026-12-30 in einem Durchgang, **444/444** grün, am selben Tag angewendet; Notfall-SQL komplett geprobt, alter Stand exakt wiederhergestellt.
+`0027` (445–464): Video-Link und Rezept-Import. Probelauf 2026-12-31 in einem Durchgang, **464/464** grün, am selben Tag angewendet; Notfall-SQL komplett geprobt.
 Nach jeder neuen Migration das Skript erweitern und erneut ausführen.
 
 ### Advisors (Stand Phase 6a, nach `0020_kalender`: keine neuen Befundarten)
@@ -450,11 +451,13 @@ Berechnung mit date-fns, mit Tests.
 ### Rezepte und Essensplan (Phase 8)
 | Tabelle | Zusätzliche Spalten |
 |---|---|
-| `recipes` | `title`, `servings` (dafür gelten die Mengen), `minutes`, `instructions` (eine Zeile = ein Schritt), `source_url`, `tags text[]`, `image_path` |
+| `recipes` | `title`, `servings` (dafür gelten die Mengen), `minutes`, `instructions` (eine Zeile = ein Schritt), `source_url`, `video_url` (seit `0027`), `tags text[]`, `image_path` |
 | `recipe_ingredients` | `recipe_id`, `item_id` (bekannter Artikel), `quantity` (leer = „etwas“), `unit` (auch EL, Prise), `note`, `section`, `sort_order` |
-| `meal_plan_entries` | `planned_on` und `slot` (beide leer = vorgemerkt ohne Tag), `recipe_id` oder `title`, `servings`, `listed_at`, `cooked_at` |
+| `meal_plan_entries` | `planned_on` und `slot` (beide leer = vorgemerkt ohne Tag), `recipe_id` oder `title`, `servings`, `listed_at` (Einkauf erledigt), `cooked_at` |
 
 - Alles gemeinsam im Haushalt, ohne `visibility`. Gäste lesen mit. `items.is_staple` = „Haben wir immer da“ (leer = nein).
+- **Rezept von einem Link** (`0027`): Die Serverfunktion `homebase-import-recipe` prüft Anmeldung und zweiten Faktor; die Datenbank prüft das Schreibrecht der übergebenen Person und zählt vor dem
+  Abruf (20 je Stunde, 60 je Tag). Beides ist nur für den Server aufrufbar. Rückweg: `supabase/notfall/0027_zuruecksetzen.sql` (Video-Links gehen dabei verloren).
 - Fotos liegen unter `<haushalt>/rezepte/<uuid>.<endung>`.
 - **Haushalt löschen entfernt auch die Fotos** (alle Ordner): Die App ruft nach `delete_household` die Serverfunktion `homebase-clean-household` auf.
   Welche Dateien weg dürfen, sagt nur `household_deletion_files`: allein für Haushalte, die schon gelöscht sind, und nur für Personen, die beim Löschen

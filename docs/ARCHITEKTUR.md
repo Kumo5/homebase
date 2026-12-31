@@ -486,9 +486,22 @@ Schritte (Checkliste):
   Neues überschreibt nie Vorhandenes: Ist die ID aus der Adresse schon vergeben (zweiter Tab, gelöschtes Rezept), bekommt das neue Rezept eine eigene.
 - **Umbenannte Artikel:** `repairMergedIngredients` zieht Zutaten mit um, wie bei Liste und Vorrat.
 - **Texterkennung fragt nach**, statt zu raten: „2–3 Eier“, „gr.“ unter 50 (Gramm oder groß?), ähnliche Artikel („Apfel“, „Äpfel“). Ab 50 gilt „gr.“ als Gramm.
-- **Export/Import:** Rezepte, Zutaten und Fotos ja, Vorgemerktes nein.
-- **Grenzen:** „Gekocht“ ändert den Vorrat noch nicht (Teil 3). Vorgemerktes ohne Tag zählt 14 Tage. Zwei Rezepte mit gleichem Titel teilen sich ihre Notiz auf der
+- **Export/Import:** Rezepte, Zutaten und Fotos ja, Vorgemerktes ohne Tag nein (geplante Gerichte: siehe Block G).
+- **Grenzen:** Vorgemerktes ohne Tag zählt 14 Tage. Zwei Rezepte mit gleichem Titel teilen sich ihre Notiz auf der
   Liste; passt sie nicht mehr in 200 Zeichen, bleibt die alte stehen.
+
+### Rezepte, Block G: Import, Wochenplan, Kochen (2026-12-31, Plan in VISION 6.4a)
+- **Adressen:** `/rezepte?ansicht=woche` (`&woche=<Tag>`, sonst diese Woche), `?rezept=<id>&modus=kochen`, einmalig `?neu=geteilt`.
+- **Import von einem Link:** `shared/household/fetchRecipe.ts` ruft die Serverfunktion `homebase-import-recipe` auf, erst nach einem Tipp. Jede Zutatenzeile läuft durch die
+  vorhandene Erkennung, danach dasselbe Formular wie bei „Aus Text einfügen“; vorher entsteht nichts. YouTube wird an der Adresse erkannt und nie abgerufen, der Link wird das Video.
+- **Teilen-Menü (Android):** `share_target` im Manifest; `shared/pwa/shareTarget.ts` nimmt Link und Text beim Start aus der Adresse und merkt sie bis nach dem Anmelden.
+- **Rechnung** ohne Datenbank in `data/kitchen.ts` (Bedarf, wer Anspruch hat, Woche) und `data/cook.ts` (Abziehen, Rückfragen, „Was kann ich kochen?“), Schreiben nur in `data/repository.ts`.
+  `listed_at` heißt „Einkauf erledigt“: Nur solche Gerichte beanspruchen Vorrat und Liste. Vorgemerktes ohne Tag gilt immer als erledigt.
+- **„Gekocht“** läuft überall über `components/useCook.tsx`: Rückfrage (schon gekocht, anderer Tag), vermerken, dann Abziehen anbieten. Das Element steht außerhalb der Seiten, damit es den
+  Wechsel vom Kochmodus zum Rezept übersteht. Abgezogen wird mit dem Stand beim Tipp, ein „Rückgängig“ für Vorrat, Liste und Gericht.
+- **Kochmodus:** Stand je Rezept in localStorage (`homebase.cooking.<id>`), bis „Fertig“ oder einen Tag. Bildschirm an über die Wake-Lock-Schnittstelle, sonst Hinweis.
+- **Kalender und „Heute“** lesen über `recipes/api.ts` (`useDishLines`), nie als Kopie. Schalter „Gerichte“ je Gerät (`homebase.calendar.dishes`).
+- **Sicherung einlesen:** offene Gerichte mit einem Tag ab heute kommen mit, ihr Einkauf gilt als nicht erledigt. Kommt das Rezept nicht mit, bleibt sein Name als freier Text.
 
 ## 5. Wichtige Entscheidungen
 

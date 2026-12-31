@@ -5,7 +5,7 @@ import type { Kitchen } from '../data/kitchen';
 import { RecipeList } from './RecipeList';
 
 const NAMES = 4;
-const listed = (names: readonly string[]) => (names.length > NAMES ? `${names.slice(0, NAMES).join(', ')} …` : names.join(', '));
+const listed = (names: readonly string[]) => (names.length > NAMES ? t('recipes.can.more', { names: names.slice(0, NAMES).join(', '), count: names.length - NAMES }) : names.join(', '));
 
 function lineOf({ missing, ask, claimed, expiring }: Cookable): string | undefined {
   const parts = [

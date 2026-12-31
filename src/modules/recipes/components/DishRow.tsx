@@ -15,7 +15,7 @@ export function DishRow({ line, onOpen }: { line: DishLine; onOpen: (line: DishL
         <span className="min-w-0 flex-1">
           <span className="block font-medium [overflow-wrap:anywhere]">{line.title}</span>
           <span className="block text-sm text-muted-foreground">
-            {[line.slot ? t(`recipes.slot.${line.slot}`) : null, line.cooked ? t('recipes.cooked') : null].filter(Boolean).join(', ')}
+            {[line.slot ? t(`recipes.slot.${line.slot}`) : null, line.cooked ? t('recipes.cooked').toLowerCase() : null].filter(Boolean).join(', ')}
           </span>
         </span>
         {line.cooked ? <Check aria-hidden className="size-5 shrink-0 text-prio-gruen" /> : null}

@@ -17,7 +17,7 @@ import { WeekShopSheet } from './WeekShopSheet';
 const line = 'flex min-h-12 w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-left';
 const tappable = 'transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
 
-/** Reiter „Wochenplan“: Montag bis Sonntag, darunter Vorgemerktes ohne Tag. Gäste sehen alles, ändern nichts. */
+/** Reiter „Wochenplan“: oben Vorgemerktes ohne Tag, dann Montag bis Sonntag. Gäste sehen alles, ändern nichts. */
 export function WeekPlan({ kitchen, today, monday, cook, onWeek }: { kitchen: Kitchen; today: string; monday: string; cook: Cook; onWeek: (monday: string) => void }) {
   const { canWrite } = useData();
   const [target, setTarget] = useState<PlanTarget | null>(null);
@@ -60,6 +60,18 @@ export function WeekPlan({ kitchen, today, monday, cook, onWeek }: { kitchen: Ki
           {t('recipes.week.shop')}
         </Button>
       ) : null}
+      {waiting.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="px-1 text-sm font-semibold text-muted-foreground">{t('recipes.week.waiting')}</h2>
+          <ul className="rounded-2xl border border-border bg-card px-2 py-1">
+            {waiting.map(({ recipe, ...meal }) => (
+              <li key={meal.id} className="border-border not-first:border-t">
+                <MealLine meal={meal as MealRow} recipe={recipe} onEdit={canWrite ? setTarget : null} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <GestureZone start={monday} swipe={{ can: () => true, go: move }} pinch={null}>
         <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
           {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((day) => {
@@ -89,18 +101,6 @@ export function WeekPlan({ kitchen, today, monday, cook, onWeek }: { kitchen: Ki
           })}
         </ul>
       </GestureZone>
-      {waiting.length ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="px-1 text-sm font-semibold text-muted-foreground">{t('recipes.week.waiting')}</h2>
-          <ul className="rounded-2xl border border-border bg-card px-2 py-1">
-            {waiting.map(({ recipe, ...meal }) => (
-              <li key={meal.id} className="border-border not-first:border-t">
-                <MealLine meal={meal as MealRow} recipe={recipe} onEdit={canWrite ? setTarget : null} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       <PlanSheet target={target} kitchen={kitchen} today={today} cook={cook} onClose={() => setTarget(null)} />
       <WeekShopSheet open={shopping} kitchen={kitchen} monday={monday} today={today} onClose={() => setShopping(false)} />
     </div>

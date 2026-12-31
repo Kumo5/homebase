@@ -311,7 +311,7 @@ function RecipesContent({ kitchen, today, cook }: { kitchen: Kitchen | undefined
           ) : undefined
         }
       />
-      <div className="pb-4 pc:max-w-3xl">{tabs}</div>
+      <div className="pb-4">{tabs}</div>
       {wide && kitchen.recipes.length ? (
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-8">
           {list}
