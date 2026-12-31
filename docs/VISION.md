@@ -921,6 +921,39 @@ neuen Anfang bleibt das Original. Löscht jemand anders die Notiz genau in der h
 **Tests:** Logik (Lesen und Schreiben von Links und Zeichnungen Zeichen für Zeichen, vorhandene Notizen unverändert, Fotowege privat/gemeinsam, gleichzeitige Änderungen mit Farbe, alte Zeilen ohne Farbe), Rechte-Test für die neue Spalte,
 Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll. Stift am iPad und Zeichnen mit dem Finger testet der Nutzer.
 
+### 6.11 Startseite: Größe per Ziehen, feste Plätze (Block E im Fahrplan; Plan vom 2026-12-31, **noch nicht bestätigt**; Vorschau `docs/vorschau-startseite-ziehen.html`)
+**Warum sich Widgets manchmal nicht verschieben lassen (nachgestellt):**
+1. Gespeichert ist nur eine Reihenfolge, das Raster rückt danach alles selbst zusammen. In der Vorschau waren so 8 von 27 Stellen gar nicht erreichbar, mit festen Plätzen alle 159 geprüften.
+2. Lücken, Ränder und der Platz unter der letzten Reihe nehmen beim Ziehen nichts an.
+3. Zieht man mit der Maus sofort schnell los, bricht das Greifen ab (`useHoldDrag`, Zeitgeber mit 0 ms gegen `SCROLL_PX`).
+
+**Größen** (Handy bekommt dieselben wie das iPad; am Handy gehen Breit und Groß über die ganze Breite)
+
+| Bereich | Symbol | Mittel (2 × 2) | Breit (4 × 2) | Groß (4 × 4) |
+|---|---|---|---|---|
+| Kalender | Zahl | nächster Termin heute, darunter die nächsten 3 Tage mit Anzahl | heute, daneben die nächsten 3 Tage | ganzer Monat, darunter heute |
+| Einkauf | Zahl | zuletzt benutzte Liste | zwei Listen | bis zu vier Listen |
+| Aufgaben | Zahl | heute | dazu die nächsten 7 Tage | dazu ohne Termin und von anderen |
+| Putzplan | – | wer dran ist, wie viel erledigt | dazu, was offen ist | dazu nächste Woche und danach |
+| Vorrat | Punkt | läuft bald ab | dazu Nachkaufen | dazu Lagerorte mit Anzahl |
+| Notizen | – | Titel der angehefteten | zwei Zettel | vier Zettel mit Anfang des Textes |
+| Finanzen | Punkt | nur „Frei“ | dazu Abbuchungen | dazu Ausgaben je Kategorie |
+| Rezepte | – | heute und morgen | die nächsten 4 Tage | die ganze Woche; ohne Plan die zuletzt angesehenen |
+
+„Heute“: Zeile, Breit, Groß (mit morgen). Suche: Symbol, halbe Leiste, Leiste, Hoch (darunter „Neu“ mit vier Knöpfen, Gäste nicht). „Neu“: Symbol, Mittel, Breit. Der PC behält Klein, Breit, Groß ohne
+reines Symbol, weil dort die Seitenleiste alle Symbole zeigt. Der Putzplan-Dienst steht seit Block C schon in „Heute“.
+
+**Bedienung:** Antippen im Bearbeiten-Modus zeigt grüne Griffe (Rand und Ecke, auf der Seite mit Platz). Die Größe rastet beim Ziehen ein, der Inhalt wechselt sofort, die Nachbarn weichen aus. Beim Verschieben folgt
+das Element selbst dem Finger, ein Rahmen zeigt den Platz. Ohne Ziehen: Größe und „Links, Hoch, Runter, Rechts“ im Feld unten. Jedes Widget bleibt eine Tippfläche, abgehakt wird dort nichts (Ausnahme: die Knöpfe von „Neu“).
+
+**Feste Plätze:** Jedes Element bleibt, wo man es ablegt, Lücken bleiben. Was im Weg ist, weicht an die nächste freie Stelle aus; ganz leere Reihen verschwinden. Gespeichert je Spaltenzahl, hochkant und quer am iPad
+also getrennt. Wer nichts ändert, sieht seine heutige Anordnung unverändert.
+
+**Umsetzung:** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt, keine Serverfunktion. Neue Felder in `profiles.settings.layout` für die Plätze; die Reihenfolge wird weiter mitgeschrieben, damit ältere App-Fassungen etwas Sinnvolles
+zeigen. Platzrechnung als reine Funktion mit Tests, am PC und auf Handy/iPad dieselbe. Reine Optik und Bedienung, also eine Runde Prüfagent.
+
+**Haken:** Großes zeigt mehr für andere, die mit draufschauen (Notiztext, Beträge), nur nach eigener Wahl. Mit mehreren großen Widgets muss man scrollen. Bei 3 und 5 pro Reihe passen zwei mittlere nicht nebeneinander.
+
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
 **Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit
@@ -974,7 +1007,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Jede Notiz bekommt eine Farbe, die in der Übersicht sichtbar ist.
 - Idee: Checklisten in Notizen (abhakbare Punkte im Text).
 
-#### E) Startseite (alle Geräte)
+#### E) Startseite (alle Geräte; Plan in 6.11)
 - Alle Symbole und Widgets, auch die Suchleiste (in Breite und Länge), lassen sich durch Ziehen am Rand größer und kleiner machen, auch am Handy und iPad, in festen Stufen im Raster.
 - Die Art wechselt mit der Größe: klein = nur Symbol, größer = Widget mit Inhalt, groß = ausführliche Ansicht. Jede Größe hat einen eigenen Zweck und zeigt wichtige Infos schnell und
   übersichtlich. Beispiel Kalender: Symbol, mittel = heute und die nächsten 3 Tage, groß = ganzer Monat. Claude schlägt das für jeden Bereich vor.

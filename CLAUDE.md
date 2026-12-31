@@ -235,6 +235,8 @@ du eine neue Phase beginnst.
   Verhalten in ARCHITEKTUR.md „Rezepte, Block G“). **`0027` angewendet** (Probelauf **464/464**, Rückweg `supabase/notfall/0027_zuruecksetzen.sql` geprobt, Vorher/Nachher gleich, Advisors ohne neue Befundarten:
   Leaked Password, INFO invitation_attempts, 7× Unused Index). Serverfunktion **`homebase-import-recipe` veröffentlicht** (Version 2, `verify_jwt` aus, prüft Anmeldung, zweiten Faktor und Schreibrecht selbst).
   `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1291 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben). Ein echter Import von einer echten Seite, Teilen-Menü und Bildschirm-an testet der Nutzer.
+  Vom Nutzer getestet (2026-12-31): Funktionen genau wie gewünscht. UI und UX der ganzen App sind noch nicht am Ziel, das kommt wie geplant in Phase 2.
+  **▶ Block E (Startseite: Größe per Ziehen, feste Plätze): Plan und Vorschau gezeigt, wartet auf Freigabe** (2026-12-31, VISION 6.11, Vorschau `docs/vorschau-startseite-ziehen.html`).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
@@ -441,6 +443,8 @@ du eine neue Phase beginnst.
   Innenabstand, wenige Schriftgrößen, lieber ein Element weniger. Gilt überall, Einzelheiten in `DESIGN.md` §3.
 - **Feste Regel (2026-12-28): Übersicht nach jedem Block.** Ist ein Block fertig, also nach dem Hochladen, wenn der Nutzer testen soll, steht am Ende der Antwort eine kurze, verständliche Übersicht:
   (1) wo wir gerade stehen (Phase und Block im Fahrplan), (2) was gerade abgeschlossen wurde, (3) was er jetzt testen soll (Checkliste), (4) womit wir als Nächstes weitermachen.
+- **Feste Regel (2026-12-31): Stand der Datenbank gehört immer in den Abschlussbericht,** schon vor der Frage nach dem Hochladen: (1) Probelauf (gelaufen? wie viele Prüfungen grün?), (2) angewendet (mit
+  Vorher-nachher-Vergleich und Advisors)?, (3) Serverfunktionen (welche Version ist veröffentlicht, lehnt sie ohne Anmeldung ab?). Gab es keine Änderung, steht genau das da.
 - Vor dem Abliefern prüft ein unabhängiger Prüfagent das Ergebnis gegen Auftrag und Regeln.
 
 ## Festgelegte Entscheidungen (Phase 0)
