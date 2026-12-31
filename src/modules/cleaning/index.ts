@@ -20,5 +20,5 @@ export const cleaningModule: ModuleManifest = {
   homeMark: lazy(() => import('./components/CleaningMark')),
   todaySource: lazy(() => import('./components/CleaningToday')),
   search: () => import('@/modules/tasks/api').then((m) => m.searchIn('putzplan')),
-  quickAdd: { label: 'quickAdd.cleaning', to: '/putzplan?ansicht=bereiche&neu=putzaufgabe' },
+  quickAdd: { label: 'quickAdd.cleaning', onlyInSheet: true, to: '/putzplan?ansicht=bereiche&neu=putzaufgabe' },
 };

@@ -9,8 +9,8 @@ import { FakeServer } from '@/shared/sync/testing/fakeServer';
 import { ADD_ITEM, changeHome, changeLayout, currentSide, defaultSide, fullOrder, homeLayout, homeOrder, mergeOrder, nextSide, nowKnown, PAD_RESET, phoneOrderOf, phoneSizeOf, phoneSizes, readLayout, SEARCH_TILE, sortBySaved, tileSizeOf, TODAY_TILE, toggleId, type Layout } from './layout';
 
 const ME = '11111111-1111-4111-8111-111111111111';
-const HOME = { tilesToday: false, tileSizes: {}, phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false };
-const PAD = { padOrder: null, padHidden: null, padSizes: null, padColumns: null, padMarks: null, padToday: null };
+const HOME = { tilesToday: false, tileSizes: {}, tileSpots: {}, phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneSpots: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false };
+const PAD = { padOrder: null, padHidden: null, padSizes: null, padSpots: null, padColumns: null, padMarks: null, padToday: null };
 const STANDARD = { financeBudgets: true, ...PAD, ...HOME, tileOrder: [], hiddenTiles: [], side: null, sideKnown: null };
 
 let counter = 0;
@@ -43,6 +43,13 @@ describe('readLayout', () => {
   it('ein kaputtes Feld verdirbt die anderen nicht, Doppelte fallen weg', () => {
     expect(readLayout({ layout: { tileOrder: ['a', 'b', 'a'], hiddenTiles: 7, phoneSizes: 'x', bar: [] } })).toEqual({ ...STANDARD, tileOrder: ['a', 'b'] });
   });
+  it('feste Plätze: nur ganze Zahlen im Raster, sonst gilt wieder die Reihenfolge', () => {
+    const good = { 4: { notes: [2, 1] } };
+    expect(readLayout({ layout: { phoneSpots: good } }).phoneSpots).toEqual(good);
+    for (const bad of ['x', { 4: { notes: [-1, 0] } }, { 4: { notes: [0.5, 0] } }, { 4: { notes: [1] } }, { 4: { notes: [1e9, 0] } }]) {
+      expect(readLayout({ layout: { phoneSpots: bad, padSpots: bad, tileSpots: bad } })).toEqual(STANDARD);
+    }
+  });
 });
 
 describe('Kachelgröße', () => {
@@ -63,9 +70,14 @@ describe('Homescreen am iPad', () => {
   it('folgt dem Handy, solange es nichts Eigenes hat, nur die Spalten nicht', () => {
     expect(homeLayout(phone, 'pad')).toEqual({ ...homeLayout(phone, 'phone'), columns: 6 });
   });
+  it('folgt den festen Plätzen vom Handy nicht, nur dessen Reihenfolge', () => {
+    const placed = { ...phone, ...changeHome(phone, 'phone', { spots: { 5: { tasks: [3, 0] } } }) };
+    expect(homeLayout(placed, 'phone').spots).toEqual({ 5: { tasks: [3, 0] } });
+    expect(homeLayout(placed, 'pad').spots).toEqual({});
+  });
   it('die erste Änderung macht alles zur eigenen Anordnung, danach stört das Handy nicht mehr', () => {
     const own = { ...phone, ...changeHome(phone, 'pad', { sizes: { tasks: 'large' } }) };
-    expect(own).toEqual({ ...phone, padOrder: ['notes', 'tasks'], padHidden: ['pantry'], padSizes: { tasks: 'large' }, padColumns: 6, padMarks: false, padToday: true });
+    expect(own).toEqual({ ...phone, padOrder: ['notes', 'tasks'], padHidden: ['pantry'], padSizes: { tasks: 'large' }, padSpots: {}, padColumns: 6, padMarks: false, padToday: true });
     const later = { ...own, ...changeHome(own, 'phone', { order: ['tasks'], today: false }) };
     expect(homeLayout(later, 'pad')).toEqual(homeLayout(own, 'pad'));
     expect(homeLayout(later, 'phone')).toMatchObject({ order: ['tasks'], today: false, sizes: { tasks: 'widget' } });
@@ -79,13 +91,17 @@ describe('Homescreen am iPad', () => {
     const own = { ...phone, ...changeHome(phone, 'pad', { order: [], columns: 5 }) };
     expect({ ...own, ...PAD_RESET }).toEqual(phone);
   });
-  it('Breit und Groß nur mit genug Platz, sonst das normale Widget', () => {
+  it('Handy und iPad haben dieselben Größen', () => {
     const tasks = { id: 'tasks', hasWidget: true };
-    expect(phoneSizes(tasks, true)).toEqual(['icon', 'widget', 'wide', 'large']);
-    expect(phoneSizeOf(tasks, { tasks: 'large' }, true)).toBe('large');
-    expect(phoneSizeOf(tasks, { tasks: 'large' })).toBe('widget');
+    expect(phoneSizes(tasks)).toEqual(['icon', 'widget', 'wide', 'large']);
+    expect(phoneSizeOf(tasks, { tasks: 'large' })).toBe('large');
     expect(phoneSizeOf({ id: 'x', hasWidget: false }, { x: 'wide' })).toBe('icon');
-    expect(phoneSizeOf(tasks, { tasks: 'riesig' }, true)).toBe('icon');
+    expect(phoneSizeOf(tasks, { tasks: 'riesig' })).toBe('icon');
+  });
+  it('die Suche mit Knöpfen gibt es nur, wenn man etwas eintragen darf', () => {
+    const search = { id: SEARCH_TILE, hasWidget: false };
+    expect(phoneSizeOf(search, { [SEARCH_TILE]: 'tall' })).toBe('tall');
+    expect(phoneSizeOf(search, { [SEARCH_TILE]: 'tall' }, false)).toBe('bar');
   });
 });
 
@@ -139,7 +155,8 @@ describe('Startseite am Handy', () => {
     expect(phoneSizeOf({ id: SEARCH_TILE, hasWidget: false }, {})).toBe('bar');
     expect(phoneSizeOf({ id: TODAY_TILE, hasWidget: false }, {})).toBe('full');
     expect(phoneSizeOf({ id: TODAY_TILE, hasWidget: false }, { [TODAY_TILE]: 'compact' })).toBe('compact');
-    expect(phoneSizeOf({ id: ADD_ITEM, hasWidget: false }, { [ADD_ITEM]: 'widget' })).toBe('icon');
+    expect(phoneSizeOf({ id: ADD_ITEM, hasWidget: false }, {})).toBe('icon');
+    expect(phoneSizeOf({ id: ADD_ITEM, hasWidget: false }, { [ADD_ITEM]: 'wide' })).toBe('wide');
   });
 });
 

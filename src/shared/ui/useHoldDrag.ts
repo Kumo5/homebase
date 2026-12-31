@@ -12,10 +12,12 @@ const LIFT_PX = 6;
 const EDGE_PX = 72;
 const EDGE_STEP = 9;
 
-type Press = { id: string; cell: HTMLElement; pointer: number; x: number; y: number; ready: boolean; long: boolean; lifted: boolean; /** letzte Stelle, gemessen ab dem Raster: rollt also mit */ last: { x: number; y: number }; timer: number };
+/** Punkt, gemessen ab der linken oberen Ecke des Rasters: rollt also mit */
+export type Point = { x: number; y: number };
+type Press = { id: string; /** am Griff angefasst: die Größe ändert sich, nicht der Platz */ grip: string | null; cell: HTMLElement; pointer: number; x: number; y: number; ready: boolean; long: boolean; lifted: boolean; from: Point; last: Point; timer: number };
 
 type Options = {
-  /** enthält die Symbole, Kacheln oder Zeilen, jede mit `data-area="<id>"`; Knöpfe darin mit `data-no-drag` */
+  /** enthält die Symbole, Kacheln oder Zeilen, jede mit `data-area="<id>"`; Knöpfe darin mit `data-no-drag`, Griffe für die Größe mit `data-grip` */
   grid: RefObject<HTMLElement | null>;
   editing: boolean;
   /** rollt beim Ziehen mit; sonst die Seite */
@@ -27,7 +29,10 @@ type Options = {
   /** Langes Drücken neben die Symbole, irgendwo in `zone` */
   onBlank?: () => void;
   zone?: () => HTMLElement | null;
-  onMove: (id: string, over: string) => void;
+  /** Der Finger ist in ein anderes Feld gekommen (Zeilen der Seitenleiste) */
+  onMove?: (id: string, over: string) => void;
+  /** Jede Bewegung, für freie Plätze und Griffe (Startseite) */
+  onPoint?: (press: { id: string; grip: string | null; from: Point; now: Point }) => void;
   onDrop: () => void;
   /** vom System unterbrochen (Anruf, Systemgeste): nichts speichern */
   onCancel: () => void;
@@ -42,6 +47,8 @@ const buzz = () => void (calm() || navigator.vibrate?.(10));
  */
 export function useHoldDrag({ grid, ...options }: Options): {
   dragged: string | null;
+  /** An diesem Element wird gerade die Größe gezogen */
+  pulled: string | null;
   /** Der Finger, der das Bearbeiten begonnen hat, liegt noch auf */
   held: boolean;
   ghost: RefObject<HTMLDivElement | null>;
@@ -51,6 +58,7 @@ export function useHoldDrag({ grid, ...options }: Options): {
     latest.current = options;
   });
   const [dragged, setDragged] = useState<string | null>(null);
+  const [pulled, setPulled] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
   const ghost = useRef<HTMLDivElement>(null);
   const point = useRef({ x: 0, y: 0 });
@@ -93,6 +101,7 @@ export function useHoldDrag({ grid, ...options }: Options): {
       if (p.long || p.lifted) swallow = performance.now() + 300;
       if (p.lifted) {
         setDragged(null);
+        setPulled(null);
         if (cancelled) latest.current.onCancel();
         else latest.current.onDrop();
       }
@@ -107,10 +116,18 @@ export function useHoldDrag({ grid, ...options }: Options): {
       aborted = null;
       const target = event.target as Element;
       const cell = target.closest<HTMLElement>('[data-area]');
-      if (press || !cell || target.closest('[data-no-drag]') || event.button || !event.isPrimary) return;
+      const grip = target.closest<HTMLElement>('[data-grip]')?.dataset.grip ?? null;
+      if (press || !cell || (!grip && target.closest('[data-no-drag]')) || event.button || !event.isPrimary) return;
       const { editing } = latest.current;
-      const p: Press = { id: cell.dataset.area!, cell, pointer: event.pointerId, x: event.clientX, y: event.clientY, ready: false, long: false, lifted: false, last: { x: 0, y: 0 }, timer: 0 };
+      const box = root.getBoundingClientRect();
+      const from = { x: event.clientX - box.left, y: event.clientY - box.top };
+      const p: Press = { id: cell.dataset.area!, grip, cell, pointer: event.pointerId, x: event.clientX, y: event.clientY, ready: false, long: false, lifted: false, from, last: from, timer: 0 };
       press = p;
+      // Maus und Griffe sofort: Ein Zeitgeber käme bei schnellem Losziehen zu spät, und es gälte als Scrollen
+      if (grip || (editing && event.pointerType === 'mouse')) {
+        p.ready = true;
+        return;
+      }
       if (!editing) cell.dataset.press = '';
       p.timer = window.setTimeout(
         () => {
@@ -125,17 +142,18 @@ export function useHoldDrag({ grid, ...options }: Options): {
           setHeld(true);
           buzz();
         },
-        editing ? (event.pointerType === 'mouse' ? 0 : PICK_UP_MS) : LONG_PRESS_MS,
+        editing ? PICK_UP_MS : LONG_PRESS_MS,
       );
     };
 
-    /** Umgeordnet wird nur, wenn der Finger selbst in ein anderes Feld kommt. Rückt eines von allein unter ihn, sprängen beide sonst hin und her */
+    /** Meldet, wo der Finger ist. In der Reihenfolge umgeordnet wird nur, wenn der Finger selbst in ein anderes Feld kommt. Rückt eines von allein unter ihn, sprängen beide sonst hin und her */
     const hover = (p: Press) => {
       const box = root.getBoundingClientRect();
+      if (latest.current.onPoint) return latest.current.onPoint({ id: p.id, grip: p.grip, from: p.from, now: { x: point.current.x - box.left, y: point.current.y - box.top } });
       const over = cellAt(point.current);
       const before = cellAt({ x: p.last.x + box.left, y: p.last.y + box.top });
       p.last = { x: point.current.x - box.left, y: point.current.y - box.top };
-      if (over && over !== p.id && over !== before) latest.current.onMove(p.id, over);
+      if (over && over !== p.id && over !== before) latest.current.onMove?.(p.id, over);
     };
 
     const roll = () => {
@@ -164,9 +182,8 @@ export function useHoldDrag({ grid, ...options }: Options): {
         if (distance < LIFT_PX) return;
         p.lifted = true;
         if (p.long) latest.current.onLift?.();
-        const box = root.getBoundingClientRect();
-        p.last = { x: p.x - box.left, y: p.y - box.top };
-        setDragged(p.id);
+        if (p.grip) setPulled(p.id);
+        else setDragged(p.id);
         rolling = window.requestAnimationFrame(roll);
       }
       place();
@@ -269,5 +286,5 @@ export function useHoldDrag({ grid, ...options }: Options): {
     if (!editing) stop.current?.();
   }, [editing]);
 
-  return { dragged, held, ghost };
+  return { dragged, pulled, held, ghost };
 }

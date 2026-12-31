@@ -1,6 +1,6 @@
 import { EyeOff, Pencil } from 'lucide-react';
 import { t } from '@/shared/i18n';
-import { phoneSizes, type PhoneSize } from '@/shared/modules/layout';
+import type { PhoneSize } from '@/shared/modules/layout';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +22,7 @@ export function HomeMenu({
   target,
   item,
   size,
-  roomy,
+  sizes,
   onClose,
   onSize,
   onHide,
@@ -32,14 +32,13 @@ export function HomeMenu({
   target: MenuTarget | null;
   item: PhoneItem | null;
   size: PhoneSize | null;
-  roomy: boolean;
+  sizes: readonly PhoneSize[];
   onClose: () => void;
   onSize: (size: PhoneSize) => void;
   onHide: () => void;
   onEdit: () => void;
 }) {
   if (!target || !item || !size) return null;
-  const sizes = phoneSizes(item, roomy);
   const { left, top, width, height } = target.box;
   return (
     <DropdownMenu open={open} onOpenChange={(next) => !next && onClose()}>

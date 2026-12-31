@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Minus, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Minus, Plus } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 import { useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
@@ -28,19 +28,18 @@ export function RemoveButton({ label, onClick, className }: { label: string; onC
   );
 }
 
-/** Verschieben ohne Ziehen: das Angetippte einen Platz vor oder zurück */
-export function StepButtons({ arrange, vertical = false }: { arrange: Arrange; vertical?: boolean }) {
+/** Verschieben ohne Ziehen: das Angetippte einen Platz höher oder tiefer */
+export function StepButtons({ arrange }: { arrange: Arrange }) {
   const at = arrange.selected ? arrange.ids.indexOf(arrange.selected) : -1;
-  const [Back, On] = vertical ? [ArrowUp, ArrowDown] : [ArrowLeft, ArrowRight];
   return (
     <div data-no-drag className="grid grid-cols-2 gap-2.5">
       <Button variant="outline" aria-disabled={at < 1} className="aria-disabled:opacity-50" onClick={() => arrange.step(-1)}>
-        <Back aria-hidden />
-        {t(vertical ? 'home.icons.higher' : 'home.icons.before')}
+        <ArrowUp aria-hidden />
+        {t('home.icons.higher')}
       </Button>
       <Button variant="outline" aria-disabled={at >= arrange.ids.length - 1} className="aria-disabled:opacity-50" onClick={() => arrange.step(1)}>
-        {t(vertical ? 'home.icons.lower' : 'home.icons.after')}
-        <On aria-hidden />
+        {t('home.icons.lower')}
+        <ArrowDown aria-hidden />
       </Button>
     </div>
   );

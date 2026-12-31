@@ -921,7 +921,9 @@ neuen Anfang bleibt das Original. Löscht jemand anders die Notiz genau in der h
 **Tests:** Logik (Lesen und Schreiben von Links und Zeichnungen Zeichen für Zeichen, vorhandene Notizen unverändert, Fotowege privat/gemeinsam, gleichzeitige Änderungen mit Farbe, alte Zeilen ohne Farbe), Rechte-Test für die neue Spalte,
 Browser (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent voll. Stift am iPad und Zeichnen mit dem Finger testet der Nutzer.
 
-### 6.11 Startseite: Größe per Ziehen, feste Plätze (Block E im Fahrplan; Plan vom 2026-12-31, **noch nicht bestätigt**; Vorschau `docs/vorschau-startseite-ziehen.html`)
+### 6.11 Startseite: Größe per Ziehen, feste Plätze (Block E im Fahrplan; Plan bestätigt und umgesetzt 2026-12-31; Vorschau `docs/vorschau-startseite-ziehen.html`)
+**Entschieden:** feste Plätze mit Lücken, PC ohne reines Symbol, größere Suche mit Knöpfen.
+
 **Warum sich Widgets manchmal nicht verschieben lassen (nachgestellt):**
 1. Gespeichert ist nur eine Reihenfolge, das Raster rückt danach alles selbst zusammen. In der Vorschau waren so 8 von 27 Stellen gar nicht erreichbar, mit festen Plätzen alle 159 geprüften.
 2. Lücken, Ränder und der Platz unter der letzten Reihe nehmen beim Ziehen nichts an.
@@ -946,7 +948,7 @@ reines Symbol, weil dort die Seitenleiste alle Symbole zeigt. Der Putzplan-Diens
 **Bedienung:** Antippen im Bearbeiten-Modus zeigt grüne Griffe (Rand und Ecke, auf der Seite mit Platz). Die Größe rastet beim Ziehen ein, der Inhalt wechselt sofort, die Nachbarn weichen aus. Beim Verschieben folgt
 das Element selbst dem Finger, ein Rahmen zeigt den Platz. Ohne Ziehen: Größe und „Links, Hoch, Runter, Rechts“ im Feld unten. Jedes Widget bleibt eine Tippfläche, abgehakt wird dort nichts (Ausnahme: die Knöpfe von „Neu“).
 
-**Feste Plätze:** Jedes Element bleibt, wo man es ablegt, Lücken bleiben. Was im Weg ist, weicht an die nächste freie Stelle aus; ganz leere Reihen verschwinden. Gespeichert je Spaltenzahl, hochkant und quer am iPad
+**Feste Plätze:** Jedes Element bleibt, wo man es ablegt, Lücken bleiben. Was im Weg ist, weicht an die nächste freie Stelle aus, oder rückt samt allem darunter tiefer, wenn es zu breit ist, um daneben zu stehen; ganz leere Reihen verschwinden. Gespeichert je Spaltenzahl, hochkant und quer am iPad
 also getrennt. Wer nichts ändert, sieht seine heutige Anordnung unverändert.
 
 **Umsetzung:** keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt, keine Serverfunktion. Neue Felder in `profiles.settings.layout` für die Plätze; die Reihenfolge wird weiter mitgeschrieben, damit ältere App-Fassungen etwas Sinnvolles

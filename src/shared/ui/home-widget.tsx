@@ -77,21 +77,28 @@ export function WidgetList({ items, note, empty }: { items: readonly WidgetItem[
   );
 }
 
-export type WidgetSection = { key: string; title: string; items: readonly WidgetItem[]; empty: string };
+export type WidgetSection = { key: string; title: string } & ({ items: readonly WidgetItem[]; empty: string } | { /** statt einer Liste */ content: ReactNode });
 
 /**
- * Breit und Groß am iPad: Abschnitte mit Überschrift, zwei nebeneinander, in Groß bis zu vier. Ein einzelner steht ohne Überschrift in zwei Spalten.
+ * Breit und Groß: Abschnitte mit Überschrift, zwei nebeneinander, in Groß bis zu vier. Ein einzelner steht ohne Überschrift in zwei Spalten, ein dritter
+ * bekommt die ganze untere Hälfte.
  */
 export function WidgetSections({ size, sections }: { size: WidgetSize; sections: readonly WidgetSection[] }) {
   const shown = sections.slice(0, size === 'large' ? 4 : 2);
   const [only] = shown;
-  if (only && shown.length === 1) return <WidgetColumns items={only.items} empty={only.empty} />;
+  if (only && 'items' in only && shown.length === 1) return <WidgetColumns items={only.items} empty={only.empty} />;
   return (
-    <div className={cn('grid min-h-0 flex-1 grid-cols-2 gap-x-8 gap-y-5 pt-1', shown.length > 2 && 'grid-rows-2')}>
-      {shown.map((section) => (
-        <div key={section.key} className="flex min-h-0 min-w-0 flex-col gap-2">
+    <div className={cn('grid min-h-0 flex-1 grid-cols-2 gap-x-4 gap-y-5 pt-1 sm:gap-x-8', shown.length > 2 && 'grid-rows-2')}>
+      {shown.map((section, i) => (
+        <div key={section.key} className={cn('flex min-h-0 min-w-0 flex-col gap-2', i === 2 && shown.length === 3 && 'col-span-2')}>
           <p className="shrink-0 text-sm font-semibold text-muted-foreground [overflow-wrap:anywhere]">{section.title}</p>
-          <WidgetList items={section.items} empty={section.empty} />
+          {'content' in section ? (
+            section.content
+          ) : i === 2 && shown.length === 3 ? (
+            <WidgetColumns items={section.items} empty={section.empty} />
+          ) : (
+            <WidgetList items={section.items} empty={section.empty} />
+          )}
         </div>
       ))}
     </div>
@@ -129,7 +136,7 @@ export function WidgetColumns({ items, empty }: { items: readonly WidgetItem[]; 
   const more = items.length - Math.min(fits, drawn.length);
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden pt-1">
-      <ul ref={list} className="relative columns-2 gap-x-8 [column-fill:auto]">
+      <ul ref={list} className="relative columns-2 gap-x-4 sm:gap-x-8 [column-fill:auto]">
         {drawn.map((item, i) => (
           <li key={item.key} className={cn('break-inside-avoid pb-2.5', i >= fits && 'invisible')}>
             <WidgetRow item={item} />
@@ -170,7 +177,7 @@ function WidgetRow({ item, lines = MAX_LINES }: { item: WidgetItem; lines?: numb
   );
 }
 
-/** Karten mit Foto für Breit (zwei) und Groß (vier); wenige werden breiter, statt Lücken zu lassen */
+/** Karten für Breit (zwei) und Groß (vier); wenige werden breiter, statt Lücken zu lassen */
 export function WidgetCards<T>({ size, items, itemKey, children }: { size: WidgetSize; items: readonly T[]; itemKey: (item: T) => string; children: (item: T) => ReactNode }) {
   const shown = items.slice(0, size === 'large' ? 4 : 2);
   return (

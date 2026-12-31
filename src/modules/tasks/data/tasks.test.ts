@@ -21,7 +21,7 @@ import { formErrors, formFromTask, inputFromForm, withCategory, withDate, withFr
 import { CATEGORY_PRESETS, createCategory, deleteCategory, ensureCategoryPresets, reorderCategories, restoreCategory } from './categories';
 import { completionId, nextInRotation } from './due';
 import { taskSchema, tasksTables, type CategoryRow, type CompletionRow, type TaskRow } from './tables';
-import { assignableMembers, cleaningPlan, doneViews, earliestDue, searchTab, tabOf, validCategoryFilter, groupTasks, openTasks, tileAhead, tileTasks, toTaskViews } from './views';
+import { assignableMembers, cleaningPlan, doneViews, earliestDue, searchTab, tabOf, validCategoryFilter, groupTasks, openTasks, othersTasks, tileAhead, tileTasks, toTaskViews } from './views';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '33333333-3333-4333-8333-333333333333';
@@ -418,6 +418,7 @@ describe('Aufgaben: Regeln und Ansichten', () => {
     const titles = (large: boolean) => Object.values(tileAhead(all, '2026-12-22', large)).map((list) => list.map((t) => t.title));
     expect(titles(false)).toEqual([['morgen'], []]);
     expect(titles(true)).toEqual([['morgen'], ['irgendwann']]);
+    expect(othersTasks(all).map((t) => t.title)).toEqual(['fremd', 'fremd morgen']);
 
     const withGuest = [members[0]!, member(OTHER_MEMBERSHIP, { role: 'guest' })];
     expect(assignableMembers(withGuest)).toHaveLength(1);

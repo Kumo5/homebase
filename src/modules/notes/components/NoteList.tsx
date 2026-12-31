@@ -25,7 +25,6 @@ export function NoteList({ title, notes, today, onMenu }: { title: string | null
       onMenu?.(noteId, cell(noteId));
       return Boolean(onMenu);
     },
-    onMove: nothing,
     onDrop: nothing,
     onCancel: nothing,
   });

@@ -158,18 +158,20 @@ Schreibweise, gedämpfte Farbe.
   Zahnrad; am PC das Datum als Überschrift.
 - **Suche und Plus:** auf Handy und iPad zwei eigene Elemente: die Suche als Leiste oder Symbol und das Symbol „Neu“; am PC eine gemeinsame Zeile. Überall verschiebbar und ausblendbar. Am PC zusätzlich
   „Suche“ in der Seitenleiste (Taste „/“). Gefundene Wörter sind in der Farbe des Bereichs hinterlegt (`accentClasses.mark`).
-- **Startseite am Handy** wie ein Homescreen: alle Bereiche als Symbole (3, 4 oder 5 je Reihe: 72, 56 oder 48 px, Vorgabe 4), dazu Suche, „Heute“ (ausführlich oder kompakt, anfangs aus) und „Neu“ als
+- **Startseite am Handy** wie ein Homescreen: alle Bereiche als Symbole (3, 4 oder 5 je Reihe: 72, 56 oder 48 px, Vorgabe 4), dazu Suche (Symbol, Halb, Leiste, Mit Knöpfen), „Heute“ (Zeile, Breit, Groß mit morgen; anfangs aus) und „Neu“ (Symbol, Mittel, Breit) als
   gleichwertige Elemente. Am Symbol eine Zahl (Einkauf, Aufgaben, Kalender) oder ein oranger Punkt (Vorrat, Finanzen), nie ein Betrag.
-- **Startseite am iPad:** dasselbe mit 5, 6 oder 7 Symbolen je Reihe (Vorgabe 6), quer von selbst zwei mehr; Symbole 72 px, bei der engsten Stufe 64 px. Zusätzlich zum Widget (2 × 2 Felder) gibt es **Breit** (4 × 2) und
-  **Groß** (4 × 4) mit Abschnitten nebeneinander (`WidgetSections`), zwei Spalten (`WidgetColumns`) oder Fotokarten (`WidgetCards`). „Heute“ ausführlich ist so groß wie Breit. Finanzen zeigen Abbuchungen erst ab Breit. Schmal im geteilten
+- **Startseite am iPad:** dasselbe mit 5, 6 oder 7 Symbolen je Reihe (Vorgabe 6), quer von selbst zwei mehr; Symbole 72 px, bei der engsten Stufe 64 px. Schmal im geteilten
   Bildschirm (< 640 px): vier Spalten und Formen wie am Handy, die Wahl bleibt gespeichert.
-- **Widgets am Handy** (`shared/ui/home-widget.tsx`): Jeden Bereich gibt es nach eigener Wahl als Widget, zwei Reihen hoch und zwei Spalten breit (bei fünf Spalten drei). Das ganze Widget ist
-  **eine** Tippfläche und öffnet den Bereich, abgehakt wird dort nichts. Gezeigt werden nur Einträge, die ganz hineinpassen. Notizen zeigen nur Titel, Finanzen nur „Frei verfügbar“. Für alle Größen am iPad gilt dasselbe: eine Tippfläche.
+- **Widgets auf Handy und iPad** (`shared/ui/home-widget.tsx`): Jeden Bereich gibt es als Symbol, **Mittel** (2 × 2 Felder, bei fünf Spalten am Handy 3 × 2), **Breit** (4 × 2) und **Groß** (4 × 4; am Handy beide über die ganze Breite), mit Abschnitten
+  nebeneinander (`WidgetSections`), zwei Spalten (`WidgetColumns`) oder Karten (`WidgetCards`). Das ganze Widget ist **eine** Tippfläche und öffnet den Bereich, abgehakt wird dort nichts (Ausnahme: die Knöpfe zum Hinzufügen in „Neu“ und Suche). Gezeigt werden nur Einträge, die ganz
+  hineinpassen. In Mittel zeigen Notizen nur Titel und Finanzen nur „Frei verfügbar“, mehr erst ab Breit. Was jede Größe zeigt, steht in VISION 6.11.
+- **Feste Plätze** (seit 2026-12-31, auch am PC): Jedes Element bleibt, wo man es ablegt, Lücken bleiben; nur ganz leere Reihen verschwinden. Hochkant und quer am iPad haben getrennte Plätze.
 - **Startseite bearbeiten:** Handy und iPad = direkt auf der Seite, durch langes Drücken oder den Knopf unten. Symbole wackeln (nicht bei „Bewegungen reduzieren“), ziehen verschiebt, „–“ blendet aus,
-  Antippen zeigt im Feld unten Größe und „Davor“/„Dahinter“; ohne Auswahl stehen dort Symbole pro Reihe, „Zahlen an den Symbolen“, „Hinzufügen“ und „Zurücksetzen“ (fragt nach; am iPad „Wie am Handy“).
+  Antippen zeigt grüne Griffe (Rand und Ecke) und im Feld unten Größe und „Links, Hoch, Runter, Rechts“; ohne Auswahl stehen dort Symbole pro Reihe, „Zahlen an den Symbolen“, „Hinzufügen“ und „Zurücksetzen“ (fragt nach; am iPad „Wie am Handy“).
   Langes Drücken (450 ms) auf ein Element öffnet zuerst ein kleines Menü (Größe, Ausblenden, Startseite bearbeiten), Weiterziehen verschiebt gleich, langes Drücken ins Leere beginnt das Bearbeiten.
-  „Fertig“, ein Tipp ins Leere, Zurück und Esc beenden. Dabei darf nichts verrutschen. PC (seit 2026-12-26) = genauso
-  direkt an den Kacheln (ohne Wackeln), dazu die Größe: „Klein | Breit | Groß“ in der Kachel oder Ziehen an Kante und Ecke; ein gestrichelter Rahmen zeigt die Stufe. „Fertig“ bleibt beim Scrollen oben.
+  Beim Verschieben folgt das Element selbst dem Finger, ein gestrichelter Rahmen zeigt den Platz. An den Griffen rastet die Größe ein, ihr Name steht dabei auf dem Element. Der erste Tipp ins Leere hebt die Auswahl auf, der nächste beendet.
+  „Fertig“, Zurück und Esc beenden. Dabei darf nichts verrutschen. PC (seit 2026-12-26) = genauso
+  direkt an den Kacheln (ohne Wackeln), die Größe „Klein | Breit | Groß“ und an der gewählten die Pfeilknöpfe stehen in der Kachel; ein reines Symbol gibt es dort nicht. „Fertig“ bleibt beim Scrollen oben.
 - **Export-Erinnerung:** auf Handy und iPad nur ein oranger Punkt am Zahnrad, am PC ein Hinweis auf der Startseite; in den Einstellungen überall ein Punkt an „Daten exportieren“.
 - Anordnung der Startseite (Handy, iPad und PC getrennt; das iPad folgt dem Handy, bis man dort selbst etwas ändert) und Belegung der Seitenleiste gelten **je Konto** (alle Geräte). Ein Bereich, den man in den
   Einstellungen → „Bereiche auf diesem Gerät“ abschaltet, verschwindet dagegen **auf diesem Gerät ganz** (Startseite, Suche, „Alle“, Seitenleiste).

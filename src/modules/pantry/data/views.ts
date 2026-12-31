@@ -157,7 +157,7 @@ export function summarizeLocations(views: readonly StockView[], locations: reado
 
 // ------------------------------------------------------------------------------------------------ Startseite (4d)
 
-export type TileLocation = { key: string; name: string; attention: boolean };
+export type TileLocation = { key: string; name: string; attention: boolean; /** so viele Posten liegen dort */ count: number };
 
 /**
  * Inhalt der Vorrat-Kachel (Wunsch 2026-12-19, wie die Einkauf-Kachel): die Lagerorte in ihrer Reihenfolge,
@@ -171,9 +171,9 @@ export function tileLocations(
   looseName: string,
 ): TileLocation[] {
   const summary = summarizeLocations(views, locations, today);
-  const all: TileLocation[] = locations.map((l) => ({ key: l.id, name: l.name, attention: Boolean(summary.get(l.id)?.attention) }));
+  const all: TileLocation[] = locations.map((l) => ({ key: l.id, name: l.name, attention: Boolean(summary.get(l.id)?.attention), count: summary.get(l.id)?.count ?? 0 }));
   const loose = summary.get(null);
-  if (loose) all.push({ key: 'ohne', name: looseName, attention: loose.attention });
+  if (loose) all.push({ key: 'ohne', name: looseName, attention: loose.attention, count: loose.count });
   return all;
 }
 

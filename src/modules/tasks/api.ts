@@ -15,7 +15,7 @@ export { dutyOn, dutyText, saveDuty, type DutyInput } from './data/duty';
 export { useCategorySetup, useTasks, type TasksData } from './data/hooks';
 export { completeTask, EMPTY_TASK, type TaskInput } from './data/repository';
 export type { CategoryRow, CompletionRow } from './data/tables';
-export { cleaningPlan, cleaningWeek, doneDay, doneViews, inTab, isCleaning, searchTab, type CleaningArea, type TaskView } from './data/views';
+export { assignableMembers, cleaningPlan, cleaningWeek, doneDay, doneViews, inTab, isCleaning, searchTab, type CleaningArea, type TaskView } from './data/views';
 export { searchIn } from './search';
 
 /** Modul-ID (zum Prüfen, ob die Aufgaben auf diesem Gerät ausgeblendet sind) */

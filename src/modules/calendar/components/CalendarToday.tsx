@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { t } from '@/shared/i18n';
+import { addDays } from '@/shared/lib/days';
 import { useToday } from '@/shared/lib/useToday';
 import type { TodayPoint, TodaySourceProps } from '@/shared/modules/types';
 import { useCalendar } from '../data/hooks';
@@ -12,9 +13,10 @@ function leadOf(item: Occurrence, today: string): string {
 }
 
 /** Karte „Heute“: je Termin eine Zeile, Ganztägiges zuerst, dann nach Uhrzeit */
-export default function CalendarToday({ onPoints }: TodaySourceProps) {
+export default function CalendarToday({ onPoints, tomorrow }: TodaySourceProps) {
   const data = useCalendar();
-  const today = useToday();
+  const now = useToday();
+  const today = tomorrow ? addDays(now, 1) : now;
   const over = (item: Occurrence) => {
     const time = overAt(item, today);
     return time && `${today}T${time}`;

@@ -251,6 +251,9 @@ export function tileTasks(open: readonly TaskView[], today: string): TaskView[] 
   return open.filter((t) => t.due_on && t.due_on <= today && (t.mine || !t.assignee)).sort(compareTasks);
 }
 
+/** Widget in Groß: was anderen zugeteilt ist */
+export const othersTasks = (open: readonly TaskView[]): TaskView[] => open.filter((t) => !t.mine && t.assignee).sort(compareTasks);
+
 /** Was die größeren Kacheln neben „Heute“ zeigen: wie die kleine nur, was mir oder niemandem zugeteilt ist */
 export function tileAhead(open: readonly TaskView[], today: string, large: boolean) {
   const rest = open.filter((t) => (t.mine || !t.assignee) && (!t.due_on || t.due_on > today)).sort(compareTasks);

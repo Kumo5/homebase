@@ -249,12 +249,12 @@ describe('4d: Startseiten-Kachel', () => {
 
     expect(soonExpiring(views, TODAY).map((v) => v.name)).toEqual(['Sahne']);
     const all = tileLocations(views, locs, TODAY, 'Ohne Lagerort');
-    expect(all.map((l) => [l.name, l.attention])).toEqual([
-      ['Kühlschrank', true],
-      ['Gefrierschrank', false],
-      ['Vorratsschrank', false],
-      ['Keller', false],
-      ['Ohne Lagerort', false],
+    expect(all.map((l) => [l.name, l.attention, l.count])).toEqual([
+      ['Kühlschrank', true, 1],
+      ['Gefrierschrank', false, 0],
+      ['Vorratsschrank', false, 0],
+      ['Keller', false, 0],
+      ['Ohne Lagerort', false, 1],
     ]);
   });
 });

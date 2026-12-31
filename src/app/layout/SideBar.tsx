@@ -170,7 +170,7 @@ export function SideBar({
                 <SideAllButton compact={compact} active={sheetOpen || inOtherArea} open={sheetOpen} onClick={sheetOpen ? onAll.hide : onAll.show} />
               </div>
             </div>
-            {selected ? <StepButtons arrange={arrange} vertical /> : null}
+            {selected ? <StepButtons arrange={arrange} /> : null}
             <div className="border-t border-border pt-2">{nav.fromHome.map((m) => row(toItem(m)))}</div>
           </nav>
           {/* Sync-Zustand unten in der Seitenleiste */}

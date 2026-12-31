@@ -21,11 +21,15 @@ export type Layout = {
   tilesToday: boolean;
   /** selbst gewählte Größen der Kacheln, je Bereich; was fehlt, hat seine Startgröße (`tileSizeOf`) */
   tileSizes: Record<string, string>;
+  /** feste Plätze der Kacheln; `tileOrder` wird weiter mitgeschrieben, für ältere App-Fassungen und andere Spaltenzahlen */
+  tileSpots: SpotsByColumns;
   /** Elemente der Startseite am Handy (Bereiche, Suche, „Heute“, „Neu“), unabhängig von den Kacheln am PC (docs/VISION.md 6.6b) */
   phoneOrder: string[];
   phoneHidden: string[];
-  /** selbst gewählte Formen am Handy, je Element: Symbol oder Widget, Leiste, kompakt … (`phoneSizeOf`) */
+  /** selbst gewählte Größen am Handy, je Element: Symbol, Mittel, Breit, Leiste … (`phoneSizeOf`) */
   phoneSizes: Record<string, string>;
+  /** feste Plätze am Handy, siehe `tileSpots` */
+  phoneSpots: SpotsByColumns;
   /** Symbole je Reihe am Handy */
   phoneColumns: PhoneColumns;
   /** Zahlen und Punkte an den Symbolen */
@@ -39,6 +43,8 @@ export type Layout = {
   padOrder: string[] | null;
   padHidden: string[] | null;
   padSizes: Record<string, string> | null;
+  /** Folgt nicht den Plätzen vom Handy, nur dessen Reihenfolge: Die Raster passen nicht aufeinander */
+  padSpots: SpotsByColumns | null;
   padColumns: PadColumns | null;
   padMarks: boolean | null;
   padToday: boolean | null;
@@ -52,6 +58,9 @@ export type Layout = {
   exportDue?: string;
 };
 
+/** Feste Plätze je Spaltenzahl (hochkant und quer getrennt): Element → [Reihe, Spalte], ab 0 (docs/VISION.md 6.11) */
+export type SpotsByColumns = Record<string, Record<string, [number, number]>>;
+
 /** So viele Symbole passen am Handy nebeneinander, ohne dass Namen und Tippflächen zu klein werden */
 export const PHONE_COLUMNS = [3, 4, 5] as const;
 export type PhoneColumns = (typeof PHONE_COLUMNS)[number];
@@ -63,20 +72,25 @@ export const PAD_EXTRA = 2;
 const PAD_START: PadColumns = 6;
 
 const ids = z.array(z.string()).transform((list) => [...new Set(list)]);
+const sizes = z.record(z.string(), z.string());
+const spots = z.record(z.string(), z.record(z.string(), z.tuple([z.int().min(0).max(999), z.int().min(0).max(99)])));
 const layoutSchema = z.object({
   tileOrder: ids.catch([]),
   hiddenTiles: ids.catch([]),
   tilesToday: z.boolean().catch(false),
-  tileSizes: z.record(z.string(), z.string()).catch({}),
+  tileSizes: sizes.catch({}),
+  tileSpots: spots.catch({}),
   phoneOrder: ids.catch([]),
   phoneHidden: ids.catch([]),
-  phoneSizes: z.record(z.string(), z.string()).catch({}),
+  phoneSizes: sizes.catch({}),
+  phoneSpots: spots.catch({}),
   phoneColumns: z.literal(PHONE_COLUMNS).catch(4),
   phoneMarks: z.boolean().catch(true),
   phoneToday: z.boolean().catch(false),
   padOrder: ids.nullable().catch(null),
   padHidden: ids.nullable().catch(null),
-  padSizes: z.record(z.string(), z.string()).nullable().catch(null),
+  padSizes: sizes.nullable().catch(null),
+  padSpots: spots.nullable().catch(null),
   padColumns: z.literal(PAD_COLUMNS).nullable().catch(null),
   padMarks: z.boolean().nullable().catch(null),
   padToday: z.boolean().nullable().catch(null),
@@ -127,15 +141,18 @@ const FIELDS = [
   'hiddenTiles',
   'tilesToday',
   'tileSizes',
+  'tileSpots',
   'phoneOrder',
   'phoneHidden',
   'phoneSizes',
+  'phoneSpots',
   'phoneColumns',
   'phoneMarks',
   'phoneToday',
   'padOrder',
   'padHidden',
   'padSizes',
+  'padSpots',
   'padColumns',
   'padMarks',
   'padToday',
@@ -227,16 +244,17 @@ export function phoneOrderOf(saved: readonly string[], areas: readonly string[])
 
 /** Eigene Anordnung des Homescreens, gemeinsam für Handy und iPad beschrieben */
 export type HomeKind = 'phone' | 'pad';
-export type HomeLayout = { order: string[]; hidden: string[]; sizes: Record<string, string>; columns: number; marks: boolean; today: boolean };
+export type HomeLayout = { order: string[]; hidden: string[]; sizes: Record<string, string>; spots: SpotsByColumns; columns: number; marks: boolean; today: boolean };
 
 /** Was auf diesem Gerät gilt. Am iPad gilt je Angabe die vom Handy, solange es keine eigene hat. */
 export function homeLayout(layout: Layout, kind: HomeKind): HomeLayout {
-  const phone = { order: layout.phoneOrder, hidden: layout.phoneHidden, sizes: layout.phoneSizes, columns: layout.phoneColumns, marks: layout.phoneMarks, today: layout.phoneToday };
+  const phone = { order: layout.phoneOrder, hidden: layout.phoneHidden, sizes: layout.phoneSizes, spots: layout.phoneSpots, columns: layout.phoneColumns, marks: layout.phoneMarks, today: layout.phoneToday };
   if (kind === 'phone') return phone;
   return {
     order: layout.padOrder ?? phone.order,
     hidden: layout.padHidden ?? phone.hidden,
     sizes: layout.padSizes ?? phone.sizes,
+    spots: layout.padSpots ?? {},
     columns: layout.padColumns ?? PAD_START,
     marks: layout.padMarks ?? phone.marks,
     today: layout.padToday ?? phone.today,
@@ -253,25 +271,27 @@ export function changeHome(layout: Layout, kind: HomeKind, patch: Partial<HomeLa
   return Object.fromEntries(fields.filter(([field]) => kind === 'phone' || layout[field as keyof Layout] === null || field.slice(3).toLowerCase() in patch));
 }
 
-/** Formen der Elemente; die erste ist die Startform. „Neu“ und Bereiche ohne Widget gibt es nur als Symbol. Breit und Groß passen nur aufs iPad. */
-export type PhoneSize = 'icon' | 'widget' | 'wide' | 'large' | 'bar' | 'full' | 'compact';
-export function phoneSizes(item: { id: string; hasWidget: boolean }, roomy = false): readonly PhoneSize[] {
-  if (item.id === SEARCH_TILE) return ['bar', 'icon'];
-  if (item.id === TODAY_TILE) return ['full', 'compact'];
-  if (!item.hasWidget) return ['icon'];
-  return roomy ? ['icon', 'widget', 'wide', 'large'] : ['icon', 'widget'];
+/**
+ * Größen der Elemente auf Handy und iPad, von klein nach groß (docs/VISION.md 6.11). `widget` heißt in der Oberfläche „Mittel“; `compact` und `full`
+ * sind bei „Heute“ Zeile und Breit.
+ */
+export type PhoneSize = 'icon' | 'widget' | 'wide' | 'large' | 'half' | 'bar' | 'tall' | 'compact' | 'full';
+/** `canAdd`: Unter der hohen Suche stehen die Knöpfe von „Neu“, Gäste haben keine */
+export function phoneSizes(item: { id: string; hasWidget: boolean }, canAdd = true): readonly PhoneSize[] {
+  if (item.id === SEARCH_TILE) return canAdd ? ['icon', 'half', 'bar', 'tall'] : ['icon', 'half', 'bar'];
+  if (item.id === TODAY_TILE) return ['compact', 'full', 'large'];
+  if (item.id === ADD_ITEM) return ['icon', 'widget', 'wide'];
+  return item.hasWidget ? ['icon', 'widget', 'wide', 'large'] : ['icon'];
 }
-/** `roomy`: genug Platz für Breit und Groß. Sonst (iPad im geteilten Bildschirm) steht dort das normale Widget, die Wahl bleibt gespeichert. */
-export function phoneSizeOf(item: { id: string; hasWidget: boolean }, chosen: Readonly<Record<string, string>>, roomy = false): PhoneSize {
-  const sizes = phoneSizes(item, roomy);
-  const wanted = chosen[item.id];
-  return sizes.find((size) => size === wanted) ?? (!roomy && (wanted === 'wide' || wanted === 'large') ? sizes.find((size) => size === 'widget') : undefined) ?? sizes[0]!;
+/** Die selbst gewählte Größe, sonst die Startgröße. Was es (hier) nicht gibt, zählt nicht. */
+export function phoneSizeOf(item: { id: string; hasWidget: boolean }, chosen: Readonly<Record<string, string>>, canAdd = true): PhoneSize {
+  return phoneSizes(item, canAdd).find((size) => size === chosen[item.id]) ?? (item.id === SEARCH_TILE ? 'bar' : item.id === TODAY_TILE ? 'full' : 'icon');
 }
 
 /** „Zurücksetzen“: nur das eigene Gerät, Daten bleiben unberührt. Das iPad folgt danach wieder dem Handy. */
-export const PAD_RESET = { padOrder: null, padHidden: null, padSizes: null, padColumns: null, padMarks: null, padToday: null } satisfies Partial<Layout>;
-export const PHONE_START = { phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false } satisfies Partial<Layout>;
-export const TILES_START = { tileOrder: [], hiddenTiles: [], tileSizes: {}, tilesToday: false } satisfies Partial<Layout>;
+export const PAD_RESET = { padOrder: null, padHidden: null, padSizes: null, padSpots: null, padColumns: null, padMarks: null, padToday: null } satisfies Partial<Layout>;
+export const PHONE_START = { phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneSpots: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false } satisfies Partial<Layout>;
+export const TILES_START = { tileOrder: [], hiddenTiles: [], tileSizes: {}, tileSpots: {}, tilesToday: false } satisfies Partial<Layout>;
 
 /** Größe einer Kachel: die selbst gewählte, sonst die Startgröße. Was der Bereich (noch) nicht anbietet, zählt nicht. */
 export function tileSizeOf(tile: Pick<ModuleManifest, 'id' | 'tileSizes' | 'tileStart'>, chosen: Readonly<Record<string, string>>): TileSize {

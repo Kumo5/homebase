@@ -2,21 +2,22 @@ import type { RefObject } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { phoneSizes, type PhoneSize } from '@/shared/modules/layout';
-import { StepButtons, StepChoice } from '@/shared/ui/arranging';
+import type { PhoneSize } from '@/shared/modules/layout';
+import { StepChoice } from '@/shared/ui/arranging';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
-import type { Arrange } from '@/shared/ui/useArrange';
+import { SpotButtons } from './Handles';
 import type { PhoneItem } from './HomeCell';
+import type { Places } from './usePlaces';
 
 /** Feld unten beim Bearbeiten auf Handy und iPad: ohne Auswahl die Einstellungen der ganzen Seite, sonst Größe und Platz des Angetippten */
 export function PhoneEditPanel({
   away,
-  arrange,
+  places,
   chosen,
   size,
+  sizes,
   onSize,
-  roomy,
   choices,
   resetLabel,
   columns,
@@ -31,11 +32,11 @@ export function PhoneEditPanel({
 }: {
   /** Beim Ziehen macht es Platz */
   away: boolean;
-  arrange: Arrange;
+  places: Places;
   chosen: PhoneItem | null;
   size: PhoneSize | null;
   onSize: (size: PhoneSize) => void;
-  roomy: boolean;
+  sizes: readonly PhoneSize[];
   /** Zur Wahl stehende Spalten; leer = hier fest */
   choices: readonly number[];
   resetLabel: string;
@@ -49,7 +50,6 @@ export function PhoneEditPanel({
   onAdd: () => void;
   onReset: () => void;
 }) {
-  const sizes = chosen ? phoneSizes(chosen, roomy) : [];
   return (
     <div
       data-no-drag
@@ -65,7 +65,7 @@ export function PhoneEditPanel({
           {sizes.length > 1 ? (
             <StepChoice label={t('home.size', { name: t(chosen.title) })} options={sizes.map((value) => ({ value, text: t(`home.size.${value}`) }))} value={size} onChange={onSize} />
           ) : null}
-          <StepButtons arrange={arrange} />
+          <SpotButtons places={places} />
         </div>
       ) : (
         <div className="flex flex-col gap-3">

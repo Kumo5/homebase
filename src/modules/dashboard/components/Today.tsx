@@ -17,15 +17,15 @@ import { pointsNow, TODAY_MAX } from '../data/today';
 type AreaPoint = TodayPoint & { area: ModuleManifest };
 
 /** Ein Bereich meldet seine Punkte; `id` bleibt fest, damit die Meldung nicht bei jedem Zeichnen neu läuft */
-function Source({ area, onChange }: { area: ModuleManifest; onChange: (id: string, points: TodayPoint[] | null) => void }) {
+function Source({ area, tomorrow, onChange }: { area: ModuleManifest; tomorrow: boolean; onChange: (id: string, points: TodayPoint[] | null) => void }) {
   const { id } = area;
   const report = useCallback<TodaySourceProps['onPoints']>((points) => onChange(id, points), [id, onChange]);
   const Points = area.todaySource!;
-  return <Points onPoints={report} />;
+  return <Points onPoints={report} tomorrow={tomorrow} />;
 }
 
-/** Die Punkte aller Bereiche (Manifest `todaySource`). `sources` muss mit gezeichnet werden; points = null, solange noch etwas lädt */
-function useTodayPoints(now: Date): { points: AreaPoint[] | null; areas: ModuleManifest[]; sources: ReactNode } {
+/** Die Punkte aller Bereiche (Manifest `todaySource`), heute oder morgen. `sources` muss mit gezeichnet werden; points = null, solange noch etwas lädt */
+function useTodayPoints(now: Date, tomorrow = false): { points: AreaPoint[] | null; areas: ModuleManifest[]; sources: ReactNode } {
   const modules = useModules();
   const { hidden } = useHiddenModules();
   const [found, setFound] = useState<Record<string, TodayPoint[] | null>>({});
@@ -43,7 +43,7 @@ function useTodayPoints(now: Date): { points: AreaPoint[] | null; areas: ModuleM
     sources: (
       <Suspense fallback={null}>
         {areas.map((area) => (
-          <Source key={area.id} area={area} onChange={onChange} />
+          <Source key={area.id} area={area} tomorrow={tomorrow} onChange={onChange} />
         ))}
       </Suspense>
     ),
@@ -81,8 +81,8 @@ function PointText({ point, tight = false, sub }: { point: AreaPoint; tight?: bo
   );
 }
 
-function useTodaySheet(points: AreaPoint[] | null) {
-  const overlay = useHistoryOverlay('today');
+function useTodaySheet(points: AreaPoint[] | null, tomorrow = false) {
+  const overlay = useHistoryOverlay(tomorrow ? 'tomorrow' : 'today');
   /** „+N weitere“, dorthin kehrt der Fokus zurück */
   const opener = useRef<HTMLElement | null>(null);
   const sheet = (
@@ -100,7 +100,7 @@ function useTodaySheet(points: AreaPoint[] | null) {
         }}
       >
         <SheetHeader className="pr-14">
-          <SheetTitle>{t('today.title')}</SheetTitle>
+          <SheetTitle>{t(tomorrow ? 'today.tomorrow' : 'today.title')}</SheetTitle>
           <SheetDescription className="sr-only">{t('today.hint')}</SheetDescription>
         </SheetHeader>
         <div className="overflow-y-auto overscroll-contain px-2 pb-4">
@@ -112,7 +112,7 @@ function useTodaySheet(points: AreaPoint[] | null) {
               </li>
             ))}
           </ul>
-          {points?.length ? null : <p className="px-2 pb-3 text-muted-foreground">{t('today.none')}</p>}
+          {points?.length ? null : <p className="px-2 pb-3 text-muted-foreground">{t(tomorrow ? 'today.tomorrow.none' : 'today.none')}</p>}
         </div>
       </SheetContent>
     </Sheet>
@@ -125,15 +125,15 @@ function useTodaySheet(points: AreaPoint[] | null) {
 }
 
 /**
- * „Heute“ auf Handy und iPad. Ausführlich: eine kleine Pinnwand mit Platz für drei Zeilen, die bis fünf wächst. Kompakt: nur der nächste Punkt und wie
- * viele noch folgen; ein Tipp zeigt alle. `columns`: Am iPad stehen Termine und Aufgaben nebeneinander.
+ * „Heute“ auf Handy und iPad. Breit (`full`): eine kleine Pinnwand mit Platz für drei Zeilen, die bis fünf wächst. Zeile (`compact`): nur der nächste Punkt
+ * und wie viele noch folgen; ein Tipp zeigt alle. Groß: darunter noch morgen. `columns`: In Breit stehen am iPad Termine und Aufgaben nebeneinander.
  */
-export function TodayCard({ now, compact, columns = false }: { now: Date; compact: boolean; columns?: boolean }) {
+export function TodayCard({ now, size, columns = false }: { now: Date; size: 'compact' | 'full' | 'large'; columns?: boolean }) {
   const { points, areas, sources } = useTodayPoints(now);
   const { show, sheet } = useTodaySheet(points);
   const { shown, more } = fit(points ?? [], TODAY_MAX, (p) => p.keep);
   const card = 'flex flex-col rounded-2xl border border-border bg-card p-2';
-  if (compact) {
+  if (size === 'compact') {
     const [next] = points ?? [];
     const rest = (points?.length ?? 0) - 1;
     return (
@@ -152,6 +152,16 @@ export function TodayCard({ now, compact, columns = false }: { now: Date; compac
       </section>
     );
   }
+  if (size === 'large') {
+    return (
+      <section aria-label={t('today.title')} className={cn(card, 'h-full gap-2')}>
+        {sources}
+        <DayPart title={t('today.title')} points={points} more={show} none={t('today.none')} />
+        <Tomorrow now={now} />
+        {sheet}
+      </section>
+    );
+  }
   if (columns && areas.length > 1 && points?.length) {
     return (
       <section aria-label={t('today.title')} className={cn(card, 'h-full')}>
@@ -164,7 +174,7 @@ export function TodayCard({ now, compact, columns = false }: { now: Date; compac
     );
   }
   return (
-    <section aria-label={t('today.title')} className={cn(card, 'min-h-[calc(8.25rem+18px)]', columns && 'h-full')}>
+    <section aria-label={t('today.title')} className={cn(card, 'h-full')}>
       {sources}
       {shown.length ? (
         <ul>
@@ -183,6 +193,36 @@ export function TodayCard({ now, compact, columns = false }: { now: Date; compac
         </button>
       ) : null}
       {sheet}
+    </section>
+  );
+}
+
+/** So viele Zeilen haben Heute und Morgen je, wenn beide zu sehen sind */
+const DAY_MAX = 4;
+
+function Tomorrow({ now }: { now: Date }) {
+  const { points, sources } = useTodayPoints(now, true);
+  const { show, sheet } = useTodaySheet(points, true);
+  return (
+    <>
+      {sources}
+      {sheet}
+      <DayPart title={t('today.tomorrow')} points={points} more={show} none={t('today.tomorrow.none')} />
+    </>
+  );
+}
+
+function DayPart({ title, points, more, none }: { title: string; points: AreaPoint[] | null; more: () => void; none: string }) {
+  return (
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col not-last:border-b not-last:border-border">
+      <p className="px-3 pt-2 pb-1 font-semibold">{title}</p>
+      {!points ? null : !points.length ? (
+        <TileNote>{none}</TileNote>
+      ) : (
+        <TileList label={title} items={points} max={DAY_MAX} keep={(p) => p.keep} itemKey={(p) => p.key} more={more}>
+          {(point) => <PointRow point={point} />}
+        </TileList>
+      )}
     </section>
   );
 }

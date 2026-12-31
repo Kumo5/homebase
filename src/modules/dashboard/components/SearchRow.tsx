@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
 import { useLeaveUnsaved } from '@/shared/lib/unsaved';
 import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
+import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest } from '@/shared/modules/types';
@@ -19,6 +20,25 @@ export function useOffers(): ModuleManifest[] {
   const modules = useModules();
   const { hidden } = useHiddenModules();
   return canWrite ? modules.filter((m) => m.quickAdd && !hidden.has(m.id)).sort((a, b) => a.order - b.order) : [];
+}
+
+/** Höchstens vier Knöpfe, um gleich etwas einzutragen; alles Übrige steht im Blatt „Neu“ */
+export function QuickButtons({ offers, square, onAdd }: { offers: readonly ModuleManifest[]; /** zwei mal zwei */ square: boolean; onAdd: (area: ModuleManifest, opener: HTMLElement) => void }) {
+  return (
+    <div className={cn('grid min-h-0 flex-1 gap-1', square ? 'grid-cols-2 grid-rows-2' : 'grid-cols-4')}>
+      {[...offers.filter((m) => !m.quickAdd!.onlyInSheet), ...offers.filter((m) => m.quickAdd!.onlyInSheet)].slice(0, 4).map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          onClick={(event) => onAdd(m, event.currentTarget)}
+          className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl text-sm leading-5 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ModuleIcon icon={m.icon} accent={m.accent} size="sm" />
+          <span className="max-w-full [overflow-wrap:anywhere]">{t(m.quickAdd!.label)}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** Zeile am PC: führt zur Suche, daneben das Plus. Gäste haben nur die Suche, sie können nichts eintragen. */
@@ -59,17 +79,21 @@ export function QuickAddSheet({
   open,
   onClose,
   openerRef,
+  first = null,
 }: {
   offers: ModuleManifest[];
   open: boolean;
   onClose: () => void;
   openerRef: React.RefObject<HTMLElement | null>;
+  /** gleich dieser Bereich statt der Auswahl */
+  first?: string | null;
 }) {
   const navigate = useNavigate();
+  /** '' = zurück zur Auswahl */
   const [chosen, setChosen] = useState<string | null>(null);
-  // Beim nächsten Öffnen wieder mit der Auswahl beginnen
-  if (!open && chosen) setChosen(null);
-  const offer = offers.find((m) => m.id === chosen)?.quickAdd;
+  // Beim nächsten Öffnen wieder von vorn beginnen
+  if (!open && chosen !== null) setChosen(null);
+  const offer = offers.find((m) => m.id === (chosen ?? first))?.quickAdd;
   const direct = offer && 'content' in offer ? offer : null;
   return (
     <Sheet ownStep open={open} onOpenChange={(next) => !next && onClose()}>
@@ -87,7 +111,7 @@ export function QuickAddSheet({
       >
         <SheetHeader className="min-h-[68px] flex-row items-center gap-1 py-3 pr-14">
           {direct ? (
-            <BackToOffers onClick={() => setChosen(null)} />
+            <BackToOffers onClick={() => setChosen('')} />
           ) : null}
           <SheetTitle>{t(direct ? direct.title : 'quickAdd.title')}</SheetTitle>
         </SheetHeader>

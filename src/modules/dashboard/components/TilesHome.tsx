@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EyeOff, Pencil, Plus, RotateCcw, Search, Sprout, Sun } from 'lucide-react';
 import { HouseholdSwitcher } from '@/shared/household/HouseholdSwitcher';
 import { t } from '@/shared/i18n';
@@ -11,17 +11,20 @@ import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
 import type { ModuleManifest, TileSize } from '@/shared/modules/types';
 import { useData } from '@/shared/sync/DataProvider';
-import { AddList, ArrangeSheet, DragChip, RemoveButton, StepButtons, StepChoice } from '@/shared/ui/arranging';
+import { AddList, ArrangeSheet, RemoveButton, StepChoice } from '@/shared/ui/arranging';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { HomeTileSkeleton } from '@/shared/ui/home-tile';
 import { PageHeader } from '@/shared/ui/page-header';
-import { useArrange, useEditFocus, useGlide, useLeave, type Arrange } from '@/shared/ui/useArrange';
-import { pulledSize, type Grip } from '../data/resize';
+import { useEditFocus, useLeave } from '@/shared/ui/useArrange';
+import { placed, reading, rowsOf, spotsOf, withSpots, type Box, type Boxes } from '../data/places';
+import { tileSpan } from '../data/resize';
 import { ExportReminder } from './ExportReminder';
+import { Grips, SizeTag, Slot, SpotButtons } from './Handles';
 import { SearchRow } from './SearchRow';
 import { TodayTile } from './Today';
+import { usePlaces, type Places } from './usePlaces';
 
 /** Element der Startseite: Kachel eines Bereichs, „Heute“ oder die Zeile mit der Suche */
 type HomeItem = Pick<ModuleManifest, 'id' | 'title' | 'icon' | 'accent' | 'dashboardTile' | 'tileSizes' | 'tileStart'>;
@@ -31,17 +34,16 @@ const SEARCH_ITEM: HomeItem = { id: SEARCH_TILE, title: 'quickAdd.tile', icon: S
 const SEARCH_ITEM_GUEST: HomeItem = { ...SEARCH_ITEM, title: 'search.title' };
 const TODAY_ITEM: HomeItem = { id: TODAY_TILE, title: 'today.title', icon: Sun, accent: 'default', tileSizes: ['small', 'wide'] };
 
-/**
- * So viele Spalten, wie nebeneinander passen, alle gleich breit: mit Seitenleiste immer zwei, ab rund 1176 px Fensterbreite drei. Kleine Kacheln
- * rücken in Lücken nach.
- */
-const TILE_GRID = 'grid grid-flow-row-dense gap-4 grid-cols-[repeat(auto-fill,minmax(min(16.5rem,100%),1fr))]';
+/** So breit ist eine Kachel mindestens: mit Seitenleiste stehen immer zwei nebeneinander, ab rund 1176 px Fensterbreite drei */
+const TILE_REM = 16.5;
 const GAP = 16;
-const SPAN: Record<TileSize, string> = { small: '', wide: 'col-span-2', large: 'col-span-2 row-span-2' };
+/** Höhe einer kleinen Kachel samt Abstand */
+const ROW_REM = 21.75;
+const rem = (value: number) => value * parseFloat(getComputedStyle(document.documentElement).fontSize);
 
 /**
- * Startseite am PC: Datum und die Kacheln der Bereiche (Manifest `dashboardTile`) in eigener Reihenfolge und Größe
- * (docs/VISION.md 6.6c). Langes Drücken oder „Startseite bearbeiten“ öffnet den Bearbeiten-Modus auf der Seite selbst.
+ * Startseite am PC: Datum und die Kacheln der Bereiche (Manifest `dashboardTile`), jede auf ihrem festen Platz und in eigener Größe
+ * (docs/VISION.md 6.6c und 6.11). Langes Drücken oder „Startseite bearbeiten“ öffnet den Bearbeiten-Modus auf der Seite selbst.
  */
 export function TilesHome({ now }: { now: Date }) {
   const { canWrite } = useData();
@@ -64,16 +66,37 @@ export function TilesHome({ now }: { now: Date }) {
   const itemOf = (id: string) => tiles.find((m) => m.id === id)!;
   const setShown = (id: string, on: boolean) => change((l) => (id === TODAY_TILE ? { tilesToday: on } : { hiddenTiles: toggleId(l.hiddenTiles, id, !on) }));
 
-  const arrange = useArrange({
-    saved: shown.map((m) => m.id),
+  const frame = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(2);
+  useLayoutEffect(() => {
+    const root = frame.current!;
+    const measure = () => setColumns(Math.max(1, Math.floor((root.clientWidth + GAP) / (rem(TILE_REM) + GAP))));
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(root);
+    return () => watch.disconnect();
+  }, []);
+  const spanOf = (size: TileSize, id: string): readonly [number, number] => (id === SEARCH_TILE ? [columns, 1] : tileSpan(size, columns));
+  const save = (l: typeof layout, boxes: Boxes, added?: string) => ({
+    tileSpots: withSpots(l.tileSpots, columns, boxes, added),
+    tileOrder: mergeOrder(homeOrder(l.tileOrder, tiles.map((m) => m.id)), reading(boxes)),
+  });
+  const places = usePlaces<TileSize>({
+    ids: shown.map((m) => m.id),
+    spots: layout.tileSpots[columns],
+    columns,
+    sizeOf: (id) => tileSizeOf(itemOf(id), layout.tileSizes),
+    sizesOf: (id) => itemOf(id).tileSizes ?? [],
+    spanOf,
+    rowPx: () => rem(ROW_REM) + GAP,
     editing,
     onEdit: edit.show,
-    onSave: (ids) => change((l) => ({ tileOrder: mergeOrder(homeOrder(l.tileOrder, tiles.map((m) => m.id)), ids) })),
+    onSave: (boxes, size) => change((l) => ({ ...save(l, boxes), ...(size ? { tileSizes: { ...l.tileSizes, [size.id]: size.size } } : {}) })),
     nameOf: (id) => t(itemOf(id).title),
+    sizeName: (size) => t(`home.size.${size}`),
   });
-  const { grid, ids, dom, dragged, held, ghost } = arrange;
-  useGlide(grid, `${ids.join()} ${shown.map((m) => tileSizeOf(m, layout.tileSizes)).join()}`);
-  useLeave(edit.open, edit.hide, () => document.getElementById('main'));
+  const { grid, boxes, dom, dragged, pulled, held, selected } = places;
+  useLeave(edit.open, () => (selected ? places.deselect() : edit.hide()), () => document.getElementById('main'));
 
   const doneRef = useRef<HTMLButtonElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +108,7 @@ export function TilesHome({ now }: { now: Date }) {
   const canAdd = hidden.length > 0 || switchedOff.length > 0;
 
   return (
-    <div className="max-w-4xl">
+    <div ref={frame} className="max-w-4xl">
       {/* Beide Köpfe liegen im selben Feld: Beim Wechsel ändert sich die Höhe nicht. „Fertig“ bleibt beim Scrollen oben stehen. */}
       {/* Etwas breiter als die Kacheln, damit „–“ und Griffe beim Scrollen ganz darunter verschwinden */}
       <div className={cn('grid *:[grid-area:1/1]', editing && 'sticky top-0 z-10 -mx-4 bg-background px-4')}>
@@ -110,7 +133,7 @@ export function TilesHome({ now }: { now: Date }) {
         <ExportReminder />
       </div>
       <p aria-live="polite" className="sr-only">
-        {arrange.said}
+        {places.said}
       </p>
 
       {tiles.length ? null : <EmptyState icon={Sprout} title={t('dashboard.empty.title')} text={t('dashboard.empty.text')} />}
@@ -119,37 +142,38 @@ export function TilesHome({ now }: { now: Date }) {
         ref={grid}
         aria-label={t('dashboard.tiles')}
         onDragStart={(event) => event.preventDefault()}
-        className={cn('relative select-none [-webkit-touch-callout:none]', TILE_GRID)}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        className="relative grid gap-4 select-none [-webkit-touch-callout:none]"
       >
         {dom.map((id) => {
           const item = itemOf(id);
-          const size = tileSizeOf(item, layout.tileSizes);
           return (
             <TileCell
               key={id}
               item={item}
-              size={size}
-              order={ids.indexOf(id)}
-              arrange={arrange}
+              size={places.sizeOf(id)}
+              box={boxes[id]!}
+              columns={columns}
+              places={places}
+              dragged={dragged === id}
+              pulled={pulled === id}
+              selected={selected === id}
               editing={editing}
               // Solange der Finger noch auf der Kachel liegt, bleibt sie erreichbar, sonst bräche das Ziehen ab
               still={editing && !held}
-              grid={grid}
+              onSelect={() => places.toggle(id)}
               onHide={() => {
-                arrange.deselect();
+                places.deselect();
                 setShown(id, false);
                 doneRef.current?.focus({ preventScroll: true });
               }}
-              onSize={(next) => {
-                change((l) => ({ tileSizes: { ...l.tileSizes, [id]: next } }));
-                arrange.say(t('home.size.changed', { name: t(item.title), size: t(`home.size.${next}`) }));
-              }}
+              onSize={(next) => places.resize(id, next)}
               now={now}
             />
           );
         })}
         {editing && canAdd ? (
-          <li style={{ order: ids.length }} className="min-w-0">
+          <li style={{ gridRow: rowsOf(boxes) + 1, gridColumn: 1 }} className="min-w-0">
             <button
               ref={addRef}
               type="button"
@@ -181,16 +205,16 @@ export function TilesHome({ now }: { now: Date }) {
         </Button>
       ) : null}
 
-      {dragged ? <DragChip item={itemOf(dragged)} ghost={ghost} /> : null}
       <ArrangeSheet open={add.open} onClose={add.hide} title={t('home.addTitle')} hint={t('home.icons.addHint')} opener={addRef} fallback={doneRef}>
         <AddList
           items={hidden}
           switchedOff={switchedOff}
           labelOf={(name) => t('home.edit.show', { name })}
           onAdd={(id) => {
-            // Ans Ende, dort sucht man das Neue zuerst
+            // Ans Ende, dort sucht man das Neue zuerst; alles andere bleibt an seinem Platz
+            const next = placed([...dom, id], spotsOf(boxes), (x) => spanOf(x === id ? tileSizeOf(itemOf(id), layout.tileSizes) : places.sizeOf(x), x), columns);
             change((l) => ({
-              tileOrder: [...homeOrder(l.tileOrder, tiles.map((m) => m.id)).filter((x) => x !== id), id],
+              ...save(l, next, id),
               ...(id === TODAY_TILE ? { tilesToday: true } : { hiddenTiles: toggleId(l.hiddenTiles, id, false) }),
             }));
             if (hidden.length === 1) add.hide();
@@ -204,7 +228,7 @@ export function TilesHome({ now }: { now: Date }) {
         description={t('home.reset.wide')}
         confirmLabel={t('home.reset')}
         onConfirm={() => {
-          arrange.deselect();
+          places.deselect();
           change(() => TILES_START);
         }}
       />
@@ -215,45 +239,60 @@ export function TilesHome({ now }: { now: Date }) {
 function TileCell({
   item,
   size,
-  order,
-  arrange,
+  box,
+  columns,
+  places,
+  dragged,
+  pulled,
+  selected,
   editing,
   still,
-  grid,
+  onSelect,
   onHide,
   onSize,
   now,
 }: {
   item: HomeItem;
   size: TileSize;
-  order: number;
-  arrange: Arrange;
+  box: Box;
+  columns: number;
+  places: Places;
+  dragged: boolean;
+  pulled: boolean;
+  selected: boolean;
   editing: boolean;
   still: boolean;
-  grid: RefObject<HTMLUListElement | null>;
+  onSelect: () => void;
   onHide: () => void;
   onSize: (size: TileSize) => void;
   now: Date;
 }) {
   const name = t(item.title);
   const isSearch = item.id === SEARCH_TILE;
-  const selected = arrange.selected === item.id;
-  const dragged = arrange.dragged === item.id;
   const sizes = item.tileSizes ?? [];
   const Tile = item.dashboardTile;
+  /** Beim Ziehen wird oft neu gezeichnet; der Inhalt nur, wenn sich seine Größe ändert */
+  const content = useMemo(
+    () =>
+      isSearch ? (
+        <SearchRow />
+      ) : Tile ? (
+        <Suspense fallback={<HomeTileSkeleton size={size} />}>
+          <Tile size={size} />
+        </Suspense>
+      ) : null,
+    [isSearch, Tile, size],
+  );
   return (
-    <li data-area={item.id} style={{ order }} className={cn('relative min-w-0', isSearch ? 'col-span-full' : SPAN[size])}>
-      <div className={cn('h-full', dragged && 'opacity-30')}>
+    <li
+      data-area={item.id}
+      style={{ gridArea: `${box.r + 1} / ${box.c + 1} / span ${box.h} / span ${box.w}` }}
+      className={cn('relative min-w-0', (dragged || pulled) && 'z-20')}
+    >
+      {/* Dieses Kind folgt beim Ziehen der Maus, das Feld selbst zeigt den Platz */}
+      <div className={cn('relative h-full rounded-2xl', dragged && 'z-1 opacity-90 shadow-float')}>
         <div inert={still} className={cn('h-full', editing && '[&>div]:opacity-60 [&>section>*]:opacity-60')}>
-          {isSearch ? (
-            <SearchRow />
-          ) : Tile ? (
-            <Suspense fallback={<HomeTileSkeleton size={size} />}>
-              <Tile size={size} />
-            </Suspense>
-          ) : (
-            <TodayTile now={now} size={size} />
-          )}
+          {content ?? <TodayTile now={now} size={size} />}
         </div>
         {still ? (
           <>
@@ -261,18 +300,18 @@ function TileCell({
               type="button"
               aria-pressed={selected}
               aria-label={t('home.tile.choose', { name })}
-              onClick={() => arrange.toggle(item.id)}
+              onClick={onSelect}
               className={cn(
                 'absolute inset-0 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                 isSearch && 'pc:max-w-xl',
                 selected && 'inset-ring-2 inset-ring-primary',
               )}
             />
-            {arrange.dragged ? null : (
+            {dragged || pulled ? null : (
               <>
                 {selected ? (
-                  <div data-no-drag className={cn('absolute inset-x-12 z-1 mx-auto max-w-sm', isSearch ? 'top-0.5 pc:max-w-md' : 'top-24')}>
-                    <StepButtons arrange={arrange} />
+                  <div data-no-drag className={cn('absolute z-1 mx-auto', isSearch ? 'inset-x-12 top-0.5 max-w-sm' : 'inset-x-2 bottom-14 bg-card py-2')}>
+                    <SpotButtons places={places} />
                   </div>
                 ) : null}
                 {sizes.length > 1 ? (
@@ -287,7 +326,6 @@ function TileCell({
                         onChange={onSize}
                       />
                     </div>
-                    <ResizeGrips size={size} sizes={sizes} grid={grid} onSize={onSize} />
                   </>
                 ) : null}
                 <RemoveButton label={t('home.edit.hide', { name })} onClick={onHide} className="-top-3.5 -left-3.5" />
@@ -296,75 +334,9 @@ function TileCell({
           </>
         ) : null}
       </div>
+      {dragged ? <Slot /> : null}
+      {pulled ? <SizeTag>{t(`home.size.${size}`)}</SizeTag> : null}
+      {editing && !dragged && sizes.length > 1 ? <Grips box={box} columns={columns} spans={sizes.map((s) => tileSpan(s, columns))} /> : null}
     </li>
-  );
-}
-
-type Frame = { size: TileSize; left: number; width: number; height: number };
-
-/** Rechte Kante und Ecke zum Ziehen; ein Rahmen zeigt vorher, auf welche Stufe die Kachel einrastet. Ohne Ziehen geht es über die Auswahl. */
-function ResizeGrips({ size, sizes, grid, onSize }: { size: TileSize; sizes: readonly TileSize[]; grid: RefObject<HTMLUListElement | null>; onSize: (size: TileSize) => void }) {
-  const [frame, setFrame] = useState<Frame | null>(null);
-  const start = useRef<{ x: number; y: number; grip: Grip; column: number; row: number; cell: DOMRect; area: DOMRect } | null>(null);
-
-  const down = (grip: Grip) => (event: PointerEvent<HTMLSpanElement>) => {
-    const cell = event.currentTarget.closest('[data-area]')?.getBoundingClientRect();
-    const area = grid.current?.getBoundingClientRect();
-    if (!cell || !area || event.button || !event.isPrimary) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const column = size === 'small' ? cell.width : (cell.width - GAP) / 2;
-    const row = size === 'large' ? (cell.height - GAP) / 2 : cell.height;
-    start.current = { x: event.clientX, y: event.clientY, grip, column, row, cell, area };
-    show(size);
-  };
-  const show = (next: TileSize) => {
-    const s = start.current!;
-    const width = next === 'small' ? s.column : s.column * 2 + GAP;
-    // In der letzten Spalte wächst sie nach links, der Rahmen bleibt auf der Seite
-    const left = Math.min(0, s.area.right - s.cell.left - width);
-    setFrame((f) => (f?.size === next ? f : { size: next, left, width, height: next === 'large' ? s.row * 2 + GAP : s.row }));
-  };
-  const at = (event: PointerEvent) => {
-    const s = start.current!;
-    return pulledSize(
-      { from: size, grip: s.grip, dx: event.clientX - s.x, dy: event.clientY - s.y, column: s.column, row: s.row, right: window.innerWidth - s.x, below: window.innerHeight - s.y },
-      sizes,
-    );
-  };
-  const end = (save: boolean) => (event: PointerEvent) => {
-    if (!start.current) return;
-    const next = at(event);
-    start.current = null;
-    setFrame(null);
-    if (save && next !== size) onSize(next);
-  };
-  const grip = (which: Grip, className: string, mark: string) => (
-    <span
-      aria-hidden
-      data-no-drag
-      onPointerDown={down(which)}
-      onPointerMove={(event) => start.current && show(at(event))}
-      onPointerUp={end(true)}
-      onPointerCancel={end(false)}
-      className={cn('absolute z-2 grid touch-none place-items-center', className)}
-    >
-      <span className={cn('bg-primary ring-[2.5px] ring-background', mark)} />
-    </span>
-  );
-  return (
-    <>
-      {frame ? (
-        <span
-          aria-hidden
-          style={{ left: frame.left, width: frame.width, height: frame.height }}
-          className="pointer-events-none absolute top-0 z-3 grid place-items-center rounded-2xl border-3 border-dashed border-primary bg-primary/10"
-        >
-          <span className="rounded-full bg-primary px-4 py-1.5 font-semibold text-primary-foreground">{t(`home.size.${frame.size}`)}</span>
-        </span>
-      ) : null}
-      {grip('edge', 'top-1/2 -right-5.5 h-20 w-11 -translate-y-1/2 cursor-ew-resize', 'h-12 w-1.5 rounded-full')}
-      {grip('corner', '-right-5.5 -bottom-5.5 size-11 cursor-nwse-resize', 'size-4 rounded-full')}
-    </>
   );
 }

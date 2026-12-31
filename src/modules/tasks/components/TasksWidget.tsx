@@ -5,9 +5,9 @@ import { dayLabel } from '@/shared/lib/days';
 import type { WidgetProps } from '@/shared/modules/types';
 import { WidgetList, WidgetSections } from '@/shared/ui/home-widget';
 import { useTasks } from '../data/hooks';
-import { inTab, tileAhead, tileTasks, type TaskView } from '../data/views';
+import { inTab, othersTasks, tileAhead, tileTasks, type TaskView } from '../data/views';
 
-/** Widget „Aufgaben“: was heute fällig ist, für mich oder niemanden eingeteilt (wie die Kachel); abgehakt wird im Bereich. Breit und Groß wie die Kacheln am PC */
+/** Widget „Aufgaben“: was heute fällig ist, für mich oder niemanden eingeteilt (wie die Kachel); abgehakt wird im Bereich. Breit und Groß wie die Kacheln am PC, Groß dazu, was andere offen haben */
 export default function TasksWidget({ size }: WidgetProps) {
   const data = useTasks();
   const today = useToday();
@@ -32,6 +32,10 @@ export default function TasksWidget({ size }: WidgetProps) {
       section(t('tasks.tile.today'), tileTasks(open, today), t('tasks.tile.none'), () => null),
       section(t('tasks.tile.week'), week, t('tasks.tile.noneWeek'), day),
       section(t('tasks.tile.undated'), undated, t('tasks.tile.noneUndated'), () => null),
+      // Allein gibt es keine anderen
+      ...(data.members.length > 1
+        ? [section(t('tasks.tile.others'), othersTasks(open), t('tasks.tile.noneOthers'), (task) => [task.assignee?.name ?? t('members.unnamed'), day(task)].filter(Boolean).join(', '))]
+        : []),
     ];
   }, [data, today, size]);
   if (!sections) return null;

@@ -23,7 +23,7 @@ export type ModuleAccent =
 export type TileSize = 'small' | 'wide' | 'large';
 export type TileProps = { size: TileSize };
 
-/** Normal (2 × 2 Felder), am iPad auch Breit (4 × 2) und Groß (4 × 4) */
+/** Mittel (2 × 2 Felder), Breit (4 × 2) und Groß (4 × 4); am Handy gehen Breit und Groß über die ganze Breite */
 export type WidgetSize = 'widget' | 'wide' | 'large';
 export type WidgetProps = { size: WidgetSize };
 
@@ -46,7 +46,7 @@ export type TodayPoint = {
 };
 
 /** Zeigt selbst nichts, meldet nur seine Punkte; null = lädt noch */
-export type TodaySourceProps = { onPoints: (points: TodayPoint[] | null) => void };
+export type TodaySourceProps = { onPoints: (points: TodayPoint[] | null) => void; /** Punkte von morgen („Heute“ in Groß) */ tomorrow?: boolean };
 
 /**
  * Beschreibung eines Moduls (Manifest). Jedes Modul exportiert genau eines davon aus seiner index.ts.
@@ -102,5 +102,5 @@ export type ModuleManifest = {
    * Punkt unter „Neu“ auf der Startseite, nur für Mitglieder: entweder eine einmalige Adresse, die das
    * leere Blatt des Bereichs öffnet, oder ein eigener Inhalt für das Blatt.
    */
-  quickAdd?: { label: TextKey } & ({ to: string } | { title: TextKey; content: LazyExoticComponent<ComponentType> });
+  quickAdd?: { label: TextKey; /** steht nur im Blatt „Neu“, nicht unter den vier Knöpfen von „Neu“ und Suche */ onlyInSheet?: true } & ({ to: string } | { title: TextKey; content: LazyExoticComponent<ComponentType> });
 };

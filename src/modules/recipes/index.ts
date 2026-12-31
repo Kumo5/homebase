@@ -20,7 +20,7 @@ export const recipesModule: ModuleManifest = {
   todaySource: lazy(() => import('./components/RecipesToday')),
   tileSizes: ['small', 'wide', 'large'],
   search: () => import('./search').then((m) => m.search),
-  quickAdd: { label: 'quickAdd.recipe', to: '/rezepte?neu=rezept' },
+  quickAdd: { label: 'quickAdd.recipe', onlyInSheet: true, to: '/rezepte?neu=rezept' },
   syncTables: recipeTables,
   importRules: () => import('./data/importRules').then((m) => m.importRules),
 };

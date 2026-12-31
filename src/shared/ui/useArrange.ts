@@ -8,11 +8,8 @@ type Options = {
   /** gespeicherte Reihenfolge der sichtbaren IDs */
   saved: string[];
   editing: boolean;
-  /** langes Drücken, auch neben die Symbole, wenn es eine `zone` gibt */
+  /** langes Drücken */
   onEdit: () => void;
-  /** Handy: Langes Drücken auf ein Symbol öffnet erst ein Menü, bearbeitet wird, sobald sich der Finger bewegt */
-  onMenu?: (id: string) => void;
-  zone?: () => HTMLElement | null;
   /** Auf der Seite ist gerade etwas anderes offen: langes Drücken tut nichts */
   blocked?: boolean;
   onSave: (ids: string[]) => void;
@@ -21,10 +18,10 @@ type Options = {
 };
 
 /**
- * Anordnen wie auf einem Handy-Homescreen: Symbole auf Handy und iPad, Seitenleiste und Kacheln am PC (docs/DESIGN.md §4). `grid` enthält je ID ein
- * Element mit `data-area` und `style={{ order: ids.indexOf(id) }}`, gezeichnet in der Reihenfolge `dom`.
+ * Eine Reihenfolge durch langes Drücken und Ziehen ändern: die Seitenleiste am PC (docs/DESIGN.md §4). Die Startseite hat feste Plätze (`usePlaces` im
+ * Dashboard). `grid` enthält je ID ein Element mit `data-area` und `style={{ order: ids.indexOf(id) }}`, gezeichnet in der Reihenfolge `dom`.
  */
-export function useArrange({ saved, editing, onEdit, onMenu, zone, blocked = false, onSave, nameOf, scroller }: Options) {
+export function useArrange({ saved, editing, onEdit, blocked = false, onSave, nameOf, scroller }: Options) {
   // Die neue Reihenfolge gilt sofort; sobald die gespeicherte zurückkommt, gilt diese
   const savedKey = saved.join();
   const [moved, setMoved] = useState<{ from: string; ids: string[] } | null>(null);
@@ -53,15 +50,11 @@ export function useArrange({ saved, editing, onEdit, onMenu, zone, blocked = fal
     grid,
     editing,
     scroller,
-    onLongPress: (id) => {
+    onLongPress: () => {
       if (blocked) return false;
-      if (onMenu) onMenu(id);
-      else onEdit();
+      onEdit();
       return true;
     },
-    onLift: onMenu && onEdit,
-    zone,
-    onBlank: () => blocked || onEdit(),
     onMove: (id, over) => {
       setFrozen((f) => f ?? ids);
       live.current = moveKey(live.current, id, over);
@@ -141,9 +134,9 @@ export function useEditFocus(editing: boolean, held: boolean, done: RefObject<HT
 
 /**
  * Lässt den Inhalt (erstes Kind) der Felder an seinen neuen Platz gleiten, wenn sich `key` ändert. Die Felder selbst stehen sofort richtig, danach
- * richtet sich das Ziehen (`cellAt` in useHoldDrag.ts).
+ * richtet sich das Ziehen (`cellAt` in useHoldDrag.ts). `skip` folgt gerade dem Finger.
  */
-export function useGlide(grid: RefObject<HTMLElement | null>, key: string): void {
+export function useGlide(grid: RefObject<HTMLElement | null>, key: string, skip: string | null = null): void {
   const last = useRef<{ key: string; width: number; at: Map<string, { x: number; y: number }> } | null>(null);
   useLayoutEffect(() => {
     const root = grid.current;
@@ -154,7 +147,7 @@ export function useGlide(grid: RefObject<HTMLElement | null>, key: string): void
       const id = cell.dataset.area!;
       const now = { x: cell.offsetLeft, y: cell.offsetTop };
       at.set(id, now);
-      const was = before && before.key !== key && before.width === root.offsetWidth ? before.at.get(id) : undefined;
+      const was = before && before.key !== key && before.width === root.offsetWidth && id !== skip ? before.at.get(id) : undefined;
       if (was && (was.x !== now.x || was.y !== now.y) && cell.firstElementChild) {
         animate(cell.firstElementChild, [{ transform: `translate(${was.x - now.x}px, ${was.y - now.y}px)` }, { transform: 'none' }]);
       }
