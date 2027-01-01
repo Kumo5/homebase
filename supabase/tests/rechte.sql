@@ -5005,6 +5005,25 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 606 Rechte-Tests bestanden' as ergebnis;
+-- Wächter: Kommt eine Spalte mit Dateipfaden dazu, muss sie auch in orphan_files_now stehen, sonst gälten ihre Dateien als verwaist
+do $$
+declare t text; n integer;
+begin
+  for t in select distinct a.attrelid::regclass || '.' || a.attname from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+             where c.conrelid::regclass::text like 'homebase.%' and pg_get_constraintdef(c.oid) ~ '(storage_household|note_file)' and a.attname <> 'household_id'
+           union select table_schema || '.' || table_name || '.' || column_name from information_schema.columns where table_schema = 'homebase' and column_name ~ '(image|photo|foto|file|path|audio)' and data_type <> 'timestamp with time zone'
+  loop
+    perform pg_temp.pruefe(pg_get_functiondef('homebase_private.orphan_files_now()'::regprocedure) ~ ('from ' || replace(split_part(t, '.', 1) || '.' || split_part(t, '.', 2), '.', '\.') || ' x where x\.' || split_part(t, '.', 3) || ' = o\.name'), '607 fehlt beim Aufräumen: ' || t);
+  end loop;
+  -- Jede Spalte jeder Tabelle, echte und erfundene Daten: Keine Datei, die als „nirgends genannt“ gilt, steht irgendwo mit vollem Pfad
+  for t in select table_name from information_schema.tables where table_schema = 'homebase' and table_type = 'BASE TABLE' loop
+    execute format('select count(*) from homebase.%I x join homebase_private.orphan_files_now() f on strpos(to_jsonb(x)::text, f) > 0
+      where exists (select 1 from homebase.households h where h.id::text = split_part(f, ''/'', 1) and h.deleted_at is null) and split_part(f, ''/'', 2) <> ''privat''
+        and not (%L = ''notes'' and to_jsonb(x) ->> ''deleted_at'' is not null)', t, t) into n;
+    perform pg_temp.pruefe(n = 0, '608 als verwaist gezählt, aber genannt in ' || t);
+  end loop;
+end $$;
+
+select 'Alle 608 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

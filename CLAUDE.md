@@ -253,7 +253,7 @@ du eine neue Phase beginnst.
   Verhalten in ARCHITEKTUR.md „Was ist neu und Einführung“, Code `src/shared/welcome/`). Keine DB-Änderung, keine Serverfunktion, keine Pakete, `LOCAL_DB_VERSION` bleibt 14, 1356 Tests, Prüfagent (Befunde behoben), Browser-Test (320, 375, 744, 1280 px, auch Gast) mit erfundenen Konten.
   **Bei jedem spürbaren Update eine Ausgabe in `shared/welcome/news.ts` ergänzen** (höchstens drei Punkte, `id` = Tag des Hochladens).
   **▶ Aufräumen verwaister Fotos und Aufnahmen: geschrieben, noch NICHT angewendet und nicht veröffentlicht** (Plan mit A und B bestätigt 2027-01-01, VISION 6.14; Ausnahme von „Vorhandenes bleibt unangetastet“ nur für verwaiste Dateien). `0030_dateien_aufraeumen.sql`,
-  Rückweg, Serverfunktion `homebase-clean-files`, Rechte-Test jetzt 606 Prüfungen. Offen: Probelauf, Zeigen, Freigabe. Danach: zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
+  Rückweg, Serverfunktion `homebase-clean-files`, Rechte-Test jetzt 608 Prüfungen. Migration, Rückweg und Prüfungen 590 bis 608 im Probelauf grün (beim Einschalten würden 7 Dateien vermerkt). Offen: ganzer Durchgang mit allen 608, Freigabe zum Anwenden, Serverfunktion veröffentlichen. Danach: zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
