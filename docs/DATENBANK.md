@@ -474,6 +474,8 @@ Berechnung mit date-fns, mit Tests.
 - **Rezept von einem Link** (`0027`): Die Serverfunktion `homebase-import-recipe` prüft Anmeldung und zweiten Faktor; die Datenbank prüft das Schreibrecht der übergebenen Person und zählt vor dem
   Abruf (20 je Stunde, 60 je Tag). Beides ist nur für den Server aufrufbar. Rückweg: `supabase/notfall/0027_zuruecksetzen.sql` (Video-Links gehen dabei verloren).
 - Fotos liegen unter `<haushalt>/rezepte/<uuid>.<endung>`.
+- **Verwaiste Dateien (`0030`):** gesperrte Merkliste `homebase_private.orphan_files` (`name`, `since`), Funktionen `orphan_files_now`, `clean_files_tick` (beide nur in der Datenbank) und `clean_files_begin` (nur Serverfunktion, mit Einmal-Karte aus
+  `push_tickets`), Zeitplan `homebase-clean-files` sonntags. Regeln in SYNC.md 7a. Rückweg: `supabase/notfall/0030_zuruecksetzen.sql`.
 - **Haushalt löschen entfernt auch die Fotos** (alle Ordner): Die App ruft nach `delete_household` die Serverfunktion `homebase-clean-household` auf.
   Welche Dateien weg dürfen, sagt nur `household_deletion_files`: allein für Haushalte, die schon gelöscht sind, und nur für Personen, die beim Löschen
   Eigentümer waren. Wer fragt, kommt nur aus dem geprüften Token; mit zweitem Faktor muss die Sitzung `aal2` sein. Nie rückwirkend. Folge: Ein gelöschter Haushalt lässt sich per SQL weiter zurückholen, aber **ohne Fotos**.

@@ -350,8 +350,15 @@ normal synchronisiert; die Datei hat eine eigene kleine Warteschlange. Bilder gi
 ### Fotos eines gelöschten Haushalts (`shared/household/cleanHousehold.ts`)
 Vor dem Löschen merkt sich das Gerät die Haushalts-ID (`_meta`, Schlüssel `households:clean`). Nach jedem erfolgreichen Abgleich ruft es die Serverfunktion
 `homebase-clean-household` auf; klappt das nicht, frühestens nach 10 Minuten wieder, höchstens 30 Tage lang. Lehnt der Server ab, wird die ID vergessen.
-Was weg darf, prüft allein der Server. Haushalte, die vor dieser Fassung gelöscht wurden, sind nirgends vorgemerkt und bleiben unberührt.
-Grenze: Wird die App danach nie wieder geöffnet, bleiben die Fotos unerreichbar im Speicher liegen.
+Was weg darf, prüft allein der Server. Haushalte, die vor dieser Fassung gelöscht wurden, sind nirgends vorgemerkt; ihre Fotos räumt `0030` auf.
+Grenze: Wird die App danach nie wieder geöffnet, bleiben die Fotos liegen, bis `0030` sie nach 90 Tagen aufräumt.
+
+### Aufräumen verwaister Dateien auf dem Server (`0030`, `homebase-clean-files`)
+Fängt auf, was die Geräte liegen lassen. Sonntags um 3:17 Uhr (UTC) führt `clean_files_tick` die Merkliste `homebase_private.orphan_files` nach, nach 90 Tagen mit Vermerk löscht die Serverfunktion.
+Verwaist ist eine Datei, wenn es ihren Haushalt nicht mehr gibt, wenn sie im privaten Ordner einer ausgeschiedenen Person liegt oder wenn kein Eintrag sie nennt (gelöschte Einträge zählen als Verweis, gelöschte Notizen nicht).
+**Neue Spalte oder neuer Text mit Dateipfaden: unbedingt auch in `orphan_files_now` ergänzen, sonst gelten diese Dateien als verwaist.** Ein neuer Ordner ist so lange ausgenommen, bis `storage_household` oder `note_file_household` ihn kennt.
+Grenzen: Geprüft wird wöchentlich; war eine Datei nur zwischen zwei Läufen wieder in Gebrauch, läuft ihre Frist weiter. Bleibt ein Gerät länger als 90 Tage offline, kann ein Foto fehlen, das nur sein alter Stand noch nennt. Speicher und Datenbank haben keine gemeinsame Transaktion:
+Wird eine seit 90 Tagen verwaiste Datei genau in den Sekunden des Löschens wieder gebraucht (nur bei Notizen möglich, sie behalten Dateinamen), ist sie weg; das Gerät behält seine Kopie.
 
 ### Fotos in Notizen (Phase 5e, `notes/data/photos.ts`, `photoText.ts`)
 Dieselbe Warteschlange, aber der Verweis steht im Text: `![Foto](datei:<pfad>)`, allein auf einer Zeile, längste Seite 1600 px.
@@ -371,7 +378,7 @@ Dieselbe Warteschlange, aber der Verweis steht im Text: `![Foto](datei:<pfad>)`,
 - **Vorbereitung:** „Fertig“, Umstellen und Löschen warten, bis gewählte Fotos im Text stehen. Wer mit der Zurück-Taste geht, findet das
   Foto am Ende der Notiz.
 - **Grenzen (akzeptiert):** Hat das Gerät ein Foto nie geladen, wenn eine „andere Fassung“ entsteht, zeigt diese weiter auf das gemeinsame Foto.
-  Löscht jemand anderes es dort, fehlt es nach 7 Tagen auch in der Kopie. Private Fotos verlassener Haushalte bleiben im Speicher (vorgemerkt).
+  Löscht jemand anderes es dort, fehlt es nach 7 Tagen auch in der Kopie. Private Fotos verlassener Haushalte räumt `0030` nach 90 Tagen auf.
 
 ## 8. Abmelden
 

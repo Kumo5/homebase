@@ -249,10 +249,11 @@ du eine neue Phase beginnst.
   (`verify_jwt` aus; ohne oder mit erfundener Anmeldung, mit geratener Karte und von fremder Herkunft abgewiesen). Zeitplan läuft fehlerfrei.
   App: Feld „Erinnerung“ im Termin, Ruhezeit und „Neues aus dem Haushalt“ in den Einstellungen, `shared/push/HouseholdGate.tsx`. `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1349 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline)
   mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). Verhalten in ARCHITEKTUR.md „Benachrichtigungen, Schritt 2“.
-  Block H vom Nutzer getestet: passt alles (2027-01-01). **▶ Block I („Was ist neu“ und Einführung): umgesetzt, noch nicht hochgeladen** (2027-01-01, Plan mit A bis C bestätigt, VISION 6.13, Vorschau `docs/vorschau-neu-einfuehrung.html`,
+  Block H vom Nutzer getestet: passt alles (2027-01-01). **▶ Block I („Was ist neu“ und Einführung): umgesetzt und hochgeladen** (2027-01-01, `40e55a2`, Checkliste Samsung, iPad und PC beim Nutzer offen, Plan mit A bis C bestätigt, VISION 6.13, Vorschau `docs/vorschau-neu-einfuehrung.html`,
   Verhalten in ARCHITEKTUR.md „Was ist neu und Einführung“, Code `src/shared/welcome/`). Keine DB-Änderung, keine Serverfunktion, keine Pakete, `LOCAL_DB_VERSION` bleibt 14, 1356 Tests, Prüfagent (Befunde behoben), Browser-Test (320, 375, 744, 1280 px, auch Gast) mit erfundenen Konten.
-  **Bei jedem spürbaren Update eine Ausgabe in `shared/welcome/news.ts` ergänzen** (höchstens drei Punkte, `id` = Tag des Hochladens). Danach: Aufräumen verwaister Fotos und
-  Aufnahmen → zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
+  **Bei jedem spürbaren Update eine Ausgabe in `shared/welcome/news.ts` ergänzen** (höchstens drei Punkte, `id` = Tag des Hochladens).
+  **▶ Aufräumen verwaister Fotos und Aufnahmen: geschrieben, noch NICHT angewendet und nicht veröffentlicht** (Plan mit A und B bestätigt 2027-01-01, VISION 6.14; Ausnahme von „Vorhandenes bleibt unangetastet“ nur für verwaiste Dateien). `0030_dateien_aufraeumen.sql`,
+  Rückweg, Serverfunktion `homebase-clean-files`, Rechte-Test jetzt 606 Prüfungen. Offen: Probelauf, Zeigen, Freigabe. Danach: zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:

@@ -1040,7 +1040,7 @@ Sicherheits-Check mit, mit eigener SQL-Vorlage.
 
 **Bewusst weggelassen:** Rundgang mit Pfeilen über der echten Oberfläche (geht bei jeder Umgestaltung kaputt, und Phase 2 steht an), Videos, Ansage per Push-Meldung, automatisch aus den Commits erzeugte Texte. Das Aussehen wird in Phase 2 mit angepasst.
 
-### 6.14 Aufräumen verwaister Fotos und Aufnahmen (nach Block I; Plan vom 2027-01-01, **Vorschlag, noch nicht bestätigt**)
+### 6.14 Aufräumen verwaister Fotos und Aufnahmen (nach Block I; Plan vom 2027-01-01, **bestätigt am selben Tag**; SQL, Serverfunktion, Probelauf und Rückweg sieht der Nutzer vor dem Anwenden)
 **Was liegen bleibt:** Dateien, auf die nichts mehr zeigt (die App räumt nach 7 Tagen selbst auf, aber nur, wenn sie auf demselben Gerät noch einmal geöffnet wird), Fotos gelöschter Haushalte und die privaten Notizfotos von Personen, die nicht mehr dabei sind.
 
 **Wann gilt eine Datei als verwaist?** Eine der drei Lagen muss zutreffen, im Zweifel bleibt sie:
@@ -1048,14 +1048,14 @@ Sicherheits-Check mit, mit eigener SQL-Vorlage.
 2. Sie liegt im privaten Ordner einer Person, die diesem Haushalt nicht mehr angehört.
 3. Kein Eintrag nennt sie. Geprüft werden Artikel, Kategorien, Lagerorte und Rezepte (auch gelöschte Einträge zählen als Verweis) und der Text aller nicht gelöschten Notizen.
 
-**Ablauf:** Einmal in der Woche vermerkt der Server verwaiste Dateien mit Datum. Ist eine Datei zwischendurch wieder in Gebrauch, fällt der Vermerk weg. Erst wenn sie 90 Tage ununterbrochen verwaist war, wird sie gelöscht, direkt davor noch einmal geprüft,
+**Ablauf:** Einmal in der Woche vermerkt der Server verwaiste Dateien mit Datum. Ist eine Datei zwischendurch wieder in Gebrauch, fällt der Vermerk weg. Erst wenn sie 90 Tage lang bei jedem wöchentlichen Blick verwaist war, wird sie gelöscht, direkt davor noch einmal geprüft,
 höchstens 100 Dateien je Lauf. Die Frist schützt Geräte, die lange offline waren, und Personen, die man versehentlich entfernt hat und wieder einlädt.
 
-**Umsetzung:** Migration `0030` (eine gesperrte Merkliste, zwei geprüfte Funktionen nur für den Server, ein Eintrag im Zeitplan) und Serverfunktion `homebase-clean-files`, die sich wie `homebase-push` mit einer Einmal-Karte ausweist. Löschen geht nur über die
+**Umsetzung:** Migration `0030` (eine gesperrte Merkliste, Funktionen nur für den Server, ein Eintrag im Zeitplan) und Serverfunktion `homebase-clean-files`, die sich wie `homebase-push` mit einer Einmal-Karte ausweist. Löschen geht nur über die
 Speicher-Schnittstelle, nie per SQL. Keine Änderung an vorhandenen Tabellen, Einträgen oder der App, keine Pakete. Rechte-Test je Lage, dazu „in Gebrauch wird nie vermerkt“. Probelauf, Rückweg und voller Prüfagent wie immer. Vor dem Einschalten zeigt Claude, wie viele
 Dateien vermerkt würden.
 
-**Empfehlungen zur Entscheidung:** A) Frist 90 Tage für alle drei Lagen. B) Die heute schon verwaisten Dateien laufen nach denselben Regeln mit, mit Frist ab dem Einschalten. Dafür braucht es ein ausdrückliches Ja, weil Vorhandenes sonst unangetastet bleibt.
+**Entschieden:** A) Frist 90 Tage für alle drei Lagen. B) Die beim Einschalten schon verwaisten Dateien laufen mit, mit Frist ab dem Einschalten. Das ist eine ausdrückliche Ausnahme von „Vorhandenes bleibt unangetastet“, **nur für diese Dateien**.
 
 **Bewusst weggelassen:** Papierkorb oder Knopf in der App, Aufräumen gelöschter Einträge in der Datenbank, Fotos gelöschter Artikel.
 

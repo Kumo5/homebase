@@ -1,5 +1,6 @@
 -- Rückweg zu 0028 (Push-Benachrichtigungen). NUR im Notfall und nach Rücksprache: Alle eingeschalteten Geräte und ihre Einstellungen gehen
 -- verloren, jede Person müsste Meldungen neu einschalten. Haushalte, Listen, Termine und alles andere bleiben unverändert.
+-- Ist 0030 angewendet, zuerst 0030_zuruecksetzen.sql ausführen: Das Aufräumen benutzt die Tabelle push_tickets mit.
 -- Nur anhalten statt zurücksetzen: select cron.unschedule('homebase-push');
 -- Danach die Serverfunktion homebase-push im Dashboard löschen, sie meldet sonst nur Fehler.
 begin;

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen, Rezepte und Push (Phase 1b, erweitert um 0003 bis 0029)
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen, Rezepte, Push und Aufräumen (Phase 1b, erweitert um 0003 bis 0030)
 -- Spielt die Testnutzer A bis W und weitere durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
@@ -4860,6 +4860,151 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 589 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0030: Verwaiste Dateien. Eigene Testnutzer: 1 (Eigentümerin), 2 (Mitglied, wird entfernt)
+-- -----------------------------------------------------------------------------------------------------
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', ('30303030-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'test-datei-' || n || '@homebase.invalid', '{}', '{}', now(), now() from generate_series(1, 2) n;
+
+do $$
+declare
+  d1 uuid := '30303030-0000-4000-8000-000000000001';
+  d2 uuid := '30303030-0000-4000-8000-000000000002';
+  h  uuid := gen_random_uuid();   -- bleibt
+  g  uuid := gen_random_uuid();   -- wird gelöscht
+  m2 uuid := gen_random_uuid();
+  i1 uuid := extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989', h || ':item:milch');
+  -- in Gebrauch: Artikel, gelöschter Artikel, Kategorie, Lagerort, Rezept, Notiz (Foto und Aufnahme), private Notiz; dann gelöscht: Kategorie,
+  -- Lagerort, Rezept; zuletzt ein Foto im gemeinsamen Ordner, das nur eine private Notiz nennt („andere Fassung“)
+  b  text[] := array[h || '/einkauf/' || gen_random_uuid() || '.webp', h || '/einkauf/' || gen_random_uuid() || '.jpg', h || '/einkauf/' || gen_random_uuid() || '.png',
+    h || '/vorrat/' || gen_random_uuid() || '.webp', h || '/rezepte/' || gen_random_uuid() || '.webp', h || '/notizen/' || gen_random_uuid() || '.webp',
+    h || '/notizen/' || gen_random_uuid() || '.webm', h || '/privat/' || d1 || '/' || gen_random_uuid() || '.m4a',
+    h || '/einkauf/' || gen_random_uuid() || '.webp', h || '/vorrat/' || gen_random_uuid() || '.webp', h || '/rezepte/' || gen_random_uuid() || '.webp', h || '/notizen/' || gen_random_uuid() || '.webp'];
+  -- verwaist: nie genannt, nur in gelöschter Notiz, privat und nie genannt
+  w  text[] := array[h || '/einkauf/' || gen_random_uuid() || '.webp', h || '/notizen/' || gen_random_uuid() || '.webp', h || '/privat/' || d1 || '/' || gen_random_uuid() || '.webp'];
+  p2 text := h || '/privat/' || d2 || '/' || gen_random_uuid() || '.webp';        -- private Notiz von 2
+  gb text := g || '/einkauf/' || gen_random_uuid() || '.webp';                   -- Artikel im gelöschten Haushalt
+  fremd text[] := array['30303030/irgendwas.webp', h || '/andere/' || gen_random_uuid() || '.webp', h || '/einkauf/foto.webp'];
+  alle text[]; f text; cu text; karte text; r jsonb; fp jsonb; frei text[];
+begin
+  perform pg_temp.als(d1);
+  perform homebase.create_household(h, 'Dateien');
+  perform homebase.create_household(g, 'Dateien weg');
+  execute 'reset role';
+  insert into homebase.household_members (id, household_id, user_id, role) values (m2, h, d2, 'member');
+  insert into storage.objects (bucket_id, name) select 'homebase-files', unnest(b || w || p2 || gb || fremd);
+  insert into homebase.items (id, household_id, name, name_key, image_path, deleted_at) values (i1, h, 'Milch', 'milch', b[1], null), (extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989', h || ':item:brot'), h, 'Brot', 'brot', b[2], now()), (extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989', g || ':item:eier'), g, 'Eier', 'eier', gb, null);
+  insert into homebase.categories (id, household_id, name, icon, image_path, deleted_at) values (gen_random_uuid(), h, 'Obst', 'apple', b[3], null), (gen_random_uuid(), h, 'Alt', 'apple', b[9], now());
+  insert into homebase.storage_locations (id, household_id, name, icon, image_path, image_taken_at, deleted_at) values (gen_random_uuid(), h, 'Keller', 'box', b[4], now(), null), (gen_random_uuid(), h, 'Alt', 'box', b[10], now(), now());
+  insert into homebase.recipes (id, household_id, title, servings, image_path, deleted_at) values (gen_random_uuid(), h, 'Suppe', 4, b[5], null), (gen_random_uuid(), h, 'Alt', 4, b[11], now());
+  insert into homebase.notes (id, household_id, created_by, title, body_md, visibility, deleted_at) values
+    (gen_random_uuid(), h, d1, 'Ausflug', 'Text' || chr(10) || '![Foto](datei:' || b[6] || ')' || chr(10) || '![Aufnahme](datei:' || b[7] || ')', 'household', null),
+    (gen_random_uuid(), h, d1, 'Nur ich', '![Aufnahme](datei:' || b[8] || ')' || chr(10) || '![Foto](datei:' || b[12] || ')', 'private', null),
+    (gen_random_uuid(), h, d2, 'Nur zwei', '![Foto](datei:' || p2 || ')', 'private', null),
+    (gen_random_uuid(), h, d1, 'Weg', '![Foto](datei:' || w[2] || ')', 'household', now());
+  alle := b || w || p2 || gb || fremd;
+
+  select array(select x from homebase_private.orphan_files_now() x where x = any (alle) order by x) into frei;
+  perform pg_temp.pruefe(frei = array(select unnest(w) x order by x), '590 verwaist ist genau, was niemand nennt; unbekannte Namen nie');
+  delete from homebase_private.orphan_files;   -- auch echte Vermerke, damit keine echte fällige Datei mitspielt; der rollback bringt sie zurück
+  delete from homebase_private.push_tickets;
+  delete from net.http_request_queue where url like '%homebase-clean-files';
+  fp := pg_temp.abdruck('{}', gen_random_uuid());
+  perform homebase_private.clean_files_tick();
+  perform pg_temp.pruefe((select count(*) = 3 and bool_and(since = now() and name = any (w)) from homebase_private.orphan_files where name = any (alle)), '591 vermerkt mit heutigem Datum');
+  perform pg_temp.pruefe(not exists (select 1 from net.http_request_queue where url like '%homebase-clean-files') and not exists (select 1 from homebase_private.push_tickets), '592 vor Ablauf der Frist kein Aufruf');
+
+  -- Haushalt gelöscht, Person entfernt
+  update homebase.households set deleted_at = now(), updated_at = now() + interval '1 second' where id = g;
+  update homebase.household_members set deleted_at = now(), updated_at = now() + interval '2 seconds' where id = m2;
+  perform homebase_private.clean_files_tick();
+  perform pg_temp.pruefe((select array_agg(name order by name) from homebase_private.orphan_files where name = any (alle)) = array(select unnest(w || p2 || gb) x order by x), '593 dazu gelöschter Haushalt und privater Ordner der entfernten Person');
+  perform pg_temp.pruefe(fp - 'households' - 'household_members' = pg_temp.abdruck('{}', gen_random_uuid()) - 'households' - 'household_members', '594 Vermerken ändert keinen Eintrag und keine Datei');
+
+  -- Wieder dabei und wieder in Gebrauch: Vermerk weg, die Frist beginnt später von vorn
+  update homebase_private.orphan_files set since = now() - interval '89 days' where name = any (alle);
+  update homebase.household_members set deleted_at = null, updated_at = now() + interval '3 seconds' where id = m2;
+  update homebase.items set image_path = w[1], updated_at = now() + interval '4 seconds' where id = i1;
+  perform homebase_private.clean_files_tick();
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.orphan_files where name in (p2, w[1])) and (select since = now() from homebase_private.orphan_files where name = b[1])
+    and (select since = now() - interval '89 days' from homebase_private.orphan_files where name = w[2]), '595 wieder in Gebrauch: Vermerk weg, die übrigen behalten ihr Datum');
+  perform pg_temp.pruefe(not exists (select 1 from net.http_request_queue where url like '%homebase-clean-files'), '596 nach 89 Tagen noch nichts');
+  update homebase.items set image_path = b[1], updated_at = now() + interval '5 seconds' where id = i1;
+  update homebase.household_members set deleted_at = now(), updated_at = now() + interval '6 seconds' where id = m2;
+  perform homebase_private.clean_files_tick();
+  perform pg_temp.pruefe((select count(*) = 2 and bool_and(since = now()) from homebase_private.orphan_files where name in (p2, w[1])) and not exists (select 1 from homebase_private.orphan_files where name = b[1]), '597 die Frist beginnt von vorn');
+
+  -- Nach 90 Tagen: genau ein Aufruf mit Karte
+  update homebase_private.orphan_files set since = now() - interval '90 days' where name = any (w || gb);
+  perform homebase_private.clean_files_tick();
+  select convert_from(q.body, 'UTF8')::jsonb ->> 'ticket' into karte from net.http_request_queue q
+   where q.url = 'https://wjaefsxhantlwhcxauwh.supabase.co/functions/v1/homebase-clean-files';
+  perform pg_temp.pruefe(karte ~ '^[0-9a-f]{64}$' and (select count(*) = 1 and bool_and(hash = sha256(convert_to(karte, 'UTF8')) and expires_at <= now() + interval '2 minutes') from homebase_private.push_tickets),
+    '598 die Karte steht nur als Prüfsumme da');
+  perform pg_temp.pruefe((select command = 'select homebase_private.clean_files_tick()' and schedule = '17 3 * * 0' from cron.job where jobname = 'homebase-clean-files'), '599 im Zeitplan steht nur der Aufruf');
+
+  -- Niemand aus der App kommt heran, der Server nur über die Karte
+  foreach f in array array['select count(*) from homebase_private.orphan_files', 'delete from homebase_private.orphan_files', 'select homebase_private.orphan_files_now()', 'select homebase_private.clean_files_tick()',
+      'select homebase_private.clean_files_begin(''' || karte || ''')', 'select homebase.clean_files_begin(''' || karte || ''')'] loop
+    foreach cu in array array['authenticated', 'anon', 'service_role'] loop
+      continue when cu = 'service_role' and f like '%begin%';
+      perform pg_temp.als(d1);
+      perform set_config('role', cu, true);
+      begin
+        execute f;
+        raise exception 'FEHLER: 600 % darf nicht: %', cu, f;
+      exception when insufficient_privilege then null;
+      end;
+      execute 'reset role';
+    end loop;
+  end loop;
+  perform pg_temp.pruefe((select relrowsecurity from pg_class where oid = 'homebase_private.orphan_files'::regclass), '601 RLS ist an');
+  perform pg_temp.als_server();
+  foreach f in array array['', repeat('0', 64), upper(karte), null] loop
+    begin
+      perform homebase.clean_files_begin(f);
+      raise exception 'FEHLER: 602 falsche Karte';
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  execute 'reset role';
+
+  -- Kurz vor dem Löschen noch einmal geprüft: w[1] ist inzwischen wieder in Gebrauch, p2 noch in der Frist
+  update homebase.items set image_path = w[1], updated_at = now() + interval '7 seconds' where id = i1;
+  perform pg_temp.als_server();
+  r := homebase.clean_files_begin(karte);
+  execute 'reset role';
+  perform pg_temp.pruefe((select array_agg(e order by e) from jsonb_array_elements_text(r) e where e = any (alle)) = array(select unnest(array[w[2], w[3], gb]) x order by x), '603 genannt wird nur, was fällig und jetzt noch verwaist ist');
+  perform pg_temp.als_server();
+  begin
+    perform homebase.clean_files_begin(karte);
+    raise exception 'FEHLER: 604 eine Karte gilt nur einmal';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  insert into homebase_private.push_tickets values (sha256(convert_to('alt', 'UTF8')), now() - interval '1 second');
+  perform pg_temp.als_server();
+  begin
+    perform homebase.clean_files_begin('alt');
+    raise exception 'FEHLER: 605 abgelaufene Karte';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+
+  -- Höchstens 100 je Lauf, die ältesten zuerst
+  insert into storage.objects (bucket_id, name) select 'homebase-files', h || '/einkauf/' || gen_random_uuid() || '.webp' from generate_series(1, 120);
+  perform homebase_private.clean_files_tick();
+  update homebase_private.orphan_files set since = now() - interval '91 days' where since = now() and name like h || '/einkauf/%';
+  update homebase_private.orphan_files set since = now() - interval '95 days' where name = w[2];
+  insert into homebase_private.push_tickets values (sha256(convert_to('neu', 'UTF8')), now() + interval '1 minute');
+  perform pg_temp.als_server();
+  r := homebase.clean_files_begin('neu');
+  execute 'reset role';
+  perform pg_temp.pruefe(jsonb_array_length(r) = 100 and r ->> 0 = w[2], '606 höchstens 100 je Lauf, die ältesten zuerst');
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+select 'Alle 606 Rechte-Tests bestanden' as ergebnis;
 
 rollback;
