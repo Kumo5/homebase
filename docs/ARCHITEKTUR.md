@@ -363,7 +363,7 @@ Neue Module sind automatisch enthalten, sobald ihre Tabellen registriert sind. V
 im Vorrat stehen (sonst hätte der Eintrag keinen Namen). Einmal im Monat erinnert die App daran (`shared/db/exportReminder.ts`, `useExportDue`; am Handy nur ein Punkt am Zahnrad; der nächste Tag
 steht in `profiles.settings.layout.exportDue`, „never“ = abgeschaltet).
 
-**Import (seit 2026-12-24, `shared/import/`, Tests in `src/app/import.test.ts`):** Einstellungen → „Daten importieren“ liest einen HOMEBASE-Export ein.
+**Import (seit 2026-12-24, `shared/import/`, Tests in `src/app/import.test.ts`):** Einstellungen → „Daten importieren“ liest einen Homebase-Export ein.
 - **Grundsatz: nur hinzufügen.** `addRows` legt neue Zeilen mit `bulkAdd` an; gibt es eine ID schon, scheitert alles. Erste Ausnahme: Gelöschtes mit
   fester ID (Artikel, Mindestbestand), das man in der Vorschau ausdrücklich ankreuzt, wird wiederhergestellt.
 - **Ablauf:** Datei lesen (`file.ts`, nur auf dem Gerät) → Abgleich, ohne den geht es nicht → Plan (`plan.ts`, schreibt nichts) → Vorschau und Auswahl →
@@ -566,7 +566,7 @@ Schritte (Checkliste):
 |---|---|
 | Vite | `base: '/homebase/'` |
 | Routing | HashRouter, damit Neuladen auf Unterseiten nie 404 ergibt |
-| Manifest | `name`/`short_name` „HOMEBASE“, `start_url: '/homebase/'`, `scope: '/homebase/'`, `display: 'standalone'`, `theme_color`/`background_color` aus dem Designsystem, `lang: 'de'` |
+| Manifest | `name`/`short_name` „Homebase“, `start_url: '/homebase/'`, `scope: '/homebase/'`, `display: 'standalone'`, `theme_color`/`background_color` aus dem Designsystem, `lang: 'de'` |
 | Icons | 192, 512, 512 „maskable“, Apple-Touch-Icon 180, Favicon. Pfade relativ zu `base`, damit sie unter `/homebase/` gefunden werden |
 | Service Worker | von vite-plugin-pwa erzeugt, Scope `/homebase/`. Precache aller App-Dateien (JS, CSS, Schrift, Icons, `index.html`) → **die App startet vollständig offline**. Supabase-Anfragen werden **nicht** vom Service Worker zwischengespeichert, das erledigt Dexie. `clientsClaim: true`: schon beim allerersten Besuch übernimmt der Service Worker sofort (sonst ginge offline erst nach einmal Neuladen alles – in Phase 1a beim Testen aufgefallen) |
 | Update | `registerType: 'prompt'` → Hinweis „Neue Version verfügbar – aktualisieren“ |

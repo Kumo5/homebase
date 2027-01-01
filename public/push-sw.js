@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
   }
   const { title, body, tag } = note;
   event.waitUntil(
-    self.registration.showNotification(title || 'HOMEBASE', {
+    self.registration.showNotification(title || 'Homebase', {
       body: body || '',
       lang: 'de',
       icon: `${APP}pwa-192x192.png`,

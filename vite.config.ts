@@ -45,8 +45,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'prompt',
       manifest: {
         id: BASE,
-        name: 'HOMEBASE',
-        short_name: 'HOMEBASE',
+        name: 'Homebase',
+        short_name: 'Homebase',
         description: 'Die Zentrale für deinen Haushalt: Einkauf, Vorrat, Aufgaben, Termine und mehr.',
         lang: 'de',
         start_url: BASE,

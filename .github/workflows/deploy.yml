@@ -1,4 +1,4 @@
-# Veröffentlicht HOMEBASE auf GitHub Pages: https://kumo5.github.io/homebase/
+# Veröffentlicht Homebase auf GitHub Pages: https://kumo5.github.io/homebase/
 # Läuft bei jedem Push auf "main" und lässt sich unter Actions → „Veröffentlichen“ → „Run workflow“ von Hand starten.
 # Ablauf: Werte prüfen → Pakete installieren → Tests → Typprüfung und Build → veröffentlichen. Schlägt ein Schritt fehl,
 # bleibt die bisherige Version online.

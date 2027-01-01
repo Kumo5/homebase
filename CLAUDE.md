@@ -1,4 +1,4 @@
-# HOMEBASE – Haushaltsmanagement-PWA
+# Homebase – Haushaltsmanagement-PWA
 
 Einstieg für jede neue Sitzung. Der vollständige Auftrag steht in `PROJEKTAUFTRAG.txt`. Lies ihn, bevor
 du eine neue Phase beginnst.
@@ -161,7 +161,7 @@ du eine neue Phase beginnst.
   gilt für die ganze App). Verhalten in ARCHITEKTUR.md „Termine verschieben“. Keine DB-Änderung, keine Pakete, 678 Tests, Browser-Test (360, 820, 1280 px, auch Gast) mit
   erfundenen Konten und nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer. **Danach: 6c.**
   Verschieben vom Nutzer auf Samsung, iPad und PC bestätigt, **Kalender „erst mal fertig“** (2026-12-24).
-  **Import, Schritt 1 (HOMEBASE-Export einlesen, zurücknehmen, monatliche Export-Erinnerung): umgesetzt und hochgeladen** (2026-12-24, Handytest bestanden;
+  **Import, Schritt 1 (Homebase-Export einlesen, zurücknehmen, monatliche Export-Erinnerung): umgesetzt und hochgeladen** (2026-12-24, Handytest bestanden;
   Schritt 2, Kalenderdatei .ics, auf Wunsch vorerst weggelassen). Plan in VISION 6.6, Verhalten in ARCHITEKTUR.md „Import“. Keine DB-Änderung, keine Pakete.
   711 Tests, Browser-Test (360, 820, 1280 px, auch Gast und offline) mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). **Jetzt Finanzplaner:** Plan und Vorschau (`docs/vorschau-finanzen.html`) bestätigt (VISION 6.3, **Gäste sehen Finanzen gar nicht**). `0021_finanzen` am 2026-12-24
   **angewendet** (Rechte-Test 323/323 im Probelauf, Vorher/Nachher gleich, Advisors ohne neue Befundarten). **App-Teil von Teil 1: umgesetzt und hochgeladen** (2026-12-25, Checkliste Handy und iPad beim Nutzer offen; `src/modules/finance/`,
@@ -458,6 +458,7 @@ du eine neue Phase beginnst.
   umwandeln: Öffnen oder Ansehen speichert nie etwas, gespeichert wird nur, was der Nutzer selbst ändert.
 - **Feste Regel (2026-12-23): Keine echten Namen ins Repo** (es ist öffentlich): keine Haushalts- oder Personennamen, E-Mail-Adressen o. Ä. in
   Code, Tests, Doku, Entwürfen und Commit-Nachrichten. Beispiele heißen Alex, Kim, Robin, „Familie“, `…@example.com`.
+- **Feste Regel (2027-01-01): Der Name ist „Homebase“**, nie in Großbuchstaben. Ausgenommen: angewendete Migrationen und Bezeichner im Code. Kommt eine neue Schrift in die App, dann selbst gehostet.
 - **Feste Regel (2026-12-26): Luft vor Fülle.** Alles braucht genug Abstand und wirkt nie gequetscht: Abstände nur aus dem Raster, Text nicht abschneiden, weil es eng wird (lieber weniger zeigen oder scrollen),
   Innenabstand, wenige Schriftgrößen, lieber ein Element weniger. Gilt überall, Einzelheiten in `DESIGN.md` §3.
 - **Feste Regel (2026-12-28): Übersicht nach jedem Block.** Ist ein Block fertig, also nach dem Hochladen, wenn der Nutzer testen soll, steht am Ende der Antwort eine kurze, verständliche Übersicht:

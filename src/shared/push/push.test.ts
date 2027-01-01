@@ -183,7 +183,7 @@ describe('Service Worker (public/push-sw.js)', () => {
     await fire('push', { data: { json: () => ({ notification: { title: 'Dein Tag', body: 'x', tag: 't', navigate: `${APP}#/heute` } }) } });
     await fire('push', { data: { json: () => ({ notification: { title: 'x', navigate: `${APP}../andere-app/` } }) } });
     await fire('push', { data: { json: () => JSON.parse('kaputt') } });
-    expect(shown.map(([title, o]) => [title, o.data.url])).toEqual([['Dein Tag', `${APP}#/heute`], ['x', APP], ['HOMEBASE', APP]]);
+    expect(shown.map(([title, o]) => [title, o.data.url])).toEqual([['Dein Tag', `${APP}#/heute`], ['x', APP], ['Homebase', APP]]);
   });
 
   it('holt beim Antippen die offene App nach vorn, sonst öffnet sie', async () => {

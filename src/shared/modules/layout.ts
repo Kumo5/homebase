@@ -58,7 +58,7 @@ export type Layout = {
   exportDue?: string;
   /** zuletzt angesehene oder ausgeblendete Ausgabe von „Was ist neu“ (shared/welcome/news.ts); leer = noch keine */
   newsSeen: string;
-  /** Karte „Neu in HOMEBASE“ auf der Startseite; anfangs an */
+  /** Karte „Neu in Homebase“ auf der Startseite; anfangs an */
   newsHint: boolean;
   /** Einführung durchgesehen oder übersprungen */
   introDone: boolean;

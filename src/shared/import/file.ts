@@ -32,7 +32,7 @@ const clean = (_key: string, value: unknown): unknown =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/** Liest einen HOMEBASE-Export. Prüft nur den Rahmen; die einzelnen Zeilen prüft der Plan. */
+/** Liest einen Homebase-Export. Prüft nur den Rahmen; die einzelnen Zeilen prüft der Plan. */
 export function parseExport(json: string): ImportFile {
   let data: unknown;
   try {

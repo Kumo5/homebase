@@ -20,7 +20,7 @@ import { ImportPreview } from './ImportPreview';
 import { amount, entries, entriesAndPhotos } from './importText';
 import { SettingsSheetRow } from './SettingsGroup';
 
-/** „Daten importieren“: liest einen HOMEBASE-Export ein. Es kommt nur etwas dazu, Vorhandenes bleibt, wie es ist. */
+/** „Daten importieren“: liest einen Homebase-Export ein. Es kommt nur etwas dazu, Vorhandenes bleibt, wie es ist. */
 export function ImportSection() {
   return (
     <SettingsSheetRow name="import" icon={FileUp} title={t('settings.import')} text={t('settings.import.short')} hint={t('settings.import.hint')}>

@@ -80,11 +80,11 @@ darin. Wenn eine andere App später offene Registrierung braucht, besprechen wir
 Spätere Mitglieder kommen nur per Einladung (Phase 7).
 
 ### 2.4a Ein Konto im Dashboard löschen (z. B. nach einem Tippfehler beim Registrieren)
-**Fall 1: Du hast dich mit diesem Konto noch nie in HOMEBASE angemeldet** (z. B. E-Mail-Adresse vertippt,
-Konto nie bestätigt). Dann gibt es dazu noch keine HOMEBASE-Daten. Löschen geht direkt:
+**Fall 1: Du hast dich mit diesem Konto noch nie in Homebase angemeldet** (z. B. E-Mail-Adresse vertippt,
+Konto nie bestätigt). Dann gibt es dazu noch keine Homebase-Daten. Löschen geht direkt:
 Dashboard → **Authentication → Users** → beim Nutzer auf **⋯** → **Delete user**.
 
-**Fall 2: Du hast dich mit dem Konto schon in HOMEBASE angemeldet.** Dann lösche es **in der App**:
+**Fall 2: Du hast dich mit dem Konto schon in Homebase angemeldet.** Dann lösche es **in der App**:
 **Einstellungen → Konto → Konto löschen**. Im Dashboard schlägt das Löschen mit einer Meldung wie
 „violates foreign key constraint households_created_by_fkey“ fehl. Das ist **Absicht**: So verschwinden nie
 stillschweigend Daten, die auch anderen gehören.
@@ -93,7 +93,7 @@ stillschweigend Daten, die auch anderen gehören.
 
 ### 2.5 Wichtig zum Free Plan
 - **Pausieren nach 7 Tagen ohne Nutzung:** Supabase pausiert kostenlose Projekte, wenn eine Woche lang
-  niemand darauf zugreift. HOMEBASE funktioniert dann weiter offline, synchronisiert aber nicht mehr.
+  niemand darauf zugreift. Homebase funktioniert dann weiter offline, synchronisiert aber nicht mehr.
   Lösung: im Dashboard auf **Restore project** klicken. Wer die App regelmäßig nutzt, ist davon nicht betroffen.
 - **Keine Sicherungen, die du selbst herunterladen kannst:** Nutze regelmäßig „Daten exportieren“ in der App, am besten mit Fotos.
 - Speicher: 500 MB Datenbank, 1 GB Dateien.
@@ -101,7 +101,7 @@ stillschweigend Daten, die auch anderen gehören.
   Sicherheits-Advisor zeigt deshalb dauerhaft eine Warnung; sie ist bewusst akzeptiert (`DATENBANK.md`).
 
 ### 2.6 Postfach für „Passwort vergessen“ (Block J, 2026-12-29)
-Supabase verschickt ohne eigenes Postfach nur E-Mails an das Supabase-Team. Deshalb bekommt HOMEBASE eine eigene Gmail-Adresse,
+Supabase verschickt ohne eigenes Postfach nur E-Mails an das Supabase-Team. Deshalb bekommt Homebase eine eigene Gmail-Adresse,
 die für nichts anderes benutzt wird. **Adresse und Passwort stehen nur bei Google und in Supabase**, nie in diesem Projekt
 (das Repo ist öffentlich) und nie im Chat.
 
@@ -109,14 +109,14 @@ die für nichts anderes benutzt wird. **Adresse und Passwort stehen nur bei Goog
 1. Neues Google-Konto anlegen, neutrale Adresse, eigenes langes Passwort.
 2. Im Google-Konto unter **Sicherheit**: Bestätigung in zwei Schritten einschalten, Wiederherstellungs-Adresse eintragen,
    Ersatzcodes ausdrucken.
-3. `https://myaccount.google.com/apppasswords` öffnen, Namen „HOMEBASE“ eingeben → **Erstellen**. Google zeigt 16 Zeichen an, nur einmal.
+3. `https://myaccount.google.com/apppasswords` öffnen, Namen „Homebase“ eingeben → **Erstellen**. Google zeigt 16 Zeichen an, nur einmal.
 
 **B) Supabase, Versand** (Projekt „meine-apps“ → **Authentication → Emails → SMTP Settings**, dort **Enable custom SMTP**)
 
 | Feld | Wert |
 |---|---|
 | Sender email | die neue Gmail-Adresse |
-| Sender name | HOMEBASE |
+| Sender name | Homebase |
 | Host | `smtp.gmail.com` |
 | Port | `465` |
 | Username | die neue Gmail-Adresse |
@@ -128,7 +128,7 @@ Unter **Authentication → Rate Limits** nachsehen: **Rate limit for sending ema
 
 **D) Supabase, Texte** (**Authentication → Emails → Templates**; jeweils Betreff und Inhalt ersetzen, erst nach B möglich)
 
-*Reset password*, Betreff: `HOMEBASE: Dein Code für ein neues Passwort`
+*Reset password*, Betreff: `Homebase: Dein Code für ein neues Passwort`
 ```html
 <h2>Dein Code für ein neues Passwort</h2>
 <p>Tippe diesen Code in der App ein:</p>
@@ -137,17 +137,17 @@ Unter **Authentication → Rate Limits** nachsehen: **Rate limit for sending ema
 <p>Du hast nichts angefordert? Dann ignoriere diese E-Mail, dein Passwort bleibt gleich. Gib den Code nie weiter.</p>
 ```
 
-*Magic link* (nutzt die App nicht, die E-Mail lässt sich aber von außen auslösen), Betreff: `HOMEBASE: Bitte ignorieren`
+*Magic link* (nutzt die App nicht, die E-Mail lässt sich aber von außen auslösen), Betreff: `Homebase: Bitte ignorieren`
 ```html
-<p>Jemand wollte sich mit dieser Adresse ohne Passwort bei HOMEBASE anmelden. Das bietet die App nicht an.</p>
+<p>Jemand wollte sich mit dieser Adresse ohne Passwort bei Homebase anmelden. Das bietet die App nicht an.</p>
 <p>Du musst nichts tun, dein Konto ist unverändert.</p>
 ```
 
-*Password changed* (Bereich **Security**, dort einschalten), Betreff: `HOMEBASE: Dein Passwort wurde geändert`
+*Password changed* (Bereich **Security**, dort einschalten), Betreff: `Homebase: Dein Passwort wurde geändert`
 ```html
-<p>Das Passwort für dein HOMEBASE-Konto wurde gerade geändert.</p>
+<p>Das Passwort für dein Homebase-Konto wurde gerade geändert.</p>
 <p>Warst du das? Dann musst du nichts tun.</p>
-<p>Warst du es nicht? Öffne HOMEBASE, tippe auf „Passwort vergessen?“, setze ein neues Passwort und sag der Person Bescheid, die HOMEBASE verwaltet.</p>
+<p>Warst du es nicht? Öffne Homebase, tippe auf „Passwort vergessen?“, setze ein neues Passwort und sag der Person Bescheid, die Homebase verwaltet.</p>
 ```
 In den Texten steht absichtlich kein Link: Er würde auf dem iPad in Safari statt in der App öffnen, und Betrüger ahmen solche Links gern nach.
 
@@ -200,15 +200,15 @@ npm run preview
 
 **Installieren unter Windows (Chrome oder Edge):**
 1. `npm run preview` läuft, **http://localhost:4173/homebase/** in Chrome oder Edge öffnen.
-2. Kurz warten, bis unten die Meldung „HOMEBASE funktioniert jetzt auch ohne Internet.“ erscheint
+2. Kurz warten, bis unten die Meldung „Homebase funktioniert jetzt auch ohne Internet.“ erscheint
    (nur beim allerersten Öffnen. Wer schon einmal getestet hat, sieht sie nicht mehr, das ist in Ordnung).
 3. Rechts in der Adressleiste auf das Symbol **„App installieren“** klicken (Bildschirm mit Pfeil),
-   dann **Installieren**. HOMEBASE öffnet sich in einem eigenen Fenster und steht im Startmenü.
+   dann **Installieren**. Homebase öffnet sich in einem eigenen Fenster und steht im Startmenü.
 
 **Offline testen:**
 1. Im PowerShell-Fenster mit `npm run preview` **Strg + C** drücken. Damit ist der Server weg, und es ist
    so, als gäbe es kein Internet.
-2. Die installierte HOMEBASE-App schließen und neu öffnen (oder im Browser-Tab **F5** drücken).
+2. Die installierte Homebase-App schließen und neu öffnen (oder im Browser-Tab **F5** drücken).
 3. Erwartung: Die App startet trotzdem vollständig. Start, „Alle“, Einstellungen (Zahnrad) und Anmelden lassen sich öffnen.
    Alternativ in Chrome: **F12 → Reiter „Network“ / „Netzwerk“ → „Offline“** auswählen und neu laden.
 
@@ -294,7 +294,7 @@ Diesen Abschnitt kannst du Familienmitgliedern so weitergeben.
    - **Android:** in **Chrome**.
    - **iPhone/iPad:** in **Safari**.
 
-   Nicht im Fenster öffnen, das WhatsApp, Signal oder eine Mail-App selbst anzeigt: Dort lässt sich HOMEBASE
+   Nicht im Fenster öffnen, das WhatsApp, Signal oder eine Mail-App selbst anzeigt: Dort lässt sich Homebase
    nicht installieren, und die Anmeldung landet nicht in der App.
 2. **Konto anlegen** („Neues Konto anlegen“): Name, E-Mail zweimal, Passwort (mindestens 10 Zeichen). Wer schon
    ein Konto hat, tippt auf „Ich habe schon ein Konto“ und meldet sich an. Danach bist du direkt im Haushalt.
@@ -303,7 +303,7 @@ Diesen Abschnitt kannst du Familienmitgliedern so weitergeben.
    - **Android (Chrome):** Menü ⋮ → **App installieren** (oder „Zum Startbildschirm hinzufügen“).
    - **iPhone/iPad (Safari):** Teilen-Symbol (Quadrat mit Pfeil) → **Zum Home-Bildschirm**.
      ⚠️ Auf dem iPhone unbedingt installieren, sonst kann Safari die Daten nach einigen Wochen löschen.
-4. **Ab jetzt** HOMEBASE über das neue Symbol auf dem Startbildschirm öffnen. Bei der ersten Öffnung
+4. **Ab jetzt** Homebase über das neue Symbol auf dem Startbildschirm öffnen. Bei der ersten Öffnung
    einmal anmelden.
 
 Hinweise:

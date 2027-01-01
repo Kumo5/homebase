@@ -16,7 +16,7 @@ Supabase-Projekt: `meine-apps` (Ref `wjaefsxhantlwhcxauwh`, Region eu-west-1, Po
 |---|---|---|
 | `homebase` | alle Tabellen der App | **ja**: muss in Supabase unter *Project Settings → Data API → Exposed schemas* eingetragen werden |
 | `homebase_private` | Hilfsfunktionen für Rechte und Trigger | **nein**, absichtlich nicht freigegeben |
-| `public` | bleibt für HOMEBASE leer (gehört später ggf. anderen Apps) | ja (Standard) |
+| `public` | bleibt für Homebase leer (gehört später ggf. anderen Apps) | ja (Standard) |
 
 Rechte: `usage` auf Schema `homebase` für `authenticated` (nicht für `anon`), Tabellenrechte nur
 `select, insert, update` für `authenticated`. Kein `delete` (Löschen = `deleted_at` setzen).
@@ -24,7 +24,7 @@ Rechte: `usage` auf Schema `homebase` für `authenticated` (nicht für `anon`), 
 ### Befund aus Phase 0: automatische RLS
 Das Projekt hat einen Event-Trigger `ensure_rls`, der mit der Funktion `public.rls_auto_enable()`
 RLS bei neuen Tabellen einschaltet. **Er wirkt nur auf das Schema `public`**, nicht auf `homebase`.
-Deshalb schaltet jede HOMEBASE-Migration RLS **ausdrücklich** ein (`alter table … enable row level security`).
+Deshalb schaltet jede Homebase-Migration RLS **ausdrücklich** ein (`alter table … enable row level security`).
 
 Advisor-Warnung (Phase 0): `public.rls_auto_enable()` ist als SECURITY-DEFINER-Funktion für `anon`
 und `authenticated` ausführbar. **Behebung in der ersten Migration (Phase 1)**, vom Nutzer freigegeben:
@@ -129,9 +129,9 @@ Ein Eintrag je Nutzer.
 
 ### Automatischer Haushalt beim ersten Login
 **Kein** Trigger auf `auth.users`: Diese Nutzertabelle teilen sich alle Apps im Projekt „meine-apps“.
-Ein Trigger würde auch für Nutzer künftiger anderer Apps HOMEBASE-Haushalte anlegen.
+Ein Trigger würde auch für Nutzer künftiger anderer Apps Homebase-Haushalte anlegen.
 
-Stattdessen legt **die App** beim ersten HOMEBASE-Login an, falls noch nichts da ist:
+Stattdessen legt **die App** beim ersten Homebase-Login an, falls noch nichts da ist:
 1. Profil mit `id = eigene Nutzer-ID`,
 2. Haushalt „Mein Haushalt“ mit **fester ID** = UUID v5 aus der Nutzer-ID (+ „personal“),
 3. Mitgliedschaft mit Rolle `owner`, ebenfalls mit fester ID.

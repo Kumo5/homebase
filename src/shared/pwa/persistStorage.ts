@@ -1,5 +1,5 @@
 /**
- * Bittet den Browser, die lokalen HOMEBASE-Daten dauerhaft zu behalten (navigator.storage.persist()).
+ * Bittet den Browser, die lokalen Homebase-Daten dauerhaft zu behalten (navigator.storage.persist()).
  * Ohne diese Erlaubnis darf ein Browser bei Speichermangel die lokale Datenbank löschen.
  * - Chrome/Edge/Android entscheiden selbst (installierte Apps bekommen die Erlaubnis meist ohne Nachfrage).
  * - Firefox fragt eventuell einmal nach.

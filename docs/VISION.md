@@ -1,6 +1,6 @@
 # Vision, Module und Roadmap
 
-**HOMEBASE** ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben,
+**Homebase** ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben,
 Termine, Finanzen und Notizen an einem Ort. Die App ist offline nutzbar, auf allen
 Geräten synchron und später gemeinsam mit anderen Haushaltsmitgliedern nutzbar.
 
@@ -419,7 +419,7 @@ Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleib
 **Tests:** Logik (Code falsch, abgelaufen, Funkloch vor und nach dem Speichern, mit und ohne Zwei-Faktor; ZIP hin und zurück, kaputte und riesige Dateien, alte JSON-Datei, private Fotos, Gast,
 Zurücknehmen), Browser (375, 820, 1280 px, offline) mit erfundenen Konten auf dem Testserver, Prüfagent voll. Echter Versand nur mit einem Testkonto des Nutzers.
 
-**Entschieden (2026-12-29):** eigene Gmail-Adresse nur für HOMEBASE (richtet der Nutzer ein, EINRICHTUNG.md 2.6) · „Fehlende Fotos ergänzen“ freiwillig · Hinweis-Mail „Passwort geändert“ an.
+**Entschieden (2026-12-29):** eigene Gmail-Adresse nur für Homebase (richtet der Nutzer ein, EINRICHTUNG.md 2.6) · „Fehlende Fotos ergänzen“ freiwillig · Hinweis-Mail „Passwort geändert“ an.
 **Reihenfolge vor dem Hochladen:** Postfach einrichten → Test mit Testkonto auf dem PC → alle Mitglieder prüfen ihre Adresse → Freigabe.
 
 ### 6.4 Rezepte und Essensplan (Phase 8)
@@ -526,7 +526,7 @@ Erlauben des Imports, dazu eine Zeile in „Konto löschen“, ausgehend vom Sta
 - **Webseite:** nur strukturierte Rezeptdaten (JSON-LD, schema.org `Recipe`), kein Raten aus dem Seitentext, keine KI. Die Serverfunktion gibt nur Titel, Portionen,
   Zeit, Zutatenzeilen und Schritte zurück, nie die Seite. Jede Zutatenzeile läuft durch die vorhandene Erkennung in der App. Das Foto kommt nicht mit (Urheberrecht).
 - **YouTube:** erkannt an der Adresse (youtube.com, youtu.be, Shorts). Es wird nichts abgerufen. Ein geteilter oder eingefügter YouTube-Link öffnet ein neues Rezept mit diesem Link als Video, den Rest trägt
-  man selbst ein oder nimmt „Aus Text einfügen“. Jedes Rezept kann einen Video-Link haben, am Rezept steht dann „Video ansehen“. Er öffnet YouTube; in HOMEBASE wird nichts davon geladen, wie bei den
+  man selbst ein oder nimmt „Aus Text einfügen“. Jedes Rezept kann einen Video-Link haben, am Rezept steht dann „Video ansehen“. Er öffnet YouTube; in Homebase wird nichts davon geladen, wie bei den
   Links in Notizen. Das Feld nimmt jede http/https-Adresse, von selbst erkannt wird
   nur YouTube. YouTube-Links, die schon als Quelle gespeichert sind, bleiben dort. Der Video-Link kommt mit in Export und Import. Der Rückweg der Migration würde Video-Links löschen, das steht dort als Warnung.
 - **Geht es nicht** (keine Rezeptdaten, Seite sperrt Abrufe, offline, Grenze erreicht): klarer Grund, der Link bleibt stehen, „Aus Text einfügen“ übernimmt ihn als Quelle.
@@ -599,9 +599,9 @@ Haushalts-Ereignisse.
 - **Monatliche Erinnerung an einen Export.** Fotos sind nicht dabei.
   **Bestätigt (2026-12-23):** ein Import, der nur ergänzt und nie überschreibt, **vor** dem Finanzplaner.
 
-**Import, Plan bestätigt (2026-12-24):** HOMEBASE-Export (.json), umgesetzt, Handytest bestanden (2026-12-24). Kein Excel, CSV, PDF, keine Kontoauszüge.
+**Import, Plan bestätigt (2026-12-24):** Homebase-Export (.json), umgesetzt, Handytest bestanden (2026-12-24). Kein Excel, CSV, PDF, keine Kontoauszüge.
 - **Entfällt (Wunsch 2027-01-01), früher spätere Idee:** Kalenderdatei (.ics) aus Google, Apple oder Outlook einlesen, einmalig, kein Abgleich. Gleicher
-  Ablauf wie beim HOMEBASE-Export; Wiederholungen, die die App nicht kennt, zeigt die Vorschau als „nicht übertragbar“.
+  Ablauf wie beim Homebase-Export; Wiederholungen, die die App nicht kennt, zeigt die Vorschau als „nicht übertragbar“.
 - Nur hinzufügen, nie ändern oder löschen. Schon Vorhandenes wird übersprungen, es gilt die heutige Fassung; dieselbe Datei zweimal ergibt nichts doppelt.
 - Vorhandene Artikel, Kategorien, Geschäfte und Lagerorte gleichen Namens werden mitbenutzt, nicht angefasst. Einkaufslisten kommen als eigene Liste dazu.
 - Nicht dabei: Fotos, Mitglieder, Einstellungen, Verläufe. Privates bleibt privat, Gäste importieren nicht, nichts landet automatisch auf der Einkaufsliste.
@@ -1013,7 +1013,7 @@ ab iPadOS/iOS 16.4. Am PC nur, wenn der Browser läuft. Uhrzeiten gelten für De
 **Grundsatz:** Beides drängt sich nie auf, erscheint je Konto nur einmal und steht danach in den Einstellungen.
 
 **„Was ist neu“**
-- Nach einem Update mit etwas Spürbarem steht oben auf der Startseite eine kleine Karte: „Neu in HOMEBASE“ mit einem Satz, „Ansehen“ und „Ausblenden“. Nichts springt von selbst auf (Empfehlung A).
+- Nach einem Update mit etwas Spürbarem steht oben auf der Startseite eine kleine Karte: „Neu in Homebase“ mit einem Satz, „Ansehen“ und „Ausblenden“. Nichts springt von selbst auf (Empfehlung A).
 - „Ansehen“ öffnet ein Blatt mit höchstens drei Punkten: Symbol, kurzer Titel, ein Satz, dazu ein Knopf, der direkt dorthin führt. Wer etwas nicht nutzen kann (Gast, Bereich abgeschaltet), sieht den Punkt nicht; bleibt keiner übrig, kommt keine Karte.
 - Kleine Korrekturen bekommen keinen Eintrag. Angesehen oder ausgeblendet gilt auf allen eigenen Geräten.
 - Abschalten unten im Blatt: „Hinweis auf Neues zeigen“. Nachlesen geht immer unter Einstellungen → Über die App → „Was ist neu“, dort stehen die letzten fünf Ausgaben.

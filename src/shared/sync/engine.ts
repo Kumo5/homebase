@@ -374,7 +374,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     for (const raw of serverRows) {
       const row = readRow(cfg, raw);
       if (row) valid.push(row);
-      else console.error(`[HOMEBASE · Sync] ungültige Zeile in ${cfg.name} übersprungen`, raw);
+      else console.error(`[Homebase · Sync] ungültige Zeile in ${cfg.name} übersprungen`, raw);
     }
 
     const scope = [db.rows(cfg.name), db._outbox, db._conflicts, db._sync_state, ...collisionTables(cfg)];
@@ -515,7 +515,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
     result.ok = !result.errorKind && !failed;
     if (result.ok && options.afterSuccess) {
-      await options.afterSuccess().catch((error: unknown) => console.error('[HOMEBASE · sync] Aufräumen', error));
+      await options.afterSuccess().catch((error: unknown) => console.error('[Homebase · sync] Aufräumen', error));
     }
     return result;
   }

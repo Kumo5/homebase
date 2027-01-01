@@ -31,5 +31,5 @@ export function toUserMessage(error: unknown): string {
 
 /** Für die Entwicklerkonsole: technische Details behalten, ohne sie dem Nutzer zu zeigen. */
 export function reportError(error: unknown, context?: string): void {
-  console.error(`[HOMEBASE${context ? ` · ${context}` : ''}]`, error);
+  console.error(`[Homebase${context ? ` · ${context}` : ''}]`, error);
 }

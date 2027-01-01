@@ -1,4 +1,4 @@
-# Projektauftrag: HOMEBASE – Haushaltsmanagement-Plattform (PWA)
+# Projektauftrag: Homebase – Haushaltsmanagement-Plattform (PWA)
 
 > Lies dieses Dokument vollständig, bevor du etwas tust.
 > Es beschreibt die **langfristige Vision**. Gebaut wird immer nur die Phase, die ich dir ausdrücklich nenne.
@@ -39,7 +39,7 @@
 
 ## 1. Vision
 
-HOMEBASE ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben, Termine, Finanzen, Verträge, Dokumente und Notizen an einem Ort, offline nutzbar, auf allen Geräten synchron und später gemeinsam mit anderen Haushaltsmitgliedern.
+Homebase ist die digitale Zentrale für den privaten Haushalt: Einkauf, Vorräte, Essen, Aufgaben, Termine, Finanzen, Verträge, Dokumente und Notizen an einem Ort, offline nutzbar, auf allen Geräten synchron und später gemeinsam mit anderen Haushaltsmitgliedern.
 
 **Vorrang haben:** Zuverlässigkeit, keine Datenverluste, Datenschutz, Offline-Fähigkeit und einfache Bedienung. Zusatzfunktionen kommen erst danach.
 
@@ -153,10 +153,10 @@ Externe Integrationen dürfen nie Voraussetzung für Grundfunktionen sein.
 
 ## 6. PWA, Plattformen und Veröffentlichung
 
-- Manifest mit Name „HOMEBASE“, Farben und App-Icon (alle Größen, inkl. „maskable“).
+- Manifest mit Name „Homebase“, Farben und App-Icon (alle Größen, inkl. „maskable“).
 - Service Worker: App startet vollständig offline; Hinweis „Neue Version verfügbar – aktualisieren“.
 - Installierbar auf Android, Windows 11, iPhone/iPad (Safari, „Zum Home-Bildschirm“) und Tablets.
-- **iPhone-Hinweis**: Safari kann lokale Daten nicht installierter Web-Apps nach längerer Nichtnutzung löschen. In der App und in `docs/EINRICHTUNG.md` empfehlen, HOMEBASE auf dem iPhone zum Home-Bildschirm hinzuzufügen. Supabase bleibt ohnehin die Sicherung.
+- **iPhone-Hinweis**: Safari kann lokale Daten nicht installierter Web-Apps nach längerer Nichtnutzung löschen. In der App und in `docs/EINRICHTUNG.md` empfehlen, Homebase auf dem iPhone zum Home-Bildschirm hinzuzufügen. Supabase bleibt ohnehin die Sicherung.
 - Persistenten Speicher anfragen (`navigator.storage.persist()`), wo unterstützt.
 
 ### GitHub Pages (typische Stolperfallen beachten)

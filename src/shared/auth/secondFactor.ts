@@ -161,7 +161,7 @@ export async function startEnrollment(email: string, password: string, name: str
   if (known.error) throw readable(known.error);
   for (const factor of known.data.all) if (factor.status === 'unverified') await mfa.unenroll({ factorId: factor.id });
 
-  const { data, error } = await mfa.enroll({ factorType: 'totp', friendlyName: name, issuer: 'HOMEBASE' });
+  const { data, error } = await mfa.enroll({ factorType: 'totp', friendlyName: name, issuer: 'Homebase' });
   if (error) throw readable(error);
   // Ging die Antwort auf den richtigen Code verloren, kann der Faktor schon gelten: nachsehen statt „fehlgeschlagen“
   let unknown = false;
