@@ -956,7 +956,7 @@ zeigen. Platzrechnung als reine Funktion mit Tests, am PC und auf Handy/iPad die
 
 **Haken:** Großes zeigt mehr für andere, die mit draufschauen (Notiztext, Beträge), nur nach eigener Wahl. Mit mehreren großen Widgets muss man scrollen. Bei 3 und 5 pro Reihe passen zwei mittlere nicht nebeneinander.
 
-### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan mit den Empfehlungen A bis D und neuem Überblick **bestätigt am 2027-01-01**; Schritt 1 umgesetzt am 2027-01-01, vom Nutzer getestet; Schritt 2 gebaut, noch nicht live; Vorschau `docs/vorschau-push.html`)
+### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan mit den Empfehlungen A bis D und neuem Überblick **bestätigt am 2027-01-01**; Schritt 1 umgesetzt am 2027-01-01, vom Nutzer getestet; Schritt 2 umgesetzt am 2027-01-01; Vorschau `docs/vorschau-push.html`)
 **Grundsatz:** Es kommt nichts, bis man es auf einem Gerät selbst einschaltet. Ist nichts los, kommt auch keine Meldung.
 
 **Was kommt an**

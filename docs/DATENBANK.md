@@ -435,13 +435,13 @@ Fotos (`0019_notizen_fotos`, angewendet am 2026-12-23) stehen als Verweis in `bo
 - Erweiterungen `pg_cron` (Aufgabe `homebase-push`, alle 5 Minuten) und `pg_net`. Rückweg: `supabase/notfall/0028_zuruecksetzen.sql`.
 - Rechte-Test bis **518/518**, Probelauf 2027-01-01; alles Vorhandene vorher und nachher gleich. Advisors ohne neue Befundarten: Leaked Password, INFO „RLS ohne Policy“ (invitation_attempts und die drei Push-Tabellen, gewollt), 8× Unused Index.
 
-### Erinnerungen, Neues, Ruhezeit (`0029_push_erinnerungen`, noch nicht angewendet)
+### Erinnerungen, Neues, Ruhezeit (`0029_push_erinnerungen`, angewendet am 2027-01-01)
 - `calendar_events.reminder_minutes` (leer, 0, 10, 60 oder 1440) und an `push_settings` `news_on`, `quiet_on`, `quiet_from`, `quiet_to` (Ruhezeit, gleiche Zeiten = keine). Vorhandene Zeilen behalten alles, neue Spalten haben Vorgaben.
 - Zwei gesperrte Merkzettel in `homebase_private`: `push_news` (wer soll wovon erfahren, nur Nummern) und `push_reminded` (welche Erinnerung schon ging).
 - Trigger an `tasks`, `calendar_events`, `calendar_event_changes`, `household_members`. Sie fangen jeden Fehler ab: Gespeichert wird immer, notfalls fällt nur die Meldung aus.
 - Reihenfolge beim Anwenden: erst `0029`, dann die Serverfunktion, dann die App. Die bisherige Serverfunktion läuft mit `0029` weiter; die neue braucht `0029`, und die neue App kann ohne `0029` keine Termine hochladen.
 - Rückweg: `supabase/notfall/0029_zuruecksetzen.sql`, vorher Serverfunktion und App auf den Stand von Schritt 1 (`00afee0`) zurück.
-- Rechte-Test bis **589/589**, Probelauf 2027-01-01.
+- Rechte-Test bis **589/589**, Probelauf 2027-01-01; alles Vorhandene vorher und nachher gleich. Advisors: neu nur INFO „No Primary Key“ an `push_news` (kleiner Merkzettel mit eindeutiger Regel, bewusst so).
 
 ### Kalender (Phase 6)
 > `0020_kalender` ist seit 2026-12-24 **angewendet** (Rechte-Test 303/303 im Probelauf).
