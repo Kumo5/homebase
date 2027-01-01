@@ -239,7 +239,8 @@ du eine neue Phase beginnst.
   **▶ Block E (Startseite: Größe per Ziehen, feste Plätze): umgesetzt und hochgeladen** (2026-12-31, Checkliste Samsung, iPad und PC beim Nutzer offen; Plan mit allen drei Empfehlungen bestätigt, VISION 6.11, Vorschau `docs/vorschau-startseite-ziehen.html`,
   Verhalten in ARCHITEKTUR.md „Startseite“ und DESIGN.md §4). Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleibt 14, 1304 Tests, Browser-Test (320, 360, 375, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und
   nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer.
-  **▶ Block H (Push-Benachrichtigungen): Plan und Vorschau gezeigt, wartet auf Freigabe** (2026-12-31, VISION 6.12, Vorschau `docs/vorschau-push.html`).
+  **▶ Block H (Push-Benachrichtigungen): Plan mit A bis D bestätigt** (2027-01-01, VISION 6.12, Vorschau `docs/vorschau-push.html`), in zwei Schritten. Schritt 1: `0028_push` und Serverfunktion `homebase-push` geschrieben,
+  **noch NICHT angewendet bzw. veröffentlicht, wartet auf Freigabe** (Probelauf in einem Durchgang **518/518**, Rückweg `supabase/notfall/0028_zuruecksetzen.sql` komplett geprobt, danach nichts zurückgeblieben). Danach App-Teil von Schritt 1, dann Schritt 2 (`0029`).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:

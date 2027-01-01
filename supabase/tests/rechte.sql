@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen und Rezepte (Phase 1b, erweitert um 0003 bis 0027)
--- Spielt die Testnutzer A bis O durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen, Rezepte und Push (Phase 1b, erweitert um 0003 bis 0028)
+-- Spielt die Testnutzer A bis W durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -4140,6 +4140,352 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 464 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0028: Push-Benachrichtigungen. Eigene Testnutzer: T (Eigentümerin), U (Mitglied), V (Gast) und W (fremd)
+-- -----------------------------------------------------------------------------------------------------
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', ('28282828-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'test-push-' || n || '@homebase.invalid', '{}', '{}', now(), now() from generate_series(1, 4) n;
+-- Je Person eine Anmeldung, T hat zwei
+insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+select ('28282828-1111-4000-8000-00000000000' || n)::uuid, ('28282828-0000-4000-8000-00000000000' || case n when 5 then 1 else n end)::uuid, now(), now(), 'aal1'
+  from generate_series(1, 5) n;
+
+create function pg_temp.als_geraet(n integer) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', '28282828-0000-4000-8000-00000000000' || case n when 5 then 1 else n end,
+    'session_id', '28282828-1111-4000-8000-00000000000' || n, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+create function pg_temp.als_server() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
+end $$;
+
+do $$
+declare
+  t   uuid := '28282828-0000-4000-8000-000000000001';
+  u   uuid := '28282828-0000-4000-8000-000000000002';
+  v   uuid := '28282828-0000-4000-8000-000000000003';
+  w   uuid := '28282828-0000-4000-8000-000000000004';
+  s1  uuid := '28282828-1111-4000-8000-000000000001';
+  s2  uuid := '28282828-1111-4000-8000-000000000002';
+  s3  uuid := '28282828-1111-4000-8000-000000000003';
+  s4  uuid := '28282828-1111-4000-8000-000000000004';
+  s5  uuid := '28282828-1111-4000-8000-000000000005';
+  h   uuid := gen_random_uuid();
+  h2  uuid := gen_random_uuid();
+  se  uuid := gen_random_uuid();
+  ad  text := 'https://fcm.googleapis.com/fcm/send/test-';
+  k   text := repeat('A', 87);
+  a   text := repeat('B', 22);
+  tag date := (now() at time zone 'Europe/Berlin')::date;
+  jetzt time := (now() at time zone 'Europe/Berlin')::time;
+  passt time := case when (now() at time zone 'Europe/Berlin')::time > '00:10' then least((now() at time zone 'Europe/Berlin')::time - interval '5 minutes', '22:00') else '00:00' end;
+  cu text; cv text; f text; r jsonb; x jsonb; karte text; n integer; mf uuid := gen_random_uuid(); fp jsonb;
+begin
+  perform pg_temp.als_geraet(1);
+  perform homebase.create_household(h, 'Push');
+  perform homebase.create_household(h2, 'Push zwei');
+  cu := homebase.create_invitation(h, 'member', 7, null) ->> 'code';
+  cv := homebase.create_invitation(h, 'guest', 7, null) ->> 'code';
+  perform pg_temp.als_geraet(2);
+  perform homebase.accept_invitation(cu, 'Kim');
+  perform pg_temp.als_geraet(3);
+  perform homebase.accept_invitation(cv, 'Robin');
+
+  -- Gerät einschalten: nur für die eigene Anmeldung, nur zu bekannten Zustelldiensten
+  perform pg_temp.als_geraet(1);
+  perform homebase.push_register(ad || '1', k, a, false);
+  perform homebase.push_register(ad || '1', k, a, true);
+  perform pg_temp.als_geraet(5);
+  perform homebase.push_register('https://web.push.apple.com/abc', k, a, false);
+  perform pg_temp.als_geraet(2);
+  perform homebase.push_register('https://updates.push.services.mozilla.com/wpush/v2/x', k, a, false);
+  perform pg_temp.als_geraet(3);
+  perform homebase.push_register('https://wns2-par02p.notify.windows.com/w/?token=x', k, a, false);
+  foreach f in array array['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.boese.example/x', 'https://fcm.googleapis.com@boese.example/x',
+      'https://boese.example/fcm.googleapis.com/', 'https://127.0.0.1/x', 'https://fcm.googleapis.com:8080/x', 'https://fcm.googleapis.com', 'https://xpush.apple.com/x',
+      'https://fcm.googleapis.com/a b', E'https://fcm.googleapis.com/a\nb', 'https://fcm.googleapis.com/' || repeat('x', 1000), ''] loop
+    begin
+      perform homebase.push_register(f, k, a, false);
+      raise exception 'FEHLER: 465 % darf kein Ziel sein', left(f, 60);
+    exception when check_violation then null;
+    end;
+  end loop;
+  begin
+    perform homebase.push_register(ad || 'z', 'kurz', a, false);
+    raise exception 'FEHLER: 466 ungültiger Geräteschlüssel';
+  exception when check_violation then null;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', w, 'session_id', s1, 'role', 'authenticated')::text, true);
+  begin
+    perform homebase.push_register(ad || 'w', k, a, false);
+    raise exception 'FEHLER: 467 mit der Anmeldung einer anderen Person geht es nicht';
+  exception when insufficient_privilege then null;
+  end;
+  perform homebase.push_unregister();
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) from homebase_private.push_devices where user_id in (t, u, v, w)) = 4
+    and (select detailed and endpoint = ad || '1' from homebase_private.push_devices where session_id = s1), '468 je Anmeldung ein Gerät, „Ausführlich“ gemerkt, niemand schaltet fremde Geräte ab');
+
+  -- Niemand aus der App kommt an Geräte, Karten, Schlüssel oder Server-Funktionen
+  foreach f in array array['select count(*) from homebase_private.push_devices', 'select count(*) from homebase_private.push_sent', 'select count(*) from homebase_private.push_tickets',
+      'select count(*) from vault.secrets', 'select count(*) from vault.decrypted_secrets', 'select homebase.push_keys()', 'select homebase_private.push_keys()',
+      'select homebase.push_keys_create(repeat(''x'', 200))', 'select homebase.push_begin(''x'')', 'select homebase_private.push_begin(''x'')', 'select homebase_private.push_tick()',
+      'select * from homebase_private.push_due()', 'select homebase.push_test(''' || s1 || ''')', 'select homebase.push_read(''' || s1 || ''', current_date)',
+      'select homebase_private.push_session_user(''' || s1 || ''')', 'select homebase.push_finish(''' || t || ''', current_date, ''{}'', true)', 'select count(*) from cron.job',
+      'select cron.schedule(''x'', ''* * * * *'', ''select 1'')'] loop
+    foreach cu in array array['authenticated', 'anon'] loop
+      perform pg_temp.als_geraet(1);
+      perform set_config('role', cu, true);
+      begin
+        execute f;
+        raise exception 'FEHLER: 469 % darf nicht: %', cu, f;
+      exception when insufficient_privilege then null;
+      end;
+      execute 'reset role';
+    end loop;
+  end loop;
+  foreach f in array array['homebase_private.push_devices', 'homebase_private.push_sent', 'homebase_private.push_tickets', 'homebase.push_settings'] loop
+    perform pg_temp.pruefe((select relrowsecurity from pg_class where oid = f::regclass), '470 RLS ist an: ' || f);
+  end loop;
+  perform pg_temp.als_server();
+  foreach f in array array['select count(*) from homebase_private.push_devices', 'select count(*) from homebase_private.push_tickets', 'select homebase_private.push_tick()'] loop
+    begin
+      execute f;
+      raise exception 'FEHLER: 471 auch der Server kommt nicht direkt heran: %', f;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  begin
+    perform set_config('role', 'anon', true);
+    perform homebase.push_register(ad || 'anon', k, a, false);
+    raise exception 'FEHLER: 472 ohne Anmeldung geht nichts';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Einstellungen: nur die eigenen
+  perform pg_temp.als_geraet(1);
+  insert into homebase.push_settings (daily_time, muted_kinds) values (passt, '{}');
+  perform pg_temp.als_geraet(2);
+  perform pg_temp.pruefe((select count(*) from homebase.push_settings) = 0, '473 fremde Einstellungen sind unsichtbar');
+  update homebase.push_settings set daily_on = false;
+  begin
+    insert into homebase.push_settings (user_id) values (w);
+    raise exception 'FEHLER: 474 nicht für andere anlegen';
+  exception when insufficient_privilege then null;
+  end;
+  insert into homebase.push_settings (daily_time) values (passt);
+  begin
+    update homebase.push_settings set user_id = w;
+    raise exception 'FEHLER: 475 nicht auf andere übertragen';
+  exception when insufficient_privilege then null;
+  end;
+  foreach f in array array['update homebase.push_settings set muted_kinds = ''{quatsch}''', 'update homebase.push_settings set daily_time = ''22:01'''] loop
+    begin
+      execute f;
+      raise exception 'FEHLER: 476 %', f;
+    exception when check_violation then null;
+    end;
+  end loop;
+  begin
+    delete from homebase.push_settings;
+    raise exception 'FEHLER: 477 kein Löschen';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  perform pg_temp.pruefe((select daily_on from homebase.push_settings where user_id = t), '478 T ist unverändert');
+
+  -- Inhalte für heute: gemeinsames, privates von T, privates von U, Finanzen
+  perform pg_temp.als_geraet(1);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, visibility, notes, location) values
+    (gen_random_uuid(), h, 'Termin gemeinsam', tag, tag, 'household', 'GEHEIMNOTIZ', 'GEHEIMORT'), (gen_random_uuid(), h, 'Termin T privat', tag, tag, 'private', null, null),
+    (gen_random_uuid(), h, 'Termin morgen', tag + 1, tag + 1, 'household', null, null), (gen_random_uuid(), h2, 'Termin Haushalt zwei', tag, tag, 'household', null, null);
+  insert into homebase.tasks (id, household_id, title, due_on, visibility) values
+    (gen_random_uuid(), h, 'Aufgabe gemeinsam', tag - 1, 'household'), (gen_random_uuid(), h, 'Aufgabe T privat', tag, 'private'), (gen_random_uuid(), h, 'Aufgabe morgen', tag + 1, 'household');
+  insert into homebase.finance_entries (id, household_id, kind, title, steps, cancel_by, visibility) values
+    (gen_random_uuid(), h, 'expense', 'Vertrag gemeinsam', '[{"from":"2020-01-01","cents":98765,"every":1}]', tag + 7, 'household'),
+    (gen_random_uuid(), h, 'expense', 'Vertrag T privat', '[{"from":"2020-01-01","cents":98765,"every":1}]', tag + 30, 'private'),
+    (gen_random_uuid(), h, 'expense', 'Vertrag spaeter', '[{"from":"2020-01-01","cents":98765,"every":1}]', tag + 8, 'household');
+  insert into homebase.meal_plan_entries (id, household_id, planned_on, slot, title) values (gen_random_uuid(), h, tag, 'dinner', 'Gemuesesuppe');
+  -- Serie mit geändertem Tag, Wiederholung mit Häkchen kurz nach Mitternacht, Bereich im Putzplan, Wochendienst, Vorrat
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, recurrence, visibility) values (se, h, 'Serie', tag - 7, tag - 7, 'FREQ=WEEKLY', 'household');
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, visibility) values (gen_random_uuid(), h, se, tag, 'Serie anders', tag, tag, 'household');
+  insert into homebase.task_categories (id, household_id, name, cleaning_area) values (se, h, 'Bad', true);
+  insert into homebase.tasks (id, household_id, title, due_on, recurrence, category_id, visibility) values (se, h, 'Putzen', tag - 7, 'FREQ=WEEKLY', se, 'household');
+  insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by)
+    select gen_random_uuid(), h, se, tag - 7, (tag - 1 + time '00:30') at time zone 'Europe/Berlin', m.id from homebase.household_members m where m.household_id = h and m.user_id = t;
+  insert into homebase.cleaning_duty (id, household_id, members, starts_on)
+    select h, h, array_agg(m.id), date_trunc('week', tag)::date from homebase.household_members m where m.household_id = h and m.role <> 'guest';
+  insert into homebase.items (id, household_id, name, name_key)
+    select extensions.uuid_generate_v5('ecd33c1c-5ade-4ca4-a89b-fcc43ad3a989'::uuid, h::text || ':item:' || lower(ware)), h, ware, lower(ware) from unnest(array['Joghurt', 'Butter']) ware;
+  insert into homebase.pantry_stock (id, household_id, item_id, expires_on)
+    select gen_random_uuid(), h, i.id, case i.name when 'Joghurt' then tag + 3 else tag + 2 end from homebase.items i where i.household_id = h;
+  perform pg_temp.als_geraet(2);
+  insert into homebase.tasks (id, household_id, title, due_on, visibility) values (gen_random_uuid(), h, 'Aufgabe U privat', tag, 'private');
+
+  perform pg_temp.als_server();
+  r := homebase.push_read(s1, tag);
+  perform pg_temp.pruefe(current_setting('role') = 'service_role' and current_setting('request.jwt.claims') = '{"role":"service_role"}', '479 danach ist der Server wieder der Server');
+  perform pg_temp.pruefe(r::text like '%Termin gemeinsam%' and r::text like '%Termin T privat%' and r::text like '%Termin Haushalt zwei%' and r::text like '%Aufgabe gemeinsam%'
+    and r::text like '%Aufgabe T privat%' and r::text like '%Vertrag gemeinsam%' and r::text like '%Vertrag T privat%' and r::text like '%Gemuesesuppe%', '480 T bekommt Gemeinsames und eigenes Privates');
+  select e into x from jsonb_array_elements(r) e where e ->> 'household_id' = h::text;
+  perform pg_temp.pruefe(x @> jsonb_build_object(
+      'changes', jsonb_build_array(jsonb_build_object('event_id', se, 'original_on', tag, 'title', 'Serie anders')),
+      'tasks', jsonb_build_array(jsonb_build_object('id', se, 'recurrence', 'FREQ=WEEKLY', 'category_id', se)),
+      'completions', jsonb_build_array(jsonb_build_object('task_id', se, 'due_on', tag - 7, 'completed_at', (tag - 1)::text || 'T00:30:00')),
+      'categories', jsonb_build_array(jsonb_build_object('id', se, 'cleaning_area', true)), 'duty', jsonb_build_object('active', true),
+      'stock', jsonb_build_array(jsonb_build_object('name', 'Joghurt', 'expires_on', tag + 3)))
+    and jsonb_array_length(x -> 'stock') = 1 and jsonb_array_length(x -> 'duty' -> 'members') = 2, '480a Serien, Häkchen (deutsche Uhrzeit), Putzplan, Wochendienst und Vorrat kommen vollständig an');
+  perform pg_temp.pruefe(r::text not like '%U privat%' and r::text not like '%morgen%' and r::text not like '%spaeter%', '481 aber nichts Privates von U und nichts, was nicht dran ist');
+  perform pg_temp.pruefe(r::text not like '%GEHEIM%' and r::text not like '%98765%', '482 Notizen, Orte und Beträge verlassen die Datenbank nicht');
+  r := homebase.push_read(s2, tag);
+  perform pg_temp.pruefe(r::text like '%Aufgabe U privat%' and r::text like '%Vertrag gemeinsam%' and r::text not like '%T privat%' and r::text not like '%Haushalt zwei%', '483 U sieht nichts Privates von T und keinen fremden Haushalt');
+  r := homebase.push_read(s3, tag);
+  perform pg_temp.pruefe(r::text like '%Termin gemeinsam%' and r::text not like '%Vertrag%' and r::text not like '%privat %' and r::text not like '%T privat%', '484 Gäste bekommen nichts aus den Finanzen');
+  perform pg_temp.pruefe(homebase.push_read(s4, tag)::text not like '%gemeinsam%', '485 Fremde bekommen nichts aus diesem Haushalt');
+  perform pg_temp.pruefe(homebase.push_read(gen_random_uuid(), tag) is null, '486 unbekannte Anmeldung: nichts');
+  perform pg_temp.als_geraet(1);
+  update homebase.push_settings set muted_households = array[h2];
+  perform pg_temp.als_server();
+  r := homebase.push_read(s1, tag);
+  perform pg_temp.pruefe(r::text not like '%Haushalt zwei%' and r::text like '%Termin gemeinsam%', '487 abgeschalteter Haushalt fehlt');
+
+  -- Wer ist dran?
+  execute 'reset role';
+  delete from homebase_private.push_devices where session_id = s3;
+  perform pg_temp.pruefe((select count(*) from homebase_private.push_due() d where d.user_id in (t, u)) = 2, '488 T und U sind dran, T mit zwei Geräten nur einmal');
+  update homebase.push_settings set daily_on = false where user_id = u;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_due() d where d.user_id = u), '489 ausgeschalteter Überblick');
+  update homebase.push_settings set daily_on = true, daily_time = '22:00' where user_id = u;
+  perform pg_temp.pruefe(jetzt >= '22:00' or not exists (select 1 from homebase_private.push_due() d where d.user_id = u), '490 vor der eingestellten Uhrzeit nicht');
+  if jetzt > '02:10' then
+    update homebase.push_settings set daily_time = jetzt - interval '121 minutes' where user_id = u;
+    perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_due() d where d.user_id = u), '491 mehr als 2 Stunden danach nicht mehr');
+  end if;
+  update homebase.push_settings set daily_time = passt where user_id = u;
+  update auth.sessions set not_after = now() - interval '1 minute' where id = s2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_due() d where d.user_id = u) and homebase_private.push_session_user(s2) is null, '492 abgelaufene Anmeldung bekommt nichts');
+  update auth.sessions set not_after = null where id = s2;
+  update auth.users set banned_until = now() + interval '1 day' where id = u;
+  perform pg_temp.pruefe(homebase_private.push_session_user(s2) is null, '493 gesperrtes Konto bekommt nichts');
+  update auth.users set banned_until = null where id = u;
+  insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret) values (mf, u, 'Push-Test', 'totp', 'verified', now(), now(), 'nur-ein-test');
+  perform pg_temp.pruefe(homebase_private.push_session_user(s2) is null, '494 Zwei-Faktor an: Anmeldung ohne Code bekommt nichts');
+  perform pg_temp.als_geraet(2);
+  begin
+    perform homebase.push_register(ad || '2', k, a, false);
+    raise exception 'FEHLER: 495 ohne Code nicht einschalten';
+  exception when sqlstate 'PT401' then null;
+  end;
+  begin
+    select count(*) into n from homebase.push_settings;
+    raise exception 'FEHLER: 496 ohne Code keine Einstellungen';
+  exception when sqlstate 'PT401' then null;
+  end;
+  execute 'reset role';
+  update auth.sessions set aal = 'aal2' where id = s2;
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(homebase.push_read(s2, tag)::text like '%Aufgabe U privat%', '497 mit Code geht es wieder');
+  execute 'reset role';
+  delete from auth.mfa_factors where id = mf;
+
+  -- Zeitgeber: eine Karte je Aufruf, gespeichert nur als Prüfsumme, einmal gültig
+  delete from homebase_private.push_tickets;
+  perform homebase_private.push_tick();
+  select convert_from(q.body, 'UTF8')::jsonb ->> 'ticket' into karte from net.http_request_queue q
+   where q.url = 'https://wjaefsxhantlwhcxauwh.supabase.co/functions/v1/homebase-push' order by q.id desc limit 1;
+  perform pg_temp.pruefe(karte ~ '^[0-9a-f]{64}$' and (select count(*) = 1 and bool_and(hash = sha256(convert_to(karte, 'UTF8')) and expires_at <= now() + interval '2 minutes') from homebase_private.push_tickets),
+    '498 die Karte steht nur als Prüfsumme da');
+  perform pg_temp.pruefe((select string_agg(q.headers::text, '') from net.http_request_queue q) !~* 'authorization|apikey|service_role', '499 im Aufruf steckt kein Schlüssel');
+  perform pg_temp.pruefe((select command from cron.job where jobname = 'homebase-push') = 'select homebase_private.push_tick()', '500 im Zeitplan steht nur der Aufruf');
+  perform pg_temp.als_server();
+  foreach f in array array['', repeat('0', 64), upper(karte), karte || ' '] loop
+    begin
+      perform homebase.push_begin(f);
+      raise exception 'FEHLER: 501 falsche Karte';
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  begin
+    perform homebase.push_begin(null);
+    raise exception 'FEHLER: 502 ohne Karte';
+  exception when insufficient_privilege then null;
+  end;
+  r := homebase.push_begin(karte);
+  select e into x from jsonb_array_elements(r) e where e ->> 'user' = t::text;
+  perform pg_temp.pruefe(x ->> 'day' = tag::text and jsonb_array_length(x -> 'devices') = 2 and x -> 'muted' = '[]'::jsonb, '503 T mit beiden Geräten und Einstellungen');
+  begin
+    perform homebase.push_begin(karte);
+    raise exception 'FEHLER: 504 eine Karte gilt nur einmal';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_due() d where d.user_id in (t, u)), '505 heute nicht noch einmal');
+  insert into homebase_private.push_tickets values (sha256(convert_to('alt', 'UTF8')), now() - interval '1 second');
+  perform pg_temp.als_server();
+  begin
+    perform homebase.push_begin('alt');
+    raise exception 'FEHLER: 506 abgelaufene Karte';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Danach: abgemeldete Geräte weg, bei Störung neuer Versuch, beides nur für die genannte Person
+  perform homebase.push_finish(u, tag, array[ad || '1'], false);
+  perform homebase.push_finish(t, tag, array['https://web.push.apple.com/abc'], true);
+  execute 'reset role';
+  perform pg_temp.pruefe((select array_agg(session_id) from homebase_private.push_devices where user_id = t) = array[s1], '507 nur das abgemeldete Gerät von T ist weg');
+  perform pg_temp.pruefe((select array_agg(d.user_id) from homebase_private.push_due() d where d.user_id in (t, u)) = array[t], '508 nur T bekommt einen neuen Versuch');
+
+  -- Testmeldung: nur an das eigene Gerät, nicht zu schnell
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(homebase.push_test(s1) ->> 'endpoint' = ad || '1', '509 Testmeldung an dieses Gerät');
+  perform pg_temp.pruefe(homebase.push_test(s1) is null and homebase.push_test(s4) is null, '510 nicht gleich noch einmal, und nicht ohne eingeschaltetes Gerät');
+
+  -- Schlüssel: einmal, nie überschrieben. Gibt es schon einen echten, bleibt er unangetastet
+  f := homebase.push_keys();
+  cu := homebase.push_keys_create('{"test":"' || repeat('x', 150) || '"}');
+  cv := homebase.push_keys_create('{"test":"' || repeat('y', 150) || '"}');
+  perform pg_temp.pruefe(cu = coalesce(f, '{"test":"' || repeat('x', 150) || '"}') and cv = cu and homebase.push_keys() = cu, '511 der erste Schlüssel bleibt');
+  execute 'reset role';
+  perform pg_temp.pruefe((select count(*) = 1 and bool_and(secret <> cu) from vault.secrets where name = 'homebase_push_vapid'), '512 im Tresor liegt er verschlüsselt');
+
+  -- Dasselbe Gerät, anderes Konto
+  perform pg_temp.als_geraet(4);
+  perform homebase.push_register(ad || '1', k, a, false);
+  execute 'reset role';
+  perform pg_temp.pruefe((select array_agg(session_id) from homebase_private.push_devices where endpoint = ad || '1') = array[s4], '513 ein Gerät gehört immer nur der letzten Anmeldung');
+  perform pg_temp.als_geraet(1);
+  perform homebase.push_register(ad || '1', k, a, false);
+
+  -- Austritt, Abmelden, Konto löschen
+  perform pg_temp.als_geraet(2);
+  perform homebase.leave_household(h);
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(homebase.push_read(s2, tag)::text not like '%gemeinsam%', '514 nach dem Austritt nichts mehr aus dem Haushalt');
+  execute 'reset role';
+  delete from auth.sessions where id = s2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_devices where session_id = s2), '515 Abmelden entfernt das Gerät');
+  perform pg_temp.als_geraet(1);
+  perform homebase.push_unregister();
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_devices where user_id = t), '516 Ausschalten entfernt das Gerät');
+  perform pg_temp.als_geraet(3);
+  perform homebase.push_register(ad || '3', k, a, false);
+  insert into homebase.push_settings (daily_on) values (true);
+  execute 'reset role';
+  insert into homebase_private.push_sent values (v, tag);
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  fp := pg_temp.abdruck(array[h], v);
+  perform homebase_private.delete_account(v);
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_devices where user_id = v) and not exists (select 1 from homebase.push_settings where user_id = v)
+    and not exists (select 1 from homebase_private.push_sent where user_id = v), '517 Konto löschen nimmt alles mit');
+  perform pg_temp.pruefe(fp = pg_temp.abdruck(array[h], v) and exists (select 1 from homebase.push_settings where user_id = t), '518 und sonst nichts');
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+select 'Alle 518 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

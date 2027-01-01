@@ -956,7 +956,7 @@ zeigen. Platzrechnung als reine Funktion mit Tests, am PC und auf Handy/iPad die
 
 **Haken:** Großes zeigt mehr für andere, die mit draufschauen (Notiztext, Beträge), nur nach eigener Wahl. Mit mehreren großen Widgets muss man scrollen. Bei 3 und 5 pro Reihe passen zwei mittlere nicht nebeneinander.
 
-### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan vom 2026-12-31, **noch nicht bestätigt**; Vorschau `docs/vorschau-push.html`)
+### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan mit den Empfehlungen A bis D und neuem Überblick **bestätigt am 2027-01-01**; Vorschau `docs/vorschau-push.html`)
 **Grundsatz:** Es kommt nichts, bis man es auf einem Gerät selbst einschaltet. Ist nichts los, kommt auch keine Meldung.
 
 **Was kommt an**
@@ -967,11 +967,15 @@ zeigen. Platzrechnung als reine Funktion mit Tests, am PC und auf Handy/iPad die
 | Termin-Erinnerung | so lange vorher, wie im Termin gewählt | Titel, Uhrzeit, Ort |
 | Haushalt | gesammelt nach etwa 5 Minuten | Aufgabe mir zugeteilt, Termin mit mir neu oder verlegt, jemand ist beigetreten. Nie für eigene Aktionen |
 
+**Täglicher Überblick (Wunsch 2027-01-01):** Titel mit den zwei wichtigsten Zahlen („Dein Tag: 2 Termine · 3 Aufgaben“), darunter höchstens vier Zeilen, je Bereich eine, immer in der Reihenfolge 📅 Termine, ✅ Aufgaben, 🧹 Putzplan, 🍝 Essen,
+⏳ Läuft ab, 📄 Kündigungsfrist. Je Zeile nur das Wichtigste, der Rest als „+2 weitere“. Ab dem fünften Bereich stehen Zeichen und Anzahl am Ende der vierten Zeile. Leere Bereiche fallen weg, ist nichts los, kommt nichts. Ein Tipp öffnet „Dein Tag“
+(`/heute`) mit allem. Je Gerät „Kurz“ (nur der Titel, Vorgabe) oder „Ausführlich“; das ersetzt den Schalter „Inhalte auf dem Sperrbildschirm“.
+
 **Einstellungen** (Einstellungen → Benachrichtigungen, eigenes Blatt)
-- Je Gerät: ein oder aus, „Inhalte auf dem Sperrbildschirm“ (aus = nur „2 Termine, 3 Aufgaben“), „Testmeldung schicken“.
-- Je Person, gilt auf allen eigenen Geräten: Uhrzeit des Überblicks, Schalter je Art (Termine, Aufgaben, Putzplan, Vorrat, Essensplan, Finanzen, Haushalt), Ruhezeit (vorbelegt 22:00 bis 7:00), Haushalte einzeln abschaltbar.
+- Je Gerät: ein oder aus, Inhalte „Kurz“ oder „Ausführlich“, „Testmeldung schicken“.
+- Je Person, gilt auf allen eigenen Geräten: Uhrzeit des Überblicks (spätestens 22:00), Schalter je Art (Termine, Aufgaben, Putzplan, Vorrat, Essensplan, Finanzen, Haushalt), Ruhezeit (vorbelegt 22:00 bis 7:00), Haushalte einzeln abschaltbar.
 - Ruhezeit: Haushalts-Meldungen warten bis zu ihrem Ende. Termin-Erinnerungen kommen trotzdem (Empfehlung C). Der Überblick richtet sich nur nach seiner Uhrzeit.
-- Ein Tipp öffnet den Eintrag, beim Überblick die Startseite. Liegt der Eintrag in einem anderen Haushalt, wechselt die App dorthin.
+- Ein Tipp öffnet den Eintrag, beim Überblick „Dein Tag“. Liegt der Eintrag in einem anderen Haushalt, wechselt die App dorthin.
 
 **Erinnerung am Termin:** neues Feld „Erinnerung“ (Keine, zum Beginn, 10 Minuten, 1 Stunde, 1 Tag vorher; bei ganztägigen am selben Tag um 8:00 oder am Vortag um 18:00). Sie bekommen die Beteiligten, ohne Beteiligte alle im
 Haushalt, private nur die eigene Person. Vorhandene Termine bleiben unverändert und haben keine Erinnerung, bis man eine wählt.
@@ -983,17 +987,18 @@ Haushalt, private nur die eigene Person. Vorhandene Termine bleiben unverändert
 - Verschickt wird nur an die bekannten Zustelldienste von Google, Apple, Mozilla und Microsoft, nie an eine andere Adresse.
 
 **Umsetzung**
-- **Migration `0028`:** Erweiterungen `pg_cron` (Zeitgeber) und `pg_net` (Aufruf der Serverfunktion), beide bei Supabase schon vorhanden und nur einzuschalten. Neue Tabellen `push_devices` und `push_settings` (nur die eigene Person, RLS) sowie im
-  gesperrten Schema eine Warteschlange und ein Merkzettel gegen doppelte Meldungen. Geändert: neue leere Spalte `reminder_minutes` an `calendar_events`; Trigger an `tasks`, `calendar_events` und `household_members`, die nur in die
-  Warteschlange schreiben und bei einem Fehler das Speichern nie aufhalten; `delete_account` kennt die neuen Tabellen. Vorhandene Zeilen bleiben unverändert.
+- **Zwei Migrationen statt einer** (geändert 2027-01-01, damit nichts Unbenutztes in der Datenbank liegt): `0028` Grundlage und Überblick (Erweiterungen `pg_cron` und `pg_net`, `push_settings` mit RLS, drei gesperrte Tabellen für Geräte, Merkzettel
+  und Einmal-Karten); ändert nichts Vorhandenes, auch `delete_account` nicht. `0029` bringt später Erinnerungen, Haushalts-Meldungen und Ruhezeit (`reminder_minutes` an `calendar_events`, Warteschlange, Trigger, die das Speichern nie aufhalten).
+- **Geheimer Push-Schlüssel:** Der Server erzeugt ihn selbst und legt ihn verschlüsselt in den Supabase-Tresor (Vault). Er steht in keiner Tabelle der App, in keiner Antwort und keinem Protokoll.
+- **Ausweis des Zeitgebers:** kein festes Geheimnis, sondern je Aufruf eine Einmal-Karte. Die Datenbank merkt sich nur ihre Prüfsumme, sie gilt 2 Minuten und genau einmal.
 - **Serverfunktion `homebase-push`:** Alle 5 Minuten prüft die Datenbank, ob etwas fällig ist, und ruft sie nur dann auf. Sie nutzt dieselben Rechenregeln wie die App (Wiederholungen, abgehakte Termine, Putzdienst), beim Bauen aus dem App-Code
-  zusammengefasst, nicht nachgeschrieben. Die nötigen Schlüssel erzeugt der Server selbst und legt sie in den Supabase-Tresor. Niemand muss etwas eintragen oder kopieren.
+  zusammengefasst, nicht nachgeschrieben. Niemand muss etwas eintragen oder kopieren.
 - **App:** Zusatz im Service Worker (Meldung zeigen, Tipp öffnet den Eintrag), `shared/push`, Blatt in den Einstellungen, Feld im Termin. Keine Pakete, `LOCAL_DB_VERSION` bleibt 14. Verschlüsselung mit Bordmitteln, geprüft am amtlichen Beispiel
   aus RFC 8291.
-- **Reihenfolge (so bestätigt am 2026-12-23):** H1 = Grundlage, Testmeldung, täglicher Überblick, Ruhezeit. Handytest. Danach H2 = Termin-Erinnerungen und Haushalts-Meldungen. Die Migration kommt einmal für beides.
+- **Reihenfolge (so bestätigt am 2026-12-23):** H1 = Grundlage, Testmeldung, täglicher Überblick. Handytest. Danach H2 = Termin-Erinnerungen, Haushalts-Meldungen und Ruhezeit.
 - Voller Prüfagent (Datenbank, Rechte, Serverfunktion). Probelauf und Rückweg wie immer vor dem Anwenden.
 
-**Empfehlungen, zu bestätigen:** A) „Inhalte auf dem Sperrbildschirm“ anfangs aus. B) Erinnerung steht am Termin und gilt für alle Beteiligten, statt je Person eine eigene. C) Termin-Erinnerungen kommen auch in der Ruhezeit.
+**Bestätigt:** A) Inhalte anfangs „Kurz“. B) Erinnerung steht am Termin und gilt für alle Beteiligten, statt je Person eine eigene. C) Termin-Erinnerungen kommen auch in der Ruhezeit.
 D) Alle Arten sind nach dem Einschalten an, nur Finanzen aus.
 
 **Grenzen:** Braucht Internet; was nur offline eingetragen ist, kennt der Server nicht. Meldungen können etwa 5 Minuten später kommen, bei Samsung durch den Akku-Sparmodus auch mehr. iPad und iPhone nur mit der App auf dem Home-Bildschirm und
