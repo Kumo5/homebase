@@ -1,6 +1,6 @@
 -- =====================================================================================================
--- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen, Rezepte und Push (Phase 1b, erweitert um 0003 bis 0028)
--- Spielt die Testnutzer A bis W durch. Alles läuft in EINER Transaktion und wird am Ende mit
+-- Rechte-Tests für Fundament, Einkauf, Vorrat, Aufgaben, Notizen, Kalender, Finanzen, Rezepte und Push (Phase 1b, erweitert um 0003 bis 0029)
+-- Spielt die Testnutzer A bis W und weitere durch. Alles läuft in EINER Transaktion und wird am Ende mit
 -- "rollback" zurückgenommen: Es bleibt nichts in der Datenbank zurück, auch keine Testnutzer.
 -- Schlägt eine Prüfung fehl, bricht das Skript mit "FEHLER: …" ab (und nimmt ebenfalls alles zurück).
 -- Ausführen: im Supabase SQL Editor oder über das Supabase-Werkzeug von Claude.
@@ -4486,6 +4486,380 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
-select 'Alle 518 Rechte-Tests bestanden' as ergebnis;
+-- -----------------------------------------------------------------------------------------------------
+-- 0029: Erinnerungen, Neues aus dem Haushalt, Ruhezeit. Eigene Testnutzer: 1 (Eigentümerin), 2 (Mitglied), 3 (Gast), 4 (fremd), 5 (tritt bei)
+-- -----------------------------------------------------------------------------------------------------
+insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+select '00000000-0000-0000-0000-000000000000', ('29292929-0000-4000-8000-00000000000' || n)::uuid, 'authenticated', 'authenticated',
+  'test-neu-' || n || '@homebase.invalid', '{}', '{}', now(), now() from generate_series(1, 5) n;
+insert into auth.sessions (id, user_id, created_at, updated_at, aal)
+select ('29292929-1111-4000-8000-00000000000' || n)::uuid, ('29292929-0000-4000-8000-00000000000' || n)::uuid, now(), now(), 'aal1' from generate_series(1, 5) n;
+
+create function pg_temp.als_neu(n integer) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', '29292929-0000-4000-8000-00000000000' || n,
+    'session_id', '29292929-1111-4000-8000-00000000000' || n, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+-- Wer hat was auf dem Merkzettel? Liest und leert ihn. Danach ist wieder die Datenbank selbst am Zug
+create function pg_temp.neues() returns text language plpgsql as $$
+declare r text;
+begin
+  execute 'reset role';
+  select coalesce(string_agg(right(n.user_id::text, 1) || ':' || n.kind || case when n.moved then ':verlegt' else '' end || case when n.day is not null then ':tag' else '' end, ' '
+    order by n.user_id, n.kind, n.day nulls first), '') into r from homebase_private.push_news n where n.user_id::text like '29292929%';
+  delete from homebase_private.push_news where user_id::text like '29292929%';
+  return r;
+end $$;
+-- Eine gültige Karte, wie sie push_tick ausstellt
+create function pg_temp.karte() returns text language plpgsql as $$
+declare k text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  insert into homebase_private.push_tickets values (sha256(convert_to(k, 'UTF8')), now() + interval '2 minutes');
+  return k;
+end $$;
+
+do $$
+declare
+  n1  uuid := '29292929-0000-4000-8000-000000000001';
+  n2  uuid := '29292929-0000-4000-8000-000000000002';
+  n3  uuid := '29292929-0000-4000-8000-000000000003';
+  n4  uuid := '29292929-0000-4000-8000-000000000004';
+  n5  uuid := '29292929-0000-4000-8000-000000000005';
+  g1  uuid := '29292929-1111-4000-8000-000000000001';
+  g2  uuid := '29292929-1111-4000-8000-000000000002';
+  g3  uuid := '29292929-1111-4000-8000-000000000003';
+  g4  uuid := '29292929-1111-4000-8000-000000000004';
+  h   uuid := gen_random_uuid();
+  a1  uuid := gen_random_uuid(); a2 uuid := gen_random_uuid(); a3 uuid := gen_random_uuid(); a4 uuid := gen_random_uuid();
+  e1  uuid := gen_random_uuid(); e2 uuid := gen_random_uuid(); e3 uuid := gen_random_uuid(); e4 uuid := gen_random_uuid(); e5 uuid := gen_random_uuid();
+  c1  uuid := gen_random_uuid();
+  ad  text := 'https://fcm.googleapis.com/fcm/send/neu-';
+  k   text := repeat('A', 87);
+  a   text := repeat('B', 22);
+  jetzt timestamp := date_trunc('minute', now() at time zone 'Europe/Berlin');
+  tag date := (now() at time zone 'Europe/Berlin')::date;
+  cu text; cv text; cw text; f text; r jsonb; x jsonb; m1 uuid; m2 uuid; m3 uuid; i integer; fp jsonb; bald timestamp;
+begin
+  perform pg_temp.als_neu(1);
+  perform homebase.create_household(h, 'Neues');
+  cu := homebase.create_invitation(h, 'member', 7, null) ->> 'code';
+  cv := homebase.create_invitation(h, 'guest', 7, null) ->> 'code';
+  cw := homebase.create_invitation(h, 'member', 7, null) ->> 'code';
+  perform homebase.push_register(ad || '1', k, a, true);
+  perform pg_temp.als_neu(2);
+  perform homebase.push_register(ad || '2', k, a, true);
+  perform homebase.accept_invitation(cu, 'Kim');
+  perform pg_temp.pruefe(pg_temp.neues() = '1:member', '519 Beitritt: nur die anderen erfahren es');
+  perform pg_temp.als_neu(3);
+  perform homebase.accept_invitation(cv, 'Robin');
+  perform pg_temp.pruefe(pg_temp.neues() = '1:member 2:member', '520 auch der nächste Beitritt');
+  select id into m1 from homebase.household_members where household_id = h and user_id = n1;
+  select id into m2 from homebase.household_members where household_id = h and user_id = n2;
+  select id into m3 from homebase.household_members where household_id = h and user_id = n3;
+
+  -- Gesperrt für App und Besucher, Merkzettel auch für den Server
+  foreach f in array array['select count(*) from homebase_private.push_news', 'select count(*) from homebase_private.push_reminded', 'select homebase.push_start(''x'')',
+      'select homebase_private.push_start(''x'')', 'select homebase.push_claim(''' || n1 || ''', now(), ''[]'')', 'select homebase_private.push_claim(''' || n1 || ''', now(), ''[]'')',
+      'select homebase.push_release(''' || n1 || ''', now(), true, true)', 'select homebase_private.push_release(''' || n1 || ''', now(), true, true)',
+      'select homebase.push_read_now(''' || g1 || ''', localtimestamp, ''[]'')', 'select * from homebase_private.push_news_due()', 'select * from homebase_private.push_reminder_due()',
+      'select homebase_private.push_note(''' || n1 || ''', ''' || h || ''', ''task'', ''' || h || ''', null, false, null, null, null)'] loop
+    foreach cv in array array['authenticated', 'anon'] loop
+      begin
+        perform set_config('role', cv, true);
+        execute f;
+        raise exception 'FEHLER: 521 % darf %', cv, f;
+      exception when insufficient_privilege then null;
+      end;
+    end loop;
+  end loop;
+  foreach f in array array['select count(*) from homebase_private.push_news', 'select count(*) from homebase_private.push_reminded', 'select * from homebase_private.push_news_due()'] loop
+    begin
+      perform pg_temp.als_server();
+      execute f;
+      raise exception 'FEHLER: 522 der Server darf %', f;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  execute 'reset role';
+  perform pg_temp.pruefe((select bool_and(relrowsecurity) from pg_class where oid in ('homebase_private.push_news'::regclass, 'homebase_private.push_reminded'::regclass)), '523 RLS an');
+
+  -- Aufgaben: zugeteilt ja, für sich selbst, privat, ohne Gerät und „reihum“ nein
+  perform pg_temp.als_neu(1);
+  insert into homebase.tasks (id, household_id, title, assigned_to) values (a1, h, 'Fahrrad', m2);
+  perform pg_temp.pruefe(pg_temp.neues() = '2:task', '524 zugeteilt');
+  perform pg_temp.als_neu(1);
+  insert into homebase.tasks (id, household_id, title, assigned_to) values (a2, h, 'Eigene', m1), (a3, h, 'Fuer Robin', m3), (a4, h, 'Niemand', null);
+  insert into homebase.tasks (id, household_id, title, visibility) values (gen_random_uuid(), h, 'Privat', 'private');
+  perform pg_temp.pruefe(pg_temp.neues() = '', '525 eigene, nicht zugeteilte, private und ohne Gerät: nichts');
+  perform pg_temp.als_neu(1);
+  update homebase.tasks set title = 'Fahrrad aufpumpen', updated_at = now() + interval '1 second' where id = a1;
+  perform pg_temp.pruefe(pg_temp.neues() = '', '526 anderer Titel ist nichts Neues');
+  perform pg_temp.als_neu(1);
+  update homebase.tasks set assigned_to = m2, updated_at = now() + interval '1 second' where id = a4;
+  perform pg_temp.pruefe(pg_temp.neues() = '2:task', '527 nachträglich zugeteilt');
+  perform pg_temp.als_neu(1);
+  update homebase.tasks set due_on = tag, recurrence = 'FREQ=DAILY', rotation = array[m1, m2], assigned_to = m1, updated_at = now() + interval '2 seconds' where id = a4;
+  update homebase.tasks set due_on = tag + 1, assigned_to = m2, updated_at = now() + interval '3 seconds' where id = a4;
+  perform pg_temp.pruefe(pg_temp.neues() = '', '528 „reihum“ rückt still weiter');
+  -- Upsert wie aus der App, erst neu, dann vorhanden
+  perform pg_temp.als_neu(1);
+  insert into homebase.tasks (id, household_id, title, assigned_to, updated_at) values (a2, h, 'Eigene', m2, now() + interval '4 seconds')
+    on conflict (id) do update set title = excluded.title, assigned_to = excluded.assigned_to, updated_at = excluded.updated_at;
+  perform pg_temp.pruefe(pg_temp.neues() = '2:task', '529 Hochladen einer vorhandenen Aufgabe');
+
+  -- Termine: nur mit mir, neu oder verlegt
+  perform pg_temp.als_neu(1);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, start_time, participants, location) values
+    (e1, h, 'Zahnarzt', tag + 3, tag + 3, '09:00', array[m1, m2], 'Praxis'), (e2, h, 'Ohne Personen', tag + 3, tag + 3, null, '{}', null), (e3, h, 'Vorbei', tag - 9, tag - 9, null, array[m2], null);
+  perform pg_temp.pruefe(pg_temp.neues() = '2:event', '530 neuer Termin: nur die anderen Beteiligten, nichts Vergangenes');
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set title = 'Zahnarzt Kim', location = 'Hof', end_time = '10:00', updated_at = now() + interval '1 second' where id = e1;
+  perform pg_temp.pruefe(pg_temp.neues() = '', '531 anderer Titel, Ort, Ende: nichts');
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set start_time = '09:30', updated_at = now() + interval '2 seconds' where id = e1;
+  perform pg_temp.pruefe(pg_temp.neues() = '2:event:verlegt', '532 andere Uhrzeit');
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set participants = array[m2], updated_at = now() + interval '1 second' where id = e2;
+  perform pg_temp.pruefe(pg_temp.neues() = '2:event', '533 nachträglich dazugenommen');
+  perform pg_temp.als_neu(2);
+  update homebase.calendar_events set starts_on = tag + 4, ends_on = tag + 4, updated_at = now() + interval '3 seconds' where id = e1;
+  perform pg_temp.pruefe(pg_temp.neues() = '1:event:verlegt', '534 verlegt Kim ihn, erfährt es nur die andere Person');
+  perform pg_temp.als_neu(1);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, start_time, recurrence, participants) values (e4, h, 'Training', tag, tag, '18:00', 'FREQ=DAILY', array[m2]);
+  perform pg_temp.neues();
+  perform pg_temp.als_neu(1);
+  insert into homebase.calendar_event_changes (id, household_id, event_id, original_on, title, starts_on, ends_on, start_time, participants) values (c1, h, e4, tag + 1, 'Training lang', tag + 1, tag + 1, '18:00', array[m2]);
+  perform pg_temp.pruefe(pg_temp.neues() = '', '535 einzelner Tag mit anderem Titel: nichts');
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_event_changes set starts_on = tag + 2, ends_on = tag + 2, updated_at = now() + interval '1 second' where id = c1;
+  perform pg_temp.pruefe(pg_temp.neues() = '2:event:verlegt:tag', '536 einzelner Tag verlegt');
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_event_changes set cancelled = true, updated_at = now() + interval '2 seconds' where id = c1;
+  update homebase.calendar_events set deleted_at = now(), updated_at = now() + interval '5 seconds' where id = e1;
+  perform pg_temp.pruefe(pg_temp.neues() = '', '537 abgesagt oder gelöscht: nichts');
+
+  -- Ausgeschaltet, Haushalt abgeschaltet, und: ein Fehler beim Merken hält das Speichern nie auf
+  perform pg_temp.als_neu(2);
+  insert into homebase.push_settings (news_on) values (false);
+  perform pg_temp.pruefe((select quiet_on and quiet_from = '22:00' and quiet_to = '07:00' from homebase.push_settings), '538 Ruhezeit ist vorbelegt');
+  perform pg_temp.als_neu(1);
+  insert into homebase.tasks (id, household_id, title, assigned_to) values (gen_random_uuid(), h, 'Aus', m2);
+  perform pg_temp.pruefe(pg_temp.neues() = '', '539 ausgeschaltet');
+  perform pg_temp.als_neu(2);
+  update homebase.push_settings set news_on = true, muted_households = array[h];
+  perform pg_temp.als_neu(1);
+  insert into homebase.tasks (id, household_id, title, assigned_to) values (gen_random_uuid(), h, 'Stumm', m2);
+  perform pg_temp.pruefe(pg_temp.neues() = '', '540 Haushalt abgeschaltet');
+  update homebase.push_settings set muted_households = '{}' where user_id = n2;
+  alter table homebase_private.push_news add constraint test_kaputt check (kind = 'nie') not valid;
+  perform pg_temp.als_neu(1);
+  insert into homebase.tasks (id, household_id, title, assigned_to) values (a3, h, 'Trotzdem', m2) on conflict (id) do update set title = excluded.title, assigned_to = excluded.assigned_to, updated_at = now() + interval '1 second';
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, participants) values (e5, h, 'Trotzdem', tag + 1, tag + 1, array[m2]);
+  update homebase.calendar_event_changes set cancelled = false, starts_on = tag + 3, ends_on = tag + 3, updated_at = now() + interval '3 seconds' where id = c1;
+  perform pg_temp.als_neu(5);
+  perform homebase.accept_invitation(cw, 'Alex');
+  execute 'reset role';
+  perform pg_temp.pruefe((select title = 'Trotzdem' from homebase.tasks where id = a3) and exists (select 1 from homebase.calendar_events where id = e5)
+    and (select starts_on = tag + 3 from homebase.calendar_event_changes where id = c1)
+    and exists (select 1 from homebase.household_members where household_id = h and user_id = n5) and not exists (select 1 from homebase_private.push_news where user_id in (n1, n2)),
+    '541 gespeichert wird auch, wenn das Merken scheitert');
+  alter table homebase_private.push_news drop constraint test_kaputt;
+
+  -- Wann wird Neues verschickt? Nach 3 Minuten, nicht in der Ruhezeit (auch über Mitternacht)
+  perform pg_temp.als_neu(1);
+  update homebase.tasks set assigned_to = null, updated_at = now() + interval '5 seconds' where id in (a1, a2);
+  update homebase.tasks set assigned_to = m2, updated_at = now() + interval '6 seconds' where id in (a1, a2);
+  execute 'reset role';
+  update homebase.push_settings set quiet_on = false where user_id = n2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '542 noch keine 3 Minuten alt');
+  update homebase_private.push_news set created_at = now() - interval '4 minutes' where user_id = n2;
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '543 jetzt');
+  update homebase.push_settings set quiet_on = true, quiet_from = jetzt::time - interval '5 minutes', quiet_to = jetzt::time + interval '5 minutes' where user_id = n2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '544 in der Ruhezeit nicht');
+  update homebase.push_settings set quiet_from = jetzt::time + interval '5 minutes', quiet_to = jetzt::time - interval '5 minutes' where user_id = n2;
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '545 außerhalb schon');
+  update homebase.push_settings set quiet_from = jetzt::time + interval '10 minutes', quiet_to = jetzt::time + interval '5 minutes' where user_id = n2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '546 Ruhezeit über Mitternacht');
+  update homebase.push_settings set quiet_from = '12:00', quiet_to = '12:00' where user_id = n2;
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '547 gleiche Uhrzeiten = keine Ruhezeit');
+
+  -- Erinnerung: erlaubte Werte, wann sie fällig ist und für wen
+  perform pg_temp.pruefe((select bool_and(reminder_minutes is null) from homebase.calendar_events where household_id = h), '548 ohne Auswahl keine Erinnerung');
+  begin
+    update homebase.calendar_events set reminder_minutes = 5 where id = e5;
+    raise exception 'FEHLER: 549 andere Minuten';
+  exception when check_violation then null;
+  end;
+  perform pg_temp.pruefe(homebase_private.push_remind_at('2027-03-28', '18:30', 10::smallint) = '2027-03-28 18:20' and homebase_private.push_remind_at('2027-03-28', '00:05', 1440::smallint) = '2027-03-27 00:05'
+    and homebase_private.push_remind_at('2027-03-28', null, 1440::smallint) = '2027-03-27 18:00' and homebase_private.push_remind_at('2027-03-28', null, 0::smallint) = '2027-03-28 08:00'
+    and homebase_private.push_remind_at('2027-03-28', null, 60::smallint) = '2027-03-28 08:00', '550 Zeitpunkt der Erinnerung');
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_reminder_due() d where d.user_id in (n1, n2)), '551 niemand ist dran');
+  bald := jetzt + interval '8 minutes';
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set starts_on = bald::date, ends_on = bald::date, start_time = bald::time, reminder_minutes = 10, participants = '{}', updated_at = now() + interval '6 seconds' where id = e5;
+  execute 'reset role';
+  perform pg_temp.pruefe((select array_agg(d.user_id order by d.user_id) from homebase_private.push_reminder_due() d where d.user_id in (n1, n2, n3, n4, n5)) = array[n1, n2], '552 alle im Haushalt mit Gerät');
+  update homebase.push_settings set muted_kinds = '{calendar}' where user_id = n2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '553 Termine ausgeschaltet');
+  update homebase.push_settings set muted_kinds = '{}', quiet_from = '00:00', quiet_to = '23:59' where user_id = n2;
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '554 Erinnerungen kommen auch in der Ruhezeit');
+  update homebase.push_settings set quiet_on = false where user_id = n2;
+  bald := jetzt + interval '20 minutes';
+  update homebase.calendar_events set starts_on = bald::date, ends_on = bald::date, start_time = bald::time where id = e5;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '555 zu früh');
+  bald := jetzt - interval '25 minutes';
+  update homebase.calendar_events set starts_on = bald::date, ends_on = bald::date, start_time = bald::time where id = e5;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '556 mehr als 30 Minuten zu spät');
+  -- Serie: an jedem Tag zur selben Uhrzeit, bis sie endet. Ein verlegter Tag zählt mit seiner eigenen Zeit
+  bald := jetzt + interval '5 minutes';
+  update homebase.calendar_events set starts_on = bald::date - 20, ends_on = bald::date - 20, start_time = bald::time, recurrence = 'FREQ=DAILY' where id = e5;
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '557 Serie');
+  update homebase.calendar_events set recurrence = 'FREQ=DAILY;UNTIL=' || to_char(tag - 3, 'YYYYMMDD') where id = e5;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '558 beendete Serie');
+  update homebase.calendar_events set reminder_minutes = 10, start_time = jetzt::time + interval '3 hours' where id = e4;
+  update homebase.calendar_event_changes set starts_on = bald::date, ends_on = bald::date, start_time = bald::time where id = c1;
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_reminder_due() d where d.user_id = n2), '559 verlegter Tag');
+  -- Private Erinnerung nur für die eigene Person
+  update homebase.calendar_events set reminder_minutes = null where id = e4;
+  perform pg_temp.als_neu(1);
+  insert into homebase.calendar_events (id, household_id, title, starts_on, ends_on, start_time, reminder_minutes, visibility) values (c1, h, 'Geheim', bald::date, bald::date, bald::time, 10, 'private');
+  execute 'reset role';
+  perform pg_temp.pruefe((select array_agg(d.user_id) from homebase_private.push_reminder_due() d where d.user_id in (n1, n2, n3, n5)) = array[n1], '560 private Erinnerung nur für mich');
+
+  -- Zeitgeber: stößt auch dafür an, räumt auf
+  delete from homebase_private.push_news where user_id = n2 and kind = 'event';      -- vom Verlegen eben
+  insert into homebase_private.push_news (user_id, household_id, kind, ref, moved) values (n4, h, 'task', a1, false);
+  insert into homebase_private.push_news (user_id, household_id, kind, ref, moved, created_at) values (n1, h, 'task', a4, false, now() - interval '25 hours');
+  delete from homebase_private.push_tickets;
+  insert into homebase_private.push_sent select distinct d.user_id, tag from homebase_private.push_devices d on conflict do nothing;      -- den Überblick hatten alle schon
+  perform homebase_private.push_tick();
+  perform pg_temp.pruefe((select count(*) from homebase_private.push_tickets) = 1, '561 Karte auch ohne Überblick');
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news where user_id = n4 or created_at < now() - interval '1 day'), '562 ohne Gerät und Altes ist weg');
+
+  -- Karte einlösen: wer, was, welche Geräte
+  cu := pg_temp.karte();
+  perform pg_temp.als_server();
+  begin
+    perform homebase.push_start(repeat('0', 64));
+    raise exception 'FEHLER: 563 falsche Karte';
+  exception when insufficient_privilege then null;
+  end;
+  r := homebase.push_start(cu);
+  begin
+    perform homebase.push_start(cu);
+    raise exception 'FEHLER: 564 nur einmal';
+  exception when insufficient_privilege then null;
+  end;
+  select e into x from jsonb_array_elements(r -> 'people') e where e ->> 'user' = n2::text;
+  perform pg_temp.pruefe(jsonb_array_length(x -> 'news') = 2 and not (x ->> 'remind')::boolean and x -> 'devices' -> 0 ->> 'endpoint' = ad || '2' and r ->> 'now' like to_char(jetzt, 'YYYY-MM-DD"T"HH24') || '%', '565 Kim: zwei Neuigkeiten');
+  select e into f from jsonb_array_elements(r -> 'people') e where e ->> 'user' = n1::text;
+  perform pg_temp.pruefe((f::jsonb ->> 'remind')::boolean and f::jsonb -> 'news' = '[]'::jsonb, '566 die andere Person: eine Erinnerung');
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '567 nicht noch einmal');
+  perform pg_temp.als_server();
+  perform homebase.push_release(n2, (r ->> 'taken')::timestamptz, false, true);
+  perform homebase.push_release(n1, (r ->> 'taken')::timestamptz, true, true);
+  execute 'reset role';
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '568 nur das Genannte wird freigegeben');
+  perform pg_temp.als_server();
+  perform homebase.push_release(n2, (r ->> 'taken')::timestamptz, true, false);
+  execute 'reset role';
+  perform pg_temp.pruefe(exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2), '569 neuer Versuch nach einer Störung');
+
+  -- Lesen als diese Person: nur, was noch stimmt und was sie sehen darf
+  perform pg_temp.als_server();
+  r := homebase.push_read_now(g2, jetzt, x -> 'news') -> 0;
+  perform pg_temp.pruefe(r ->> 'name' = 'Neues' and jsonb_array_length(r -> 'news') = 2 and r::text like '%Fahrrad aufpumpen%' and r::text not like '%Geheim%', '570 Titel, aber nichts Privates von anderen');
+  perform pg_temp.pruefe(current_user = 'service_role' and (select auth.uid()) is null, '571 danach wieder der Server');
+  r := homebase.push_read_now(g1, jetzt, x -> 'news') -> 0;
+  perform pg_temp.pruefe(r -> 'news' = '[]'::jsonb and r::text like '%Geheim%' and r::text like '%"reminder_minutes": 10%', '572 was Kim zugeteilt ist, gehört nicht zu mir; mein Privates schon');
+  perform pg_temp.pruefe(homebase.push_read_now(g4, jetzt, x -> 'news') = '[]'::jsonb or homebase.push_read_now(g4, jetzt, x -> 'news')::text not like '%Fahrrad%', '573 Fremde bekommen nichts');
+  perform pg_temp.pruefe(homebase.push_read_now(gen_random_uuid(), jetzt, '[]') is null, '574 unbekannte Anmeldung');
+  perform pg_temp.als_neu(1);
+  update homebase.tasks set assigned_to = m1, updated_at = now() + interval '8 seconds' where id = a1;
+  update homebase.tasks set deleted_at = now(), updated_at = now() + interval '8 seconds' where id = a2;
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(homebase.push_read_now(g2, jetzt, x -> 'news') -> 0 -> 'news' = '[]'::jsonb, '575 inzwischen gelöscht oder anders zugeteilt: nichts');
+  -- Termin, einzelner Tag und Beitritt
+  x := jsonb_build_array(jsonb_build_object('household_id', h, 'kind', 'event', 'ref', e2, 'day', null, 'moved', false, 'actor', n1),
+    jsonb_build_object('household_id', h, 'kind', 'event', 'ref', e4, 'day', tag + 1, 'moved', true, 'actor', n4),
+    jsonb_build_object('household_id', h, 'kind', 'member', 'ref', m3, 'day', null, 'moved', false, 'actor', n3),
+    jsonb_build_object('household_id', gen_random_uuid(), 'kind', 'event', 'ref', e2, 'day', null, 'moved', false, 'actor', n1));
+  r := homebase.push_read_now(g2, jetzt, x) -> 0 -> 'news';
+  perform pg_temp.pruefe(jsonb_array_length(r) = 3 and r -> 0 ->> 'title' = 'Ohne Personen' and r -> 1 ->> 'title' = 'Training lang' and (r -> 1 ->> 'moved')::boolean and r -> 1 ->> 'by' is null
+    and r -> 2 ->> 'title' = 'Robin', '576 in der Reihenfolge, Name nur von Mitgliedern');
+  perform pg_temp.pruefe(homebase.push_read_now(g1, jetzt, x) -> 0 -> 'news' -> 0 ->> 'title' = 'Robin', '577 Termine ohne mich nennt die Meldung nicht');
+
+  -- Erinnerung übernehmen: je Beginn einmal
+  x := jsonb_build_array(jsonb_build_object('event_id', e5, 'starts_at', '2027-01-12T18:30'));
+  perform pg_temp.pruefe(homebase.push_claim(n2, now(), x) = x and homebase.push_claim(n2, now(), x) = '[]'::jsonb and homebase.push_claim(n1, now() - interval '1 second', x) = x, '578 je Person und Beginn einmal');
+  perform pg_temp.pruefe(homebase.push_claim(n2, now(), jsonb_build_array(jsonb_build_object('event_id', e5, 'starts_at', '2027-01-12T19:00'))) <> '[]'::jsonb, '579 verlegt: noch einmal');
+  perform homebase.push_release(n2, now(), false, true);
+  perform pg_temp.pruefe(homebase.push_claim(n2, now(), x) = x and homebase.push_claim(n1, now(), x) = '[]'::jsonb, '580 freigegeben wird nur die eigene');
+
+  -- Rückgängig, zurückgesetzte Tage, Erledigtes und Vergangenes
+  perform pg_temp.neues();
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set starts_on = tag + 5, ends_on = tag + 5, updated_at = now() + interval '9 seconds' where id = e2;
+  execute 'reset role';
+  x := (select jsonb_agg(to_jsonb(n)) from homebase_private.push_news n where n.user_id = n2);
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(homebase.push_read_now(g2, jetzt, x) -> 0 -> 'news' -> 0 ->> 'starts_on' = (tag + 5)::text and homebase.push_read_now(g2, jetzt + interval '30 days', x) -> 0 -> 'news' = '[]'::jsonb, '581 verlegt: der neue Tag, aber nicht mehr, wenn er vorbei ist');
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set starts_on = tag + 3, ends_on = tag + 3, updated_at = now() + interval '10 seconds' where id = e2;
+  execute 'reset role';
+  x := (select jsonb_agg(to_jsonb(n)) from homebase_private.push_news n where n.user_id = n2);
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(jsonb_array_length(x) = 1 and homebase.push_read_now(g2, jetzt, x) -> 0 -> 'news' = '[]'::jsonb, '582 verlegt und rückgängig: nichts');
+  perform pg_temp.neues();
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_event_changes set deleted_at = now(), updated_at = now() + interval '9 seconds' where id = c1;
+  execute 'reset role';
+  x := (select jsonb_agg(to_jsonb(n)) from homebase_private.push_news n where n.user_id = n2);
+  perform pg_temp.als_server();
+  r := homebase.push_read_now(g2, jetzt, x) -> 0 -> 'news';
+  perform pg_temp.pruefe(jsonb_array_length(r) = 1 and r -> 0 ->> 'title' = 'Training' and (r -> 0 ->> 'moved')::boolean and r -> 0 ->> 'starts_on' = (tag + 1)::text, '583 verlegter Tag wieder wie die Serie');
+  perform pg_temp.neues();
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_event_changes set deleted_at = null, updated_at = now() + interval '10 seconds' where id = c1;
+  perform pg_temp.neues();
+  perform pg_temp.als_neu(1);
+  update homebase.calendar_events set title = 'Training neu', updated_at = now() + interval '11 seconds' where id = e4;
+  update homebase.calendar_event_changes set deleted_at = now(), updated_at = now() + interval '11 seconds' where id = c1;
+  update homebase.calendar_events set title = 'Training', updated_at = now() + interval '12 seconds' where id = e4;
+  update homebase.calendar_event_changes set deleted_at = null, updated_at = now() + interval '12 seconds' where id = c1;
+  perform pg_temp.pruefe(pg_temp.neues() = '', '584 fällt der Tag mit der Serie weg oder kommt mit ihr zurück: nichts');
+  perform pg_temp.als_neu(1);
+  update homebase.tasks set assigned_to = m2, updated_at = now() + interval '9 seconds' where id = a1;
+  insert into homebase.task_completions (id, household_id, task_id, due_on, completed_at, completed_by) values (gen_random_uuid(), h, a1, tag - 7, now(), m1);
+  execute 'reset role';
+  x := (select jsonb_agg(to_jsonb(n)) from homebase_private.push_news n where n.user_id = n2);
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(jsonb_array_length(homebase.push_read_now(g2, jetzt, x) -> 0 -> 'news') = 1, '585 offene Aufgabe, auch mit Häkchen aus der Zeit, als sie sich wiederholte');
+  perform pg_temp.als_neu(1);
+  insert into homebase.task_completions (id, household_id, task_id, completed_at, completed_by) values (gen_random_uuid(), h, a1, now(), m1);
+  perform pg_temp.als_server();
+  perform pg_temp.pruefe(homebase.push_read_now(g2, jetzt, x) -> 0 -> 'news' = '[]'::jsonb, '586 schon erledigt: nichts');
+
+  -- Abgelaufene Anmeldung, zweiter Faktor, Konto löschen
+  execute 'reset role';
+  update homebase_private.push_news set created_at = now() - interval '4 minutes', sent_at = null where user_id = n2;
+  update auth.sessions set not_after = now() - interval '1 second' where id = g2;
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news_due() d where d.user_id = n2) and homebase.push_read_now(g2, jetzt, '[]') is null, '587 abgelaufene Anmeldung bekommt nichts');
+  update auth.sessions set not_after = null where id = g2;
+  insert into homebase_private.push_reminded values (n2, e5, '2027-01-13', now()) on conflict do nothing;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  fp := pg_temp.abdruck(array[h], n2);
+  perform homebase_private.delete_account(n2);
+  insert into homebase_private.push_sent select distinct d.user_id, tag from homebase_private.push_devices d on conflict do nothing;
+  perform homebase_private.push_tick();
+  perform pg_temp.pruefe(not exists (select 1 from homebase_private.push_news where user_id = n2) and not exists (select 1 from homebase_private.push_reminded where user_id = n2)
+    and exists (select 1 from homebase_private.push_reminded where user_id = n1), '588 Konto löschen nimmt alles mit, spätestens beim nächsten Lauf');
+  perform pg_temp.pruefe(fp = pg_temp.abdruck(array[h], n2), '589 und sonst nichts');
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+select 'Alle 589 Rechte-Tests bestanden' as ergebnis;
 
 rollback;

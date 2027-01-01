@@ -243,7 +243,11 @@ du eine neue Phase beginnst.
   Verhalten in ARCHITEKTUR.md „Benachrichtigungen“). **`0028_push` angewendet** (Probelauf in einem Durchgang **518/518**, Rückweg `supabase/notfall/0028_zuruecksetzen.sql` komplett geprobt, Text byte-gleich mit der Datei, alles Vorhandene vorher und
   nachher gleich, Advisors ohne neue Befundarten). Serverfunktion **`homebase-push` veröffentlicht** (Version 1, `verify_jwt` aus, prüft selbst; ohne Anmeldung, mit geratener Karte und von fremder Herkunft abgewiesen). Zeitplan läuft alle 5 Minuten fehlerfrei.
   App: `src/shared/push/`, `src/app/push/` („Dein Tag“, `#/heute`), `public/push-sw.js`, Einstellungen → Meldungen aufs Gerät. `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1335 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten
-  und nachgestellten Meldungen, voller Prüfagent (Befunde behoben, nachgeprüft). Echte Meldungen und das Antippen testet der Nutzer. **Danach Schritt 2 (`0029`): Termin-Erinnerungen, Haushalts-Meldungen, Ruhezeit.**
+  und nachgestellten Meldungen, voller Prüfagent (Befunde behoben, nachgeprüft). Echte Meldungen und das Antippen testet der Nutzer. Vom Nutzer auf Samsung, iPad und PC getestet (2027-01-01).
+  **▶ Block H, Schritt 2 (Termin-Erinnerungen, Neues aus dem Haushalt, Ruhezeit): gebaut, NICHT hochgeladen** (2027-01-01). `0029`: Probelauf in einem Durchgang **589/589**, Rückweg geprobt, **noch nicht angewendet**; neue Fassung von `homebase-push`
+  (Version 2) **noch nicht veröffentlicht**. Wunsch des Nutzers: alles zusammen nach seiner Freigabe, vorher Bescheid sagen (Supabase-Fenster am PC). Reihenfolge: `0029` → Serverfunktion → Hochladen, direkt nacheinander.
+  App: Feld „Erinnerung“ im Termin, Ruhezeit und „Neues aus dem Haushalt“ in den Einstellungen, `shared/push/HouseholdGate.tsx`. `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1349 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline)
+  mit erfundenen Konten, Prüfagent (Befunde behoben, nachgeprüft). Verhalten in ARCHITEKTUR.md „Benachrichtigungen, Schritt 2“.
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:

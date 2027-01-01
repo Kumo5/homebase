@@ -370,6 +370,129 @@ const inTab = (tasks, tab) => tasks.filter((task) => tabOf(task) === tab);
 function tileTasks(open, today) {
 	return open.filter((t) => t.due_on && t.due_on <= today && (t.mine || !t.assignee)).sort(compareTasks);
 }
+// src/modules/calendar/data/filter.ts
+/**
+* Gehört der Termin zu dieser Person? Ohne eingetragene Person bleibt er sichtbar, weil er alle betreffen kann; wer nicht
+* mehr dabei ist, zählt nicht. „Nur für mich“ gehört immer zu mir.
+*/
+function eventMatches(item, person, active) {
+	if (item.event.visibility === "private") return person.isMe;
+	const present = item.participants.filter((id) => active.has(id));
+	return !present.length || present.includes(person.id);
+}
+// src/modules/calendar/data/reminder.ts
+/** Wann erinnert wird, „2027-01-12T18:20“ in deutscher Uhrzeit. Dieselbe Regel wie homebase_private.push_remind_at (0029) */
+function remindAt({ starts_on, start_time }, minutes) {
+	if (!start_time) return minutes === 1440 ? `${addDays(starts_on, -1)}T18:00` : `${starts_on}T08:00`;
+	const total = Number(start_time.slice(0, 2)) * 60 + Number(start_time.slice(3, 5)) - minutes;
+	const ofDay = (total % 1440 + 1440) % 1440;
+	return `${addDays(starts_on, Math.floor(total / 1440))}T${String(Math.floor(ofDay / 60)).padStart(2, "0")}:${String(ofDay % 60).padStart(2, "0")}`;
+}
+// src/app/push/now.ts
+/** So spät darf eine Erinnerung noch kommen, falls ein Lauf ausfiel (wie push_reminder_due in 0029) */
+const LATE_MINUTES = 30;
+const SHORT_MAX = 80;
+const clock = (time) => time.slice(0, 5).replace(/^0/, "");
+const short = (text) => [...text].length > SHORT_MAX ? `${[...text].slice(0, 79).join("")}…` : text;
+const inHousehold = (page, id) => `${page}${page.includes("?") ? "&" : "?"}haushalt=${id}`;
+function minutesBetween(from, to) {
+	const ofDay = (at) => Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16));
+	return daysBetween(from.slice(0, 10), to.slice(0, 10)) * 1440 + ofDay(to) - ofDay(from);
+}
+/** Alle Erinnerungen, die jetzt fällig sind. `now` in deutscher Uhrzeit, „2027-01-12T18:20“ */
+function reminders(households, userId, now, detailed) {
+	const today = now.slice(0, 10);
+	return households.flatMap((h) => {
+		const active = new Set(h.members.filter((m) => m.role !== "guest").map((m) => m.id));
+		const me = h.members.find((m) => m.isMe);
+		if (!me) return [];
+		return occurrencesIn(calendarRows(h.events, h.changes, userId), addDays(today, -1), addDays(today, 1)).flatMap((o) => {
+			const minutes = o.event.reminder_minutes;
+			if (minutes == null || !eventMatches(o, me, active)) return [];
+			const late = minutesBetween(remindAt(o, minutes), now);
+			if (late < 0 || late >= LATE_MINUTES) return [];
+			const at = o.start_time ? ` um ${clock(o.start_time)}` : "";
+			const when = o.starts_on === today ? "Heute" : o.starts_on === addDays(today, 1) ? "Morgen" : shortDay(o.starts_on);
+			return [{
+				event_id: o.event.id,
+				starts_at: `${o.starts_on}T${o.start_time ?? "00:00"}`,
+				title: detailed ? `${short(o.title)}${at}` : `Termin ${when.toLowerCase()}${at}`,
+				body: detailed ? [when, o.location && short(o.location)].filter(Boolean).join(", ") : "",
+				page: inHousehold(`/kalender?termin=${o.event.id}&tag=${o.originalOn}`, h.household_id),
+				tag: `termin-${o.key}`,
+				ttl: o.start_time && minutes < 1440 ? 3600 : 21600
+			}];
+		});
+	});
+}
+const groupOf = (n) => n.kind === "event" && n.moved ? "moved" : n.kind;
+const GROUPS = {
+	task: {
+		sign: "✅",
+		one: "Neue Aufgabe für dich",
+		more: "neue Aufgaben für dich",
+		page: "/aufgaben"
+	},
+	event: {
+		sign: "📅",
+		one: "Neuer Termin mit dir",
+		more: "neue Termine mit dir",
+		page: "/kalender"
+	},
+	moved: {
+		sign: "🕐",
+		one: "Termin verlegt",
+		more: "Termine verlegt",
+		page: "/kalender"
+	},
+	member: {
+		sign: "👋",
+		one: "Neu im Haushalt",
+		more: "neu im Haushalt",
+		page: "/"
+	}
+};
+function newsText(n, household) {
+	if (n.kind === "member") return `${n.title ?? "Jemand"} ist jetzt in „${household}“`;
+	if (n.kind === "task" || !n.starts_on) return n.title ?? "";
+	const when = [n.series ? "" : shortDay(n.starts_on), n.start_time ? `${n.series ? "" : "um "}${clock(n.start_time)}` : ""].filter(Boolean).join(" ");
+	return when ? `${n.title} (${when})` : n.title ?? "";
+}
+function pageOf(n) {
+	if (n.kind === "task") return n.cleaning ? `/putzplan?ansicht=bereiche&aufgabe=${n.id}` : `/aufgaben?ansicht=alle&aufgabe=${n.id}`;
+	if (n.kind === "event") return `/kalender?termin=${n.id}${n.day || n.starts_on ? `&tag=${n.day ?? n.starts_on}` : ""}`;
+	return GROUPS.member.page;
+}
+/** Eine Meldung für alles Neue; null = nichts davon stimmt noch */
+function newsMessage(households, detailed) {
+	const all = households.flatMap((h) => h.news.filter((n) => !n.day || !h.news.some((s) => s.id === n.id && !s.day)).map((n) => ({
+		n,
+		household: h
+	})));
+	if (!all.length) return null;
+	const groups = Object.keys(GROUPS).map((key) => ({
+		...GROUPS[key],
+		key,
+		items: all.filter(({ n }) => groupOf(n) === key)
+	})).filter((g) => g.items.length);
+	const title = groups.map((g) => g.items.length === 1 ? g.one : `${g.items.length} ${g.more}`).join(" · ");
+	const body = groups.map((g) => {
+		const names = new Set(g.items.map(({ n }) => n.by));
+		const by = g.key !== "member" && names.size === 1 ? [...names][0] : null;
+		return line({
+			sign: [groups.length > 1 ? g.sign : "", by ? `${by}:` : ""].filter(Boolean).join(" "),
+			items: g.items.map(({ n, household }) => newsText(n, household.name))
+		}).trim();
+	});
+	const where = new Set(all.map(({ household }) => household.household_id));
+	const pages = new Set(groups.map((g) => g.page));
+	const page = all.length === 1 ? pageOf(all[0].n) : pages.size === 1 ? [...pages][0] : "/";
+	return {
+		title,
+		body: detailed ? body.join("\n") : "",
+		page: where.size === 1 ? inHousehold(page, [...where][0]) : page
+	};
+}
 // src/app/push/day.ts
 const LINES_MAX = 4;
 /** So viel passt auf dem Handy in eine Zeile */
@@ -464,4 +587,4 @@ function dayMessage(households, userId, day, muted, detailed) {
 		body: list.slice(0, LINES_MAX).map(line).join("\n") + rest
 	};
 }
-export { dayMessage };
+export { dayMessage, line, newsMessage, reminders, shortDay };

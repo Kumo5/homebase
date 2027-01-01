@@ -956,7 +956,7 @@ zeigen. Platzrechnung als reine Funktion mit Tests, am PC und auf Handy/iPad die
 
 **Haken:** Großes zeigt mehr für andere, die mit draufschauen (Notiztext, Beträge), nur nach eigener Wahl. Mit mehreren großen Widgets muss man scrollen. Bei 3 und 5 pro Reihe passen zwei mittlere nicht nebeneinander.
 
-### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan mit den Empfehlungen A bis D und neuem Überblick **bestätigt am 2027-01-01**; Schritt 1 umgesetzt am 2027-01-01; Vorschau `docs/vorschau-push.html`)
+### 6.12 Push-Benachrichtigungen (Block H im Fahrplan; Plan mit den Empfehlungen A bis D und neuem Überblick **bestätigt am 2027-01-01**; Schritt 1 umgesetzt am 2027-01-01, vom Nutzer getestet; Schritt 2 gebaut, noch nicht live; Vorschau `docs/vorschau-push.html`)
 **Grundsatz:** Es kommt nichts, bis man es auf einem Gerät selbst einschaltet. Ist nichts los, kommt auch keine Meldung.
 
 **Was kommt an**
@@ -1003,6 +1003,9 @@ D) Alle Arten sind nach dem Einschalten an, nur Finanzen aus.
 
 **Grenzen:** Braucht Internet; was nur offline eingetragen ist, kennt der Server nicht. Meldungen können etwa 5 Minuten später kommen, bei Samsung durch den Akku-Sparmodus auch mehr. iPad und iPhone nur mit der App auf dem Home-Bildschirm und
 ab iPadOS/iOS 16.4. Am PC nur, wenn der Browser läuft. Uhrzeiten gelten für Deutschland. Echte Meldungen kann nur der Nutzer auf seinen Geräten testen.
+
+**Grenzen von Schritt 2:** Absagen und Löschen melden sich nicht. Werden bei „reihum“ Termin und Person zugleich von Hand geändert, kommt nichts. Eine wiederhergestellte Aufgabe kann noch einmal als „Neue Aufgabe“ erscheinen. Eine Erinnerung zwischen
+2:00 und 2:30 in der Nacht zur Sommerzeit fällt aus. Die Erinnerung gilt für die ganze Serie, nicht für einzelne Tage.
 
 **Bewusst weggelassen:** Meldungen zur Einkaufsliste, mehrere Erinnerungen je Termin, Überblick am Vorabend, Erinnerung zur Uhrzeit einer Aufgabe, Zahl am App-Symbol, Abhaken direkt in der Meldung.
 

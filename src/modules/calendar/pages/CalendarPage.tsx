@@ -53,6 +53,7 @@ import {
   findOccurrence,
   lastShownDay,
   hasSingleChanges,
+  nearestOccurrence,
   plannedDay,
   type Occurrence,
 } from '../data/occurrences';
@@ -297,7 +298,12 @@ function CalendarContent() {
   const wantsNew = params.get('neu') === 'termin';
   useEffect(() => {
     if (!rows || (!openId && !wantsNew)) return;
-    if (openId) setOpen({ kind: 'details', eventId: openId, day: openDay ?? '' });
+    if (openId) {
+      // Genau dieser Tag der Serie fällt aus oder liegt jetzt anders: dann ihr nächster
+      const event = rows.events.find((e) => e.id === openId);
+      const near = event && !findOccurrence(rows, openId, openDay ?? '') ? nearestOccurrence(rows, event, today) : null;
+      setOpen({ kind: 'details', eventId: openId, day: near?.originalOn ?? openDay ?? '' });
+    }
     else if (canWrite) setOpen({ kind: 'form', mode: 'new', eventId: null, day: today, start: newEvent(today) });
     setParams(
       (prev) => {
@@ -334,6 +340,7 @@ function CalendarContent() {
       // Wer nicht mehr dabei ist, fällt weg
       participants: day.participants.filter((id) => active.has(id)),
       recurrence: scope === 'one' ? null : o.event.recurrence,
+      reminder_minutes: o.event.reminder_minutes ?? null,
       visibility: o.event.visibility,
     };
   };

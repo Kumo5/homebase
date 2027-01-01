@@ -70,7 +70,7 @@ export async function authorization(endpoint: string, keys: string, contact: str
 /** sent = angenommen · gone = Gerät gibt es nicht mehr · later = Zustelldienst gestört · refused = abgelehnt, ein neuer Versuch hilft nicht */
 export type Result = { state: 'sent' | 'gone' | 'later' | 'refused'; status: number };
 
-export async function send(device: Device, payload: string, keys: string, contact: string, call: typeof fetch = fetch): Promise<Result> {
+export async function send(device: Device, payload: string, keys: string, contact: string, call: typeof fetch = fetch, ttl = 6 * 3600): Promise<Result> {
   try {
     const response = await call(device.endpoint, {
       method: 'POST',
@@ -81,7 +81,7 @@ export async function send(device: Device, payload: string, keys: string, contac
         Authorization: await authorization(device.endpoint, keys, contact),
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
-        TTL: String(6 * 3600),
+        TTL: String(ttl),
         Urgency: 'high',
       },
       body: await encrypt(payload, device),

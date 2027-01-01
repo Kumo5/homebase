@@ -27,9 +27,10 @@ import {
   type EventForm as Form,
   type FormErrors,
 } from '../data/form';
+import { REMINDERS, shownReminder, type Reminder } from '../data/reminder';
 import { rhythmOf, type EventInput } from '../data/repository';
 import { EVENT_LOCATION_MAX, EVENT_NOTES_MAX, EVENT_TITLE_MAX, MIN_EVENT_DAY } from '../data/tables';
-import { fullDay, memberName } from './describe';
+import { fullDay, memberName, reminderText } from './describe';
 
 const chip =
   'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-4 py-2 text-[15px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
@@ -278,6 +279,28 @@ export function EventForm({
               ) : null}
             </>
           ) : null}
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-reminder`} className="text-[15px]">
+              {t('calendar.field.reminder')}
+            </Label>
+            <select
+              id={`${id}-reminder`}
+              value={form.reminder === null ? '' : shownReminder(form.reminder, form.allDay)}
+              onChange={(e) => patch({ reminder: e.target.value ? (Number(e.target.value) as Reminder) : null })}
+              aria-describedby={`${id}-reminder-hint`}
+              className={selectClass}
+            >
+              <option value="">{t('calendar.reminder.none')}</option>
+              {(form.allDay ? ([0, 1440] as const) : REMINDERS).map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {reminderText(minutes, form.allDay)}
+                </option>
+              ))}
+            </select>
+            <p id={`${id}-reminder-hint`} className="text-sm text-muted-foreground">
+              {t(shared && !form.onlyMe ? 'calendar.field.reminderHint' : 'calendar.field.reminderHintMe')}
+            </p>
+          </div>
         </div>
       )}
 

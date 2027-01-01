@@ -34,7 +34,7 @@ const LINE_MAX = 36;
 const ITEM_MAX = 80;
 
 const many = (count: number, one: string, more: string) => `${count} ${count === 1 ? one : more}`;
-const shortDay = (day: string) => `${Number(day.slice(8))}.${Number(day.slice(5, 7))}.`;
+export const shortDay = (day: string) => `${Number(day.slice(8))}.${Number(day.slice(5, 7))}.`;
 
 /** Was heute ansteht, immer in derselben Reihenfolge; leere Bereiche fehlen */
 function areas(households: readonly HouseholdDay[], userId: string, day: string): Area[] {
@@ -85,7 +85,7 @@ function areas(households: readonly HouseholdDay[], userId: string, day: string)
 }
 
 /** So viele Einträge, wie in eine Zeile passen (mindestens einer), der Rest als „+2 weitere“ */
-function line({ sign, items }: Area): string {
+export function line({ sign, items }: Pick<Area, 'sign' | 'items'>): string {
   const texts = items.map((text) => (text.length > ITEM_MAX ? `${text.slice(0, ITEM_MAX - 1)}…` : text));
   let shown = 1;
   const build = (n: number) => texts.slice(0, n).join(', ') + (n < texts.length ? ` +${texts.length - n} weitere` : '');
@@ -94,6 +94,9 @@ function line({ sign, items }: Area): string {
 }
 
 export type Message = { title: string; body: string };
+
+// Gehört zum selben Paket der Serverfunktion
+export { newsMessage, reminders } from './now';
 
 /** Text der Meldung; null = heute ist nichts los. `muted`: abgeschaltete Bereiche */
 export function dayMessage(households: readonly HouseholdDay[], userId: string, day: string, muted: readonly string[], detailed: boolean): Message | null {

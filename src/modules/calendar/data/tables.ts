@@ -55,6 +55,8 @@ const eventContent = {
   ends_on: endDay,
   /** Wiederholung als RRULE-Teilmenge (shared/recurrence) */
   recurrence: z.string().refine((value) => parseRecurrence(value) !== null).nullable(),
+  /** Erinnerung in Minuten vor dem Beginn (0029), gilt für die ganze Serie; leer = keine */
+  reminder_minutes: z.literal([0, 10, 60, 1440]).nullish(),
   /** Rest eines gemeinsamen Termins, den jemand privat gestellt hat (bleibt endgültig gelöscht, docs/SYNC.md 4b) */
   moved_to_private: z.boolean(),
 };

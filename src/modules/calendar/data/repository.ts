@@ -5,6 +5,7 @@ import { addDays, daysBetween } from '@/shared/lib/days';
 import { formatRecurrence, parseRecurrence } from '@/shared/recurrence/recurrence';
 import type { ColorName } from '@/shared/ui/colors';
 import { changedDay, changeId, isPlanned, plannedDay, type DayContent } from './occurrences';
+import type { Reminder } from './reminder';
 import { changeWriteSchema, EVENT_LOCATION_MAX, EVENT_TITLE_MAX, eventWriteSchema, type ChangeRow, type EventRow } from './tables';
 
 /**
@@ -27,7 +28,12 @@ export type DayInput = {
   participants: string[];
 };
 
-export type EventInput = DayInput & { recurrence: string | null; visibility: 'household' | 'private' };
+export type EventInput = DayInput & {
+  recurrence: string | null;
+  /** Erinnerung in Minuten vor dem Beginn, null = keine; gilt für die ganze Serie */
+  reminder_minutes: Reminder | null;
+  visibility: 'household' | 'private';
+};
 
 const clip = (text: string, max: number) => [...text].slice(0, max).join('');
 
@@ -54,6 +60,7 @@ export function cleanEvent(input: EventInput): EventInput {
     ...day,
     participants: input.visibility === 'private' ? [] : day.participants,
     recurrence: input.recurrence || null,
+    reminder_minutes: input.reminder_minutes,
     visibility: input.visibility,
   };
 }
@@ -156,6 +163,7 @@ export function updateEvent(
     const current: EventInput = {
       ...plannedDay(event, event.starts_on),
       recurrence: event.recurrence,
+      reminder_minutes: event.reminder_minutes ?? null,
       visibility: event.visibility,
     };
     const data = cleanEvent(base ? keepUntouched(current, cleanEvent(base), cleanEvent(input)) : input);

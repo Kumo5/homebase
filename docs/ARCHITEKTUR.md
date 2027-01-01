@@ -520,6 +520,16 @@ Schritte (Checkliste):
   iPhone und iPad wechseln die Adresse selbst, am Service Worker vorbei; das fängt `backCloses.ts` ab. Gewartet wird, bis das Blatt ganz zu ist, auch nach dem Speichern (z. B. beim Einladungscode). Lädt iPadOS die App dabei ganz neu,
   kann sie das nicht verhindern. Ziele außerhalb der App werden nie geöffnet.
 
+### Benachrichtigungen, Schritt 2: Erinnerungen, Neues, Ruhezeit (Block H, 2027-01-01)
+- **Texte** rechnet `src/app/push/now.ts` (`now.test.ts`), gepackt mit in `homebase-push/day.js`. Wer dort etwas ändert, muss die Serverfunktion neu veröffentlichen.
+- **Erinnerung:** `calendar_events.reminder_minutes` (0, 10, 60, 1440, leer = keine), Feld „Erinnerung“ im Termin unter „Wiederholung“. Sie gehört zur ganzen Serie; beim Ändern nur eines Tages steht sie deshalb nicht im Formular.
+  Ganztägig gibt es zwei Zeiten: 1440 = am Vortag um 18 Uhr, alles andere = am selben Tag um 8 Uhr (`calendar/data/reminder.ts`, dieselbe Regel wie `push_remind_at` in 0029). Beim Umschalten auf „Ganztägig“ und zurück bleibt die Wahl.
+  Termine von früher haben das Feld nicht; Öffnen und Speichern ohne Änderung schreibt es nicht nach (Test).
+- **Neues aus dem Haushalt** merkt sich die Datenbank beim Speichern (Trigger, nur Nummern) und verschickt es nach 3 bis 8 Minuten gesammelt. Der Text entsteht erst beim Verschicken mit den Rechten der empfangenden Person.
+- **Einstellungen:** Der Schalter „Termine“ gilt für Überblick und Erinnerungen. Ist der Überblick aus, bleiben nur „Termine“ und „Neues aus dem Haushalt“ stehen, weil die übrigen dann nichts bewirken. Die Ruhezeit hält nur Neues zurück.
+- **Haushalt in der Adresse:** Meldungen aus `now.ts` nennen ihn als `haushalt=<id>`. `shared/push/HouseholdGate.tsx` (im App-Rahmen) wechselt zuerst, gleicht ab (höchstens 8 Sekunden, wenn der
+  Eintrag noch fehlt, sonst 1), nimmt den Zusatz aus der Adresse und zeigt erst dann die Seite. Fehlt der Eintrag weiter, kommt ein Hinweis. Ein unbekannter Haushalt ändert nichts. Fällt der genannte Tag einer Serie aus, öffnet der Kalender ihren nächsten.
+
 ## 5. Wichtige Entscheidungen
 
 | # | Entscheidung | Begründung |

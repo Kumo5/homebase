@@ -2,6 +2,7 @@ import type { HouseholdMember } from '@/shared/household/households';
 import { LOCALE, t } from '@/shared/i18n';
 import { dayLabel, toDate } from '@/shared/lib/days';
 import { lastShownDay, type DayContent } from '../data/occurrences';
+import { shownReminder, type Reminder } from '../data/reminder';
 
 type When = Pick<DayContent, 'starts_on' | 'start_time' | 'ends_on' | 'end_time'>;
 
@@ -41,6 +42,12 @@ export function longWhen(item: When): string[] {
   const at = (day: string, time: string | null) => (time ? t('calendar.dayTime', { day: fullDay(day), time }) : fullDay(day));
   if (item.starts_on !== item.ends_on) return [at(item.starts_on, item.start_time), t('calendar.until', { day: at(item.ends_on, item.end_time) })];
   return [fullDay(item.starts_on), shortWhen(item, item.starts_on, item.starts_on)];
+}
+
+/** „1 Stunde vorher“, ganztägig „Am Vortag um 18:00“ */
+export function reminderText(minutes: Reminder, allDay: boolean): string {
+  const shown = shownReminder(minutes, allDay);
+  return t(allDay ? (shown === 1440 ? 'calendar.reminder.dayBefore' : 'calendar.reminder.sameDay') : `calendar.reminder.${shown}`);
 }
 
 export const memberName = (m: HouseholdMember) =>

@@ -44,6 +44,7 @@ import {
   type DayInput,
   type EventInput,
 } from './repository';
+import { shownReminder, type Reminder } from './reminder';
 import { calendarTables, eventSchema, type ChangeRow, type EventRow } from './tables';
 
 const ME = '11111111-1111-4111-8111-111111111111';
@@ -137,6 +138,7 @@ const input = (patch: Partial<EventInput> = {}): EventInput => ({
   color: 'blau',
   participants: [],
   recurrence: null,
+  reminder_minutes: null,
   visibility: 'household',
   ...patch,
 });
@@ -528,5 +530,38 @@ describe('Formular', () => {
     expect(formErrors({ ...form(), title: ' ', startTime: '' })).toEqual({ title: true, startTime: true });
     expect(formErrors(form({ ends_on: '2028-01-01' }))).toEqual({ tooLong: true });
     expect(formErrors({ ...form(), freq: 'DAILY', interval: '0', until: '2026-12-01' })).toEqual({ interval: true, until: true });
+  });
+});
+
+describe('Erinnerung (0029)', () => {
+  it('Öffnen und Speichern ohne Änderung fasst einen Termin von früher nicht an', async () => {
+    const { db, ctx } = await device();
+    const event = await createEvent(db, ctx, input(), NOW);
+    // Vor 0029 heruntergeladen: Das Feld fehlt ganz
+    await db.rows('calendar_events').toCollection().modify((row) => void delete row.reminder_minutes);
+    await db._outbox.clear();
+    const same = inputFromForm(formFromInput(input()));
+    await updateEvent(db, ctx, event.id, same, later(1), same);
+    expect(await db._outbox.count()).toBe(0);
+    await updateEvent(db, ctx, event.id, { ...same, reminder_minutes: 60 }, later(2), same);
+    expect((await eventRow(db, event.id)).reminder_minutes).toBe(60);
+    expect(await db._outbox.count()).toBe(1);
+  });
+
+  it('bleibt, wenn jemand nur den Titel ändert, und geht mit in die private Kopie', async () => {
+    const { db, ctx } = await device();
+    const event = await createEvent(db, ctx, input({ reminder_minutes: 10 }), NOW);
+    // Im offenen Formular stand noch „Keine“, inzwischen hat jemand 10 Minuten gewählt
+    await updateEvent(db, ctx, event.id, input({ title: 'Zahnarzt neu' }), later(1), input());
+    expect(await eventRow(db, event.id)).toMatchObject({ title: 'Zahnarzt neu', reminder_minutes: 10 });
+    const copy = await updateEvent(db, ctx, event.id, input({ title: 'Zahnarzt neu', reminder_minutes: 10, visibility: 'private' }), later(2));
+    expect(copy).toMatchObject({ visibility: 'private', reminder_minutes: 10 });
+  });
+
+  it('kennt ganztägig nur zwei Zeiten und behält beim Umschalten die Wahl', () => {
+    expect([0, 10, 60, 1440].map((m) => shownReminder(m as Reminder, true))).toEqual([0, 0, 0, 1440]);
+    expect(shownReminder(60, false)).toBe(60);
+    const form = formFromInput(input({ reminder_minutes: 60 }));
+    expect(inputFromForm(withAllDay(withAllDay(form, true), false)).reminder_minutes).toBe(60);
   });
 });

@@ -9,6 +9,7 @@ import {
   type Weekday,
 } from '@/shared/recurrence/recurrence';
 import type { ColorName } from '@/shared/ui/colors';
+import type { Reminder } from './reminder';
 import type { EventInput } from './repository';
 import { isEventDay, MAX_DURATION_DAYS } from './tables';
 
@@ -27,6 +28,7 @@ export type EventForm = {
   /** monatlich/jährlich: gewünschter Tag 1–31 (31 = im Februar der letzte) */
   monthDay: number;
   until: string;
+  reminder: Reminder | null;
   location: string;
   notes: string;
   color: ColorName;
@@ -58,6 +60,7 @@ export function newEvent(today: string, now = new Date(), day = today, atHour?: 
     color: 'blau',
     participants: [],
     recurrence: null,
+    reminder_minutes: null,
     visibility: 'household',
   };
 }
@@ -82,6 +85,7 @@ export function formFromInput(input: EventInput): EventForm {
     byDay: rule?.byDay.length ? rule.byDay : [weekdayOf(input.starts_on)],
     monthDay: rule?.byMonthDay ?? toDate(input.starts_on).getDate(),
     until: rule?.until ?? '',
+    reminder: input.reminder_minutes,
     location: input.location ?? '',
     notes: input.notes ?? '',
     color: input.color,
@@ -194,6 +198,7 @@ export function inputFromForm(form: EventForm): EventInput {
     color: form.color,
     participants: form.onlyMe ? [] : form.participants,
     recurrence: rule ? formatRecurrence(rule) : null,
+    reminder_minutes: form.reminder,
     visibility: form.onlyMe ? 'private' : 'household',
   };
 }

@@ -10,6 +10,7 @@ import { useLayout } from '@/shared/modules/LayoutProvider';
 import { buildNavigation } from '@/shared/modules/navigation';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useModules } from '@/shared/modules/ModulesContext';
+import { HouseholdGate } from '@/shared/push/HouseholdGate';
 import { SessionBanner, SyncAnnouncer, SyncIndicator, useCloudNeeded } from '@/shared/sync/SyncIndicator';
 import { HomeButton } from '@/shared/ui/home-button';
 import { AreasSheet } from './AreasSheet';
@@ -72,7 +73,9 @@ export function AppShell() {
             {cloud ? <SyncIndicator className="absolute top-0 -right-2 z-20" /> : null}
             <div ref={contentRef}>
               <Suspense fallback={<div className="h-40" aria-busy="true" />}>
-                <Outlet />
+                <HouseholdGate>
+                  <Outlet />
+                </HouseholdGate>
               </Suspense>
             </div>
           </div>

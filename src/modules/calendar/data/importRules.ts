@@ -28,6 +28,7 @@ export const importRules: ImportRules = {
       title: text(row.title, EVENT_TITLE_MAX),
       ...details(row, ctx, row.visibility),
       recurrence: row.recurrence ?? null,
+      reminder_minutes: row.reminder_minutes ?? null,
       moved_to_private: false,
     }),
     title: ({ title, starts_on }) => (isEventDay(starts_on) ? `${title}, ${formatShortDate(toDate(starts_on))}` : String(title)),

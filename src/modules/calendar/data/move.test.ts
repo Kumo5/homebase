@@ -22,6 +22,7 @@ const input = (change: Partial<EventInput> = {}): EventInput => ({
   color: 'blau',
   participants: [],
   recurrence: null,
+  reminder_minutes: null,
   visibility: 'household',
   ...change,
 });

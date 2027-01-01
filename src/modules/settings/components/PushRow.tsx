@@ -14,6 +14,7 @@ import { SettingsSheetRow } from './SettingsGroup';
 
 /** Halbe Stunden; später als 22 Uhr nimmt der Server nicht (0028) */
 const TIMES = Array.from({ length: 37 }, (_, i) => `${String(4 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+const ALL_DAY = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 const plain = (time: string) => time.replace(/^0/, '');
 
 const contents = [
@@ -40,6 +41,31 @@ function SwitchRow({ title, text, ...control }: { title: string; text?: string; 
         {text ? <span className="block text-sm text-muted-foreground">{text}</span> : null}
       </span>
       <Switch aria-label={title} {...control} />
+    </div>
+  );
+}
+
+function TimeRow({ label, value, times, disabled, onChange }: { label: string; value: string; times: readonly string[]; disabled: boolean; onChange: (time: string) => void }) {
+  const id = useId();
+  return (
+    <div className="flex min-h-14 items-center gap-3 px-4 py-1">
+      <label htmlFor={id} className="flex-1 font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+      >
+        {times.includes(value) ? null : <option value={value}>{plain(value)}</option>}
+        {times.map((time) => (
+          <option key={time} value={time}>
+            {plain(time)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -81,7 +107,6 @@ function PushContent({
   const [busy, setBusy] = useState(false);
   /** Ohne den Stand vom Server ließe sich nicht sagen, was ein Schalter ändert */
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const timeId = useId();
   const latest = useRef(settings);
   const saving = useRef(Promise.resolve());
   const open = useRef(0);
@@ -192,57 +217,51 @@ function PushContent({
 
       <Group title={t('push.account')}>
         <SwitchRow title={t('push.daily')} text={t('push.daily.text')} checked={settings.daily_on} disabled={locked} onCheckedChange={(daily_on) => change({ daily_on })} />
-        {settings.daily_on ? (
-          <div className="flex min-h-14 items-center gap-3 px-4 py-1">
-            <label htmlFor={timeId} className="flex-1 font-medium">
-              {t('push.time')}
-            </label>
-            <select
-              id={timeId}
-              value={settings.daily_time}
-              disabled={locked}
-              onChange={(e) => change({ daily_time: e.target.value })}
-              className="h-11 rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
-            >
-              {TIMES.includes(settings.daily_time) ? null : <option value={settings.daily_time}>{plain(settings.daily_time)}</option>}
-              {TIMES.map((time) => (
-                <option key={time} value={time}>
-                  {plain(time)}
-                </option>
-              ))}
-            </select>
-          </div>
+        {settings.daily_on ? <TimeRow label={t('push.time')} value={settings.daily_time} times={TIMES} disabled={locked} onChange={(daily_time) => change({ daily_time })} /> : null}
+        <SwitchRow title={t('push.quiet')} text={t('push.quiet.text')} checked={settings.quiet_on} disabled={locked} onCheckedChange={(quiet_on) => change({ quiet_on })} />
+        {settings.quiet_on ? (
+          <>
+            {/* Gleiche Zeiten hießen „keine Ruhezeit“, dafür gibt es den Schalter */}
+            <TimeRow label={t('push.quiet.from')} value={settings.quiet_from} times={ALL_DAY.filter((time) => time !== settings.quiet_to)} disabled={locked} onChange={(quiet_from) => change({ quiet_from })} />
+            <TimeRow label={t('push.quiet.to')} value={settings.quiet_to} times={ALL_DAY.filter((time) => time !== settings.quiet_from)} disabled={locked} onChange={(quiet_to) => change({ quiet_to })} />
+          </>
         ) : null}
       </Group>
 
-      {settings.daily_on ? (
-        <>
-          <Group title={t('push.kinds')}>
-            {PUSH_KINDS.map((kind) => (
-              <SwitchRow
-                key={kind}
-                title={t(`push.kind.${kind}`)}
-                text={kind === 'finance' ? t('push.kind.finance.text') : kind === 'pantry' ? t('push.kind.pantry.text') : undefined}
-                checked={!settings.muted_kinds.includes(kind)}
-                disabled={locked}
-                onCheckedChange={(on) => toggle('muted_kinds', kind, on)}
-              />
-            ))}
-          </Group>
-          {households.length > 1 ? (
-            <Group title={t('push.households')}>
-              {households.map((h) => (
-                <SwitchRow
-                  key={h.id}
-                  title={h.name}
-                  checked={!settings.muted_households.includes(h.id)}
-                  disabled={locked}
-                  onCheckedChange={(on) => toggle('muted_households', h.id, on)}
-                />
-              ))}
-            </Group>
-          ) : null}
-        </>
+      <Group title={t('push.kinds')}>
+        {/* Ohne Überblick bleiben nur die Erinnerungen an Termine */}
+        {PUSH_KINDS.filter((kind) => settings.daily_on || kind === 'calendar').map((kind) => (
+          <SwitchRow
+            key={kind}
+            title={t(`push.kind.${kind}`)}
+            text={
+              kind === 'calendar'
+                ? t(settings.daily_on ? 'push.kind.calendar.text' : 'push.kind.calendar.only')
+                : kind === 'finance'
+                  ? t('push.kind.finance.text')
+                  : kind === 'pantry'
+                    ? t('push.kind.pantry.text')
+                    : undefined
+            }
+            checked={!settings.muted_kinds.includes(kind)}
+            disabled={locked}
+            onCheckedChange={(on) => toggle('muted_kinds', kind, on)}
+          />
+        ))}
+        <SwitchRow title={t('push.news')} text={t('push.news.text')} checked={settings.news_on} disabled={locked} onCheckedChange={(news_on) => change({ news_on })} />
+      </Group>
+      {households.length > 1 ? (
+        <Group title={t('push.households')}>
+          {households.map((h) => (
+            <SwitchRow
+              key={h.id}
+              title={h.name}
+              checked={!settings.muted_households.includes(h.id)}
+              disabled={locked}
+              onCheckedChange={(on) => toggle('muted_households', h.id, on)}
+            />
+          ))}
+        </Group>
       ) : null}
     </div>
   );

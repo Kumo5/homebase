@@ -123,7 +123,7 @@ async function fill(db: HomebaseDB) {
   await put('notes', note(SECRET, HOME, { title: 'Geschenk', visibility: 'private' }));
   await put('finance_entries', finance(id(300), HOME));
   await put('finance_entries', finance(id(301), HOME, { title: 'Haushaltskasse', kind: 'income', cancel_by: null, visibility: 'household' }));
-  await put('calendar_events', event(SERIES, HOME, { recurrence: 'FREQ=WEEKLY', participants: [ME_HOME, KIM_HOME] }));
+  await put('calendar_events', event(SERIES, HOME, { recurrence: 'FREQ=WEEKLY', reminder_minutes: 60, participants: [ME_HOME, KIM_HOME] }));
   await put('calendar_event_changes', row(changeId(SERIES, '2026-06-18'), HOME, {
     event_id: SERIES, original_on: '2026-06-18', cancelled: true, title: null, starts_on: null, start_time: null, ends_on: null, end_time: null,
     location: null, notes: null, color: 'blau', participants: [], visibility: 'household',
@@ -306,7 +306,7 @@ describe('Import: nur hinzufügen', () => {
     // dran wäre Kim, ist hier aber nicht dabei
     expect(tasks[0]).toMatchObject({ due_on: '2026-06-08', assigned_to: null, rotation: null });
     expect(await alive(db, 'task_completions', OTHER)).toHaveLength(0);
-    expect((await alive(db, 'calendar_events', OTHER))[0]?.participants).toEqual([ME_OTHER]);
+    expect((await alive(db, 'calendar_events', OTHER))[0]).toMatchObject({ participants: [ME_OTHER], reminder_minutes: 60 });
     const [change] = await alive(db, 'calendar_event_changes', OTHER);
     expect(change?.id).toBe(changeId(String(change?.event_id), '2026-06-18'));
   });

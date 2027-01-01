@@ -230,6 +230,7 @@ const contentOf = (item: Occurrence): DayContent => ({
 export const seriesInput = (event: EventRow): EventInput => ({
   ...plannedDay(event, event.starts_on),
   recurrence: event.recurrence,
+  reminder_minutes: event.reminder_minutes ?? null,
   visibility: event.visibility,
 });
 

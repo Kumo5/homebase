@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CalendarClock, Lock, MapPin, NotebookPen, Pencil, Repeat, RotateCcw, Trash2, UsersRound } from 'lucide-react';
+import { BellRing, CalendarClock, Lock, MapPin, NotebookPen, Pencil, Repeat, RotateCcw, Trash2, UsersRound } from 'lucide-react';
 import type { HouseholdMember } from '@/shared/household/households';
 import { t } from '@/shared/i18n';
 import { dayLabel } from '@/shared/lib/days';
@@ -9,7 +9,7 @@ import { Button } from '@/shared/ui/button';
 import { colorClasses } from '@/shared/ui/colors';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet';
 import type { Occurrence } from '../data/occurrences';
-import { longWhen, participantNames } from './describe';
+import { longWhen, participantNames, reminderText } from './describe';
 
 function Row({ icon: Icon, label, children }: { icon: typeof Lock; label: string; children: ReactNode }) {
   return (
@@ -74,6 +74,11 @@ export function EventDetails({
         {rule ? (
           <Row icon={Repeat} label={t('calendar.detail.repeat')}>
             {describeRecurrence(rule)}
+          </Row>
+        ) : null}
+        {item.event.reminder_minutes != null ? (
+          <Row icon={BellRing} label={t('calendar.field.reminder')}>
+            {reminderText(item.event.reminder_minutes, !item.start_time)}
           </Row>
         ) : null}
         {item.location ? (
