@@ -252,8 +252,10 @@ du eine neue Phase beginnst.
   Block H vom Nutzer getestet: passt alles (2027-01-01). **▶ Block I („Was ist neu“ und Einführung): umgesetzt und hochgeladen** (2027-01-01, `40e55a2`, Checkliste Samsung, iPad und PC beim Nutzer offen, Plan mit A bis C bestätigt, VISION 6.13, Vorschau `docs/vorschau-neu-einfuehrung.html`,
   Verhalten in ARCHITEKTUR.md „Was ist neu und Einführung“, Code `src/shared/welcome/`). Keine DB-Änderung, keine Serverfunktion, keine Pakete, `LOCAL_DB_VERSION` bleibt 14, 1356 Tests, Prüfagent (Befunde behoben), Browser-Test (320, 375, 744, 1280 px, auch Gast) mit erfundenen Konten.
   **Bei jedem spürbaren Update eine Ausgabe in `shared/welcome/news.ts` ergänzen** (höchstens drei Punkte, `id` = Tag des Hochladens).
-  **▶ Aufräumen verwaister Fotos und Aufnahmen: geschrieben, noch NICHT angewendet und nicht veröffentlicht** (Plan mit A und B bestätigt 2027-01-01, VISION 6.14; Ausnahme von „Vorhandenes bleibt unangetastet“ nur für verwaiste Dateien). `0030_dateien_aufraeumen.sql`,
-  Rückweg, Serverfunktion `homebase-clean-files`, Rechte-Test jetzt 608 Prüfungen. Migration, Rückweg und Prüfungen 590 bis 608 im Probelauf grün (beim Einschalten würden 7 Dateien vermerkt). Offen: ganzer Durchgang mit allen 608, Freigabe zum Anwenden, Serverfunktion veröffentlichen. Danach: zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
+  **▶ Aufräumen verwaister Fotos und Aufnahmen: eingeschaltet** (2027-01-01, Plan mit A und B bestätigt, VISION 6.14, Regeln in SYNC.md 7a; Ausnahme von „Vorhandenes bleibt unangetastet“ nur für verwaiste Dateien). **`0030_dateien_aufraeumen` angewendet** (Probelauf in einem
+  Durchgang **608/608**, Rückweg `supabase/notfall/0030_zuruecksetzen.sql` geprobt, Text byte-gleich mit der Datei, alles Vorhandene vorher und nachher gleich, Advisors ohne neue Befundarten: Leaked Password, INFO „RLS ohne Policy“ (jetzt 7 gesperrte Tabellen, gewollt), INFO „No Primary Key“ an
+  `push_news`, 4× Unused Index). Serverfunktion **`homebase-clean-files` veröffentlicht** (Version 1, `verify_jwt` aus; ohne, mit falscher und mit geratener Karte abgewiesen). Gelöscht wird frühestens am 4. April 2027; 7 Dateien vermerkt. Das echte Löschen ist noch nie gelaufen: **Anfang April nachsehen.**
+  **▶ Als Nächstes: Plan für den zweiten Sicherheits-Check in VISION 6.15, wartet auf Bestätigung.** Danach: zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
@@ -415,8 +417,6 @@ du eine neue Phase beginnst.
   **4d (Migration 0010, SQL vorher zeigen):** Gesamtbild je Lagerort mit Aufnahmezeitpunkt (`storage_locations.image_path`,
   `image_taken_at`, Foto-Ordner `vorrat`), „Weggeworfen“ (`pantry_stock.outcome`, Liste „oft weggeworfen“, 90 Tage),
   Haltbarkeit je Artikel (`items.shelf_life_days`, Vorschlag fürs Ablaufdatum), „Eingefroren am“ (`pantry_stock.stored_on`).
-- **Kommt direkt nach Block I (Wunsch 2027-01-01):** Aufräumen verwaister Fotos und Aufnahmen, auch für private Notizfotos. Wird ein Haushalt gelöscht oder jemand entfernt, bleiben
-  die privaten Fotos unerreichbar im Speicher liegen (Ordner `<haushalt>/privat/<person>/`). Dafür braucht es irgendwann ein Aufräumen.
 - **Entfällt (Wunsch 2027-01-01):** Vorrat mit Wischgesten, „Geöffnet am“ und Inventur-Modus; .ics-Import.
 - Dev-Server-Hinweis: Nach Änderungen an `database.ts` kann Vite eine alte Fassung ausliefern → Seite neu laden,
   notfalls Dev-Server neu starten.

@@ -1040,7 +1040,7 @@ Sicherheits-Check mit, mit eigener SQL-Vorlage.
 
 **Bewusst weggelassen:** Rundgang mit Pfeilen über der echten Oberfläche (geht bei jeder Umgestaltung kaputt, und Phase 2 steht an), Videos, Ansage per Push-Meldung, automatisch aus den Commits erzeugte Texte. Das Aussehen wird in Phase 2 mit angepasst.
 
-### 6.14 Aufräumen verwaister Fotos und Aufnahmen (nach Block I; Plan vom 2027-01-01, **bestätigt am selben Tag**; SQL, Serverfunktion, Probelauf und Rückweg sieht der Nutzer vor dem Anwenden)
+### 6.14 Aufräumen verwaister Fotos und Aufnahmen (nach Block I; Plan vom 2027-01-01, **bestätigt am selben Tag, angewendet und eingeschaltet am 2027-01-01** mit 7 Dateien auf der Merkliste)
 **Was liegen bleibt:** Dateien, auf die nichts mehr zeigt (die App räumt nach 7 Tagen selbst auf, aber nur, wenn sie auf demselben Gerät noch einmal geöffnet wird), Fotos gelöschter Haushalte und die privaten Notizfotos von Personen, die nicht mehr dabei sind.
 
 **Wann gilt eine Datei als verwaist?** Eine der drei Lagen muss zutreffen, im Zweifel bleibt sie:
@@ -1059,6 +1059,23 @@ Dateien vermerkt würden.
 
 **Bewusst weggelassen:** Papierkorb oder Knopf in der App, Aufräumen gelöschter Einträge in der Datenbank, Fotos gelöschter Artikel.
 
+### 6.15 Zweiter kurzer Sicherheits-Check (Plan vom 2027-01-01, **Vorschlag, noch nicht bestätigt**)
+Gleiche Regeln und dieselben vier Wege wie in 6.3c: erst prüfen, nichts ändern, dann Bericht „sicher / verbessern / Risiko“, dann ein Plan für die Verbesserungen. Ausnutzbares steht nur im Chat, bis es behoben ist.
+
+**Umfang:** nur, was seit dem ersten Check (2026-12-28) dazukam, dazu eine kurze Wiederholung der wichtigsten alten Prüfungen.
+1. **Rezept-Import:** Lässt sich die Serverfunktion auf interne Adressen oder als Lastwerkzeug lenken (Umleitungen, Tricks mit Adressen, riesige Seiten)? Kommt Schadcode aus einer fremden Seite bis in die App? Dazu Teilen-Menü und Video-Links.
+2. **Meldungen:** Kann jemand fremde Meldungen auslösen, mitlesen oder umleiten? Steht Privates nur bei der eigenen Person? Was sieht man auf dem Sperrbildschirm? Fremde Zustelladressen, gefälschte Meldungen im Service Worker, Gast und entfernte Mitglieder.
+3. **Passwort vergessen:** Raten von Codes, Auskunft darüber, ob es ein Konto gibt, Zwei-Faktor umgehen, alte Sitzungen nach dem Wechsel.
+4. **Sicherung mit Fotos:** manipulierte ZIP-Dateien (riesig, falsche Pfade, fremde Dateitypen, Schadcode im Inhalt).
+5. **Notizen:** eingefügte Links, Zeichnungen und Aufnahmen, Mikrofon-Erlaubnis, Dateitypen und Größen am Server.
+6. **Datenbank `0025` bis `0030`:** jede neue Tabelle und Funktion mit erfundenen Konten angreifen, auch Gast und Fremde. Aufräumen: Kann jemand erreichen, dass fremde, gebrauchte Dateien gelöscht werden?
+7. **Kurz wiederholt:** Geheimnisse in der Git-Geschichte und der gebauten App, CSP, Rechte aller Tabellen, Funktionen und des Speichers, GitHub-Ablauf, bekannte Schwachstellen in Paketen (nur Abfrage, nichts installieren).
+
+**Dazu gebaut (bestätigt mit 6.13 C): „Gibt es dieses Konto noch?“** Anlass: War die Anmeldung auf einem Gerät schon abgelaufen, als das Konto gelöscht wurde, bleiben dort Daten liegen. Eine kleine Abfrage ohne Anmeldung nimmt die lange, zufällige Kontonummer, die das Gerät noch kennt, und antwortet nur
+mit „gelöscht“ oder nicht. Keine Adresse, kein Name, keine Liste. Bei jedem Fehler und ohne Netz gilt: nicht gelöscht. SQL, Probelauf und Rückweg vorher zeigen.
+
+**Empfehlungen zur Entscheidung:** A) Umfang wie oben, also nicht noch einmal alles. B) Meldet der Server „gelöscht“, räumt die App nicht von selbst auf, sondern zeigt „Dieses Konto gibt es nicht mehr“ mit dem Knopf „Daten auf diesem Gerät löschen“.
+
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
 **Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit
@@ -1066,7 +1083,7 @@ Neues gut bedienbar ist. Dieser Abschnitt gilt vor Abschnitt 4 und 6, wenn sie s
 Entscheidung vorlegt. Je Block: erst Plan und Vorschau mit gesammelten Fragen, dann bauen. Anmerkungen von Claude stehen getrennt in 7.4.
 
 ### 7.1 Phase 1: Funktionen
-A bis E, G, H und der erste Teil von J sind live. **Reihenfolge für den Rest (bestätigt 2027-01-01):** I → Aufräumen verwaister Fotos und Aufnahmen → zweiter kurzer Sicherheits-Check → Phase 2.
+A bis E, G bis I, der erste Teil von J und das Aufräumen verwaister Dateien sind live. **Reihenfolge für den Rest (bestätigt 2027-01-01):** I → Aufräumen verwaister Fotos und Aufnahmen → zweiter kurzer Sicherheits-Check → Phase 2.
 
 #### A) Finanzen (umgesetzt 2026-12-28; Plan in 6.3b)
 **Geändert am 2026-12-28:** Seltene Zahlungen zählen nur in ihrem Abbuchungsmonat statt umgerechnet jeden Monat, dazu Monatswechsler und Reiter. Es gilt 6.3b.
