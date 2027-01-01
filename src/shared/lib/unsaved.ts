@@ -24,6 +24,35 @@ export function createComparison() {
   };
 }
 
+/** Offene Blätter, in denen etwas eingegeben wurde */
+let held = 0;
+let waiting: (() => void) | null = null;
+
+export const isHeld = () => held > 0;
+
+function runWaiting() {
+  if (held || !waiting) return;
+  const next = waiting;
+  waiting = null;
+  next();
+}
+
+/** Ein Blatt meldet sich an, bis es zu ist, auch nach dem Speichern: Oft zeigt es dann noch etwas (Einladungscode) */
+export function holdSheet(): () => void {
+  held++;
+  return () => {
+    held--;
+    setTimeout(runWaiting);
+  };
+}
+
+/** Eine angetippte Meldung öffnet ihre Seite erst, wenn kein solches Blatt mehr offen ist. Rückgabe: ob es gleich ging */
+export function whenSaved(next: () => void): boolean {
+  waiting = next;
+  runWaiting();
+  return waiting === null;
+}
+
 /**
  * Jedes Formular in einem Blatt oder Fenster ruft das mit allen seinen Feldern auf. Weicht etwas vom Stand beim Öffnen ab, fragt das Blatt
  * vor dem Schließen „Änderungen verwerfen?“ (docs/DESIGN.md §4). `typed`: Es kam schon Getipptes mit, z. B. aus der Eingabezeile.

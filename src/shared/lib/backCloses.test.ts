@@ -99,3 +99,63 @@ describe('Zurück schließt zuerst das Blatt', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Adresse von außen (Meldung auf iPhone und iPad)', () => {
+  /** Verlauf mit Nummern; `undefined` ist ein Schritt, den der Browser selbst gemacht hat */
+  function outside(held: boolean, silent = false) {
+    let timer: () => void = () => undefined;
+    const entries: { idx?: number; hash: string }[] = [{ idx: 0, hash: '#/aufgaben' }];
+    let at = 0;
+    let first: ((event: Event) => void) | null = null;
+    const router = vi.fn();
+    const open = vi.fn();
+    const pop = () => {
+      let stopped = false;
+      first?.({ stopImmediatePropagation: () => void (stopped = true) } as Event);
+      if (!stopped) router(entries[at]!.hash);
+    };
+    const win = {
+      history: {
+        get state() {
+          return entries[at]!.idx === undefined ? null : { idx: entries[at]!.idx };
+        },
+        go: (by: number) => {
+          if (silent) return;
+          at += by;
+          pop();
+        },
+      },
+      get location() {
+        return { hash: entries[at]!.hash };
+      },
+      addEventListener: (_: string, listener: (event: Event) => void) => void (first = listener),
+      setTimeout: (run: () => void) => ((timer = run), 1),
+      clearTimeout: () => undefined,
+    } as unknown as Parameters<typeof createBackCloses>[0];
+    createBackCloses(win, { held: () => held, open });
+    entries.push({ hash: '#/heute' });
+    at = 1;
+    pop();
+    return { router, open, at: () => at, later: () => timer() };
+  }
+
+  it('wartet bei Ungespeichertem: Die Seite bleibt, das Ziel wird gemeldet', () => {
+    const { router, open, at } = outside(true);
+    expect(router).not.toHaveBeenCalled();
+    expect(at()).toBe(0);
+    expect(open).toHaveBeenCalledExactlyOnceWith('/heute');
+  });
+
+  it('verschluckt kein späteres Zurück, wenn der Browser keinen Schritt zurückgeht', () => {
+    const { open, later } = outside(true, true);
+    expect(open).not.toHaveBeenCalled();
+    later();
+    expect(open).toHaveBeenCalledExactlyOnceWith('/heute');
+  });
+
+  it('öffnet sonst sofort', () => {
+    const { router, open } = outside(false);
+    expect(router).toHaveBeenCalledWith('#/heute');
+    expect(open).not.toHaveBeenCalled();
+  });
+});

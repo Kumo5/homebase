@@ -428,6 +428,13 @@ Die Vorgabe der Datenbank für `visibility` ist `household`. **Die App schickt i
 Aufgaben (`notes_guard`), nur durch die Person, die die Notiz angelegt hat.
 Fotos (`0019_notizen_fotos`, angewendet am 2026-12-23) stehen als Verweis in `body_md`, ohne eigene Tabelle (Abschnitt 6).
 
+### Benachrichtigungen (`0028_push`, angewendet am 2027-01-01)
+- `homebase.push_settings`: eine Zeile je Konto (`daily_on`, `daily_time` bis 22:00 deutsche Zeit, `muted_kinds`, `muted_households`), RLS nur die eigene, keine Zeile = Vorgaben. Keine Haushaltsdaten, deshalb nicht im Abgleich.
+- `homebase_private.push_devices` (Adresse je Sitzung, verschwindet mit ihr), `push_sent` (Überblick je Tag nur einmal), `push_tickets` (Einmal-Karten des Zeitgebers, nur Prüfsumme): für niemanden lesbar.
+- `push_read` liest mit den Rechten der Person, nicht des Servers. Der geheime Schlüssel liegt im Tresor (`homebase_push_vapid`), nie auslesen oder zeigen.
+- Erweiterungen `pg_cron` (Aufgabe `homebase-push`, alle 5 Minuten) und `pg_net`. Rückweg: `supabase/notfall/0028_zuruecksetzen.sql`.
+- Rechte-Test bis **518/518**, Probelauf 2027-01-01; alles Vorhandene vorher und nachher gleich. Advisors ohne neue Befundarten: Leaked Password, INFO „RLS ohne Policy“ (invitation_attempts und die drei Push-Tabellen, gewollt), 8× Unused Index.
+
 ### Kalender (Phase 6)
 > `0020_kalender` ist seit 2026-12-24 **angewendet** (Rechte-Test 303/303 im Probelauf).
 

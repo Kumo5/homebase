@@ -10,6 +10,7 @@ import { openDatabase, type HomebaseDB } from '@/shared/db/database';
 import { AppError, reportError, toUserMessage } from '@/shared/errors/errors';
 import { combineResults, createFileSync, type FileRunResult, type FileSync } from '@/shared/files/fileSync';
 import { createSupabaseFileTransport, createSupabaseReferenceCheck } from '@/shared/files/supabaseFiles';
+import { leavePush } from '@/shared/push/push';
 import { requestPersistentStorage } from '@/shared/pwa/persistStorage';
 import { ensurePersonalHousehold } from '@/shared/household/bootstrap';
 import {
@@ -213,6 +214,7 @@ export function DataProvider({
       signals?.stop();
       markForWipe(userId);
       clearPendingReset();
+      await leavePush(userId).catch((error: unknown) => reportError(error, 'Benachrichtigungen'));
       // Erst abmelden (die Oberfläche wechselt zur Anmeldeseite und gibt die Datenbank frei),
       // dann die lokalen Daten dieses Kontos löschen.
       const signedOut = await signOutThisDevice();

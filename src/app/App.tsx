@@ -8,6 +8,7 @@ import { LayoutProvider } from '@/shared/modules/LayoutProvider';
 import { ModulesProvider, RoleModules } from '@/shared/modules/ModulesContext';
 import { SEARCH_PATH } from '@/shared/search/types';
 import { IosInstallHint } from '@/shared/pwa/IosInstallHint';
+import { PushListener } from '@/shared/push/PushListener';
 import { RotateHint } from '@/shared/pwa/RotateHint';
 import { hasShared } from '@/shared/pwa/shareTarget';
 import { UpdatePrompt } from '@/shared/pwa/UpdatePrompt';
@@ -19,6 +20,7 @@ import { modules, syncTables } from './modules';
 
 const MorePage = lazy(() => import('./pages/MorePage'));
 const SearchPage = lazy(() => import('./pages/SearchPage'));
+const DayPage = lazy(() => import('./push/DayPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const AuthPage = lazy(() => import('./auth/AuthPage'));
 const ForgotPasswordPage = lazy(() => import('./auth/ForgotPasswordPage'));
@@ -63,6 +65,7 @@ function ProtectedApp() {
         <DataProvider key={user.id} userId={user.id} email={user.email} tables={syncTables}>
           <SharedRedirect />
           <PendingInviteRedirect />
+          <PushListener />
           <ModulesForRole>
             <LayoutProvider>
               <AppShell />
@@ -125,6 +128,14 @@ export function App() {
                       element={
                         <ModuleErrorBoundary key="search" name="search">
                           <SearchPage />
+                        </ModuleErrorBoundary>
+                      }
+                    />
+                    <Route
+                      path="/heute"
+                      element={
+                        <ModuleErrorBoundary key="day" name="day">
+                          <DayPage />
                         </ModuleErrorBoundary>
                       }
                     />

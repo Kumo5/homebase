@@ -72,6 +72,8 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Benachrichtigungen empfangen und öffnen
+        importScripts: ['push-sw.js'],
         // Beim allerersten Besuch sofort die Kontrolle übernehmen – sonst ginge offline erst nach einem Neuladen alles.
         // Updates warten trotzdem auf „Aktualisieren“ (kein skipWaiting).
         clientsClaim: true,

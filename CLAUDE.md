@@ -239,8 +239,11 @@ du eine neue Phase beginnst.
   **▶ Block E (Startseite: Größe per Ziehen, feste Plätze): umgesetzt und hochgeladen** (2026-12-31, Checkliste Samsung, iPad und PC beim Nutzer offen; Plan mit allen drei Empfehlungen bestätigt, VISION 6.11, Vorschau `docs/vorschau-startseite-ziehen.html`,
   Verhalten in ARCHITEKTUR.md „Startseite“ und DESIGN.md §4). Keine DB-Änderung, keine Pakete, keine Serverfunktion, `LOCAL_DB_VERSION` bleibt 14, 1304 Tests, Browser-Test (320, 360, 375, 820, 1180, 1280 px, auch Gast und offline) mit erfundenen Konten und
   nachgestellten Berührungen, Prüfagent (Befunde behoben). Echte Fingergesten testet der Nutzer.
-  **▶ Block H (Push-Benachrichtigungen): Plan mit A bis D bestätigt** (2027-01-01, VISION 6.12, Vorschau `docs/vorschau-push.html`), in zwei Schritten. Schritt 1: `0028_push` und Serverfunktion `homebase-push` geschrieben,
-  **noch NICHT angewendet bzw. veröffentlicht, wartet auf Freigabe** (Probelauf in einem Durchgang **518/518**, Rückweg `supabase/notfall/0028_zuruecksetzen.sql` komplett geprobt, danach nichts zurückgeblieben). Danach App-Teil von Schritt 1, dann Schritt 2 (`0029`).
+  **▶ Block H (Push-Benachrichtigungen), Schritt 1 (Grundlage, Testmeldung, täglicher Überblick): umgesetzt, noch NICHT hochgeladen, wartet auf Freigabe** (2027-01-01; Plan mit A bis D bestätigt, VISION 6.12, Vorschau `docs/vorschau-push.html`,
+  Verhalten in ARCHITEKTUR.md „Benachrichtigungen“). **`0028_push` angewendet** (Probelauf in einem Durchgang **518/518**, Rückweg `supabase/notfall/0028_zuruecksetzen.sql` komplett geprobt, Text byte-gleich mit der Datei, alles Vorhandene vorher und
+  nachher gleich, Advisors ohne neue Befundarten). Serverfunktion **`homebase-push` veröffentlicht** (Version 1, `verify_jwt` aus, prüft selbst; ohne Anmeldung, mit geratener Karte und von fremder Herkunft abgewiesen). Zeitplan läuft alle 5 Minuten fehlerfrei.
+  App: `src/shared/push/`, `src/app/push/` („Dein Tag“, `#/heute`), `public/push-sw.js`, Einstellungen → Meldungen aufs Gerät. `LOCAL_DB_VERSION` bleibt 14, keine Pakete, 1335 Tests, Browser-Test (375, 820, 1280 px, auch Gast und offline) mit erfundenen Konten
+  und nachgestellten Meldungen, voller Prüfagent (Befunde behoben, nachgeprüft). Echte Meldungen und das Antippen testet der Nutzer. **Danach Schritt 2 (`0029`): Termin-Erinnerungen, Haushalts-Meldungen, Ruhezeit.**
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
@@ -493,7 +496,7 @@ docs/           VISION · ARCHITEKTUR · DATENBANK · SYNC · DESIGN · EINRICHT
 ```
 
 ## Wichtige Regeln im Code
-- Oberfläche liest/schreibt **nur lokal** (Dexie). Supabase nur über `shared/sync`, `shared/auth`, `shared/files`.
+- Oberfläche liest/schreibt **nur lokal** (Dexie). Supabase nur über `shared/sync`, `shared/auth`, `shared/files`, `shared/push`.
 - Jede synchronisierte Tabelle: `id, household_id, created_by, created_at, updated_at, deleted_at, server_updated_at`
   (+ `visibility` bei persönlichen Daten). Soft Delete. RLS nach Vorlage in `docs/DATENBANK.md`.
   Ausnahmen (begründet in `DATENBANK.md` Abschnitt 2): `households` ohne `household_id`, `profiles` ohne

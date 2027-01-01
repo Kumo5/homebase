@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isHeld } from './unsaved';
 
 /**
  * Zurück-Geste und Zurück-Taste schließen zuerst das offene Blatt oder Fenster, statt die Seite darunter zu verlassen (docs/ARCHITEKTUR.md
@@ -6,18 +7,25 @@ import { useEffect, useRef } from 'react';
  * vorgegangen und erst dann das Blatt geschlossen. Der Router merkt davon nichts, und Blätter mit Rückfrage fragen wie beim X.
  */
 type State = { idx?: number } | null;
-type Win = Pick<Window, 'history' | 'addEventListener' | 'setTimeout' | 'clearTimeout'>;
+type Win = Pick<Window, 'history' | 'addEventListener' | 'setTimeout' | 'clearTimeout'> & { location?: Pick<Location, 'hash'> };
+
+/** Adresse, die nicht die App selbst geöffnet hat; darauf hört shared/push/PushListener.tsx */
+export const OPEN_EVENT = 'homebase-open';
+type Outside = { held: () => boolean; open: (path: string) => void };
 
 /** So lange wird höchstens auf den eigenen Schritt gewartet */
 const WAIT_MS = 500;
 
-export function createBackCloses(win: Win) {
+export function createBackCloses(win: Win, outside?: Outside) {
   const open: { idx: number; close: () => void }[] = [];
   /** Der nächste Schritt kommt von der App selbst (`navigate(-1)`), nicht von der Zurück-Taste */
   let own = false;
   let ownTimer = 0;
   let returning: { idx: number; close: () => void } | null = null;
   let returnTimer = 0;
+  /** Ziel von außen, das auf das offene Blatt warten muss */
+  let later: string | null = null;
+  let laterTimer = 0;
   const index = () => (win.history.state as State)?.idx;
   const go = win.history.go.bind(win.history);
 
@@ -37,11 +45,31 @@ export function createBackCloses(win: Win) {
     close();
   };
 
+  const openLater = () => {
+    win.clearTimeout(laterTimer);
+    const path = later!;
+    later = null;
+    outside?.open(path);
+  };
+
   // Muss vor dem Router laufen, deshalb `capture` und die Anmeldung in main.tsx
   win.addEventListener(
     'popstate',
     (event) => {
       const now = index();
+      if (later !== null) {
+        event.stopImmediatePropagation();
+        openLater();
+        return;
+      }
+      // iPhone und iPad öffnen die Adresse einer angetippten Meldung selbst, am Service Worker vorbei. Solche Schritte haben keine Nummer
+      if (now === undefined && outside?.held()) {
+        event.stopImmediatePropagation();
+        later = win.location?.hash.slice(1) || '/';
+        laterTimer = win.setTimeout(openLater, WAIT_MS);
+        go(-1);
+        return;
+      }
       if (returning) {
         event.stopImmediatePropagation();
         if (now === returning.idx) finish();
@@ -80,7 +108,7 @@ export function createBackCloses(win: Win) {
   };
 }
 
-export const backCloses = typeof window === 'undefined' ? null : createBackCloses(window);
+export const backCloses = typeof window === 'undefined' ? null : createBackCloses(window, { held: isHeld, open: (path) => window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: path })) });
 
 /** `active`: offen und ohne eigenen Verlaufsschritt */
 export function useBackCloses(active: boolean, close: () => void): void {

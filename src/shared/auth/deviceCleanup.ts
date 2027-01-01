@@ -1,4 +1,5 @@
 import { deleteDatabase } from '@/shared/db/database';
+import { finishLeavingPush, leavePush } from '@/shared/push/push';
 
 /**
  * Wann verschwinden die lokalen Daten eines Kontos? (docs/SYNC.md Abschnitt 8, Entscheidung 2026-12-22)
@@ -127,13 +128,18 @@ export function markForWipe(userId: string): void {
 /** Löscht die lokalen Daten eines Kontos und alle Vormerkungen dazu. Scheitert es, bleibt es vorgemerkt. */
 export async function wipeDevice(userId: string): Promise<void> {
   markForWipe(userId);
+  // Auch nach abgelaufener Sitzung: Auf dem Server kann sie noch gelten, dann kämen weiter Meldungen. Das Löschen wartet nicht darauf,
+  // sonst könnte sich inzwischen dasselbe Konto wieder anmelden
+  const left = leavePush(userId).catch(() => undefined);
   await deleteDatabase(userId);
   removeId(LEFTOVER_KEY, userId);
   removeId(WIPE_KEY, userId);
+  await left;
 }
 
 /** Beim Start: unterbrochenes Löschen nachholen (nicht für das gerade angemeldete Konto) */
 export async function finishPendingWipes(signedInId: () => string | null): Promise<void> {
+  void finishLeavingPush().catch(() => undefined);
   for (const id of readIds(WIPE_KEY)) if (id !== signedInId()) await wipeDevice(id);
 }
 

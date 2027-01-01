@@ -31,8 +31,8 @@ Wer etwas daran ändern will: erst hier begründen, dann umsetzen.
 lokalen Datenbank (Dexie). Die Sync-Engine gleicht im Hintergrund ab. Ergebnis: Die App ist sofort
 bedienbar, auch im Flugmodus. Supabase ist die Sicherung und die Verbindung zu den anderen Geräten.
 
-Einzige Ausnahmen, die direkt mit Supabase sprechen: Login/Logout (`shared/auth`) und
-Datei-Up-/Download (`shared/files`, seit Phase 3d für Bilder, siehe `SYNC.md` 7a). Seit Phase 7d hört
+Einzige Ausnahmen, die direkt mit Supabase sprechen: Login/Logout (`shared/auth`),
+Meldungen aufs Gerät (`shared/push`) und Datei-Up-/Download (`shared/files`, seit Phase 3d für Bilder, siehe `SYNC.md` 7a). Seit Phase 7d hört
 `shared/sync/realtime.ts` auf Realtime-Signale je Haushalt; die lösen nur einen normalen Sync-Lauf aus
 (keine Daten über Realtime, `SYNC.md` 9).
 
@@ -505,6 +505,20 @@ Schritte (Checkliste):
 - **Kochmodus:** Stand je Rezept in localStorage (`homebase.cooking.<id>`), bis „Fertig“ oder einen Tag. Bildschirm an über die Wake-Lock-Schnittstelle, sonst Hinweis.
 - **Kalender und „Heute“** lesen über `recipes/api.ts` (`useDishLines`), nie als Kopie. Schalter „Gerichte“ je Gerät (`homebase.calendar.dishes`).
 - **Sicherung einlesen:** offene Gerichte mit einem Tag ab heute kommen mit, ihr Einkauf gilt als nicht erledigt. Kommt das Rezept nicht mit, bleibt sein Name als freier Text.
+
+### Benachrichtigungen, Schritt 1 (Block H, 2027-01-01, Plan in VISION 6.12)
+- **Weg einer Meldung:** Zeitplan in der Datenbank (alle 5 Minuten, `0028`) → Serverfunktion `homebase-push` → Zustelldienst von Google, Apple, Mozilla oder Microsoft → `public/push-sw.js` (lädt der erzeugte Service Worker
+  über `importScripts` mit). Im Entwicklungsmodus gibt es keinen Service Worker, also auch keine Meldungen.
+- **Texte** rechnet `src/app/push/day.ts`, gepackt als `homebase-push/day.js` (`day.test.ts`). Wer dort etwas ändert, muss die Serverfunktion neu veröffentlichen.
+- **Gerät:** `shared/push/push.ts`. Der Server merkt sich die Adresse je Sitzung und gibt sie nicht heraus; ob es hier an ist (und für welches Konto), steht in `homebase.push` im localStorage. Beim Start wird die Adresse erneuert.
+  Abmelden und „Daten auf diesem Gerät löschen“ beenden zuerst den Empfang im Browser (auch ohne Internet, wartet nur wenige Sekunden); klappt es nicht, holt es der nächste Start nach. Die Sitzung auf dem Server nimmt den
+  Eintrag mit. Meldet sich ein anderes Konto an, endet der Empfang des vorigen. Nur der letzte Wunsch zählt: Ausschalten gewinnt gegen ein Eintragen, das noch läuft.
+- **Konto:** `shared/push/settings.ts` liest und schreibt `push_settings` direkt, nur online. Geschickt wird nur das Geänderte. Der letzte Stand liegt im Gerät, damit „Dein Tag“ offline dasselbe zeigt.
+- **„Dein Tag“** (`#/heute`, `src/app/push/DayPage.tsx`, Rechnung in `dayList.ts`): dieselbe Auswahl wie die Meldung, aber ungekürzt, mit Ziel je Zeile und aus den Daten auf dem Gerät. Alle Haushalte, der Tipp wechselt bei Bedarf
+  den Haushalt. `dayList.test.ts` vergleicht Seite und Meldung: Ändert sich eine, muss die andere mit.
+- **Antippen bei offener App:** Der Service Worker schickt die Adresse an die App, `PushListener.tsx` öffnet sie. Ist irgendwo etwas ungespeichert (`whenSaved` in `shared/lib/unsaved.ts`), erst nach dem Speichern oder Verwerfen.
+  iPhone und iPad wechseln die Adresse selbst, am Service Worker vorbei; das fängt `backCloses.ts` ab. Gewartet wird, bis das Blatt ganz zu ist, auch nach dem Speichern (z. B. beim Einladungscode). Lädt iPadOS die App dabei ganz neu,
+  kann sie das nicht verhindern. Ziele außerhalb der App werden nie geöffnet.
 
 ## 5. Wichtige Entscheidungen
 

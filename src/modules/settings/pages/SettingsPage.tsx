@@ -2,7 +2,6 @@ import { Info, LayoutDashboard, PanelLeft, Shapes } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
 import { useIsApp } from '@/shared/lib/useMediaQuery';
-import { cn } from '@/shared/lib/utils';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useLayout } from '@/shared/modules/LayoutProvider';
 import { useModules } from '@/shared/modules/ModulesContext';
@@ -14,10 +13,12 @@ import { type NoticeLevel, useNoticeLevel } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Switch } from '@/shared/ui/switch';
 import { AccountSection } from '../components/AccountSection';
+import { Choice } from '../components/Choice';
 import { ExportSection } from '../components/ExportSection';
 import { HouseholdsSection } from '../components/HouseholdsSection';
 import { ImportSection } from '../components/ImportSection';
 import { PhotoUsageRow } from '../components/PhotoUsageRow';
+import { PushRow } from '../components/PushRow';
 import { SettingsGroup, SettingsRow, SettingsSheetRow } from '../components/SettingsGroup';
 import { SyncSection } from '../components/SyncSection';
 
@@ -32,39 +33,6 @@ const noticeOptions: { value: NoticeLevel; label: string }[] = [
   { value: 'fewer', label: t('settings.notices.fewer') },
   { value: 'none', label: t('settings.notices.none') },
 ];
-
-/** Auswahl aus drei Möglichkeiten nebeneinander (Darstellung, Meldungen) */
-function Choice<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-      {options.map(({ value: v, label: text }) => (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={value === v}
-          onClick={() => onChange(v)}
-          className={cn(
-            'min-h-11 rounded-lg px-1 text-[15px] font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
-            value === v ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Bereiche auf diesem Gerät ganz abschalten */
 function AreasRow() {
@@ -145,11 +113,12 @@ export default function SettingsPage() {
           </div>
         </SettingsGroup>
         <StartGroup />
-        <SettingsGroup title={t('settings.group.notices')} hint={t('settings.notices.hint')}>
+        <SettingsGroup title={t('settings.group.notices')}>
+          <PushRow />
           <div className="px-4 py-3">
             <p className="font-medium">{t('settings.notices')}</p>
             <Choice label={t('settings.notices')} options={noticeOptions} value={noticeLevel} onChange={setNoticeLevel} />
-            <p className="mt-2 text-sm text-muted-foreground">{t(`settings.notices.text.${noticeLevel}`)}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{t(`settings.notices.text.${noticeLevel}`)} {t('settings.notices.hint')}</p>
           </div>
         </SettingsGroup>
         <SettingsGroup title={t('settings.group.data')}>

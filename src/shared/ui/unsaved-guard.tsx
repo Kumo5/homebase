@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { t } from '@/shared/i18n';
 import { useBackCloses } from '@/shared/lib/backCloses';
-import { UnsavedContext, type UnsavedGuard } from '@/shared/lib/unsaved';
+import { holdSheet, UnsavedContext, type UnsavedGuard } from '@/shared/lib/unsaved';
 import { ConfirmDialog } from './confirm-dialog';
 
 /**
@@ -30,6 +30,13 @@ export function useUnsavedGuard({
   useEffect(() => {
     if (!open || !dirty || locked) setAsking(false);
   }, [open, dirty, locked]);
+
+  // Auch wer nichts geändert, aber etwas ausgelöst hat (gesperrt), sieht danach vielleicht ein Ergebnis, das nur einmal da ist (Einladungscode)
+  const busy = dirty || locked;
+  const [touched, setTouched] = useState(false);
+  useEffect(() => setTouched((before) => Boolean(open) && (before || busy)), [open, busy]);
+  const holding = Boolean(open) && (busy || touched);
+  useEffect(() => (holding ? holdSheet() : undefined), [holding]);
 
   const leave = (next: () => void) => {
     if (locked) return;
