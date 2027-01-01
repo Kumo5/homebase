@@ -530,6 +530,16 @@ Schritte (Checkliste):
 - **Haushalt in der Adresse:** Meldungen aus `now.ts` nennen ihn als `haushalt=<id>`. `shared/push/HouseholdGate.tsx` (im App-Rahmen) wechselt zuerst, gleicht ab (höchstens 8 Sekunden, wenn der
   Eintrag noch fehlt, sonst 1), nimmt den Zusatz aus der Adresse und zeigt erst dann die Seite. Fehlt der Eintrag weiter, kommt ein Hinweis. Ein unbekannter Haushalt ändert nichts. Fällt der genannte Tag einer Serie aus, öffnet der Kalender ihren nächsten.
 
+### Was ist neu und Einführung (Block I, 2027-01-01, Plan in VISION 6.13)
+- Code in `shared/welcome/`. Merker im eigenen Profil (`settings.layout`: `newsSeen`, `newsHint`, `introDone`), gilt also auf allen Geräten des Kontos. Keine DB-Änderung.
+- **Neue Ausgabe:** oben in `EDITIONS` (`news.ts`) eintragen, höchstens drei Punkte, `id` = Tag des Hochladens (bei der ersten Ausgabe auch `INTRO_FROM`), Texte in `de.ts`. Nur für Spürbares. `module` und `write` blenden Punkte für alle aus, die nichts damit anfangen können.
+- Die Karte (`NewsCard`) steht auf der Startseite, bis die Ausgabe angesehen oder ausgeblendet ist. Beim Bearbeiten der Startseite bleibt sie blass stehen, damit das Raster nicht verrutscht. Konten sehen nur Ausgaben nach ihrem ersten Tag.
+  Verpasste Ausgaben stehen in den Einstellungen (die letzten fünf).
+- Die Einführung (`Intro.tsx`) kommt von selbst nur bei Konten ab `INTRO_FROM`, nur auf der Startseite und erst nach dem Beitritt. Solange sie offen ist, sind alle Meldungen unsichtbar (`globals.css`); eigene Fehler zeigt sie selbst. Zurück-Taste und Esc blättern eine Seite zurück, erst auf der ersten schließen sie; in den Einstellungen schließt Zurück sie sofort.
+  Als Alter des Kontos zählt nur ein Profil vom Server (`accountCreated`), nie das Ersatzprofil nach einem gescheiterten ersten Abgleich.
+  Welche Seiten sie hat, steht beim Öffnen fest. Wer auf iPhone oder iPad installiert, ohne sie zu beenden, bekommt den Rest in der installierten App.
+- `shared/pwa/install.ts` fängt das Installieren-Angebot des Browsers ab (nur Handy und Tablet). Dadurch erscheint Chromes eigener Hinweis am unteren Rand dort nicht mehr; installieren geht über die Einführung und weiter über das Browsermenü.
+
 ## 5. Wichtige Entscheidungen
 
 | # | Entscheidung | Begründung |

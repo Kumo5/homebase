@@ -11,7 +11,7 @@ import { ADD_ITEM, changeHome, changeLayout, currentSide, defaultSide, fullOrder
 const ME = '11111111-1111-4111-8111-111111111111';
 const HOME = { tilesToday: false, tileSizes: {}, tileSpots: {}, phoneOrder: [], phoneHidden: [], phoneSizes: {}, phoneSpots: {}, phoneColumns: 4, phoneMarks: true, phoneToday: false };
 const PAD = { padOrder: null, padHidden: null, padSizes: null, padSpots: null, padColumns: null, padMarks: null, padToday: null };
-const STANDARD = { financeBudgets: true, ...PAD, ...HOME, tileOrder: [], hiddenTiles: [], side: null, sideKnown: null };
+const STANDARD = { financeBudgets: true, newsSeen: '', newsHint: true, introDone: false, ...PAD, ...HOME, tileOrder: [], hiddenTiles: [], side: null, sideKnown: null };
 
 let counter = 0;
 const open: HomebaseDB[] = [];

@@ -1009,7 +1009,7 @@ ab iPadOS/iOS 16.4. Am PC nur, wenn der Browser läuft. Uhrzeiten gelten für De
 
 **Bewusst weggelassen:** Meldungen zur Einkaufsliste, mehrere Erinnerungen je Termin, Überblick am Vorabend, Erinnerung zur Uhrzeit einer Aufgabe, Zahl am App-Symbol, Abhaken direkt in der Meldung.
 
-### 6.13 „Was ist neu“ und Einführung (Block I im Fahrplan; Plan vom 2027-01-01, **Vorschlag, noch nicht bestätigt**; Vorschau `docs/vorschau-neu-einfuehrung.html`)
+### 6.13 „Was ist neu“ und Einführung (Block I im Fahrplan; Plan mit den Empfehlungen A bis C **bestätigt am 2027-01-01**, umgesetzt am 2027-01-01; Vorschau `docs/vorschau-neu-einfuehrung.html`)
 **Grundsatz:** Beides drängt sich nie auf, erscheint je Konto nur einmal und steht danach in den Einstellungen.
 
 **„Was ist neu“**
@@ -1035,10 +1035,29 @@ ab iPadOS/iOS 16.4. Am PC nur, wenn der Browser läuft. Uhrzeiten gelten für De
 **Umsetzung:** zwei kleine Merker je Konto in `profiles.settings.layout` (zuletzt gesehene Ausgabe, Einführung erledigt) und der Schalter. Neu oder bisherig entscheidet `profiles.created_at`. Texte in `de.ts`, dadurch auch offline. Keine DB-Änderung, keine
 Serverfunktion, keine Pakete, `LOCAL_DB_VERSION` bleibt 14. Öffnen ändert keine Haushaltsdaten.
 
-**Empfehlungen zur Entscheidung:** A) Karte auf der Startseite statt eines Blatts, das von selbst aufgeht. B) Bisherige Mitglieder nur mit Verweis, nicht von selbst. C) Die Server-Abfrage „Gibt es dieses Konto noch?“ (vorgemerkt 2026-12-22) kommt im zweiten
+**Bestätigt:** A) Karte auf der Startseite statt eines Blatts, das von selbst aufgeht. B) Bisherige Mitglieder nur mit Verweis, nicht von selbst. C) Die Server-Abfrage „Gibt es dieses Konto noch?“ (vorgemerkt 2026-12-22) kommt im zweiten
 Sicherheits-Check mit, mit eigener SQL-Vorlage.
 
 **Bewusst weggelassen:** Rundgang mit Pfeilen über der echten Oberfläche (geht bei jeder Umgestaltung kaputt, und Phase 2 steht an), Videos, Ansage per Push-Meldung, automatisch aus den Commits erzeugte Texte. Das Aussehen wird in Phase 2 mit angepasst.
+
+### 6.14 Aufräumen verwaister Fotos und Aufnahmen (nach Block I; Plan vom 2027-01-01, **Vorschlag, noch nicht bestätigt**)
+**Was liegen bleibt:** Dateien, auf die nichts mehr zeigt (die App räumt nach 7 Tagen selbst auf, aber nur, wenn sie auf demselben Gerät noch einmal geöffnet wird), Fotos gelöschter Haushalte und die privaten Notizfotos von Personen, die nicht mehr dabei sind.
+
+**Wann gilt eine Datei als verwaist?** Eine der drei Lagen muss zutreffen, im Zweifel bleibt sie:
+1. Den Haushalt gibt es nicht mehr.
+2. Sie liegt im privaten Ordner einer Person, die diesem Haushalt nicht mehr angehört.
+3. Kein Eintrag nennt sie. Geprüft werden Artikel, Kategorien, Lagerorte und Rezepte (auch gelöschte Einträge zählen als Verweis) und der Text aller nicht gelöschten Notizen.
+
+**Ablauf:** Einmal in der Woche vermerkt der Server verwaiste Dateien mit Datum. Ist eine Datei zwischendurch wieder in Gebrauch, fällt der Vermerk weg. Erst wenn sie 90 Tage ununterbrochen verwaist war, wird sie gelöscht, direkt davor noch einmal geprüft,
+höchstens 100 Dateien je Lauf. Die Frist schützt Geräte, die lange offline waren, und Personen, die man versehentlich entfernt hat und wieder einlädt.
+
+**Umsetzung:** Migration `0030` (eine gesperrte Merkliste, zwei geprüfte Funktionen nur für den Server, ein Eintrag im Zeitplan) und Serverfunktion `homebase-clean-files`, die sich wie `homebase-push` mit einer Einmal-Karte ausweist. Löschen geht nur über die
+Speicher-Schnittstelle, nie per SQL. Keine Änderung an vorhandenen Tabellen, Einträgen oder der App, keine Pakete. Rechte-Test je Lage, dazu „in Gebrauch wird nie vermerkt“. Probelauf, Rückweg und voller Prüfagent wie immer. Vor dem Einschalten zeigt Claude, wie viele
+Dateien vermerkt würden.
+
+**Empfehlungen zur Entscheidung:** A) Frist 90 Tage für alle drei Lagen. B) Die heute schon verwaisten Dateien laufen nach denselben Regeln mit, mit Frist ab dem Einschalten. Dafür braucht es ein ausdrückliches Ja, weil Vorhandenes sonst unangetastet bleibt.
+
+**Bewusst weggelassen:** Papierkorb oder Knopf in der App, Aufräumen gelöschter Einträge in der Datenbank, Fotos gelöschter Artikel.
 
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 

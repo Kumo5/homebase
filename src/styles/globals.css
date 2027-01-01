@@ -210,3 +210,8 @@
   background-color: var(--tint-dark);
   border-color: var(--edge-dark);
 }
+
+/* Solange die Einführung offen ist (shared/welcome/Intro.tsx), sind alle Meldungen unsichtbar */
+body:has([data-intro][data-state="open"]) [data-sonner-toaster] {
+  visibility: hidden;
+}

@@ -18,6 +18,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { HomeTileSkeleton } from '@/shared/ui/home-tile';
 import { PageHeader } from '@/shared/ui/page-header';
 import { useEditFocus, useLeave } from '@/shared/ui/useArrange';
+import { NewsCard } from '@/shared/welcome/NewsCard';
 import { placed, reading, rowsOf, spotsOf, withSpots, type Box, type Boxes } from '../data/places';
 import { tileSpan } from '../data/resize';
 import { ExportReminder } from './ExportReminder';
@@ -130,6 +131,7 @@ export function TilesHome({ now }: { now: Date }) {
       <div inert={editing} className={dim}>
         {/* Schmales Fenster: Wechsler hier, sonst steht er in der Seitenleiste */}
         <HouseholdSwitcher className="mb-5 pc-wide:hidden" />
+        <NewsCard />
         <ExportReminder />
       </div>
       <p aria-live="polite" className="sr-only">

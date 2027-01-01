@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useIsApp } from '@/shared/lib/useMediaQuery';
+import { FirstIntro } from '@/shared/welcome/Intro';
 import { PhoneHome } from '../components/PhoneHome';
 import { TilesHome } from '../components/TilesHome';
 
@@ -21,5 +22,11 @@ function useNow(): Date {
 /** Startseite: auf Handy und iPad Symbole und Widgets wie auf einem Homescreen, am PC Kacheln. Die Anordnung ist getrennt gespeichert. */
 export default function DashboardPage() {
   const now = useNow();
-  return useIsApp() ? <PhoneHome now={now} /> : <TilesHome now={now} />;
+  const isApp = useIsApp();
+  return (
+    <>
+      {isApp ? <PhoneHome now={now} /> : <TilesHome now={now} />}
+      <FirstIntro />
+    </>
+  );
 }

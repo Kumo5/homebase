@@ -56,6 +56,12 @@ export type Layout = {
   financeBudgets: boolean;
   /** ab wann die Startseite wieder an den Export erinnert (shared/db/exportReminder.ts) */
   exportDue?: string;
+  /** zuletzt angesehene oder ausgeblendete Ausgabe von „Was ist neu“ (shared/welcome/news.ts); leer = noch keine */
+  newsSeen: string;
+  /** Karte „Neu in HOMEBASE“ auf der Startseite; anfangs an */
+  newsHint: boolean;
+  /** Einführung durchgesehen oder übersprungen */
+  introDone: boolean;
 };
 
 /** Feste Plätze je Spaltenzahl (hochkant und quer getrennt): Element → [Reihe, Spalte], ab 0 (docs/VISION.md 6.11) */
@@ -98,6 +104,9 @@ const layoutSchema = z.object({
   sideKnown: ids.nullable().catch(null),
   financeBudgets: z.boolean().catch(true),
   exportDue: z.string().max(20).optional().catch(undefined),
+  newsSeen: z.string().max(20).catch(''),
+  newsHint: z.boolean().catch(true),
+  introDone: z.boolean().catch(false),
 });
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -160,6 +169,9 @@ const FIELDS = [
   'sideKnown',
   'financeBudgets',
   'exportDue',
+  'newsSeen',
+  'newsHint',
+  'introDone',
   // Nicht mehr benutzt. Hat ein Gerät sie vor dem Update offline geändert, kommt das trotzdem noch an
   'bar',
   'barKnown',

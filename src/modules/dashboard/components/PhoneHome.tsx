@@ -36,6 +36,7 @@ import type { ModuleManifest } from '@/shared/modules/types';
 import { SEARCH_PATH } from '@/shared/search/types';
 import { AddList, ArrangeSheet } from '@/shared/ui/arranging';
 import { Button } from '@/shared/ui/button';
+import { NewsCard } from '@/shared/welcome/NewsCard';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
 import { useEditFocus, useLeave } from '@/shared/ui/useArrange';
 import { placed, reading, rowsOf, spotsOf, withSpots, type Boxes } from '../data/places';
@@ -191,6 +192,11 @@ export function PhoneHome({ now }: { now: Date }) {
             </Button>
           </div>
         ) : null}
+      </div>
+
+      {/* Bleibt beim Bearbeiten stehen, sonst verrutschte das Raster unter dem Finger */}
+      <div inert={editing} className={cn('transition-opacity duration-150', editing && 'opacity-35')}>
+        <NewsCard />
       </div>
 
       {editing ? <p className="sr-only">{t(kind === 'pad' ? 'home.icons.hint.pad' : 'home.icons.hint')}</p> : null}

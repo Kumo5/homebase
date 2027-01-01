@@ -1,6 +1,7 @@
-import { Info, LayoutDashboard, PanelLeft, Shapes } from 'lucide-react';
+import { GraduationCap, Info, LayoutDashboard, PanelLeft, Shapes, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { t } from '@/shared/i18n';
+import { useHistoryOverlay } from '@/shared/lib/useHistoryOverlay';
 import { useIsApp } from '@/shared/lib/useMediaQuery';
 import { useHiddenModules } from '@/shared/modules/hiddenModules';
 import { useLayout } from '@/shared/modules/LayoutProvider';
@@ -12,6 +13,9 @@ import { ModuleIcon } from '@/shared/ui/module-icon';
 import { type NoticeLevel, useNoticeLevel } from '@/shared/ui/notify';
 import { PageHeader } from '@/shared/ui/page-header';
 import { Switch } from '@/shared/ui/switch';
+import { Intro } from '@/shared/welcome/Intro';
+import { editionDay, NewsList } from '@/shared/welcome/NewsList';
+import { useEditions } from '@/shared/welcome/useNews';
 import { AccountSection } from '../components/AccountSection';
 import { Choice } from '../components/Choice';
 import { ExportSection } from '../components/ExportSection';
@@ -92,6 +96,21 @@ function StartGroup() {
   );
 }
 
+/** „Was ist neu“ zum Nachlesen und die Einführung noch einmal */
+function WelcomeRows() {
+  const editions = useEditions();
+  const intro = useHistoryOverlay('settings-intro');
+  return (
+    <>
+      <SettingsSheetRow name="news" icon={Sparkles} title={t('news.title')} text={editions[0] ? t('news.latest', { date: editionDay(editions[0].id) }) : t('news.none')}>
+        <NewsList editions={editions} dated />
+      </SettingsSheetRow>
+      <SettingsRow icon={GraduationCap} title={t('intro.title')} text={t('intro.row')} onClick={intro.show} />
+      <Intro ownStep open={intro.open} onClose={intro.hide} />
+    </>
+  );
+}
+
 export default function SettingsPage() {
   const { preference, setPreference } = useTheme();
   const { level: noticeLevel, setLevel: setNoticeLevel } = useNoticeLevel();
@@ -128,6 +147,7 @@ export default function SettingsPage() {
           <PhotoUsageRow />
         </SettingsGroup>
         <SettingsGroup title={t('settings.about')}>
+          <WelcomeRows />
           <SettingsRow icon={Info} title={t('app.name')} text={t('settings.about.version', { version: __APP_VERSION__ })} />
         </SettingsGroup>
       </div>
