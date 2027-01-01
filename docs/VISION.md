@@ -1059,7 +1059,7 @@ Dateien vermerkt würden.
 
 **Bewusst weggelassen:** Papierkorb oder Knopf in der App, Aufräumen gelöschter Einträge in der Datenbank, Fotos gelöschter Artikel.
 
-### 6.15 Zweiter kurzer Sicherheits-Check (Plan vom 2027-01-01, **Vorschlag, noch nicht bestätigt**)
+### 6.15 Zweiter kurzer Sicherheits-Check (Plan mit A und B bestätigt 2027-01-01; App, Serverfunktionen und Rechte geprüft, nichts Dringendes; offen: Angriffs-Probelauf der Datenbank und Entscheidung über die Verbesserungen)
 Gleiche Regeln und dieselben vier Wege wie in 6.3c: erst prüfen, nichts ändern, dann Bericht „sicher / verbessern / Risiko“, dann ein Plan für die Verbesserungen. Ausnutzbares steht nur im Chat, bis es behoben ist.
 
 **Umfang:** nur, was seit dem ersten Check (2026-12-28) dazukam, dazu eine kurze Wiederholung der wichtigsten alten Prüfungen.
