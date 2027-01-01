@@ -77,18 +77,39 @@ export function rehypeUnderline() {
   return (tree: unknown) => walk(tree as HtmlNode);
 }
 
+/** Aus „[Text](Adresse)“ und „![Text](Adresse)“ wird „Text“. Ohne regulären Ausdruck, damit auch sehr lange Zeilen schnell gehen */
+function linkText(line: string): string {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = line.indexOf('[', at);
+    const close = open < 0 ? -1 : line.indexOf(']', open);
+    if (close < 0) return out + line.slice(at);
+    if (line[close + 1] !== '(') {
+      out += line.slice(at, close + 1);
+      at = close + 1;
+      continue;
+    }
+    const end = line.indexOf(')', close + 2);
+    if (end < 0) return out + line.slice(at);
+    out += line.slice(at, open > at && line[open - 1] === '!' ? open - 1 : open) + line.slice(open + 1, close);
+    at = end + 1;
+  }
+}
+
 /** Lesbarer Text ohne Markdown-Zeichen und Fotos, für Übersicht, Suche und Titel */
 export function plainText(body: string, unescape = true): string {
   const cells = (line: string) => line.split('|').map((x) => x.trim()).filter(Boolean).join(', ');
   return body
     .split('\n')
-    .filter((line) => !isPhotoLine(line) && !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*\|?\s*:?-{3,}[-|:\s]*$/.test(line))
+    .filter((line) => !isPhotoLine(line) && !/^\s*(?:```|~~~)/.test(line) && !/^\s*(?:[-*_]\s*){3,}$/.test(line) && !/^\s*(?:\|\s*)?:?---[-|:\s]*$/.test(line))
     .map((line) =>
-      line
-        .replace(/\\([!-/:-@[-`{-~])/g, (all, c: string) => (!unescape ? all : `\uE000${c.charCodeAt(0)};`))
-        .replace(/^\s*(?:>\s*)*(?:#{1,6}\s+)?/, '')
-        .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/, '')
-        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      linkText(
+        line
+          .replace(/\\([!-/:-@[-`{-~])/g, (all, c: string) => (!unescape ? all : `\uE000${c.charCodeAt(0)};`))
+          .replace(/^\s*(?:>\s*)*(?:#{1,6}\s+)?/, '')
+          .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/, ''),
+      )
         .replace(/(\*\*|__|~~|`)/g, '')
         .replace(/<\/?u>/g, (all) => (unescape ? '' : all))
         .replace(/^\s*\|.*\|\s*$/, (all) => (unescape ? cells(all) : all))
@@ -108,12 +129,13 @@ export function plainText(body: string, unescape = true): string {
  * (gleich lang, damit die Stellen der Häkchen stimmen).
  */
 export function withoutTitleLine(title: string, body: string): string {
-  const [line] = /[^\n]*\S[^\n]*/.exec(body) ?? [];
+  const line = body.split('\n').find((l) => /\S/.test(l));
   if (!line || ITEM.test(line) || /^\s*[`~|>]/.test(line) || (plainText(line) !== title && plainText(line, false) !== title)) return body;
   // Ein Link muss zum Antippen stehen bleiben
   if (/\]\(|https?:\/\/|www\./i.test(line)) return body;
   // Die Zeile darunter macht sie zur Überschrift oder zum Tabellenkopf: dann lieber doppelt als kaputt
-  if (/^[\s|:=-]*[=-][\s|:=-]*$/.test(body.slice(body.indexOf(line) + line.length + 1).split('\n')[0]!)) return body;
+  const next = body.slice(body.indexOf(line) + line.length + 1).split('\n')[0]!;
+  if (/^[\s|:=-]*$/.test(next) && /[=-]/.test(next)) return body;
   return body.replace(line, () => ' '.repeat(line.length));
 }
 

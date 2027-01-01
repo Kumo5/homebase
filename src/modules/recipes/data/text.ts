@@ -1,14 +1,14 @@
 import { cleanName } from '@/shared/catalog/names';
 import { TAG_MAX, TAGS_MAX, URL_MAX } from './tables';
 
-/** Link aufräumen: „beispiel.de/kuchen“ bekommt „https://“. Kein brauchbarer Link → null */
+/** Link aufräumen: „beispiel.de/kuchen“ bekommt „https://“. Kein brauchbarer Link → null. Name und Passwort darin sind wie in Notizen nicht erlaubt */
 export function cleanUrl(value: string): string | null {
   const text = value.trim();
   if (!text || /\s/.test(text)) return null;
   const full = /^https?:\/\//i.test(text) ? text : /^[a-z][a-z0-9+.-]*:/i.test(text) ? '' : `https://${text}`;
   try {
     const url = new URL(full);
-    return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && full.length <= URL_MAX ? full : null;
+    return /^https?:$/.test(url.protocol) && url.hostname.includes('.') && !url.username && !url.password && full.length <= URL_MAX ? full : null;
   } catch {
     return null;
   }

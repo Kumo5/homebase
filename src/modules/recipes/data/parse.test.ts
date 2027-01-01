@@ -199,10 +199,21 @@ describe('Ähnliche Namen', () => {
   });
 });
 
+it('sehr lange Zeilen gehen schnell', () => {
+  const start = performance.now();
+  expect(parseRecipe('7'.repeat(40_000)).servings).toBeNull();
+  parseRecipe(`Kuchen\nZeit ${'7'.repeat(40_000)}`);
+  expect(parseIngredients('a'.repeat(40_000))).toHaveLength(1);
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect(parseRecipe('Kuchen\n4 - 6 Portionen').servings).toBe(4);
+  expect(parseRecipe('Kuchen\nfür 50-1000 Personen').servings).toBe(50);
+});
+
 it('Link und Stichwörter', () => {
   expect(cleanUrl('example.com/kuchen')).toBe('https://example.com/kuchen');
   expect(cleanUrl('http://example.com')).toBe('http://example.com');
   expect(cleanUrl('javascript:alert(1)')).toBeNull();
   expect(cleanUrl('kein link')).toBeNull();
+  expect(cleanUrl('https://name:wort@example.com/kuchen')).toBeNull();
   expect(cleanTags(['#Schnell', 'schnell', ' Suppe '])).toEqual(['Schnell', 'Suppe']);
 });

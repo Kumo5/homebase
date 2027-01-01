@@ -100,7 +100,7 @@ function tidy(line: string): string {
     .replace(/^(?:[-–—•*·▢☐□◦‣✓]\s*)+/u, '')
     .replace(/^(?:ca\.?|circa|etwa|ungefähr|rund)\s+(?=[\d½¼¾⅓⅔⅛])/iu, '')
     .replace(/(\p{L})\(((?:e|n|en|er|s|se|nen)?)\)/giu, '$1$2')
-    .replace(/(\p{L}{2,})\/(n|en|e|er|r|s)(?=\s|,|$)/gu, '$1$2')
+    .replace(/(?<=\p{L}{2})\/(n|en|e|er|r|s)(?=\s|,|$)/gu, '$1')
     // „1 TL, gestr. Salz“: Das Komma trennt hier keine Notiz ab
     .replace(UNIT_COMMA, (all: string, amount: string, word: string) => (findUnit(word) ? `${amount}${word} ` : all))
     // „1 000 g“

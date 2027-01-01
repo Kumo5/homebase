@@ -152,7 +152,7 @@ und essen."}</SCRIPT>`);
     expect(one({ recipeYield: { value: 6 } }).servings).toBe(6);
     for (const [time, minutes] of [['P0Y0M0DT0H35M0.000S', 35], ['PT3600S', 60], ['PT1.5H', 90], ['P1D', 1440], ['bald', null]] as const) expect(one({ totalTime: time }).minutes).toBe(minutes);
     const json = '{"@type":"Recipe","name":"x","recipeIngredient":["1 Ei"]}';
-    for (const [type, text] of [['application/ld&#x2B;json', json], ['application/ld+json', `//<![CDATA[\n${json}\n//]]>`], ['application/ld+json', `<!-- ${json} -->`], ['application/ld+json', `${json};`]]) {
+    for (const [type, text] of [['application/ld&#x2B;json', json], ['application/ld+json', `//<![CDATA[\n${json}\n//]]>`], ['application/ld+json', `<!-- ${json} -->`], ['application/ld+json', `${json};`], ['application/ld+json', `${' '.repeat(500_000)}/* <![CDATA[ */ ${json}`]]) {
       expect(findRecipe(`<script type="${type}">${text}</script>`).ingredients).toEqual(['1 Ei']);
     }
   });

@@ -20,7 +20,7 @@ const INGREDIENTS_INLINE = /^zutaten(?:liste)?(?:\s+für\s+[^:]{1,30})?\s*:\s*(?
 /** „Für die Soße“ */
 const SECTION_LINE = /^für\s+(?:den|die|das)\s+\p{L}+(?:\s+\p{L}+)?\s*:?$/iu;
 const STEPS_HEAD = /^(?:und\s+)?(?:zubereitung|anleitung|arbeitsschritte|schritte|so geht(?:['’]?s| es)|so wird(?:['’]?s| es) gemacht)\b(?:[^.]{0,30}|\s*\([^()]{0,30}\)\s*:?)$/i;
-const SERVINGS = /(\d{1,3})\s*(?:-|–|bis)?\s*\d*\s*(?:portion(?:en)?|person(?:en)?|pers\.?|port\.?)(?![\p{L}])/iu;
+const SERVINGS = /(?<!\d)(\d{1,3})\s*(?:-|–|bis)?\s*\d*\s*(?:portion(?:en)?|person(?:en)?|pers\.?|port\.?)(?![\p{L}])/iu;
 const SERVINGS_LABEL = /^(?:portionen|personen)\s*:?\s*(\d{1,3})$/i;
 const TIME = /(?:(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)(?![\p{L}]))?\s*(?:(\d+)\s*(?:min\.?|minuten?)(?![\p{L}]))?/iu;
 const TIME_LINE = /^(?:\p{L}+zeit|gesamt|dauer|zeit|insgesamt)\b.*[\d½¼¾]/iu;
@@ -29,7 +29,7 @@ const URL = /https?:\/\/\S+/i;
 const PARTS: Record<string, string> = { '½': ',5', '1/2': ',5', '¼': ',25', '1/4': ',25', '¾': ',75', '3/4': ',75' };
 
 function minutesIn(source: string): number | null {
-  const line = source.replace(/(?:(\d+)\s*|(?<!\d))([½¼¾]|(?<!\d)(?:1\/2|1\/4|3\/4)(?!\d))/g, (_, whole: string | undefined, part: string) => `${whole ?? 0}${PARTS[part]}`);
+  const line = source.replace(/(?:(?<!\d)(\d+)\s*|(?<!\d))([½¼¾]|(?<!\d)(?:1\/2|1\/4|3\/4)(?!\d))/g, (_, whole: string | undefined, part: string) => `${whole ?? 0}${PARTS[part]}`);
   for (let at = 0; at < line.length; at++) {
     if (!/\d/.test(line[at]!) || /[\d.,]/.test(line[at - 1] ?? '')) continue;
     const match = TIME.exec(line.slice(at));

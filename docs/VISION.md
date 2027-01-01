@@ -1059,7 +1059,7 @@ Dateien vermerkt würden.
 
 **Bewusst weggelassen:** Papierkorb oder Knopf in der App, Aufräumen gelöschter Einträge in der Datenbank, Fotos gelöschter Artikel.
 
-### 6.15 Zweiter kurzer Sicherheits-Check (Plan mit A und B bestätigt 2027-01-01; App, Serverfunktionen und Rechte geprüft, nichts Dringendes; offen: Angriffs-Probelauf der Datenbank und Entscheidung über die Verbesserungen)
+### 6.15 Zweiter kurzer Sicherheits-Check (abgeschlossen 2027-01-01: nichts Dringendes gefunden, Probelauf der Datenbank 1187/1187 wie erwartet und zurückgenommen, vier kleine Verbesserungen gebaut)
 Gleiche Regeln und dieselben vier Wege wie in 6.3c: erst prüfen, nichts ändern, dann Bericht „sicher / verbessern / Risiko“, dann ein Plan für die Verbesserungen. Ausnutzbares steht nur im Chat, bis es behoben ist.
 
 **Umfang:** nur, was seit dem ersten Check (2026-12-28) dazukam, dazu eine kurze Wiederholung der wichtigsten alten Prüfungen.
@@ -1071,10 +1071,10 @@ Gleiche Regeln und dieselben vier Wege wie in 6.3c: erst prüfen, nichts ändern
 6. **Datenbank `0025` bis `0030`:** jede neue Tabelle und Funktion mit erfundenen Konten angreifen, auch Gast und Fremde. Aufräumen: Kann jemand erreichen, dass fremde, gebrauchte Dateien gelöscht werden?
 7. **Kurz wiederholt:** Geheimnisse in der Git-Geschichte und der gebauten App, CSP, Rechte aller Tabellen, Funktionen und des Speichers, GitHub-Ablauf, bekannte Schwachstellen in Paketen (nur Abfrage, nichts installieren).
 
-**Dazu gebaut (bestätigt mit 6.13 C): „Gibt es dieses Konto noch?“** Anlass: War die Anmeldung auf einem Gerät schon abgelaufen, als das Konto gelöscht wurde, bleiben dort Daten liegen. Eine kleine Abfrage ohne Anmeldung nimmt die lange, zufällige Kontonummer, die das Gerät noch kennt, und antwortet nur
+**Entfällt (Entscheidung des Nutzers 2027-01-01): „Gibt es dieses Konto noch?“** Den Knopf „Daten auf diesem Gerät löschen“ gibt es nach einer abgelaufenen Anmeldung schon. Anlass für den Plan: War die Anmeldung auf einem Gerät schon abgelaufen, als das Konto gelöscht wurde, bleiben dort Daten liegen. Eine kleine Abfrage ohne Anmeldung nimmt die lange, zufällige Kontonummer, die das Gerät noch kennt, und antwortet nur
 mit „gelöscht“ oder nicht. Keine Adresse, kein Name, keine Liste. Bei jedem Fehler und ohne Netz gilt: nicht gelöscht. SQL, Probelauf und Rückweg vorher zeigen.
 
-**Empfehlungen zur Entscheidung:** A) Umfang wie oben, also nicht noch einmal alles. B) Meldet der Server „gelöscht“, räumt die App nicht von selbst auf, sondern zeigt „Dieses Konto gibt es nicht mehr“ mit dem Knopf „Daten auf diesem Gerät löschen“.
+**Empfehlungen zur Entscheidung:** A) Umfang wie oben, also nicht noch einmal alles. B) (entfällt mit der Abfrage) Meldet der Server „gelöscht“, räumt die App nicht von selbst auf, sondern zeigt „Dieses Konto gibt es nicht mehr“ mit dem Knopf „Daten auf diesem Gerät löschen“.
 
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
@@ -1083,7 +1083,7 @@ Neues gut bedienbar ist. Dieser Abschnitt gilt vor Abschnitt 4 und 6, wenn sie s
 Entscheidung vorlegt. Je Block: erst Plan und Vorschau mit gesammelten Fragen, dann bauen. Anmerkungen von Claude stehen getrennt in 7.4.
 
 ### 7.1 Phase 1: Funktionen
-A bis E, G bis I, der erste Teil von J und das Aufräumen verwaister Dateien sind live. **Reihenfolge für den Rest (bestätigt 2027-01-01):** I → Aufräumen verwaister Fotos und Aufnahmen → zweiter kurzer Sicherheits-Check → Phase 2.
+A bis E, G bis I, der erste Teil von J und das Aufräumen verwaister Dateien sind live. **Reihenfolge für den Rest (bestätigt 2027-01-01):** I → Aufräumen verwaister Fotos und Aufnahmen → zweiter kurzer Sicherheits-Check (abgeschlossen) → Phase 2.
 
 #### A) Finanzen (umgesetzt 2026-12-28; Plan in 6.3b)
 **Geändert am 2026-12-28:** Seltene Zahlungen zählen nur in ihrem Abbuchungsmonat statt umgerechnet jeden Monat, dazu Monatswechsler und Reiter. Es gilt 6.3b.
@@ -1195,7 +1195,7 @@ Prüfagent voll bei Datenbank, Rechten, Rechenregeln, Sicherheit und Serverfunkt
 - Internetadressen in Notizen sind beim Lesen schon antippbar. Es fehlt das bequeme Einfügen mit eigenem Text und das deutliche Aussehen beim Schreiben.
 
 **Fehlte in der Liste:**
-- B: Test 2 mit Zwei-Faktor und Testkonto (offen seit 2026-12-25) und die Server-Abfrage „Gibt es dieses Konto noch?“ (vorgemerkt 2026-12-22).
+- B: Test 2 mit Zwei-Faktor und Testkonto (offen seit 2026-12-25). Die Server-Abfrage „Gibt es dieses Konto noch?“ entfällt (6.15).
 - H: Termin-Erinnerungen mit Vorlauf, Haushalts-Ereignisse und der Schalter für Inhalte auf dem Sperrbildschirm (6.5).
 - C: „Demnächst“ fällt als Ansicht weg. Künftige Aufgaben stehen dann in „Alle“.
 - Phase 2: Tempo mit vielen Daten prüfen, vor allem auf dem Samsung-Handy.

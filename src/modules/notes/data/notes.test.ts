@@ -485,6 +485,12 @@ describe('Notizen: Inhalt', () => {
     expect(searchNotes(notes, '#reise').map((n) => n.title)).toEqual(['Urlaub']);
     expect(preview(notes[1]!)).toBe('Passwort im Flur');
     expect(plainText('# A\n\n- [x] [Link](https://x.de)\n```\ncode_mit_strich\n```')).toBe('A\nLink\ncode_mit_strich');
+    expect(plainText('![A](b) [c] [d](e) und [f](g')).toBe('A [c] d und [f](g');
+    expect(plainText('| A | B |\n| --- | :-: |\n---\n-- kein Strich')).toBe('A, B\n-- kein Strich');
+    // Auch sehr lange Zeilen gehen schnell
+    const start = performance.now();
+    for (const long of [' '.repeat(50_000), `${'-'.repeat(50_000)}x`, '['.repeat(50_000)]) withoutTitleLine('A', `${plainText(long)}\n${long}`);
+    expect(performance.now() - start).toBeLessThan(500);
     expect(tileNotes(notes)).toMatchObject([{ title: 'Urlaub' }]);
     // Ohne Änderung wird nichts geschrieben
     const before = await get(db, notes[0]!.id);

@@ -255,7 +255,9 @@ du eine neue Phase beginnst.
   **▶ Aufräumen verwaister Fotos und Aufnahmen: eingeschaltet** (2027-01-01, Plan mit A und B bestätigt, VISION 6.14, Regeln in SYNC.md 7a; Ausnahme von „Vorhandenes bleibt unangetastet“ nur für verwaiste Dateien). **`0030_dateien_aufraeumen` angewendet** (Probelauf in einem
   Durchgang **608/608**, Rückweg `supabase/notfall/0030_zuruecksetzen.sql` geprobt, Text byte-gleich mit der Datei, alles Vorhandene vorher und nachher gleich, Advisors ohne neue Befundarten: Leaked Password, INFO „RLS ohne Policy“ (jetzt 7 gesperrte Tabellen, gewollt), INFO „No Primary Key“ an
   `push_news`, 4× Unused Index). Serverfunktion **`homebase-clean-files` veröffentlicht** (Version 1, `verify_jwt` aus; ohne, mit falscher und mit geratener Karte abgewiesen). Gelöscht wird frühestens am 4. April 2027; 7 Dateien vermerkt. Das echte Löschen ist noch nie gelaufen: **Anfang April nachsehen.**
-  **▶ Als Nächstes: zweiter Sicherheits-Check (VISION 6.15, A und B bestätigt) läuft: nichts Dringendes gefunden, Bericht im Chat; offen sind der Angriffs-Probelauf der Datenbank (Datei beim Nutzer) und seine Entscheidung über die Verbesserungen.** Danach: zweiter kurzer Sicherheits-Check → Phase 2 (Reihenfolge bestätigt 2027-01-01).
+  **▶ Zweiter Sicherheits-Check (VISION 6.15): abgeschlossen** (2027-01-01), nichts Dringendes gefunden, Probelauf der Datenbank **1187/1187** wie erwartet, alles zurückgenommen. Vier kleine Verbesserungen gebaut (lange Texte in Notizen, Rezepten und im Import bleiben schnell, Rezept-Links ohne Name und Passwort); **Hochladen und neue Version von `homebase-import-recipe` warten auf die Freigabe.** Keine DB-Änderung, keine Pakete, `LOCAL_DB_VERSION` bleibt 14, 1357 Tests, Browser-Test, Prüfagent.
+  **Feste Regel (2027-01-01): Testdateien, die zeigen, wie man die App angreift, kommen nie ins Repo.** Tests und Doku beschreiben nur das normale Verhalten.
+  **▶ Als Nächstes: Phase 2 (Aussehen, VISION 7.2), zuerst Plan und Vorschau mit allen Fragen.**
   **Kleine Wünsche (2026-12-28): umgesetzt und hochgeladen** (`0ac0551`, vom Nutzer getestet). Finanz-Reiter auch per Wischen (Baustein `shared/ui/gesture-zone.tsx`, vom Kalender hierher verschoben), Bildlaufleiste an Handy und iPad überall ausgeblendet. Keine DB-Änderung, keine Pakete,
   1077 Tests, Browser-Test (375, 820, 1280 px) mit erfundenen Konten und nachgestellten Berührungen. Echte Fingergesten testet der Nutzer.
   Verlauf der letzten Bausteine:
@@ -398,8 +400,8 @@ du eine neue Phase beginnst.
   Abgelaufene Sitzung: App bleibt mit lokalen Daten benutzbar und bittet um neue Anmeldung (`AuthState.expired`).
   303 Tests, Browser-Test (360 px) mit erfundenem Konto und nachgestellten Serverantworten.
   Beide Nachbesserungen (`ownSessionStored`, `settleDevice`) am 2026-12-22 vom Prüfagenten geprüft: ok.
-  **Vorgemerkt, nicht jetzt (Wunsch 2026-12-22):** kleine Server-Abfrage „gibt es dieses Konto noch?“ für Geräte, deren
-  Sitzung beim Löschen des Kontos schon abgelaufen war. Bis dahin löscht man dort von Hand (SYNC.md 8). Braucht eine Migration.
+  **Entfällt (2027-01-01):** Server-Abfrage „gibt es dieses Konto noch?“. War die Sitzung beim Löschen des Kontos schon abgelaufen,
+  löscht man die Daten auf dem Gerät von Hand (SYNC.md 8).
 - **Phase 4c/4d: Plan bestätigt** (2026-12-19). Entscheidungen: Startansicht = zuletzt gewählter Lagerort (je Gerät,
   beim ersten Mal „Alle“), Gefrier-Lagerort = Schneeflocken-Symbol, Wischgesten erst nach Praxistest.
   **4c (ohne DB-Änderung):** Lagerorte wie Listen (Wechsler, Übersicht „Alle Lagerorte“, Ansicht „Alle“ mit „Läuft bald

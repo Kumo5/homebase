@@ -209,7 +209,8 @@ function* jsonBlocks(html: string): Generator<unknown> {
     // Manche Seiten packen das JSON in CDATA oder einen Kommentar oder hängen ein Semikolon an
     const text = html
       .slice(start + 1, end.index)
-      .replace(/^\s*(?:\/\/|\/\*)?\s*(?:<!\[CDATA\[|<!--)(?:\s*\*\/)?/, '')
+      .trimStart()
+      .replace(/^(?:\/\/|\/\*)?\s*(?:<!\[CDATA\[|<!--)(?:\s*\*\/)?/, '')
       .trimEnd()
       .replace(/(?:\/\/|\/\*)?\s?(?:\]\]>|-->)(?:\*\/)?$/, '')
       .trimEnd()
