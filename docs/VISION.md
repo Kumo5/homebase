@@ -600,7 +600,7 @@ Haushalts-Ereignisse.
   **Bestätigt (2026-12-23):** ein Import, der nur ergänzt und nie überschreibt, **vor** dem Finanzplaner.
 
 **Import, Plan bestätigt (2026-12-24):** HOMEBASE-Export (.json), umgesetzt, Handytest bestanden (2026-12-24). Kein Excel, CSV, PDF, keine Kontoauszüge.
-- **Spätere Idee (Wunsch 2026-12-24, vorerst weggelassen):** Kalenderdatei (.ics) aus Google, Apple oder Outlook einlesen, einmalig, kein Abgleich. Gleicher
+- **Entfällt (Wunsch 2027-01-01), früher spätere Idee:** Kalenderdatei (.ics) aus Google, Apple oder Outlook einlesen, einmalig, kein Abgleich. Gleicher
   Ablauf wie beim HOMEBASE-Export; Wiederholungen, die die App nicht kennt, zeigt die Vorschau als „nicht übertragbar“.
 - Nur hinzufügen, nie ändern oder löschen. Schon Vorhandenes wird übersprungen, es gilt die heutige Fassung; dieselbe Datei zweimal ergibt nichts doppelt.
 - Vorhandene Artikel, Kategorien, Geschäfte und Lagerorte gleichen Namens werden mitbenutzt, nicht angefasst. Einkaufslisten kommen als eigene Liste dazu.
@@ -1009,6 +1009,37 @@ ab iPadOS/iOS 16.4. Am PC nur, wenn der Browser läuft. Uhrzeiten gelten für De
 
 **Bewusst weggelassen:** Meldungen zur Einkaufsliste, mehrere Erinnerungen je Termin, Überblick am Vorabend, Erinnerung zur Uhrzeit einer Aufgabe, Zahl am App-Symbol, Abhaken direkt in der Meldung.
 
+### 6.13 „Was ist neu“ und Einführung (Block I im Fahrplan; Plan vom 2027-01-01, **Vorschlag, noch nicht bestätigt**; Vorschau `docs/vorschau-neu-einfuehrung.html`)
+**Grundsatz:** Beides drängt sich nie auf, erscheint je Konto nur einmal und steht danach in den Einstellungen.
+
+**„Was ist neu“**
+- Nach einem Update mit etwas Spürbarem steht oben auf der Startseite eine kleine Karte: „Neu in HOMEBASE“ mit einem Satz, „Ansehen“ und „Ausblenden“. Nichts springt von selbst auf (Empfehlung A).
+- „Ansehen“ öffnet ein Blatt mit höchstens drei Punkten: Symbol, kurzer Titel, ein Satz, dazu ein Knopf, der direkt dorthin führt. Wer etwas nicht nutzen kann (Gast, Bereich abgeschaltet), sieht den Punkt nicht; bleibt keiner übrig, kommt keine Karte.
+- Kleine Korrekturen bekommen keinen Eintrag. Angesehen oder ausgeblendet gilt auf allen eigenen Geräten.
+- Abschalten unten im Blatt: „Hinweis auf Neues zeigen“. Nachlesen geht immer unter Einstellungen → Über die App → „Was ist neu“, dort stehen die letzten fünf Ausgaben.
+- Neue Konten sehen nur, was nach ihrem Beitritt dazukam. Wer auf einem Gerät noch eine alte Fassung hat, sieht die Karte erst nach dem Aktualisieren.
+
+**Einführung für neue Mitglieder**
+- Vier kurze Seiten beim ersten Öffnen, jederzeit mit „Überspringen“ zu beenden:
+  1. **Installieren**, nur am Handy und iPad im Browser: Android mit Knopf, wenn der Browser ihn anbietet, sonst mit Anleitung; iPhone und iPad mit Anleitung. Zuerst, weil sich die installierte App auf Apple-Geräten neu anmeldet und Meldungen dort nur installiert gehen.
+     Der Rest folgt in der installierten App, „Ohne Installieren weiter“ geht auch.
+  2. **Willkommen:** wer was sieht. Der gemeinsame Haushalt für alle, „Nur für mich“ und der persönliche Haushalt nur für einen selbst.
+  3. **Startseite:** antippen öffnet, lange drücken ordnet an, das Haus führt zurück.
+  4. **Meldungen:** einschalten oder „Später“. Gefragt wird nur nach dem Tipp auf den Knopf. Geht es auf dem Gerät nicht, fällt die Seite weg.
+- Angepasst: Gäste lesen, dass sie alles ansehen, aber nichts ändern können. Wer allein ist, liest statt des gemeinsamen Haushalts, wie man jemanden einlädt. Am PC ist von Maus und Seitenleiste die Rede.
+- Die Einführung kommt erst nach dem Beitritt auf der Startseite, nie über einer angetippten Meldung oder einem geteilten Link. Solange sie offen ist, kommt kein anderer Hinweis.
+- Bisherige Mitglieder bekommen sie nicht von selbst. Die erste Ausgabe von „Was ist neu“ verweist darauf (Empfehlung B). Wieder ansehen: Einstellungen → Über die App → „Einführung“.
+
+**Erste Ausgabe:** Termin-Erinnerungen, Meldungen aufs Gerät, Einführung.
+
+**Umsetzung:** zwei kleine Merker je Konto in `profiles.settings.layout` (zuletzt gesehene Ausgabe, Einführung erledigt) und der Schalter. Neu oder bisherig entscheidet `profiles.created_at`. Texte in `de.ts`, dadurch auch offline. Keine DB-Änderung, keine
+Serverfunktion, keine Pakete, `LOCAL_DB_VERSION` bleibt 14. Öffnen ändert keine Haushaltsdaten.
+
+**Empfehlungen zur Entscheidung:** A) Karte auf der Startseite statt eines Blatts, das von selbst aufgeht. B) Bisherige Mitglieder nur mit Verweis, nicht von selbst. C) Die Server-Abfrage „Gibt es dieses Konto noch?“ (vorgemerkt 2026-12-22) kommt im zweiten
+Sicherheits-Check mit, mit eigener SQL-Vorlage.
+
+**Bewusst weggelassen:** Rundgang mit Pfeilen über der echten Oberfläche (geht bei jeder Umgestaltung kaputt, und Phase 2 steht an), Videos, Ansage per Push-Meldung, automatisch aus den Commits erzeugte Texte. Das Aussehen wird in Phase 2 mit angepasst.
+
 ## 7. Fahrplan ab Januar (Wunsch des Nutzers, 2026-12-28)
 
 **Zuerst alle Funktionen, das Aussehen der ganzen App ganz zum Schluss in einem eigenen Schritt.** Bis dahin keine großen Umgestaltungen, nur das Nötige, damit
@@ -1016,7 +1047,7 @@ Neues gut bedienbar ist. Dieser Abschnitt gilt vor Abschnitt 4 und 6, wenn sie s
 Entscheidung vorlegt. Je Block: erst Plan und Vorschau mit gesammelten Fragen, dann bauen. Anmerkungen von Claude stehen getrennt in 7.4.
 
 ### 7.1 Phase 1: Funktionen
-Reihenfolge: A, dann B. Für den Rest schlägt Claude die Reihenfolge vor (7.4, noch nicht bestätigt).
+A bis E, G, H und der erste Teil von J sind live. **Reihenfolge für den Rest (bestätigt 2027-01-01):** I → Aufräumen verwaister Fotos und Aufnahmen → zweiter kurzer Sicherheits-Check → Phase 2.
 
 #### A) Finanzen (umgesetzt 2026-12-28; Plan in 6.3b)
 **Geändert am 2026-12-28:** Seltene Zahlungen zählen nur in ihrem Abbuchungsmonat statt umgerechnet jeden Monat, dazu Monatswechsler und Reiter. Es gilt 6.3b.
@@ -1071,7 +1102,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 
 #### F) Einkauf und Vorrat
 - Es wird NICHT automatisch etwas vom Einkauf in den Vorrat übernommen. Der Vorrat bleibt als Reserve-Funktion, der Nutzer nutzt ihn wahrscheinlich kaum.
-- Vorgemerkt: Wischgesten, „Geöffnet am“, Inventur-Modus.
+- **Entfällt (Wunsch 2027-01-01):** Wischgesten, „Geöffnet am“ und Inventur-Modus. Der Nutzer nutzt den Vorrat kaum.
 
 #### G) Rezepte (früher „Block B“; Plan in 6.4a, an diese Punkte angepasst)
 - Webseiten-Import (schema.org) und Teilen-Menü am Android.
@@ -1086,13 +1117,14 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 - Je Art abschaltbar, täglicher Überblick, Ruhezeiten, Privates nur bei der eigenen Person.
 - Idee: Erinnerung an Kündigungsfristen.
 
-#### I) Für alle Mitglieder
-- Idee: „Was ist neu“ nach Updates, kurz und abschaltbar.
-- Idee: Kurze Einführung für neue Mitglieder beim ersten Öffnen.
+#### I) Für alle Mitglieder (bestätigt 2027-01-01; Plan in 6.13)
+- „Was ist neu“ nach Updates, kurz und abschaltbar.
+- Kurze Einführung für neue Mitglieder beim ersten Öffnen.
 
 #### J) Daten (vorgemerkt)
 - „Passwort vergessen“ mit eigenem Postfach und Sicherung mit Fotos: Plan in 6.3d.
-- .ics-Import, Aufräumen verwaister Fotos.
+- Aufräumen verwaister Fotos und Aufnahmen: **bestätigt** (2027-01-01), kommt direkt nach Block I mit eigenem Plan.
+- **Entfällt (Wunsch 2027-01-01):** .ics-Import.
 
 ### 7.2 Phase 2: Aussehen (ganz zum Schluss)
 - Ganze App in UI und UX durchsehen: simpel, sofort verständlich, alles hat seinen Platz, greift organisch und logisch ineinander.
@@ -1112,7 +1144,7 @@ Ergebnis: eine verständliche Liste „sicher / verbessern / Risiko“, dann ein
 Echte Daten nicht anfassen, keine Pakete ohne Frage, SQL vorher zeigen mit Probelauf und Rollback, Serverfunktionen vor dem Veröffentlichen zeigen, Hochladen nur nach Freigabe.
 Prüfagent voll bei Datenbank, Rechten, Rechenregeln, Sicherheit und Serverfunktionen, bei reiner Optik reicht eine Runde.
 
-### 7.4 Anmerkungen von Claude (2026-12-28, noch nicht bestätigt)
+### 7.4 Anmerkungen von Claude (2026-12-28; für den Rest gilt die Reihenfolge in 7.1)
 **Vorschlag zur Reihenfolge nach A und B:** J, erster Teil („Passwort vergessen“, Sicherung mit Fotos) → C → D → G → E → H → I → Rest von J und F → kurzer zweiter Sicherheits-Check → Phase 2.
 - J zum Teil vorgezogen: Inzwischen stecken echte Daten von mehreren Personen in der App, und der Export enthält keine Fotos.
 - C, D und G vor E: Dann gibt es alle Bereiche und Inhalte (Putzplan, Notizfarben, „Heute gibt es …“) schon, wenn die Größen der Startseite entworfen werden.
